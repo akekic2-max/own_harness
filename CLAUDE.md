@@ -72,14 +72,15 @@ apps/api/agents/<vorlage>/
 Die Harness spricht Agents über eine schmale Schnittstelle an (`AgentEngine`: Nachricht senden,
 Antwort streamen). Gewählt wird über `AGENT_ENGINE`:
 
-1. **`deepagents` (Standard):** Deep Agents mit API-Schlüssel aus der Claude Console, Modell über
-   `AGENT_MODEL` (z. B. `anthropic:claude-sonnet-5-5`).
-2. **`claude_cli` (Ausweich für lokale Tests):** Claude-Code-CLI mit dem Login des Entwicklers. Sie
-   nutzt denselben Agent-Ordner (AGENTS.md und Skills werden in den Prompt gegeben), aber nicht die
-   Deep-Agents-Middleware. **Nur für eine Person.** Laut
+1. **`claude_cli` (Standard für den Anfang):** Claude-Code-CLI mit dem Abo des Entwicklers. Sie
+   nutzt denselben Agent-Ordner: `AGENTS.md` und die Skill-Liste kommen per
+   `--append-system-prompt` in den Prompt, `subagents/` per `--agents`. Die CLI wird unverändert
+   genutzt und meldet sich über den normalen Claude-Login an. **Nur für eine Person.** Laut
    [Anthropics Regeln](https://code.claude.com/docs/en/legal-and-compliance) darf ein Produkt für
    andere nicht über ein persönliches Abo laufen, und Abo-Logins dürfen nicht in Drittsoftware wie
    LangChain-Adaptern verwendet werden.
+2. **`deepagents` (für das Team):** `create_deep_agent` mit API-Schlüssel aus der Claude Console,
+   Modell über `AGENT_MODEL` (z. B. `anthropic:claude-sonnet-5-5`).
 
 UI und API dürfen nichts voraussetzen, was nur eine der beiden Engines kann.
 

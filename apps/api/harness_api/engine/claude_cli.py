@@ -9,9 +9,11 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from harness_api.engine.base import EngineEvent, TurnRequest
-from harness_api.workspace import list_skills
+from harness_api.workspace import list_skills, list_subagents
 
-ALLOWED_TOOLS = ("WebSearch", "WebFetch", "Read", "Glob", "Grep", "Edit", "Write")
+ALLOWED_TOOLS = ("WebSearch", "WebFetch", "Read", "Glob", "Grep", "Edit", "Write", "Task")
+# Tool names in agent.json mapped to the CLI's built-in tools.
+CLI_TOOLS = {"web_search": ["WebSearch", "WebFetch"]}
 DISALLOWED_TOOLS = ("Bash",)
 STREAM_LIMIT = 16 * 1024 * 1024
 
@@ -23,6 +25,7 @@ ACTIVITY_LABELS = {
     "Grep": "Durchsucht Dateien",
     "Edit": "Aktualisiert Notizen",
     "Write": "Schreibt eine Datei",
+    "Task": "Gibt eine Teilaufgabe ab",
 }
 
 
@@ -62,6 +65,9 @@ class ClaudeCliEngine:
             "--disallowedTools",
             *DISALLOWED_TOOLS,
         ]
+        agents = cli_subagents(request)
+        if agents:
+            command += ["--agents", json.dumps(agents, ensure_ascii=False)]
         if self.model:
             command += ["--model", self.model]
         return command
@@ -101,6 +107,18 @@ class ClaudeCliEngine:
         await process.wait()
         detail = stderr.splitlines()[-1] if stderr else f"Exit-Code {process.returncode}"
         yield EngineEvent("error", f"Claude-CLI hat ohne Ergebnis beendet: {detail}")
+
+
+def cli_subagents(request: TurnRequest) -> dict[str, dict[str, object]]:
+    """Turn the agent folder's `subagents/<name>/` into the CLI's `--agents` definitions."""
+    agents: dict[str, dict[str, object]] = {}
+    for info in list_subagents(request.workspace):
+        spec: dict[str, object] = {"description": info.description, "prompt": info.instructions}
+        tools = [tool for name in info.tools for tool in CLI_TOOLS.get(name, [])]
+        if tools:
+            spec["tools"] = [*tools, "Read", "Glob", "Grep"]
+        agents[info.name] = spec
+    return agents
 
 
 def cli_system_prompt(request: TurnRequest) -> str:

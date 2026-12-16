@@ -30,7 +30,7 @@ def load_settings() -> Settings:
     """Read settings from the environment, falling back to local-development defaults."""
     env = os.environ.get
     return Settings(
-        engine=env("AGENT_ENGINE", "deepagents"),
+        engine=env("AGENT_ENGINE", "claude_cli"),
         agent_model=env("AGENT_MODEL", "anthropic:claude-sonnet-5-5"),
         claude_bin=env("CLAUDE_BIN", "claude"),
         claude_model=env("CLAUDE_MODEL") or None,

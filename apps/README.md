@@ -5,8 +5,10 @@ Ziele, Regeln und Aufbau stehen in der [`CLAUDE.md`](../CLAUDE.md) im Hauptordne
 
 ## Voraussetzungen
 
-- Ein API-Schlüssel aus der [Claude Console](https://platform.claude.com/) für die Deep-Agents-Engine
-  (oder, nur zum Ausprobieren, `AGENT_ENGINE=claude_cli` mit angemeldeter Claude-Code-CLI)
+- [Claude Code](https://code.claude.com/docs) installiert und mit deinem Claude-Abo angemeldet
+  (einmal `claude` im Terminal starten und anmelden). Das ist die Standard-Engine.
+- Später fürs Team: ein API-Schlüssel aus der [Claude Console](https://platform.claude.com/) und
+  `AGENT_ENGINE=deepagents`
 - Python 3.12 oder neuer und [uv](https://docs.astral.sh/uv/)
 - Node.js 20 oder neuer
 
@@ -17,7 +19,7 @@ Zwei Terminals:
 ```bash
 # 1. Backend
 cd apps/api
-cp .env.example .env        # ANTHROPIC_API_KEY eintragen
+cp .env.example .env        # optional anpassen
 uv sync
 uv run --env-file .env harness-api      # läuft auf http://localhost:8000
 ```
@@ -43,8 +45,9 @@ der Agent dazu. Wenn du eine Vorlage änderst, lösche diesen Ordner, damit er n
 
 ## Wichtig
 
-Die Ausweich-Engine `claude_cli` läuft mit deinem persönlichen Claude-Login und ist nur für deine
-eigenen Tests gedacht. Fürs Team läuft die Harness mit Deep Agents und API-Schlüssel.
+Die Engine `claude_cli` läuft mit deinem persönlichen Claude-Abo und ist nur für deine eigenen
+Tests gedacht. Bevor andere das Tool nutzen, stellen wir auf `AGENT_ENGINE=deepagents` mit
+API-Schlüssel um; die Agent-Ordner bleiben dabei gleich.
 
 ## Tests
 

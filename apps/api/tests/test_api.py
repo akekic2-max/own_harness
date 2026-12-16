@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -64,3 +65,21 @@ def test_failed_cli_reports_error(client: TestClient) -> None:
 
 def test_unknown_agent_is_404(client: TestClient) -> None:
     assert client.post("/api/agents/nope/chats").status_code == 404
+
+
+def test_cli_gets_folder_subagents_and_skills(tmp_path: Path) -> None:
+    from harness_api.engine.base import TurnRequest
+    from harness_api.engine.claude_cli import ClaudeCliEngine
+    from harness_api.profiles import load_profiles
+    from harness_api.workspace import prepare_workspace
+    from tests.conftest import make_settings
+
+    settings = make_settings(tmp_path)
+    profile = load_profiles(settings.team_file, settings.templates_dir)["konkurrenz"]
+    request = TurnRequest(profile, prepare_workspace(tmp_path, profile), "s", False, "hi")
+    command = ClaudeCliEngine().build_command(request)
+
+    agents = json.loads(command[command.index("--agents") + 1])
+    assert "WebSearch" in agents["web-recherche"]["tools"]
+    prompt = command[command.index("--append-system-prompt") + 1]
+    assert "Konkurrenzanalyse-Agent" in prompt and "wettbewerber-vergleich" in prompt
