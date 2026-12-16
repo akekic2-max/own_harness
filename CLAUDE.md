@@ -41,8 +41,26 @@ des Plans steht.
   Filesystem-Backends, Subagents, Memory, Skills, Human-in-the-loop.
 - Neue Abhängigkeiten nur mit Begründung hinzufügen.
 - Modell-IDs nie aus dem Gedächtnis schreiben, sondern in der offiziellen Doku des Anbieters prüfen.
-  Als Modell läuft für den Anfang Claude. Die Anbindung kommt aus der Konfiguration
-  (`AGENT_MODEL`, z. B. `anthropic:<model-id>`), damit sie später austauschbar bleibt.
+  Als Modell läuft für den Anfang Claude.
+
+## Agent-Engine
+
+Die Harness spricht Agents nur über eine schmale Schnittstelle an (`AgentEngine` im Backend:
+Nachricht senden, Antwort streamen, Gespräch fortsetzen). Dahinter gibt es zwei Umsetzungen:
+
+1. **Jetzt: Claude-Code-CLI mit dem Abo des Entwicklers.** Das Backend startet pro Nachricht
+   `claude -p` mit `--output-format stream-json`, setzt Gespräche mit `--resume <session-id>` fort
+   und gibt jedem Agent ein eigenes Arbeitsverzeichnis mit eigener `CLAUDE.md` als Rolle und
+   Memory. Die CLI wird unverändert genutzt und meldet sich über den normalen Claude-Login an.
+   **Nur für lokale Tests durch eine Person.** Laut
+   [Anthropics Regeln](https://code.claude.com/docs/en/legal-and-compliance) darf ein Produkt für
+   andere Nutzer nicht über ein persönliches Abo laufen.
+2. **Später, sobald das Team das Tool nutzt: Deep Agents mit API-Schlüssel.** `create_deep_agent`
+   mit Memory, Subagents und Human-in-the-loop; Modell über `AGENT_MODEL`
+   (z. B. `anthropic:<model-id>`).
+
+Die Engine wird über `AGENT_ENGINE=claude_cli|deepagents` gewählt. UI und API dürfen nichts
+voraussetzen, was nur eine der beiden Engines kann.
 - Keine Secrets oder Kundendaten committen. Konfiguration über `.env` (liegt nicht im Repo),
   Vorlage in `.env.example`.
 - Datenschutz: Das Team sitzt in der EU. Personenbezogene Daten nur speichern, wo nötig, und
@@ -52,7 +70,7 @@ des Plans steht.
 
 ```text
 apps/
-  api/        Python-Backend: FastAPI + deepagents, ein Agent pro Mitarbeiter
+  api/        Python-Backend: FastAPI, Agent-Engine (Claude-CLI, später deepagents)
   web/        Frontend: Next.js (TypeScript), Tailwind, shadcn/ui
 ```
 
@@ -64,8 +82,9 @@ Die Struktur ist ein Vorschlag aus der Planungsphase. Wenn sie sich ändert, die
 - Pro Mitarbeiter ein Agent-Profil: Name, Vorlage (Kampagnen, Konkurrenzanalyse, Visuals),
   System-Prompt aus der Vorlage, erlaubte Tools. Profile liegen anfangs in einer Konfigurationsdatei,
   ohne Login.
-- Gesprächsverlauf über einen LangGraph-Checkpointer (lokal SQLite, später Postgres).
-  Langzeit-Memory pro Agent über den LangGraph Store, getrennt nach Agent-ID.
+- Gesprächsverlauf: mit der CLI-Engine über die Session-IDs der CLI, die das Backend pro Agent und
+  Chat in SQLite speichert; mit der Deep-Agents-Engine über einen LangGraph-Checkpointer.
+  Memory ist immer pro Agent getrennt.
 - Antworten werden per Server-Sent Events an das Frontend gestreamt.
 - Agent-zu-Agent-Kommunikation läuft immer über das Backend, nie direkt zwischen Prozessen.
   Jede Anfrage an einen fremden Agent wird protokolliert und ist im UI sichtbar.
