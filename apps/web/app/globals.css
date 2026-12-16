@@ -12,6 +12,19 @@ body {
   height: 100%;
 }
 
+html {
+  --chat-width: 48rem;
+}
+html[data-width="wide"] {
+  --chat-width: 64rem;
+}
+html[data-font="small"] {
+  font-size: 14px;
+}
+html[data-font="large"] {
+  font-size: 18px;
+}
+
 body {
   @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
 }

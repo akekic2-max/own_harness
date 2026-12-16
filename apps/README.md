@@ -56,9 +56,23 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 `HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
+## Modelle und Einstellungen
+
+Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du, welche
+Anbieter angemeldet sind, und wählst je Agent ein Modell. Wechseln geht auch direkt im Eingabefeld.
+
+- **Claude:** Claude Code installieren, `claude` starten und mit `/login` anmelden.
+- **ChatGPT:** `npm install -g @openai/codex`, dann `codex login`.
+- **OpenCode Go:** `npm install -g opencode-ai`, dann `opencode auth login` und OpenCode Go
+  verbinden.
+
+Nach der Anmeldung in den Einstellungen auf „Erneut prüfen" klicken. Unter „Darstellung" stellst
+du Design, Schriftgröße, Chatbreite und die Sendetaste ein, unter „Daten" löschst du Chats oder
+setzt das Gedächtnis eines Agents zurück.
+
 ## Wichtig
 
-Die Engine `claude_cli` läuft mit deinem persönlichen Claude-Abo und ist nur für deine eigenen
+Claude, ChatGPT und OpenCode Go laufen mit deinen persönlichen Abos und sind nur für deine eigenen
 Tests gedacht. Bevor andere das Tool nutzen, stellen wir auf `AGENT_ENGINE=deepagents` mit
 API-Schlüssel um; die Agent-Ordner bleiben dabei gleich.
 

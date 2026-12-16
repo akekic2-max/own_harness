@@ -98,7 +98,21 @@ Antwort streamen). Gewählt wird über `AGENT_ENGINE`:
 2. **`deepagents` (für das Team):** `create_deep_agent` mit API-Schlüssel aus der Claude Console,
    Modell über `AGENT_MODEL` (z. B. `anthropic:claude-sonnet-5-5`).
 
-UI und API dürfen nichts voraussetzen, was nur eine der beiden Engines kann.
+Zusätzlich kann man **je Agent** in den Einstellungen (oder im Composer) einen Anbieter und ein
+Modell wählen (`agent_models` in `harness.sqlite`). Neben Claude gibt es zwei weitere CLI-Engines,
+ebenfalls unverändert genutzt und **nur für eine Person**:
+
+- **`codex` (ChatGPT-Abo):** `codex exec --json`, Anmeldung per `codex login`. Prompt und Skills per
+  `-c developer_instructions`, MCP per `-c mcp_servers.*`, Tokens nur über Umgebungsvariablen.
+- **`opencode` (OpenCode Go):** `opencode run --format json`, Anmeldung in OpenCode. Konfiguration
+  inklusive MCP über `OPENCODE_CONFIG_CONTENT`.
+
+Die Nachricht geht bei Codex und OpenCode über stdin, nie über die Kommandozeile (unter Windows
+werden npm-Wrapper aufgelöst, damit kein Text durch `cmd.exe` läuft). Modell-Listen kommen live aus
+den CLIs (`codex debug models`, `opencode models opencode-go`), für Claude die dokumentierten
+Aliase. Wechselt ein Chat das Modell, startet eine neue Sitzung mit dem bisherigen Verlauf.
+
+UI und API dürfen nichts voraussetzen, was nur eine der Engines kann.
 
 ## Geplante Struktur
 

@@ -6,12 +6,28 @@ export type Template = {
   suggestions: string[];
 };
 
+export type ModelChoice = { provider: string; model: string };
+
 export type Agent = {
   id: string;
   name: string;
   owner: string;
   template: Template;
+  model: ModelChoice;
 };
+
+export type ProviderModel = { id: string; label: string };
+
+export type Provider = {
+  key: string;
+  label: string;
+  description: string;
+  status: "ready" | "login" | "missing";
+  hint: string;
+  models: ProviderModel[];
+};
+
+export type Upload = { path: string; name: string };
 
 export type Chat = {
   id: string;
@@ -78,25 +94,56 @@ export const api = {
     ),
   disconnect: (agentId: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${key}`, { method: "DELETE" }),
+  providers: (refresh = false) =>
+    request<Provider[]>(`/api/providers${refresh ? "?refresh=true" : ""}`),
+  setModel: (agentId: string, choice: ModelChoice) =>
+    request<ModelChoice>(`/api/agents/${agentId}/model`, json("PUT", choice)),
+  renameChat: (chatId: string, title: string) =>
+    request<Chat>(`/api/chats/${chatId}`, json("PATCH", { title })),
+  deleteAllChats: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}/chats`, { method: "DELETE" }),
+  resetMemory: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}/memory/reset`, { method: "POST" }),
+  upload: async (chatId: string, file: File) =>
+    request<Upload>(`/api/chats/${chatId}/files`, json("POST", {
+      name: file.name,
+      data: await toBase64(file),
+    })),
 };
+
+async function toBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
 
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
+/** What a turn sends: a new message (with uploaded file paths) or a request to redo the last answer. */
+export type TurnInput = { content: string; files: string[] } | { regenerate: true };
+
 /** Send a message and stream the answer. Resolves when the turn ends; throws on errors. */
 export async function streamMessage(
   chatId: string,
-  content: string,
+  input: TurnInput,
   handlers: StreamHandlers,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}/api/chats/${chatId}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content }),
-    signal,
-  });
+  const regenerate = "regenerate" in input;
+  const response = await fetch(
+    `${API_URL}/api/chats/${chatId}/${regenerate ? "regenerate" : "messages"}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: regenerate ? undefined : JSON.stringify(input),
+      signal,
+    },
+  );
   if (!response.ok || !response.body) {
     throw new Error(await errorText(response));
   }

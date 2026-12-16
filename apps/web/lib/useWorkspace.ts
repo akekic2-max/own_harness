@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, streamMessage, type Agent, type Chat, type Message } from "./api";
+import {
+  api,
+  streamMessage,
+  type Agent,
+  type Chat,
+  type Message,
+  type ModelChoice,
+  type TurnInput,
+  type Upload,
+} from "./api";
 
 const LAST_AGENT = "lastAgent";
 
@@ -58,29 +67,80 @@ export function useWorkspace() {
     [agentId, chatId, newChat, refreshChats],
   );
 
+  const ensureChat = useCallback(async () => {
+    if (chatId) return chatId;
+    if (!agentId) throw new Error("Kein Agent gewählt");
+    const id = (await api.createChat(agentId)).id;
+    setChatId(id);
+    return id;
+  }, [agentId, chatId]);
+
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, files: Upload[] = []) => {
       if (!agentId || streaming) return;
-      const id = chatId ?? (await api.createChat(agentId)).id;
-      setChatId(id);
+      const id = await ensureChat();
+      const shown = files.length
+        ? `${text}\n\nAnhang: ${files.map((f) => f.name).join(", ")}`
+        : text;
       setMessages((list) => [
         ...list,
-        { role: "user", content: text, error: null },
+        { role: "user", content: shown, error: null },
         { role: "assistant", content: "", error: null },
       ]);
-      await runTurn(id, text);
+      await runTurn(id, { content: text, files: files.map((f) => f.path) });
       await refreshChats(agentId);
     },
-    [agentId, chatId, streaming, refreshChats],
+    [agentId, streaming, ensureChat, refreshChats],
   );
 
-  async function runTurn(id: string, text: string) {
+  const regenerate = useCallback(async () => {
+    if (!chatId || streaming) return;
+    setMessages((list) => withLast(list, () => ({ role: "assistant", content: "", error: null })));
+    await runTurn(chatId, { regenerate: true });
+  }, [chatId, streaming]);
+
+  const attach = useCallback(
+    async (file: File) => api.upload(await ensureChat(), file),
+    [ensureChat],
+  );
+
+  const setModel = useCallback(async (choice: ModelChoice) => {
+    if (!agentId) return;
+    const saved = await api.setModel(agentId, choice);
+    setAgents((list) => list.map((a) => (a.id === agentId ? { ...a, model: saved } : a)));
+  }, [agentId]);
+
+  const setAgentModel = useCallback(async (id: string, choice: ModelChoice) => {
+    const saved = await api.setModel(id, choice);
+    setAgents((list) => list.map((a) => (a.id === id ? { ...a, model: saved } : a)));
+  }, []);
+
+  const renameChat = useCallback(
+    async (id: string, title: string) => {
+      await api.renameChat(id, title);
+      if (agentId) await refreshChats(agentId);
+    },
+    [agentId, refreshChats],
+  );
+
+  const deleteAllChats = useCallback(
+    async (id: string) => {
+      await api.deleteAllChats(id);
+      if (id === agentId) {
+        newChat();
+        await refreshChats(id);
+      }
+    },
+    [agentId, newChat, refreshChats],
+  );
+
+  async function runTurn(id: string, input: TurnInput) {
     const controller = new AbortController();
     abort.current = controller;
     setStreaming(true);
     setActivity(null);
     try {
-      await streamMessage(id, text, handlers(), controller.signal);
+      await streamMessage(id, input, handlers(), controller.signal);
     } catch (error) {
       const aborted = controller.signal.aborted;
       updateLast({ error: aborted ? "Abgebrochen" : (error as Error).message });
@@ -118,7 +178,13 @@ export function useWorkspace() {
     openChat,
     newChat,
     deleteChat,
+    deleteAllChats,
+    renameChat,
     send,
+    regenerate,
+    attach,
+    setModel,
+    setAgentModel,
     stop: () => abort.current?.abort(),
   };
 }

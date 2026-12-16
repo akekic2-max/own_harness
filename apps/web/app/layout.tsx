@@ -6,12 +6,16 @@ export const metadata: Metadata = {
   description: "Gemeinsam mit KI-Agents im Marketingteam arbeiten",
 };
 
-// Applies the saved or system theme before the first paint to avoid a flash.
-const themeScript = `
+// Applies the saved display preferences before the first paint to avoid a flash.
+const preferencesScript = `
 try {
-  const saved = localStorage.getItem("theme");
-  const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.classList.toggle("dark", dark);
+  const p = JSON.parse(localStorage.getItem("preferences") || "{}");
+  const theme = p.theme || "system";
+  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const root = document.documentElement;
+  root.classList.toggle("dark", dark);
+  root.dataset.font = p.fontSize || "normal";
+  root.dataset.width = p.width || "normal";
 } catch {}
 `;
 
@@ -19,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
       </head>
       <body>{children}</body>
     </html>

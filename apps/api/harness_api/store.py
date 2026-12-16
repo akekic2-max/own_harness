@@ -160,9 +160,7 @@ class Store:
         """Give a chat a fresh engine session: after a failed first turn or a model switch."""
         query = "UPDATE chats SET session_id = ?, started = 0 WHERE id = ?"
         with self._connect() as db:
-            db.execute(
-                query if force else query + " AND started = 0", (str(uuid.uuid4()), chat_id)
-            )
+            db.execute(query if force else query + " AND started = 0", (str(uuid.uuid4()), chat_id))
 
     def rename_chat(self, chat_id: str, title: str) -> None:
         """Give a chat a new title."""

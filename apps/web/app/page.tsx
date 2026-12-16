@@ -4,14 +4,19 @@ import { useState } from "react";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
 import { MenuIcon } from "@/components/Icons";
+import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
+import { api } from "@/lib/api";
+import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 export default function Home() {
   const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const { providers, checking, refresh } = useProviders();
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
     setToolsOpen(false);
@@ -43,6 +48,11 @@ export default function Home() {
           onDeleteChat={(id) => {
             if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
           }}
+          onRenameChat={(id, title) => void ws.renameChat(id, title)}
+          onOpenSettings={() => {
+            setMenuOpen(false);
+            setSettings("models");
+          }}
         />
         <button
           aria-label="Menü schließen"
@@ -67,6 +77,7 @@ export default function Home() {
               activity={ws.activity}
               streaming={ws.streaming}
               onSuggestion={(text) => void ws.send(text)}
+              onRegenerate={() => void ws.regenerate()}
             />
           )}
         </div>
@@ -74,11 +85,29 @@ export default function Home() {
           <Composer
             agentName={ws.agent.name}
             streaming={ws.streaming}
-            onSend={(text) => void ws.send(text)}
+            onSend={(text, files) => void ws.send(text, files)}
             onStop={ws.stop}
+            onAttach={ws.attach}
+            model={ws.agent.model}
+            providers={providers}
+            onModelChange={(choice) => void ws.setModel(choice)}
           />
         )}
       </main>
+      {settings && (
+        <SettingsDialog
+          tab={settings}
+          onTab={setSettings}
+          onClose={() => setSettings(null)}
+          agents={ws.agents}
+          providers={providers}
+          checking={checking}
+          onRefreshProviders={() => void refresh(true)}
+          onSetModel={ws.setAgentModel}
+          onDeleteAllChats={ws.deleteAllChats}
+          onResetMemory={api.resetMemory}
+        />
+      )}
     </div>
   );
 }
