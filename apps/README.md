@@ -31,6 +31,10 @@ npm install
 npm run dev                 # öffnen: http://localhost:3000
 ```
 
+Läuft auf Port 8000 schon ein anderes Programm, setze in `apps/api/.env` z. B. `HARNESS_PORT=8010`
+und lege `apps/web/.env.local` mit `NEXT_PUBLIC_API_URL=http://localhost:8010` an.
+Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd run dev`.
+
 ## Agents anpassen
 
 Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:

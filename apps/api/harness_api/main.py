@@ -185,6 +185,9 @@ def _apply(event: EngineEvent, answer: list[str], error: str | None) -> str | No
 
 def run() -> None:
     """Start the API with uvicorn (used by `uv run harness-api`)."""
+    import os
+
     import uvicorn
 
-    uvicorn.run("harness_api.main:create_app", factory=True, host="127.0.0.1", port=8000)
+    port = int(os.environ.get("HARNESS_PORT", "8000"))
+    uvicorn.run("harness_api.main:create_app", factory=True, host="127.0.0.1", port=port)
