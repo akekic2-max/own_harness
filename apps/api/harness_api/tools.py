@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -75,25 +75,64 @@ def server_config(values: dict[str, Any]) -> dict[str, Any]:
 
 
 async def fetch_icon(domain: str, target: Path) -> Path | None:
-    """Download the app's icon from its own website once and cache it."""
+    """Download the app's icon from its own website once and cache it.
+
+    Tries the usual icon paths first and falls back to the icons declared in
+    the homepage's ``<link rel="icon">`` tags.
+    """
     for cached in target.parent.glob(target.name + ".*"):
         return cached
     async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
         for host in (domain, f"www.{domain}"):
-            for path in ICON_PATHS:
-                found = await _download(client, f"https://{host}{path}")
+            candidates = [f"https://{host}{path}" for path in ICON_PATHS]
+            for url in [*candidates, *await _declared_icons(client, f"https://{host}/")]:
+                found = await _download(client, url)
                 if found:
-                    file = target.with_name(f"{target.name}.{Path(path).suffix.lstrip('.')}")
+                    data, content_type = found
+                    file = target.with_name(f"{target.name}.{_suffix(content_type)}")
                     file.parent.mkdir(parents=True, exist_ok=True)
-                    file.write_bytes(found)
+                    file.write_bytes(data)
                     return file
     return None
 
 
-async def _download(client: httpx.AsyncClient, url: str) -> bytes | None:
+_LINK_TAG = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
+_ATTR = re.compile(r'([a-zA-Z-]+)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))')
+_SUFFIXES = {"image/png": "png", "image/svg+xml": "svg", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
+def declared_icons(html: str, base_url: str) -> list[str]:
+    """Return absolute icon URLs from ``<link rel="...icon...">`` tags, biggest first."""
+    icons: list[tuple[int, str]] = []
+    for tag in _LINK_TAG.findall(html):
+        attrs = {m[0].lower(): m[2] or m[3] or m[4] for m in _ATTR.findall(tag)}
+        if "icon" not in attrs.get("rel", "").lower() or not attrs.get("href"):
+            continue
+        size = re.match(r"(\d+)", attrs.get("sizes", ""))
+        icons.append((int(size.group(1)) if size else 0, urljoin(base_url, attrs["href"])))
+    return [url for _, url in sorted(icons, key=lambda item: -item[0])]
+
+
+async def _declared_icons(client: httpx.AsyncClient, page_url: str) -> list[str]:
+    try:
+        response = await client.get(page_url, headers={"accept": "text/html"})
+    except httpx.HTTPError:
+        return []
+    if response.status_code != 200:
+        return []
+    return declared_icons(response.text, str(response.url))
+
+
+def _suffix(content_type: str) -> str:
+    return _SUFFIXES.get(content_type.split(";")[0].strip(), "ico")
+
+
+async def _download(client: httpx.AsyncClient, url: str) -> tuple[bytes, str] | None:
     try:
         response = await client.get(url)
     except httpx.HTTPError:
         return None
-    is_image = response.headers.get("content-type", "").startswith("image/")
-    return response.content if response.status_code == 200 and is_image else None
+    content_type = response.headers.get("content-type", "")
+    if response.status_code == 200 and content_type.startswith("image/"):
+        return response.content, content_type
+    return None

@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from harness_api import oauth
+from harness_api import oauth, tools
 from harness_api.config import Settings
 from harness_api.engine.base import TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
@@ -161,3 +161,17 @@ def test_deep_agents_labels_mcp_tools() -> None:
     labels = {**ACTIVITY_LABELS, **mcp_labels({"notion": McpServer("Notion", {})})}
     chunk = AIMessage(content="", tool_calls=[{"name": "notion_search", "args": {}, "id": "1"}])
     assert events_from_chunk(chunk, {}, labels)[0].text == "Nutzt Notion"
+
+
+def test_declared_icons_prefers_largest_and_resolves_urls() -> None:
+    html = """<head>
+      <link rel="stylesheet" href="/a.css">
+      <link rel="icon" href="/favicon-16.png" sizes="16x16">
+      <link href='https://cdn.example.com/touch.png' rel='apple-touch-icon' sizes='180x180'>
+      <link rel="shortcut icon" href="img/fav.svg">
+    </head>"""
+    assert tools.declared_icons(html, "https://www.example.com/") == [
+        "https://cdn.example.com/touch.png",
+        "https://www.example.com/favicon-16.png",
+        "https://www.example.com/img/fav.svg",
+    ]
