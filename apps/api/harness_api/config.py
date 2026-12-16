@@ -18,6 +18,7 @@ class Settings:
     data_dir: Path
     team_file: Path
     templates_dir: Path
+    catalog_file: Path
     web_origin: str
 
 
@@ -37,5 +38,6 @@ def load_settings() -> Settings:
         data_dir=_resolve(env("HARNESS_DATA_DIR", "~/.marketing-harness")),
         team_file=_resolve(env("HARNESS_TEAM_FILE", "team.toml")),
         templates_dir=_resolve(env("HARNESS_TEMPLATES_DIR", "agents")),
+        catalog_file=_resolve(env("HARNESS_CATALOG_FILE", "mcp_catalog.json")),
         web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
     )

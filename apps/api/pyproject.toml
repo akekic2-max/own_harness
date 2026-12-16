@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "deepagents>=0.7.53",
     "fastapi>=0.136.0",
+    "langchain-mcp-adapters>=0.3.2",
     "langgraph-checkpoint-sqlite>=3.2.0",
     "pyyaml>=6.0.3",
     "uvicorn>=0.40.0",

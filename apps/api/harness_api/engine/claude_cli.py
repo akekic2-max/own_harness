@@ -62,9 +62,11 @@ class ClaudeCliEngine:
             "acceptEdits",
             "--allowedTools",
             *ALLOWED_TOOLS,
+            *(f"mcp__{key}" for key in request.mcp_servers),
             "--disallowedTools",
             *DISALLOWED_TOOLS,
         ]
+        command += mcp_arguments(request)
         agents = cli_subagents(request)
         if agents:
             command += ["--agents", json.dumps(agents, ensure_ascii=False)]
@@ -87,16 +89,19 @@ class ClaudeCliEngine:
             yield EngineEvent("error", f"Claude-CLI nicht gefunden ({self.claude_bin}).")
             return
         try:
-            async for event in self._read_events(process):
+            names = {key: server.name for key, server in request.mcp_servers.items()}
+            async for event in self._read_events(process, names):
                 yield event
         finally:
             if process.returncode is None:
                 process.kill()
                 await process.wait()
 
-    async def _read_events(self, process: asyncio.subprocess.Process) -> AsyncIterator[EngineEvent]:
+    async def _read_events(
+        self, process: asyncio.subprocess.Process, names: dict[str, str]
+    ) -> AsyncIterator[EngineEvent]:
         assert process.stdout is not None and process.stderr is not None  # noqa: S101 - PIPE set
-        parser = StreamParser()
+        parser = StreamParser(names)
         async for raw in process.stdout:
             events = parser.feed(raw)
             for event in events:
@@ -107,6 +112,29 @@ class ClaudeCliEngine:
         await process.wait()
         detail = stderr.splitlines()[-1] if stderr else f"Exit-Code {process.returncode}"
         yield EngineEvent("error", f"Claude-CLI hat ohne Ergebnis beendet: {detail}")
+
+
+def mcp_arguments(request: TurnRequest) -> list[str]:
+    """Write the agent's MCP config to its private folder and return the CLI flags for it.
+
+    The file lives outside the agent's own folder so the agent cannot read the secrets.
+    `--strict-mcp-config` keeps the developer's other MCP servers away from the agents.
+    """
+    if not request.mcp_servers or request.private_dir is None:
+        return ["--strict-mcp-config"]
+    servers = {key: cli_server(server.config) for key, server in request.mcp_servers.items()}
+    request.private_dir.mkdir(parents=True, exist_ok=True)
+    path = request.private_dir / f"{request.profile.id}-mcp.json"
+    path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+    path.chmod(0o600)
+    return ["--mcp-config", str(path), "--strict-mcp-config"]
+
+
+def cli_server(config: dict[str, Any]) -> dict[str, Any]:
+    """Convert a neutral server config into the CLI's `mcpServers` entry."""
+    if "url" in config:
+        return {"type": "http", "url": config["url"], "headers": config.get("headers", {})}
+    return {"type": "stdio", **config}
 
 
 def cli_subagents(request: TurnRequest) -> dict[str, dict[str, object]]:
@@ -143,9 +171,21 @@ def cli_system_prompt(request: TurnRequest) -> str:
 class StreamParser:
     """Turn `stream-json` lines from the CLI into engine events."""
 
-    def __init__(self) -> None:
-        """Start with no text emitted yet."""
+    def __init__(self, tool_names: dict[str, str] | None = None) -> None:
+        """Start with no text emitted yet.
+
+        Args:
+            tool_names: Display names of connected MCP servers, keyed by server key.
+
+        """
         self.has_text = False
+        self.tool_names = tool_names or {}
+
+    def _label(self, tool: str) -> str:
+        if tool.startswith("mcp__"):
+            key = tool.split("__")[1]
+            return f"Nutzt {self.tool_names.get(key, key)}"
+        return ACTIVITY_LABELS.get(tool, "Arbeitet")
 
     def feed(self, raw: bytes) -> list[EngineEvent]:
         """Parse one output line and return the events it produces."""
@@ -163,8 +203,7 @@ class StreamParser:
         if event.get("type") == "content_block_start":
             block = event.get("content_block", {})
             if block.get("type") == "tool_use":
-                label = ACTIVITY_LABELS.get(block.get("name", ""), "Arbeitet")
-                return [EngineEvent("activity", label)]
+                return [EngineEvent("activity", self._label(block.get("name", "")))]
             if block.get("type") == "text" and self.has_text:
                 return [EngineEvent("text", "\n\n")]
         if event.get("type") == "content_block_delta":

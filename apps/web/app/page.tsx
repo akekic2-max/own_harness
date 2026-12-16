@@ -5,13 +5,16 @@ import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
 import { MenuIcon } from "@/components/Icons";
 import { Sidebar } from "@/components/Sidebar";
+import { ToolsView } from "@/components/ToolsView";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 export default function Home() {
   const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
+    setToolsOpen(false);
     fn(arg);
   };
 
@@ -26,9 +29,17 @@ export default function Home() {
           agentId={ws.agentId}
           chats={ws.chats}
           chatId={ws.chatId}
-          onSelectAgent={close(ws.selectAgent)}
+          onSelectAgent={(id) => {
+            setMenuOpen(false);
+            ws.selectAgent(id);
+          }}
           onSelectChat={close(ws.openChat)}
           onNewChat={() => close(ws.newChat)(undefined)}
+          toolsOpen={toolsOpen}
+          onOpenTools={() => {
+            setMenuOpen(false);
+            setToolsOpen(true);
+          }}
           onDeleteChat={(id) => {
             if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
           }}
@@ -47,20 +58,26 @@ export default function Home() {
           <span className="text-sm font-medium">{ws.agent.name}</span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ChatView
-            agent={ws.agent}
-            messages={ws.messages}
-            activity={ws.activity}
-            streaming={ws.streaming}
-            onSuggestion={(text) => void ws.send(text)}
-          />
+          {toolsOpen ? (
+            <ToolsView agent={ws.agent} />
+          ) : (
+            <ChatView
+              agent={ws.agent}
+              messages={ws.messages}
+              activity={ws.activity}
+              streaming={ws.streaming}
+              onSuggestion={(text) => void ws.send(text)}
+            />
+          )}
         </div>
-        <Composer
-          agentName={ws.agent.name}
-          streaming={ws.streaming}
-          onSend={(text) => void ws.send(text)}
-          onStop={ws.stop}
-        />
+        {!toolsOpen && (
+          <Composer
+            agentName={ws.agent.name}
+            streaming={ws.streaming}
+            onSend={(text) => void ws.send(text)}
+            onStop={ws.stop}
+          />
+        )}
       </main>
     </div>
   );

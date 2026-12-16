@@ -1,9 +1,9 @@
 """The narrow interface every agent engine implements."""
 
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from harness_api.profiles import AgentProfile
 
@@ -23,6 +23,18 @@ class EngineEvent:
 
 
 @dataclass(frozen=True)
+class McpServer:
+    """A connected MCP server: display name and neutral config.
+
+    `config` holds either `command`, `args` and `env` (local server) or `url` and `headers`
+    (remote server). It contains secrets and must never be written into the agent's folder.
+    """
+
+    name: str
+    config: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class TurnRequest:
     """Everything an engine needs to run one turn of a chat."""
 
@@ -31,6 +43,8 @@ class TurnRequest:
     session_id: str
     resume: bool
     message: str
+    mcp_servers: dict[str, McpServer] = field(default_factory=dict)
+    private_dir: Path | None = None
 
 
 class AgentEngine(Protocol):

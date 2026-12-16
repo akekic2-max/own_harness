@@ -47,3 +47,8 @@ export const SunMoonIcon = (p: IconProps) => (
     <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" />
   </Svg>
 );
+export const PlugIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />
+  </Svg>
+);

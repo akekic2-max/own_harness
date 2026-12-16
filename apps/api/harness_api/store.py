@@ -1,5 +1,6 @@
 """SQLite storage for chats and their messages."""
 
+import json
 import sqlite3
 import uuid
 from collections.abc import Iterator
@@ -27,6 +28,13 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
+CREATE TABLE IF NOT EXISTS connections (
+    agent_id TEXT NOT NULL,
+    tool_key TEXT NOT NULL,
+    vals TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (agent_id, tool_key)
+);
 """
 
 NEW_CHAT_TITLE = "Neuer Chat"
@@ -133,6 +141,30 @@ class Store:
                 "UPDATE chats SET session_id = ? WHERE id = ? AND started = 0",
                 (str(uuid.uuid4()), chat_id),
             )
+
+    def save_connection(self, agent_id: str, tool_key: str, values: dict[str, str]) -> None:
+        """Connect an MCP tool to an agent, replacing earlier values."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO connections VALUES (?, ?, ?, ?)",
+                (agent_id, tool_key, json.dumps(values), _now()),
+            )
+
+    def delete_connection(self, agent_id: str, tool_key: str) -> None:
+        """Disconnect an MCP tool from an agent."""
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM connections WHERE agent_id = ? AND tool_key = ?", (agent_id, tool_key)
+            )
+
+    def connections(self, agent_id: str) -> dict[str, dict[str, str]]:
+        """Return an agent's connected tools with their stored values."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT tool_key, vals FROM connections WHERE agent_id = ? ORDER BY created_at",
+                (agent_id,),
+            ).fetchall()
+        return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
 
     def list_messages(self, chat_id: str) -> list[dict[str, str | None]]:
         """Return a chat's messages in order."""

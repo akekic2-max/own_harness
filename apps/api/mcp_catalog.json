@@ -1,0 +1,81 @@
+{
+  "tools": [
+    {
+      "key": "notion",
+      "name": "Notion",
+      "description": "Seiten und Datenbanken in Notion lesen und bearbeiten",
+      "color": "#111111",
+      "server": {"command": "npx", "args": ["-y", "@notionhq/notion-mcp-server"]},
+      "fields": [
+        {"name": "NOTION_TOKEN", "label": "Notion-Integrationstoken", "secret": true,
+         "help": "notion.so/profile/integrations, danach die Seiten für die Integration freigeben"}
+      ]
+    },
+    {
+      "key": "hubspot",
+      "name": "HubSpot",
+      "description": "Kontakte, Firmen und Deals im HubSpot-CRM abfragen und pflegen",
+      "color": "#ff7a59",
+      "server": {"command": "npx", "args": ["-y", "@hubspot/mcp-server"]},
+      "fields": [
+        {"name": "PRIVATE_APP_ACCESS_TOKEN", "label": "Zugriffstoken einer privaten App", "secret": true,
+         "help": "HubSpot: Einstellungen, Integrationen, Private Apps"}
+      ]
+    },
+    {
+      "key": "airtable",
+      "name": "Airtable",
+      "description": "Tabellen und Datensätze in Airtable lesen und schreiben",
+      "color": "#18bfff",
+      "server": {"command": "npx", "args": ["-y", "airtable-mcp-server"]},
+      "fields": [
+        {"name": "AIRTABLE_API_KEY", "label": "Persönlicher Zugriffstoken", "secret": true,
+         "help": "airtable.com/create/tokens"}
+      ]
+    },
+    {
+      "key": "brave",
+      "name": "Brave Search",
+      "description": "Websuche, News und Bilder über die Brave-Suche",
+      "color": "#fb542b",
+      "server": {"command": "npx", "args": ["-y", "@brave/brave-search-mcp-server"]},
+      "fields": [
+        {"name": "BRAVE_API_KEY", "label": "Brave-Search-API-Schlüssel", "secret": true,
+         "help": "brave.com/search/api"}
+      ]
+    },
+    {
+      "key": "firecrawl",
+      "name": "Firecrawl",
+      "description": "Websites auslesen und durchsuchen, z. B. für Wettbewerber-Seiten",
+      "color": "#f97316",
+      "server": {"command": "npx", "args": ["-y", "firecrawl-mcp"]},
+      "fields": [
+        {"name": "FIRECRAWL_API_KEY", "label": "Firecrawl-API-Schlüssel", "secret": true,
+         "help": "firecrawl.dev"}
+      ]
+    },
+    {
+      "key": "perplexity",
+      "name": "Perplexity",
+      "description": "Recherche mit Quellen über Perplexity",
+      "color": "#20808d",
+      "server": {"command": "npx", "args": ["-y", "@perplexity-ai/mcp-server"]},
+      "fields": [
+        {"name": "PERPLEXITY_API_KEY", "label": "Perplexity-API-Schlüssel", "secret": true,
+         "help": "perplexity.ai/settings/api"}
+      ]
+    },
+    {
+      "key": "tavily",
+      "name": "Tavily",
+      "description": "Websuche und Seitenauszüge, speziell für KI-Agents",
+      "color": "#7c3aed",
+      "server": {"command": "npx", "args": ["-y", "tavily-mcp"]},
+      "fields": [
+        {"name": "TAVILY_API_KEY", "label": "Tavily-API-Schlüssel", "secret": true,
+         "help": "app.tavily.com"}
+      ]
+    }
+  ]
+}

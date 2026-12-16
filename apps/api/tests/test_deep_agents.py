@@ -82,3 +82,44 @@ def test_server_side_web_search_shows_activity() -> None:
         "Sucht im Web"
     ]
     assert events_from_chunk(chunk, {"checkpoint_ns": "tools:1|model:2"}) == []
+
+
+def test_deep_agent_calls_connected_mcp_tool(tmp_path: Path) -> None:
+    import sys
+
+    from harness_api.engine.base import McpServer, TurnRequest
+    from harness_api.profiles import load_profiles
+    from harness_api.workspace import prepare_workspace
+
+    settings = make_settings(tmp_path, engine="deepagents")
+    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
+    script = str(Path(__file__).parent / "echo_mcp_server.py")
+    server = McpServer("Echo", {"command": sys.executable, "args": [script], "env": {}})
+    model = ScriptedModel(
+        replies=iter(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[{"name": "demo_echo", "args": {"text": "hallo"}, "id": "c1"}],
+                ),
+                AIMessage(content="Fertig."),
+            ]
+        ),
+        prompts=[],
+    )
+    engine = DeepAgentsEngine("unused", InMemorySaver())
+    engine.model = model  # type: ignore[assignment]
+    request = TurnRequest(
+        profile, prepare_workspace(tmp_path, profile), "t", False, "x", {"demo": server}
+    )
+
+    async def collect() -> list[str]:
+        return [f"{e.kind}:{e.text}" async for e in engine.run(request)]
+
+    import asyncio
+
+    events = asyncio.run(collect())
+    assert "activity:Nutzt Echo" in events
+    assert events[-1] == "done:"
+    tool_result = model.prompts[-1][-1]
+    assert "echo: hallo" in str(tool_result.content)

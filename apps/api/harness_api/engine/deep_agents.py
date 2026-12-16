@@ -10,9 +10,11 @@ from typing import Any
 from deepagents import SubAgent, create_deep_agent
 from deepagents.backends.filesystem import FilesystemBackend
 from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.tools import BaseTool
+from langchain_mcp_adapters.client import MultiServerMCPClient
 from langgraph.types import Checkpointer
 
-from harness_api.engine.base import EngineEvent, TurnRequest
+from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.workspace import SubagentInfo, list_subagents
 
 ACTIVITY_LABELS = {
@@ -54,12 +56,12 @@ class DeepAgentsEngine:
         self.model = model
         self.checkpointer = checkpointer
 
-    def build_agent(self, request: TurnRequest) -> Any:  # noqa: ANN401 - compiled LangGraph graph
-        """Create the deep agent for one team member from its folder."""
+    def build_agent(self, request: TurnRequest, mcp_tools: list[BaseTool]) -> Any:  # noqa: ANN401
+        """Create the deep agent (a compiled LangGraph graph) for one team member."""
         config = request.profile.template.config
         return create_deep_agent(
             model=config.get("model_id") or self.model,
-            tools=resolve_tools(config.get("tools", [])),
+            tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
             backend=FilesystemBackend(root_dir=request.workspace, virtual_mode=True),
             memory=["/AGENTS.md"],
@@ -82,15 +84,17 @@ class DeepAgentsEngine:
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         """Run one turn and stream the main agent's text and tool activity."""
+        labels = {**ACTIVITY_LABELS, **mcp_labels(request.mcp_servers)}
         try:
-            agent = self.build_agent(request)
+            mcp_tools = await load_mcp_tools(request.mcp_servers)
+            agent = self.build_agent(request, mcp_tools)
             stream = agent.astream(
                 {"messages": [{"role": "user", "content": request.message}]},
                 {"configurable": {"thread_id": request.session_id}},
                 stream_mode="messages",
             )
             async for chunk, metadata in stream:
-                for event in events_from_chunk(chunk, metadata):
+                for event in events_from_chunk(chunk, metadata, labels):
                     yield event
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
             yield EngineEvent("error", describe_error(error))
@@ -98,18 +102,49 @@ class DeepAgentsEngine:
         yield EngineEvent("done")
 
 
-def events_from_chunk(chunk: object, metadata: dict[str, Any]) -> list[EngineEvent]:
+async def load_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:
+    """Start the connected MCP servers and return their tools, prefixed with the server key."""
+    if not servers:
+        return []
+    connections: dict[str, Any] = {key: adapter_connection(s.config) for key, s in servers.items()}
+    client = MultiServerMCPClient(connections, tool_name_prefix=True)
+    return await client.get_tools()
+
+
+def adapter_connection(config: dict[str, Any]) -> dict[str, Any]:
+    """Convert a neutral server config into a langchain-mcp-adapters connection."""
+    if "url" in config:
+        return {"transport": "streamable_http", "url": config["url"], "headers": config["headers"]}
+    return {"transport": "stdio", **config}
+
+
+def mcp_labels(servers: dict[str, McpServer]) -> dict[str, str]:
+    """Map server-key prefixes to activity labels such as "Nutzt Notion"."""
+    return {f"{key}_": f"Nutzt {server.name}" for key, server in servers.items()}
+
+
+def label_for(tool: str, labels: dict[str, str]) -> str:
+    """Return the activity label for a tool name, matching MCP prefixes too."""
+    if tool in labels:
+        return labels[tool]
+    prefix = next((p for p in labels if p.endswith("_") and tool.startswith(p)), None)
+    return labels[prefix] if prefix else "Arbeitet"
+
+
+def events_from_chunk(
+    chunk: object, metadata: dict[str, Any], labels: dict[str, str] = ACTIVITY_LABELS
+) -> list[EngineEvent]:
     """Turn one streamed message chunk into events, ignoring subagents' inner messages."""
     if not isinstance(chunk, AIMessage) or "|" in metadata.get("checkpoint_ns", ""):
         return []
     calls = chunk.tool_call_chunks if isinstance(chunk, AIMessageChunk) else chunk.tool_calls
     events = [
-        EngineEvent("activity", ACTIVITY_LABELS.get(call["name"] or "", "Arbeitet"))
+        EngineEvent("activity", label_for(call["name"] or "", labels))
         for call in calls
         if call.get("name")
     ]
     events += [
-        EngineEvent("activity", ACTIVITY_LABELS.get(str(block.get("name")), "Arbeitet"))
+        EngineEvent("activity", label_for(str(block.get("name")), labels))
         for block in chunk.content
         if isinstance(block, dict) and block.get("type") == "server_tool_use" and block.get("name")
     ]

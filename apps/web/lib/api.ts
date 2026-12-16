@@ -27,6 +27,23 @@ export type Message = {
   error: string | null;
 };
 
+export type ToolField = {
+  name: string;
+  label: string;
+  secret: boolean;
+  help?: string;
+};
+
+export type CatalogTool = {
+  key: string;
+  name: string;
+  description: string;
+  color: string;
+  fields: ToolField[];
+};
+
+export type Connection = { key: string; name: string };
+
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
@@ -59,7 +76,19 @@ export const api = {
   deleteChat: (chatId: string) =>
     request<void>(`/api/chats/${chatId}`, { method: "DELETE" }),
   messages: (chatId: string) => request<Message[]>(`/api/chats/${chatId}/messages`),
+  catalog: () => request<CatalogTool[]>("/api/tools"),
+  connections: (agentId: string) => request<Connection[]>(`/api/agents/${agentId}/tools`),
+  connect: (agentId: string, key: string, values: Record<string, string>) =>
+    request<void>(`/api/agents/${agentId}/tools/${key}`, json("PUT", { values })),
+  connectCustom: (agentId: string, body: { name: string; url: string; token: string }) =>
+    request<Connection>(`/api/agents/${agentId}/tools/custom`, json("POST", body)),
+  disconnect: (agentId: string, key: string) =>
+    request<void>(`/api/agents/${agentId}/tools/${key}`, { method: "DELETE" }),
 };
+
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
 
 /** Send a message and stream the answer. Resolves when the turn ends; throws on errors. */
 export async function streamMessage(

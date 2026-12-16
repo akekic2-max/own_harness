@@ -12,12 +12,34 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field
 
 from harness_api.config import Settings, load_settings
-from harness_api.engine import AgentEngine, EngineEvent, TurnRequest
+from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.profiles import AgentProfile, load_profiles
 from harness_api.store import Chat, Store
+from harness_api.tools import (
+    CUSTOM_PREFIX,
+    custom_key,
+    display_name,
+    load_catalog,
+    missing_fields,
+    server_config,
+)
 from harness_api.workspace import list_skills, prepare_workspace
+
+
+class ConnectTool(BaseModel):
+    """Values needed to connect a catalog tool (e.g. an API key)."""
+
+    values: dict[str, str]
+
+
+class ConnectCustomTool(BaseModel):
+    """A custom MCP server reached by URL."""
+
+    name: str = Field(min_length=1, max_length=60)
+    url: str = Field(pattern=r"^https?://")
+    token: str = ""
 
 
 class SendMessage(BaseModel):
@@ -64,6 +86,7 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
     settings = settings or load_settings()
     profiles = load_profiles(settings.team_file, settings.templates_dir)
     store = Store(settings.data_dir / "harness.sqlite")
+    catalog = load_catalog(settings.catalog_file)
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
 
@@ -120,6 +143,53 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
         chat_or_404(chat_id)
         store.delete_chat(chat_id)
 
+    @app.get("/api/tools")
+    def list_catalog() -> list[dict[str, object]]:
+        return [tool.public() for tool in catalog.values()]
+
+    @app.get("/api/agents/{agent_id}/tools")
+    def list_connections(agent_id: str) -> list[dict[str, str]]:
+        profile_or_404(agent_id)
+        return [
+            {"key": key, "name": display_name(key, values, catalog)}
+            for key, values in store.connections(agent_id).items()
+        ]
+
+    @app.put("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
+    def connect_tool(agent_id: str, tool_key: str, body: ConnectTool) -> None:
+        profile_or_404(agent_id)
+        if tool_key not in catalog:
+            raise HTTPException(404, "Tool nicht im Katalog")
+        missing = missing_fields(catalog[tool_key], body.values)
+        if missing:
+            raise HTTPException(422, "Bitte ausfüllen: " + ", ".join(missing))
+        names = {f["name"] for f in catalog[tool_key].fields}
+        values = {k: v.strip() for k, v in body.values.items() if k in names}
+        store.save_connection(agent_id, tool_key, values)
+
+    @app.post("/api/agents/{agent_id}/tools/custom", status_code=201)
+    def connect_custom_tool(agent_id: str, body: ConnectCustomTool) -> dict[str, str]:
+        profile_or_404(agent_id)
+        try:
+            key = custom_key(body.name)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        store.save_connection(agent_id, key, body.model_dump())
+        return {"key": key, "name": body.name}
+
+    @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
+    def disconnect_tool(agent_id: str, tool_key: str) -> None:
+        profile_or_404(agent_id)
+        store.delete_connection(agent_id, tool_key)
+
+    def mcp_servers(agent_id: str) -> dict[str, McpServer]:
+        servers = {}
+        for key, values in store.connections(agent_id).items():
+            if key in catalog or key.startswith(CUSTOM_PREFIX):
+                config = server_config(key, values, catalog)
+                servers[key] = McpServer(display_name(key, values, catalog), config)
+        return servers
+
     @app.get("/api/chats/{chat_id}/messages")
     def list_messages(chat_id: str) -> list[dict[str, str | None]]:
         chat_or_404(chat_id)
@@ -139,6 +209,8 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
             session_id=chat.session_id,
             resume=chat.started,
             message=body.content,
+            mcp_servers=mcp_servers(profile.id),
+            private_dir=settings.data_dir / "private",
         )
         return StreamingResponse(
             _stream_turn(holder["engine"], store, chat_id, request, busy),

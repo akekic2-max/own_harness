@@ -37,6 +37,7 @@ def make_settings(tmp_path: Path, engine: str = "claude_cli", **overrides: Any) 
         "data_dir": tmp_path,
         "team_file": API_ROOT / "team.toml",
         "templates_dir": API_ROOT / "agents",
+        "catalog_file": API_ROOT / "mcp_catalog.json",
         "web_origin": "http://localhost:3000",
     }
     values.update(overrides)

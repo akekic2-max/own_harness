@@ -67,6 +67,17 @@ apps/api/agents/<vorlage>/
 - Gesprächsverlauf über einen LangGraph-Checkpointer (`AsyncSqliteSaver`), Thread-ID pro Chat.
 - Neue Fähigkeiten zuerst als Skill oder Subagent im Ordner abbilden, erst dann als Code.
 
+## Tools per MCP
+
+- `apps/api/mcp_catalog.json` ist der Katalog gängiger MCP-Server (Name, Beschreibung, Startbefehl,
+  nötige Felder wie API-Schlüssel). Neue Tools werden dort eingetragen, nicht im Code.
+- Verbindungen gelten **pro Agent** und liegen lokal in `harness.sqlite`. Zusätzlich kann man eigene
+  MCP-Server per URL und optionalem Token anbinden.
+- Zugangsdaten landen nie im Agent-Ordner: Die CLI bekommt eine eigene Config-Datei unter
+  `~/.marketing-harness/private/` (`--mcp-config`, `--strict-mcp-config`), Deep Agents lädt die Tools
+  über `langchain-mcp-adapters` (`MultiServerMCPClient`).
+- Für den Anfang API-Schlüssel und Token; Anmeldung per OAuth kommt später.
+
 ## Agent-Engine
 
 Die Harness spricht Agents über eine schmale Schnittstelle an (`AgentEngine`: Nachricht senden,

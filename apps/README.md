@@ -47,6 +47,13 @@ Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort lernt
 der Agent dazu. Wenn du eine Vorlage änderst, lösche diesen Ordner, damit er neu kopiert wird.
 
+## Tools anbinden
+
+In der Sidebar unter „Tools" verbindest du für den gewählten Agent MCP-Tools aus dem Katalog
+(z. B. Notion, HubSpot, Airtable, Brave Search, Firecrawl, Perplexity, Tavily) oder einen eigenen
+MCP-Server per Adresse. Die Katalog-Tools starten per `npx`, dafür braucht es Node.js.
+Den Katalog erweiterst du in `apps/api/mcp_catalog.json`.
+
 ## Wichtig
 
 Die Engine `claude_cli` läuft mit deinem persönlichen Claude-Abo und ist nur für deine eigenen
