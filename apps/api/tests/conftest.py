@@ -34,6 +34,8 @@ def make_settings(tmp_path: Path, engine: str = "claude_cli", **overrides: Any) 
         "agent_model": "anthropic:test",
         "claude_bin": str(Path(__file__).parent / "fake_claude.py"),
         "claude_model": None,
+        "codex_bin": str(Path(__file__).parent / "fake_codex.py"),
+        "opencode_bin": str(Path(__file__).parent / "fake_opencode.py"),
         "data_dir": tmp_path,
         "team_file": API_ROOT / "team.toml",
         "templates_dir": API_ROOT / "agents",

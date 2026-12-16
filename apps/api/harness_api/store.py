@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS connections (
     created_at TEXT NOT NULL,
     PRIMARY KEY (agent_id, tool_key)
 );
+CREATE TABLE IF NOT EXISTS agent_models (
+    agent_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS oauth_clients (
     issuer TEXT NOT NULL,
     redirect_uri TEXT NOT NULL,
@@ -58,6 +63,7 @@ class Chat:
     started: bool
     created_at: str
     updated_at: str
+    engine: str = ""
 
     def public(self) -> dict[str, str]:
         """Return the fields the frontend needs."""
@@ -78,6 +84,9 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript(SCHEMA)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(chats)")}
+            if "engine" not in columns:
+                db.execute("ALTER TABLE chats ADD COLUMN engine TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -96,7 +105,8 @@ class Store:
         chat = Chat(str(uuid.uuid4()), agent_id, NEW_CHAT_TITLE, str(uuid.uuid4()), False, now, now)
         with self._connect() as db:
             db.execute(
-                "INSERT INTO chats VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO chats (id, agent_id, title, session_id, started, created_at, "
+                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (chat.id, agent_id, chat.title, chat.session_id, 0, now, now),
             )
         return chat
@@ -136,17 +146,59 @@ class Store:
                     (_title(content), chat_id, NEW_CHAT_TITLE),
                 )
 
-    def mark_started(self, chat_id: str) -> None:
+    def mark_started(self, chat_id: str, engine: str) -> None:
         """Record that the engine session exists and later turns must resume it."""
         with self._connect() as db:
-            db.execute("UPDATE chats SET started = 1 WHERE id = ?", (chat_id,))
+            db.execute("UPDATE chats SET started = 1, engine = ? WHERE id = ?", (engine, chat_id))
 
-    def reset_session(self, chat_id: str) -> None:
-        """Give a chat whose first turn failed a fresh engine session id."""
+    def set_session(self, chat_id: str, session_id: str) -> None:
+        """Store the session id an engine assigned itself (Codex, OpenCode)."""
+        with self._connect() as db:
+            db.execute("UPDATE chats SET session_id = ? WHERE id = ?", (session_id, chat_id))
+
+    def reset_session(self, chat_id: str, force: bool = False) -> None:
+        """Give a chat a fresh engine session: after a failed first turn or a model switch."""
+        query = "UPDATE chats SET session_id = ?, started = 0 WHERE id = ?"
         with self._connect() as db:
             db.execute(
-                "UPDATE chats SET session_id = ? WHERE id = ? AND started = 0",
-                (str(uuid.uuid4()), chat_id),
+                query if force else query + " AND started = 0", (str(uuid.uuid4()), chat_id)
+            )
+
+    def rename_chat(self, chat_id: str, title: str) -> None:
+        """Give a chat a new title."""
+        with self._connect() as db:
+            db.execute("UPDATE chats SET title = ? WHERE id = ?", (title, chat_id))
+
+    def delete_chats(self, agent_id: str) -> None:
+        """Delete all chats of one agent."""
+        with self._connect() as db:
+            db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
+
+    def drop_last_answer(self, chat_id: str) -> str | None:
+        """Remove the last answer and return the user message it answered."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, role, content FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 2",
+                (chat_id,),
+            ).fetchall()
+            if len(rows) < 2 or rows[0]["role"] != "assistant" or rows[1]["role"] != "user":
+                return None
+            db.execute("DELETE FROM messages WHERE id = ?", (rows[0]["id"],))
+        return rows[1]["content"]
+
+    def agent_model(self, agent_id: str) -> tuple[str, str] | None:
+        """Return the provider and model picked for an agent, if any."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT provider, model FROM agent_models WHERE agent_id = ?", (agent_id,)
+            ).fetchone()
+        return (row["provider"], row["model"]) if row else None
+
+    def set_agent_model(self, agent_id: str, provider: str, model: str) -> None:
+        """Pick the provider and model an agent runs on."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO agent_models VALUES (?, ?, ?)", (agent_id, provider, model)
             )
 
     def oauth_client(self, issuer: str, redirect_uri: str) -> dict[str, Any] | None:
@@ -210,6 +262,7 @@ def _chat(row: sqlite3.Row) -> Chat:
         started=bool(row["started"]),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        engine=row["engine"],
     )
 
 

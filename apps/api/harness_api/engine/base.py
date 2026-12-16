@@ -7,7 +7,7 @@ from typing import Any, Literal, Protocol
 
 from harness_api.profiles import AgentProfile
 
-EventKind = Literal["text", "activity", "done", "error"]
+EventKind = Literal["text", "activity", "session", "done", "error"]
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,8 @@ class EngineEvent:
     """One piece of a streamed agent answer.
 
     `text` carries a chunk of the answer, `activity` a short German status line such as
-    "Sucht im Web", `done` the end of the turn and `error` a message the user can read.
+    "Sucht im Web", `session` the engine's own session id (stored so the next turn can
+    resume it), `done` the end of the turn and `error` a message the user can read.
     """
 
     kind: EventKind
@@ -45,6 +46,7 @@ class TurnRequest:
     message: str
     mcp_servers: dict[str, McpServer] = field(default_factory=dict)
     private_dir: Path | None = None
+    model: str | None = None
 
 
 class AgentEngine(Protocol):

@@ -15,6 +15,8 @@ class Settings:
     agent_model: str
     claude_bin: str
     claude_model: str | None
+    codex_bin: str
+    opencode_bin: str
     data_dir: Path
     team_file: Path
     templates_dir: Path
@@ -36,6 +38,8 @@ def load_settings() -> Settings:
         agent_model=env("AGENT_MODEL", "anthropic:claude-sonnet-5-5"),
         claude_bin=env("CLAUDE_BIN", "claude"),
         claude_model=env("CLAUDE_MODEL") or None,
+        codex_bin=env("CODEX_BIN", "codex"),
+        opencode_bin=env("OPENCODE_BIN", "opencode"),
         data_dir=_resolve(env("HARNESS_DATA_DIR", "~/.marketing-harness")),
         team_file=_resolve(env("HARNESS_TEAM_FILE", "team.toml")),
         templates_dir=_resolve(env("HARNESS_TEMPLATES_DIR", "agents")),

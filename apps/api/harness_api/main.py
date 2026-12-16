@@ -1,11 +1,15 @@
 """HTTP API of the marketing harness."""
 
 import asyncio
+import base64
+import binascii
 import json
 import logging
+import re
 import secrets
+import shutil
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
@@ -18,8 +22,11 @@ from harness_api import oauth
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
+from harness_api.engine.codex_cli import CodexCliEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.engine.opencode_cli import OpenCodeEngine
 from harness_api.profiles import AgentProfile, load_profiles
+from harness_api.providers import Providers
 from harness_api.store import Chat, Store
 from harness_api.tools import (
     app_name_from_url,
@@ -40,25 +47,86 @@ class ConnectByUrl(BaseModel):
 
 
 class SendMessage(BaseModel):
-    """A message a person sends to an agent."""
+    """A message a person sends to an agent, optionally with uploaded files."""
 
     content: str = Field(min_length=1, max_length=20_000)
+    files: list[str] = Field(default_factory=list, max_length=10)
 
 
-def make_engine(settings: Settings, checkpointer: AsyncSqliteSaver) -> AgentEngine:
-    """Build the engine selected by `AGENT_ENGINE`."""
+class ModelChoice(BaseModel):
+    """The provider and model an agent runs on; an empty model means the CLI's default."""
+
+    provider: str = Field(max_length=30)
+    model: str = Field(default="", max_length=120)
+
+
+class RenameChat(BaseModel):
+    """A new chat title."""
+
+    title: str = Field(min_length=1, max_length=120)
+
+
+class Upload(BaseModel):
+    """A file attached in the composer, base64-encoded."""
+
+    name: str = Field(min_length=1, max_length=200)
+    data: str = Field(max_length=14_000_000)
+
+
+HISTORY_LIMIT = 12_000
+UPLOAD_LIMIT = 10 * 1024 * 1024
+
+
+def default_provider(settings: Settings) -> str:
+    """Return the provider used until a person picks another one."""
     if settings.engine == "deepagents":
-        return DeepAgentsEngine(settings.agent_model, checkpointer)
+        return "deepagents"
     if settings.engine == "claude_cli":
-        return ClaudeCliEngine(settings.claude_bin, settings.claude_model)
+        return "claude"
     msg = f"Unknown AGENT_ENGINE={settings.engine}; use deepagents or claude_cli."
     raise ValueError(msg)
 
 
-def agent_json(profile: AgentProfile) -> dict[str, object]:
+def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
+    """Build one engine per provider; Deep Agents only when `AGENT_ENGINE=deepagents`."""
+    engines: dict[str, AgentEngine] = {
+        "claude": ClaudeCliEngine(settings.claude_bin, settings.claude_model),
+        "codex": CodexCliEngine(settings.codex_bin),
+        "opencode": OpenCodeEngine(settings.opencode_bin),
+    }
+    if settings.engine == "deepagents":
+        engines["deepagents"] = DeepAgentsEngine(settings.agent_model, checkpointer)
+    return engines
+
+
+def with_history(message: str, history: list[dict[str, str | None]]) -> str:
+    """Prefix a message with the chat so far, for a fresh session after a model switch."""
+    lines: list[str] = []
+    for item in history:
+        if item["error"] and not item["content"]:
+            continue
+        speaker = "Nutzer" if item["role"] == "user" else "Agent"
+        lines.append(f"{speaker}: {item['content']}")
+    transcript = "\n\n".join(lines)[-HISTORY_LIMIT:]
+    if not any(item["role"] == "assistant" and item["content"] for item in history):
+        return message
+    return (
+        "Bisheriger Verlauf dieses Chats (mit einem anderen Modell geführt):\n"
+        f"<verlauf>\n{transcript}\n</verlauf>\n\nNeue Nachricht:\n{message}"
+    )
+
+
+def safe_filename(name: str) -> str:
+    """Keep only a plain file name without path parts or odd characters."""
+    base = re.sub(r"[^\w.\- ]", "_", name.replace("\\", "/").split("/")[-1]).strip(" .")
+    return base[:120] or "datei"
+
+
+def agent_json(profile: AgentProfile, model: dict[str, str]) -> dict[str, object]:
     """Return what the frontend shows about an agent."""
     ui = profile.template.ui
     return {
+        "model": model,
         "id": profile.id,
         "name": profile.name,
         "owner": profile.owner,
@@ -101,25 +169,42 @@ def sse(event: str, data: dict[str, str]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def create_app(settings: Settings | None = None, engine: AgentEngine | None = None) -> FastAPI:
-    """Build the FastAPI app; tests pass their own settings and engine."""
+def create_app(
+    settings: Settings | None = None,
+    engine: AgentEngine | None = None,
+    engines: dict[str, AgentEngine] | None = None,
+) -> FastAPI:
+    """Build the FastAPI app; tests pass their own settings and engines.
+
+    `engine` replaces the default provider's engine, `engines` sets engines by provider.
+    """
     settings = settings or load_settings()
     profiles = load_profiles(settings.team_file, settings.templates_dir)
     store = Store(settings.data_dir / "harness.sqlite")
     catalog = load_catalog(settings.catalog_file)
+    providers = Providers(settings)
+    fallback = default_provider(settings)
+    injected = {**({fallback: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if engine is not None:
-            holder["engine"] = engine
+        if injected:
+            holder.update(injected)
             yield
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
         async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
-            holder["engine"] = make_engine(settings, checkpointer)
+            holder.update(make_engines(settings, checkpointer))
             yield
+
+    def model_choice(agent_id: str) -> dict[str, str]:
+        saved = store.agent_model(agent_id)
+        if saved and saved[0] in holder:
+            return {"provider": saved[0], "model": saved[1]}
+        default_model = settings.claude_model if fallback == "claude" else ""
+        return {"provider": fallback, "model": default_model or ""}
 
     app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
     app.add_middleware(
@@ -146,7 +231,43 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
 
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
-        return [agent_json(p) for p in profiles.values()]
+        return [agent_json(p, model_choice(p.id)) for p in profiles.values()]
+
+    @app.get("/api/providers")
+    async def list_providers(refresh: bool = False) -> list[dict[str, object]]:
+        result = [p.public() for p in await providers.check_all(refresh)]
+        if "deepagents" in holder:
+            result.append(
+                {
+                    "key": "deepagents",
+                    "label": "Claude API",
+                    "description": "Deep Agents mit API-Schlüssel aus der Claude Console",
+                    "status": "ready",
+                    "hint": "",
+                    "models": [{"id": "", "label": settings.agent_model}],
+                }
+            )
+        return result
+
+    @app.put("/api/agents/{agent_id}/model")
+    def set_model(agent_id: str, body: ModelChoice) -> dict[str, str]:
+        profile_or_404(agent_id)
+        if body.provider not in holder:
+            raise HTTPException(422, "Unbekannter Anbieter")
+        store.set_agent_model(agent_id, body.provider, body.model)
+        return model_choice(agent_id)
+
+    @app.delete("/api/agents/{agent_id}/chats", status_code=204)
+    def delete_all_chats(agent_id: str) -> None:
+        profile_or_404(agent_id)
+        store.delete_chats(agent_id)
+
+    @app.post("/api/agents/{agent_id}/memory/reset", status_code=204)
+    def reset_memory(agent_id: str) -> None:
+        profile_or_404(agent_id)
+        if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
+            raise HTTPException(409, "Der Agent arbeitet gerade")
+        shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
 
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(agent_id: str) -> list[dict[str, str]]:
@@ -157,6 +278,32 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
     def create_chat(agent_id: str) -> dict[str, str]:
         profile_or_404(agent_id)
         return store.create_chat(agent_id).public()
+
+    @app.patch("/api/chats/{chat_id}")
+    def rename_chat(chat_id: str, body: RenameChat) -> dict[str, str]:
+        chat_or_404(chat_id)
+        store.rename_chat(chat_id, " ".join(body.title.split()))
+        return chat_or_404(chat_id).public()
+
+    @app.post("/api/chats/{chat_id}/files", status_code=201)
+    def upload_file(chat_id: str, body: Upload) -> dict[str, str]:
+        chat = chat_or_404(chat_id)
+        try:
+            data = base64.b64decode(body.data, validate=True)
+        except binascii.Error as error:
+            raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
+        if len(data) > UPLOAD_LIMIT:
+            raise HTTPException(413, "Die Datei ist größer als 10 MB")
+        folder = prepare_workspace(settings.data_dir, profiles[chat.agent_id]) / "uploads"
+        folder.mkdir(exist_ok=True)
+        name = safe_filename(body.name)
+        target = folder / name
+        counter = 1
+        while target.exists():
+            target = folder / f"{target.stem.rsplit('-', 1)[0]}-{counter}{target.suffix}"
+            counter += 1
+        target.write_bytes(data)
+        return {"path": f"uploads/{target.name}", "name": target.name}
 
     @app.delete("/api/chats/{chat_id}", status_code=204)
     def delete_chat(chat_id: str) -> None:
@@ -282,20 +429,55 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        files = [f for f in body.files if re.fullmatch(r"uploads/[\w.\- ]+", f)]
+        shown = body.content
+        if files:
+            shown += "\n\nAnhang: " + ", ".join(f.removeprefix("uploads/") for f in files)
+        engine_text = body.content
+        if files:
+            engine_text += "\n\nAngehängte Dateien in deinem Ordner: " + ", ".join(
+                f"./{f}" for f in files
+            )
+        history = store.list_messages(chat_id)
+        store.add_message(chat_id, "user", shown)
+        return await start_turn(chat, engine_text, history)
+
+    @app.post("/api/chats/{chat_id}/regenerate")
+    async def regenerate(chat_id: str) -> StreamingResponse:
+        chat = chat_or_404(chat_id)
+        if chat_id in busy:
+            raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        question = store.drop_last_answer(chat_id)
+        if question is None:
+            raise HTTPException(409, "Es gibt keine Antwort zum Neu-Erzeugen")
+        history = store.list_messages(chat_id)[:-1]
+        text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
+        return await start_turn(chat, text, history)
+
+    async def start_turn(
+        chat: Chat, message: str, history: list[dict[str, str | None]]
+    ) -> StreamingResponse:
         profile = profile_or_404(chat.agent_id)
-        busy.add(chat_id)
-        store.add_message(chat_id, "user", body.content)
+        choice = model_choice(profile.id)
+        provider = choice["provider"]
+        if chat.started and chat.engine != provider:
+            store.reset_session(chat.id, force=True)
+            chat = chat_or_404(chat.id)
+        if not chat.started:
+            message = with_history(message, history)
+        busy.add(chat.id)
         request = TurnRequest(
             profile=profile,
             workspace=prepare_workspace(settings.data_dir, profile),
             session_id=chat.session_id,
             resume=chat.started,
-            message=body.content,
+            message=message,
             mcp_servers=await mcp_servers(profile.id),
             private_dir=settings.data_dir / "private",
+            model=choice["model"] or None,
         )
         return StreamingResponse(
-            _stream_turn(holder["engine"], store, chat_id, request, busy),
+            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -303,20 +485,29 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
     return app
 
 
-async def _stream_turn(
-    engine: AgentEngine, store: Store, chat_id: str, request: TurnRequest, busy: set[str]
+async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
+    engine: AgentEngine,
+    store: Store,
+    chat_id: str,
+    provider: str,
+    request: TurnRequest,
+    busy: set[str],
 ) -> AsyncIterator[str]:
     """Run a turn, forward its events and store the answer, even if the client leaves."""
     answer: list[str] = []
     error: str | None = "Abgebrochen"
     try:
-        async for event in engine.run(request):
-            error = _apply(event, answer, error)
-            if event.kind == "done":
-                store.mark_started(chat_id)
-            yield sse(event.kind, {"text": event.text})
-            if event.kind in ("done", "error"):
-                break
+        async with aclosing(engine.run(request)) as events:
+            async for event in events:
+                if event.kind == "session":
+                    store.set_session(chat_id, event.text)
+                    continue
+                error = _apply(event, answer, error)
+                if event.kind == "done":
+                    store.mark_started(chat_id, provider)
+                yield sse(event.kind, {"text": event.text})
+                if event.kind in ("done", "error"):
+                    break
     except asyncio.CancelledError:
         error = "Abgebrochen"
         raise

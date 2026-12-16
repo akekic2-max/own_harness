@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from harness_api.engine.base import EngineEvent, TurnRequest
+from harness_api.engine.cli import resolve_command
 from harness_api.workspace import list_skills, list_subagents
 
 ALLOWED_TOOLS = ("WebSearch", "WebFetch", "Read", "Glob", "Grep", "Edit", "Write", "Task")
@@ -70,15 +71,18 @@ class ClaudeCliEngine:
         agents = cli_subagents(request)
         if agents:
             command += ["--agents", json.dumps(agents, ensure_ascii=False)]
-        if self.model:
-            command += ["--model", self.model]
+        model = request.model or self.model
+        if model:
+            command += ["--model", model]
         return command
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         """Run one turn and stream its events."""
         try:
+            command = self.build_command(request)
+            command[:1] = resolve_command(self.claude_bin) or command[:1]
             process = await asyncio.create_subprocess_exec(
-                *self.build_command(request),
+                *command,
                 cwd=request.workspace,
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
