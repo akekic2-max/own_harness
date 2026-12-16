@@ -1,29 +1,40 @@
-"""Agent profiles (one per team member) and the role templates they are built from."""
+"""Agent templates (Deep Agents folders) and the team members' agents built from them.
 
+A template is a folder in the layout used by the Deep Agents examples:
+
+    <template>/
+      AGENTS.md              instructions and memory, always in the system prompt
+      agent.json             description, tools, optional model and UI texts
+      skills/<name>/SKILL.md workflows loaded on demand
+      subagents/<name>/      AGENTS.md + agent.json per subagent
+"""
+
+import json
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-
-TEMPLATES_DIR = Path(__file__).parent / "templates"
+from typing import Any
 
 BASE_PROMPT = """
-Du arbeitest in der Marketing-Harness für {owner}. Antworte auf Deutsch, klar und knapp,
-in Markdown. In deinem Arbeitsordner liegt die Datei CLAUDE.md mit deinen Notizen.
-Wenn du etwas Wichtiges über die Arbeitsweise, Marke oder Vorlieben deines Menschen lernst,
-ergänze es dort kurz, damit du es beim nächsten Mal weißt.
+Du arbeitest in der Marketing-Harness für {owner}. Antworte auf Deutsch, klar und knapp, in
+Markdown. Deine Anweisungen und dein Gedächtnis stehen in /AGENTS.md. Wenn du etwas Dauerhaftes
+über Marke, Arbeitsweise oder Vorlieben deines Menschen lernst, ergänze es dort im Abschnitt
+"Gedächtnis".
 """
 
 
 @dataclass(frozen=True)
 class Template:
-    """A role an agent can take, such as campaigns or competitor analysis."""
+    """A role folder an agent is created from."""
 
     key: str
-    label: str
-    tagline: str
-    color: str
-    suggestions: tuple[str, ...]
-    role: str
+    path: Path
+    config: dict[str, Any]
+
+    @property
+    def ui(self) -> dict[str, Any]:
+        """Return the texts and color the frontend shows for this role."""
+        return self.config.get("ui", {})
 
 
 @dataclass(frozen=True)
@@ -36,30 +47,28 @@ class AgentProfile:
     template: Template
 
     def system_prompt(self) -> str:
-        """Return the role prompt that is appended to the engine's default system prompt."""
-        return BASE_PROMPT.format(owner=self.owner).strip() + "\n\n" + self.template.role.strip()
+        """Return the harness instructions added in front of the agent's own AGENTS.md."""
+        return BASE_PROMPT.format(owner=self.owner).strip()
 
 
-def load_template(key: str) -> Template:
-    """Load a role template by its file name."""
-    path = TEMPLATES_DIR / f"{key}.toml"
-    if not path.is_file():
-        msg = f"Unknown agent template: {key}"
+def read_agent_json(folder: Path) -> dict[str, Any]:
+    """Read a folder's agent.json, or an empty config if it has none."""
+    path = folder / "agent.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def load_template(templates_dir: Path, key: str) -> Template:
+    """Load a template folder by name."""
+    path = templates_dir / key
+    if not (path / "AGENTS.md").is_file():
+        msg = f"Unknown agent template (no AGENTS.md): {path}"
         raise ValueError(msg)
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
-    return Template(
-        key=key,
-        label=data["label"],
-        tagline=data["tagline"],
-        color=data["color"],
-        suggestions=tuple(data["suggestions"]),
-        role=data["role"],
-    )
+    return Template(key=key, path=path, config=read_agent_json(path))
 
 
-def load_profiles(path: Path) -> dict[str, AgentProfile]:
-    """Load all agent profiles from a TOML file, keyed by agent id."""
-    data = tomllib.loads(path.read_text(encoding="utf-8"))
+def load_profiles(team_file: Path, templates_dir: Path) -> dict[str, AgentProfile]:
+    """Load the team's agents, keyed by agent id."""
+    data = tomllib.loads(team_file.read_text(encoding="utf-8"))
     profiles: dict[str, AgentProfile] = {}
     for entry in data.get("agents", []):
         if entry["id"] in profiles:
@@ -69,6 +78,6 @@ def load_profiles(path: Path) -> dict[str, AgentProfile]:
             id=entry["id"],
             name=entry["name"],
             owner=entry["owner"],
-            template=load_template(entry["template"]),
+            template=load_template(templates_dir, entry["template"]),
         )
     return profiles

@@ -3,18 +3,21 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from pathlib import Path
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field
 
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
+from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.profiles import AgentProfile, load_profiles
 from harness_api.store import Chat, Store
+from harness_api.workspace import list_skills, prepare_workspace
 
 
 class SendMessage(BaseModel):
@@ -23,39 +26,32 @@ class SendMessage(BaseModel):
     content: str = Field(min_length=1, max_length=20_000)
 
 
-def make_engine(settings: Settings) -> AgentEngine:
+def make_engine(settings: Settings, checkpointer: AsyncSqliteSaver) -> AgentEngine:
     """Build the engine selected by `AGENT_ENGINE`."""
+    if settings.engine == "deepagents":
+        return DeepAgentsEngine(settings.agent_model, checkpointer)
     if settings.engine == "claude_cli":
         return ClaudeCliEngine(settings.claude_bin, settings.claude_model)
-    msg = f"AGENT_ENGINE={settings.engine} is not available yet; use claude_cli."
+    msg = f"Unknown AGENT_ENGINE={settings.engine}; use deepagents or claude_cli."
     raise ValueError(msg)
 
 
 def agent_json(profile: AgentProfile) -> dict[str, object]:
     """Return what the frontend shows about an agent."""
-    template = profile.template
+    ui = profile.template.ui
     return {
         "id": profile.id,
         "name": profile.name,
         "owner": profile.owner,
         "template": {
-            "key": template.key,
-            "label": template.label,
-            "tagline": template.tagline,
-            "color": template.color,
-            "suggestions": list(template.suggestions),
+            "key": profile.template.key,
+            "label": ui.get("label", profile.template.key),
+            "tagline": ui.get("tagline", profile.template.config.get("description", "")),
+            "color": ui.get("color", "#525252"),
+            "suggestions": ui.get("suggestions", []),
         },
+        "skills": [s.name for s in list_skills(profile.template.path)],
     }
-
-
-def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
-    """Create the agent's working folder with its notes file on first use."""
-    workspace = data_dir / "agents" / profile.id
-    workspace.mkdir(parents=True, exist_ok=True)
-    notes = workspace / "CLAUDE.md"
-    if not notes.exists():
-        notes.write_text(f"# Notizen von {profile.name}\n\n", encoding="utf-8")
-    return workspace
 
 
 def sse(event: str, data: dict[str, str]) -> str:
@@ -66,12 +62,23 @@ def sse(event: str, data: dict[str, str]) -> str:
 def create_app(settings: Settings | None = None, engine: AgentEngine | None = None) -> FastAPI:
     """Build the FastAPI app; tests pass their own settings and engine."""
     settings = settings or load_settings()
-    profiles = load_profiles(settings.agents_file)
+    profiles = load_profiles(settings.team_file, settings.templates_dir)
     store = Store(settings.data_dir / "harness.sqlite")
-    engine = engine or make_engine(settings)
+    holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
 
-    app = FastAPI(title="Marketing Harness API")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if engine is not None:
+            holder["engine"] = engine
+            yield
+            return
+        path = str(settings.data_dir / "checkpoints.sqlite")
+        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
+            holder["engine"] = make_engine(settings, checkpointer)
+            yield
+
+    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.web_origin],
@@ -92,7 +99,7 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "engine": settings.engine}
+        return {"status": "ok", "engine": settings.engine, "model": settings.agent_model}
 
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
@@ -134,7 +141,7 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
             message=body.content,
         )
         return StreamingResponse(
-            _stream_turn(engine, store, chat_id, request, busy),
+            _stream_turn(holder["engine"], store, chat_id, request, busy),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

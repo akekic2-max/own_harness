@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from harness_api.engine.base import EngineEvent, TurnRequest
+from harness_api.workspace import list_skills
 
 ALLOWED_TOOLS = ("WebSearch", "WebFetch", "Read", "Glob", "Grep", "Edit", "Write")
 DISALLOWED_TOOLS = ("Bash",)
@@ -53,7 +54,7 @@ class ClaudeCliEngine:
             session_flag,
             request.session_id,
             "--append-system-prompt",
-            request.profile.system_prompt(),
+            cli_system_prompt(request),
             "--permission-mode",
             "acceptEdits",
             "--allowedTools",
@@ -100,6 +101,25 @@ class ClaudeCliEngine:
         await process.wait()
         detail = stderr.splitlines()[-1] if stderr else f"Exit-Code {process.returncode}"
         yield EngineEvent("error", f"Claude-CLI hat ohne Ergebnis beendet: {detail}")
+
+
+def cli_system_prompt(request: TurnRequest) -> str:
+    """Give the CLI the same Deep Agents layout: AGENTS.md as memory, skills on demand.
+
+    Paths in the agent folder start with `/` for Deep Agents; the CLI runs inside the folder,
+    so the same files are addressed relative to it.
+    """
+    memory = (request.workspace / "AGENTS.md").read_text(encoding="utf-8")
+    skills = "\n".join(
+        f"- {s.name}: {s.description} (Datei: .{s.path})" for s in list_skills(request.workspace)
+    )
+    return "\n\n".join(
+        [
+            request.profile.system_prompt().replace("/AGENTS.md", "./AGENTS.md"),
+            "<agent_memory>\n" + memory + "\n</agent_memory>",
+            "Skills (lies die Datei, bevor du den Skill anwendest):\n" + (skills or "- keine"),
+        ]
+    )
 
 
 class StreamParser:

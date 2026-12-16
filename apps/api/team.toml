@@ -1,5 +1,5 @@
-# One agent per team member. `template` picks the role: kampagnen, konkurrenzanalyse, visuals.
-# Replace the example names with your team.
+# One agent per team member. `template` names a folder in `agents/` (kampagnen,
+# konkurrenzanalyse, visuals). Replace the example entries with your team.
 
 [[agents]]
 id = "kampagnen"

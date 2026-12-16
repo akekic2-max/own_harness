@@ -1,26 +1,19 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from harness_api.config import API_ROOT, Settings
+from harness_api.config import Settings
 from harness_api.engine.claude_cli import ClaudeCliEngine
 from harness_api.main import create_app
 
-FAKE = Path(__file__).parent / "fake_claude.py"
-
 
 @pytest.fixture
-def client(tmp_path: Path) -> TestClient:
-    settings = Settings(
-        engine="claude_cli",
-        claude_bin=str(FAKE),
-        claude_model=None,
-        data_dir=tmp_path,
-        agents_file=API_ROOT / "agents.toml",
-        web_origin="http://localhost:3000",
-    )
-    return TestClient(create_app(settings, ClaudeCliEngine(str(FAKE))))
+def client(settings: Settings) -> Iterator[TestClient]:
+    engine = ClaudeCliEngine(settings.claude_bin)
+    with TestClient(create_app(settings, engine)) as test_client:
+        yield test_client
 
 
 def events(response) -> list[tuple[str, str]]:
@@ -56,7 +49,9 @@ def test_conversation_streams_and_resumes(client: TestClient, tmp_path: Path) ->
         "Hallo (resume): weiter",
     ]
     assert client.get("/api/agents/kampagnen/chats").json()[0]["title"] == "Plan A"
-    assert (tmp_path / "agents" / "kampagnen" / "CLAUDE.md").exists()
+    workspace = tmp_path / "agents" / "kampagnen"
+    assert (workspace / "AGENTS.md").exists()
+    assert (workspace / "skills" / "kampagnenplan" / "SKILL.md").exists()
 
 
 def test_failed_cli_reports_error(client: TestClient) -> None:

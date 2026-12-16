@@ -1,0 +1,15 @@
+{
+  "name": "konkurrenzanalyse",
+  "description": "Recherchiert Wettbewerber, vergleicht sie und leitet Empfehlungen ab",
+  "tools": ["web_search"],
+  "ui": {
+    "label": "Konkurrenzanalyse",
+    "tagline": "Recherchiert und vergleicht Wettbewerber",
+    "color": "#16a34a",
+    "suggestions": [
+      "Vergleiche unsere drei wichtigsten Wettbewerber",
+      "Was kommuniziert ein Wettbewerber gerade auf seiner Website?",
+      "Erstelle eine SWOT-Analyse für unseren Markt"
+    ]
+  }
+}

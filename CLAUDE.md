@@ -33,8 +33,8 @@ des Plans steht.
 
 ## Grundregeln
 
-- **`libs/` und `examples/` nicht ändern.** Deep Agents wird als Abhängigkeit genutzt
-  (`deepagents` aus PyPI). Fehlt eine Erweiterungsmöglichkeit, erst über Middleware, Tools,
+- **`libs/` und `examples/` nicht ändern.** Deep Agents wird aus `libs/deepagents` als
+  Abhängigkeit eingebunden. Fehlt eine Erweiterungsmöglichkeit, erst über Middleware, Tools,
   Subagents oder Backends lösen, bevor jemand den Upstream-Code anfasst.
 - Keine privaten (`_`-präfixierten) Module oder Symbole aus `deepagents` importieren.
 - Agent-Bausteine von Deep Agents wiederverwenden statt neu bauen: `create_deep_agent`,
@@ -47,30 +47,47 @@ des Plans steht.
 - Datenschutz: Das Team sitzt in der EU. Personenbezogene Daten nur speichern, wo nötig, und
   Hosting- sowie Modell-Entscheidungen mit DSGVO im Blick treffen.
 
+## Agents: Aufbau wie in Deep Agents
+
+Die Agents im Backend sind echte Deep Agents (`create_deep_agent` aus `libs/deepagents`, per
+Pfad eingebunden). Jede Agent-Vorlage ist ein Ordner im Format der Repo-Beispiele
+(`examples/deploy-gtm-agent`, `examples/content-builder-agent`):
+
+```text
+apps/api/agents/<vorlage>/
+  AGENTS.md                  Anweisungen und Gedächtnis (MemoryMiddleware, immer im Prompt)
+  agent.json                 Beschreibung, Tools, optional model_id, UI-Texte
+  skills/<name>/SKILL.md     Arbeitsabläufe, bei Bedarf geladen (SkillsMiddleware)
+  subagents/<name>/          AGENTS.md + agent.json je Subagent (task-Tool)
+```
+
+- `apps/api/team.toml` ordnet jedem Teammitglied einen Agent mit Vorlage zu.
+- Beim ersten Einsatz wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dieser
+  Ordner ist das `FilesystemBackend` des Agents, dort pflegt er sein `AGENTS.md` selbst.
+- Gesprächsverlauf über einen LangGraph-Checkpointer (`AsyncSqliteSaver`), Thread-ID pro Chat.
+- Neue Fähigkeiten zuerst als Skill oder Subagent im Ordner abbilden, erst dann als Code.
+
 ## Agent-Engine
 
-Die Harness spricht Agents nur über eine schmale Schnittstelle an (`AgentEngine` im Backend:
-Nachricht senden, Antwort streamen, Gespräch fortsetzen). Dahinter gibt es zwei Umsetzungen:
+Die Harness spricht Agents über eine schmale Schnittstelle an (`AgentEngine`: Nachricht senden,
+Antwort streamen). Gewählt wird über `AGENT_ENGINE`:
 
-1. **Jetzt: Claude-Code-CLI mit dem Abo des Entwicklers.** Das Backend startet pro Nachricht
-   `claude -p` mit `--output-format stream-json`, setzt Gespräche mit `--resume <session-id>` fort
-   und gibt jedem Agent ein eigenes Arbeitsverzeichnis mit eigener `CLAUDE.md` als Rolle und
-   Memory. Die CLI wird unverändert genutzt und meldet sich über den normalen Claude-Login an.
-   **Nur für lokale Tests durch eine Person.** Laut
+1. **`deepagents` (Standard):** Deep Agents mit API-Schlüssel aus der Claude Console, Modell über
+   `AGENT_MODEL` (z. B. `anthropic:claude-sonnet-5-5`).
+2. **`claude_cli` (Ausweich für lokale Tests):** Claude-Code-CLI mit dem Login des Entwicklers. Sie
+   nutzt denselben Agent-Ordner (AGENTS.md und Skills werden in den Prompt gegeben), aber nicht die
+   Deep-Agents-Middleware. **Nur für eine Person.** Laut
    [Anthropics Regeln](https://code.claude.com/docs/en/legal-and-compliance) darf ein Produkt für
-   andere Nutzer nicht über ein persönliches Abo laufen.
-2. **Später, sobald das Team das Tool nutzt: Deep Agents mit API-Schlüssel.** `create_deep_agent`
-   mit Memory, Subagents und Human-in-the-loop; Modell über `AGENT_MODEL`
-   (z. B. `anthropic:<model-id>`).
+   andere nicht über ein persönliches Abo laufen, und Abo-Logins dürfen nicht in Drittsoftware wie
+   LangChain-Adaptern verwendet werden.
 
-Die Engine wird über `AGENT_ENGINE=claude_cli|deepagents` gewählt. UI und API dürfen nichts
-voraussetzen, was nur eine der beiden Engines kann.
+UI und API dürfen nichts voraussetzen, was nur eine der beiden Engines kann.
 
 ## Geplante Struktur
 
 ```text
 apps/
-  api/        Python-Backend: FastAPI, Agent-Engine (Claude-CLI, später deepagents)
+  api/        Python-Backend: FastAPI, Deep-Agents-Engine, Agent-Vorlagen in agents/
   web/        Frontend: Next.js (TypeScript), Tailwind
 ```
 
@@ -79,12 +96,9 @@ Die Struktur ist ein Vorschlag aus der Planungsphase. Wenn sie sich ändert, die
 ### Backend (`apps/api`)
 
 - Python 3.12, Paketverwaltung mit `uv`, Linting mit `ruff`, Tests mit `pytest`.
-- Pro Mitarbeiter ein Agent-Profil: Name, Vorlage (Kampagnen, Konkurrenzanalyse, Visuals),
-  System-Prompt aus der Vorlage, erlaubte Tools. Profile liegen anfangs in einer Konfigurationsdatei,
-  ohne Login.
-- Gesprächsverlauf: mit der CLI-Engine über die Session-IDs der CLI, die das Backend pro Agent und
-  Chat in SQLite speichert; mit der Deep-Agents-Engine über einen LangGraph-Checkpointer.
-  Memory ist immer pro Agent getrennt.
+- Pro Mitarbeiter ein Agent (siehe oben), anfangs ohne Login.
+- Chatliste und angezeigte Nachrichten liegen in SQLite (`harness.sqlite`), der Zustand des Agents
+  im Checkpointer (`checkpoints.sqlite`). Memory ist immer pro Agent getrennt.
 - Antworten werden per Server-Sent Events an das Frontend gestreamt.
 - Agent-zu-Agent-Kommunikation läuft immer über das Backend, nie direkt zwischen Prozessen.
   Jede Anfrage an einen fremden Agent wird protokolliert und ist im UI sichtbar.

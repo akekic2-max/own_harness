@@ -5,8 +5,8 @@ Ziele, Regeln und Aufbau stehen in der [`CLAUDE.md`](../CLAUDE.md) im Hauptordne
 
 ## Voraussetzungen
 
-- [Claude Code](https://code.claude.com/docs) installiert und mit deinem Claude-Konto angemeldet
-  (einmal `claude` im Terminal starten und anmelden)
+- Ein API-Schlüssel aus der [Claude Console](https://platform.claude.com/) für die Deep-Agents-Engine
+  (oder, nur zum Ausprobieren, `AGENT_ENGINE=claude_cli` mit angemeldeter Claude-Code-CLI)
 - Python 3.12 oder neuer und [uv](https://docs.astral.sh/uv/)
 - Node.js 20 oder neuer
 
@@ -17,7 +17,7 @@ Zwei Terminals:
 ```bash
 # 1. Backend
 cd apps/api
-cp .env.example .env        # optional anpassen
+cp .env.example .env        # ANTHROPIC_API_KEY eintragen
 uv sync
 uv run --env-file .env harness-api      # läuft auf http://localhost:8000
 ```
@@ -31,15 +31,20 @@ npm run dev                 # öffnen: http://localhost:3000
 
 ## Agents anpassen
 
-- Welche Agents es gibt, steht in `apps/api/agents.toml` (ein Eintrag pro Person).
-- Rolle, Beschreibung und Vorschläge jeder Vorlage stehen in `apps/api/harness_api/templates/`.
-- Jeder Agent hat einen eigenen Arbeitsordner unter `~/.marketing-harness/agents/<id>/`.
-  Die `CLAUDE.md` darin sind seine Notizen; der Agent ergänzt sie selbst.
+Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
+
+- `apps/api/agents/<vorlage>/AGENTS.md`: Anweisungen und Gedächtnis
+- `apps/api/agents/<vorlage>/skills/<name>/SKILL.md`: Arbeitsabläufe
+- `apps/api/agents/<vorlage>/subagents/<name>/`: Subagents (z. B. `web-recherche`)
+- `apps/api/team.toml`: wer welchen Agent mit welcher Vorlage hat
+
+Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort lernt
+der Agent dazu. Wenn du eine Vorlage änderst, lösche diesen Ordner, damit er neu kopiert wird.
 
 ## Wichtig
 
-Die Claude-Code-CLI läuft mit deinem persönlichen Abo. Das ist nur für deine eigenen Tests
-gedacht. Bevor andere das Tool nutzen, stellen wir auf Deep Agents mit API-Schlüssel um.
+Die Ausweich-Engine `claude_cli` läuft mit deinem persönlichen Claude-Login und ist nur für deine
+eigenen Tests gedacht. Fürs Team läuft die Harness mit Deep Agents und API-Schlüssel.
 
 ## Tests
 

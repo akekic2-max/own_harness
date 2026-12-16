@@ -1,0 +1,4 @@
+{
+  "description": "Recherchiert einen einzelnen Wettbewerber oder eine Marktfrage im Web und liefert Fakten mit Quellen",
+  "tools": ["web_search"]
+}

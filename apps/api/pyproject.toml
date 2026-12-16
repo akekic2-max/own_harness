@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Backend of the marketing harness: agent profiles, chats and a pluggable agent engine."
 requires-python = ">=3.12"
 dependencies = [
+    "deepagents>=0.7.53",
     "fastapi>=0.136.0",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+    "pyyaml>=6.0.3",
     "uvicorn>=0.40.0",
 ]
 
@@ -37,3 +40,7 @@ filterwarnings = ["error"]
 
 [project.scripts]
 harness-api = "harness_api.main:run"
+
+[tool.uv.sources]
+# Use the Deep Agents SDK from this repository (libs/deepagents), not the PyPI release.
+deepagents = { path = "../../libs/deepagents", editable = true }

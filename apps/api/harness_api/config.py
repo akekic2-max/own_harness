@@ -12,10 +12,12 @@ class Settings:
     """Settings for one API process."""
 
     engine: str
+    agent_model: str
     claude_bin: str
     claude_model: str | None
     data_dir: Path
-    agents_file: Path
+    team_file: Path
+    templates_dir: Path
     web_origin: str
 
 
@@ -26,11 +28,14 @@ def _resolve(raw: str) -> Path:
 
 def load_settings() -> Settings:
     """Read settings from the environment, falling back to local-development defaults."""
+    env = os.environ.get
     return Settings(
-        engine=os.environ.get("AGENT_ENGINE", "claude_cli"),
-        claude_bin=os.environ.get("CLAUDE_BIN", "claude"),
-        claude_model=os.environ.get("CLAUDE_MODEL") or None,
-        data_dir=_resolve(os.environ.get("HARNESS_DATA_DIR", "~/.marketing-harness")),
-        agents_file=_resolve(os.environ.get("HARNESS_AGENTS_FILE", "agents.toml")),
-        web_origin=os.environ.get("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
+        engine=env("AGENT_ENGINE", "deepagents"),
+        agent_model=env("AGENT_MODEL", "anthropic:claude-sonnet-5-5"),
+        claude_bin=env("CLAUDE_BIN", "claude"),
+        claude_model=env("CLAUDE_MODEL") or None,
+        data_dir=_resolve(env("HARNESS_DATA_DIR", "~/.marketing-harness")),
+        team_file=_resolve(env("HARNESS_TEAM_FILE", "team.toml")),
+        templates_dir=_resolve(env("HARNESS_TEMPLATES_DIR", "agents")),
+        web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
     )
