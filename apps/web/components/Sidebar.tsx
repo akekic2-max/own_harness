@@ -2,7 +2,7 @@
 
 import type { Agent, Chat } from "@/lib/api";
 import { Avatar } from "./Avatar";
-import { PlugIcon, PlusIcon, SunMoonIcon, TrashIcon } from "./Icons";
+import { AppsIcon, PlusIcon, SunMoonIcon, TrashIcon } from "./Icons";
 
 type Props = {
   agents: Agent[];
@@ -23,7 +23,7 @@ export function Sidebar(props: Props) {
       <div className="px-2 pt-1 text-sm font-semibold tracking-tight">Marketing Harness</div>
       <AgentList {...props} />
       <ChatList {...props} />
-      <ThemeToggle />
+      <ProfileBar {...props} />
     </nav>
   );
 }
@@ -63,15 +63,8 @@ function ChatList(props: Props) {
   if (!agentId) return null;
   return (
     <section className="min-h-0 flex-1 overflow-y-auto">
-      <button onClick={onNewChat} className={actionButton}>
+      <button onClick={onNewChat} className={`${actionButton} mb-2`}>
         <PlusIcon /> Neuer Chat
-      </button>
-      <button
-        onClick={props.onOpenTools}
-        aria-current={props.toolsOpen ? "page" : undefined}
-        className={`${actionButton} mb-2`}
-      >
-        <PlugIcon /> Tools
       </button>
       <h2 className="px-2 pb-1 text-xs font-medium text-neutral-500">Verlauf</h2>
       {chats.length === 0 && <p className="px-2 text-xs text-neutral-500">Noch keine Chats</p>}
@@ -99,17 +92,54 @@ function ChatList(props: Props) {
   );
 }
 
-function ThemeToggle() {
-  function toggle() {
-    const dark = document.documentElement.classList.toggle("dark");
-    localStorage.setItem("theme", dark ? "dark" : "light");
-  }
+function ProfileBar({ agents, agentId, toolsOpen, onOpenTools }: Props) {
+  const owner = agents.find((a) => a.id === agentId)?.owner ?? "";
   return (
-    <button
-      onClick={toggle}
-      className="mt-auto flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-neutral-600 hover:bg-neutral-200/70 dark:text-neutral-400 dark:hover:bg-neutral-800"
-    >
-      <SunMoonIcon /> Hell / Dunkel
-    </button>
+    <div className="mt-auto flex items-center gap-2 px-1">
+      <span
+        aria-hidden
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-600 text-sm font-semibold text-white"
+      >
+        {owner.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium">{owner}</span>
+      <IconButton label="Hell / Dunkel" onClick={toggleTheme}>
+        <SunMoonIcon />
+      </IconButton>
+      <IconButton label="Apps verbinden" onClick={onOpenTools} active={toolsOpen}>
+        <AppsIcon />
+      </IconButton>
+    </div>
+  );
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle("dark");
+  localStorage.setItem("theme", dark ? "dark" : "light");
+}
+
+function IconButton(props: {
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="group relative">
+      <button
+        onClick={props.onClick}
+        aria-label={props.label}
+        aria-pressed={props.active}
+        className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 aria-pressed:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:aria-pressed:bg-neutral-800"
+      >
+        {props.children}
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+      >
+        {props.label}
+      </span>
+    </span>
   );
 }

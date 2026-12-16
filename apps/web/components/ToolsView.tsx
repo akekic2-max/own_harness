@@ -30,9 +30,9 @@ export function ToolsView({ agent }: { agent: Agent }) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Tools für {agent.name}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Apps für {agent.name}</h1>
       <p className="mt-1 text-neutral-500">
-        Verbinde Tools, die nur dieser Agent benutzen darf. Zugangsdaten bleiben auf diesem Rechner.
+        Verbinde Apps, die nur dieser Agent benutzen darf. Zugangsdaten bleiben auf diesem Rechner.
       </p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {catalog.map((tool) => (
@@ -153,9 +153,9 @@ function CustomToolCard(props: {
   ];
   return (
     <div className={`${card} border-dashed`}>
-      <ToolHeader name="Eigenes Tool" color="#a3a3a3" connected={false} />
+      <ToolHeader name="Eigene App" color="#a3a3a3" connected={false} />
       <p className="flex-1 text-sm text-neutral-600 dark:text-neutral-400">
-        Einen beliebigen MCP-Server per Adresse anbinden.
+        Eine beliebige App per MCP-Adresse anbinden.
       </p>
       {props.open ? (
         <ConnectForm

@@ -52,3 +52,11 @@ export const PlugIcon = (p: IconProps) => (
     <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />
   </Svg>
 );
+export const AppsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M17 14v6M14 17h6" />
+  </Svg>
+);
