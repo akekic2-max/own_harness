@@ -474,7 +474,7 @@ def create_app(
             message=message,
             mcp_servers=await mcp_servers(profile.id),
             private_dir=settings.data_dir / "private",
-            model=choice["model"] or None,
+            model=choice["model"] or await providers.default_model(provider),
         )
         return StreamingResponse(
             _stream_turn(holder[provider], store, chat.id, provider, request, busy),

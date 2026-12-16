@@ -71,6 +71,9 @@ class CodexCliEngine:
             "exec",
             "--json",
             "--skip-git-repo-check",
+            # Keep the person's own Codex config (default model, MCP servers) away from the
+            # agents, like --strict-mcp-config does for Claude. Sign-in still works.
+            "--ignore-user-config",
             "--sandbox",
             "workspace-write",
             "--cd",

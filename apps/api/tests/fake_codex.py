@@ -5,6 +5,10 @@ import json
 import sys
 
 args = sys.argv[1:]
+if args[:2] == ["debug", "models"]:
+    models = [{"slug": "gpt-plan", "display_name": "Plan", "visibility": "list", "priority": 1}]
+    print(json.dumps({"models": models}))
+    sys.exit(0)
 prompt = sys.stdin.read()
 resume = "resume" in args
 thread = args[args.index("resume") + 1] if resume else "thread-1"

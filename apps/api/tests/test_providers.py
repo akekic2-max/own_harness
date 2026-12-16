@@ -46,6 +46,13 @@ def test_codex_session_is_resumed(client: TestClient) -> None:
     ]
 
 
+def test_codex_standard_uses_first_listed_model(client: TestClient) -> None:
+    client.put("/api/agents/kampagnen/model", json={"provider": "codex", "model": ""})
+    chat = client.post("/api/agents/kampagnen/chats").json()
+    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
+    assert answers(client, chat["id"]) == ["Codex gpt-plan (new): Hallo"]
+
+
 def test_switching_model_carries_the_chat_over(client: TestClient) -> None:
     chat = client.post("/api/agents/kampagnen/chats").json()
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Plan A"})
@@ -124,6 +131,7 @@ def test_codex_tokens_go_through_env(settings: Settings, tmp_path: Path) -> None
     assert "secret" not in " ".join(args)
     assert env == {token_env("notion"): "secret"}
     assert 'web_search="live"' in args
+    assert "--ignore-user-config" in args
 
 
 def test_provider_model_lists_are_parsed() -> None:

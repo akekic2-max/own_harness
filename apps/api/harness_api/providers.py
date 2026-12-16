@@ -99,6 +99,20 @@ class Providers:
         self._cache = (time.monotonic(), result)
         return result
 
+    async def default_model(self, key: str) -> str | None:
+        """Return the model used when the person picked "Standard".
+
+        Claude's CLI picks a sensible default itself. Codex and OpenCode would fall back to
+        whatever the person's own config names, which may not be in their plan, so the first
+        model the CLI lists is used instead.
+        """
+        if key not in ("codex", "opencode"):
+            return None
+        for info in await self.check_all():
+            if info.key == key and info.models:
+                return info.models[0].id
+        return None
+
     async def _check(self, spec: ProviderSpec) -> ProviderInfo:
         info = ProviderInfo(spec.key, spec.label, spec.description)
         command = resolve_command(self.binaries[spec.key])
