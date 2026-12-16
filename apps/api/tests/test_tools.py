@@ -1,14 +1,23 @@
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
+from harness_api import oauth
 from harness_api.config import Settings
 from harness_api.engine.base import TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
 from harness_api.main import create_app
+
+METADATA = {
+    "issuer": "https://auth.example.com",
+    "authorization_endpoint": "https://auth.example.com/authorize",
+    "token_endpoint": "https://auth.example.com/token",
+    "registration_endpoint": "https://auth.example.com/register",
+}
 
 
 class RecordingEngine(ClaudeCliEngine):
@@ -22,6 +31,27 @@ class RecordingEngine(ClaudeCliEngine):
 
 
 @pytest.fixture
+def fake_oauth(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    registrations: list[str] = []
+
+    async def discover(url: str) -> dict:
+        return METADATA
+
+    async def register_client(metadata: dict, redirect_uri: str) -> dict:
+        registrations.append(redirect_uri)
+        return {"client_id": "client-1"}
+
+    async def exchange_code(login: oauth.PendingLogin, code: str, redirect_uri: str) -> dict:
+        assert code == "the-code"
+        return {"access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 3600}
+
+    monkeypatch.setattr(oauth, "discover", discover)
+    monkeypatch.setattr(oauth, "register_client", register_client)
+    monkeypatch.setattr(oauth, "exchange_code", exchange_code)
+    return registrations
+
+
+@pytest.fixture
 def engine(settings: Settings) -> RecordingEngine:
     return RecordingEngine(settings.claude_bin)
 
@@ -32,46 +62,93 @@ def client(settings: Settings, engine: RecordingEngine) -> Iterator[TestClient]:
         yield test_client
 
 
-def test_catalog_lists_tools_without_server_commands(client: TestClient) -> None:
-    tools = client.get("/api/tools").json()
-    notion = next(t for t in tools if t["key"] == "notion")
-    assert notion["fields"][0]["name"] == "NOTION_TOKEN"
-    assert "server" not in notion
-
-
-def test_connect_requires_fields(client: TestClient) -> None:
-    response = client.put("/api/agents/kampagnen/tools/notion", json={"values": {}})
-    assert response.status_code == 422
-
-
-def test_connected_tools_are_per_agent_and_reach_the_cli(
-    client: TestClient, engine: RecordingEngine, tmp_path: Path
-) -> None:
-    client.put("/api/agents/kampagnen/tools/notion", json={"values": {"NOTION_TOKEN": "secret"}})
-    client.post(
-        "/api/agents/kampagnen/tools/custom",
-        json={"name": "Unser CRM", "url": "https://crm.example.com/mcp", "token": "t"},
+def login(client: TestClient, agent: str, key: str) -> None:
+    started = client.post(f"/api/agents/{agent}/tools/{key}/connect").json()
+    assert started["status"] == "login"
+    query = parse_qs(urlsplit(started["url"]).query)
+    assert query["code_challenge_method"] == ["S256"]
+    assert query["client_id"] == ["client-1"]
+    page = client.get(
+        "/api/oauth/callback", params={"state": query["state"][0], "code": "the-code"}
     )
+    assert "ist verbunden" in page.text
+
+
+def test_catalog_lists_remote_apps(client: TestClient) -> None:
+    apps = client.get("/api/tools").json()
+    notion = next(a for a in apps if a["key"] == "notion")
+    assert notion["domain"] == "notion.so"
+
+
+def test_login_connects_app_per_agent_and_reaches_cli(
+    client: TestClient, engine: RecordingEngine, fake_oauth: list[str], tmp_path: Path
+) -> None:
+    login(client, "kampagnen", "notion")
+    login(client, "kampagnen", "canva")
+    assert len(fake_oauth) == 1  # client registered once per authorization server
     assert [t["name"] for t in client.get("/api/agents/kampagnen/tools").json()] == [
         "Notion",
-        "Unser CRM",
+        "Canva",
     ]
     assert client.get("/api/agents/visuals/tools").json() == []
 
     chat = client.post("/api/agents/kampagnen/chats").json()
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "hi"})
-    request = engine.requests[-1]
-    command = engine.build_command(request)
+    command = engine.build_command(engine.requests[-1])
     config = json.loads(Path(command[command.index("--mcp-config") + 1]).read_text())
-    assert config["mcpServers"]["notion"]["env"] == {"NOTION_TOKEN": "secret"}
-    assert config["mcpServers"]["custom_unser_crm"]["headers"] == {"Authorization": "Bearer t"}
+    assert config["mcpServers"]["notion"] == {
+        "type": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {"Authorization": "Bearer access-1"},
+    }
     assert "mcp__notion" in command
-    # Secrets stay outside the agent's own folder.
     assert not list((tmp_path / "agents" / "kampagnen").rglob("*mcp*.json"))
 
     client.delete("/api/agents/kampagnen/tools/notion")
-    assert [t["key"] for t in client.get("/api/agents/kampagnen/tools").json()] == [
-        "custom_unser_crm"
+    assert [t["key"] for t in client.get("/api/agents/kampagnen/tools").json()] == ["canva"]
+
+
+def test_callback_with_unknown_state_fails(client: TestClient) -> None:
+    page = client.get("/api/oauth/callback", params={"state": "nope", "code": "x"})
+    assert "ok: false" in page.text
+
+
+def test_connect_by_url_redirects_to_login(
+    client: TestClient, fake_oauth: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def needs_login(url: str) -> bool:
+        return True
+
+    monkeypatch.setattr(oauth, "needs_login", needs_login)
+    started = client.post(
+        "/api/agents/visuals/tools/url", json={"url": "https://mcp.example.com/mcp"}
+    ).json()
+    assert started["status"] == "login"
+    assert started["url"].startswith("https://auth.example.com/authorize?")
+    query = parse_qs(urlsplit(started["url"]).query)
+    client.get("/api/oauth/callback", params={"state": query["state"][0], "code": "the-code"})
+    assert client.get("/api/agents/visuals/tools").json() == [
+        {"key": "custom_mcp_example_com", "name": "Example"}
+    ]
+
+
+def test_url_of_catalog_app_uses_catalog_entry(
+    client: TestClient, fake_oauth: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def needs_login(url: str) -> bool:
+        return False
+
+    monkeypatch.setattr(oauth, "needs_login", needs_login)
+    response = client.post(
+        "/api/agents/visuals/tools/url", json={"url": "https://mcp.notion.com/mcp/"}
+    )
+    assert response.json() == {"status": "connected", "key": "notion"}
+
+
+def test_well_known_inserts_path() -> None:
+    assert oauth._well_known("https://airtable.com/oauth2/v1", "oauth-authorization-server") == [
+        "https://airtable.com/.well-known/oauth-authorization-server/oauth2/v1",
+        "https://airtable.com/.well-known/oauth-authorization-server",
     ]
 
 

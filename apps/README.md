@@ -49,10 +49,12 @@ der Agent dazu. Wenn du eine Vorlage änderst, lösche diesen Ordner, damit er n
 
 ## Tools anbinden
 
-In der Sidebar unter „Tools" verbindest du für den gewählten Agent MCP-Tools aus dem Katalog
-(z. B. Notion, HubSpot, Airtable, Brave Search, Firecrawl, Perplexity, Tavily) oder einen eigenen
-MCP-Server per Adresse. Die Katalog-Tools starten per `npx`, dafür braucht es Node.js.
-Den Katalog erweiterst du in `apps/api/mcp_catalog.json`.
+Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.
+Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick auf eine Kachel.
+Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für diesen Agent verbunden.
+Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
+`HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
+`apps/api/mcp_catalog.json`.
 
 ## Wichtig
 

@@ -27,19 +27,12 @@ export type Message = {
   error: string | null;
 };
 
-export type ToolField = {
-  name: string;
-  label: string;
-  secret: boolean;
-  help?: string;
-};
-
 export type CatalogTool = {
   key: string;
   name: string;
   description: string;
-  color: string;
-  fields: ToolField[];
+  domain: string;
+  url: string;
 };
 
 export type Connection = { key: string; name: string };
@@ -49,7 +42,7 @@ export type StreamHandlers = {
   onActivity: (label: string) => void;
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, init);
@@ -78,10 +71,11 @@ export const api = {
   messages: (chatId: string) => request<Message[]>(`/api/chats/${chatId}/messages`),
   catalog: () => request<CatalogTool[]>("/api/tools"),
   connections: (agentId: string) => request<Connection[]>(`/api/agents/${agentId}/tools`),
-  connect: (agentId: string, key: string, values: Record<string, string>) =>
-    request<void>(`/api/agents/${agentId}/tools/${key}`, json("PUT", { values })),
-  connectCustom: (agentId: string, body: { name: string; url: string; token: string }) =>
-    request<Connection>(`/api/agents/${agentId}/tools/custom`, json("POST", body)),
+  connectUrl: (agentId: string, url: string) =>
+    request<{ status: "login" | "connected"; url?: string; key?: string }>(
+      `/api/agents/${agentId}/tools/url`,
+      json("POST", { url }),
+    ),
   disconnect: (agentId: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${key}`, { method: "DELETE" }),
 };

@@ -69,14 +69,19 @@ apps/api/agents/<vorlage>/
 
 ## Tools per MCP
 
-- `apps/api/mcp_catalog.json` ist der Katalog gängiger MCP-Server (Name, Beschreibung, Startbefehl,
-  nötige Felder wie API-Schlüssel). Neue Tools werden dort eingetragen, nicht im Code.
-- Verbindungen gelten **pro Agent** und liegen lokal in `harness.sqlite`. Zusätzlich kann man eigene
-  MCP-Server per URL und optionalem Token anbinden.
+- Apps werden **nur per MCP** angebunden, nicht über eigene API-Integrationen. Der Nutzer gibt die
+  Adresse eines Remote-MCP-Servers ein (oder wählt eine Kachel im Katalog) und wird direkt zur
+  Anmeldung der App weitergeleitet (OAuth 2.1 mit PKCE, dynamischer Client-Registrierung und
+  Refresh-Token, siehe `harness_api/oauth.py`). Server ohne Anmeldung werden direkt verbunden.
+- `apps/api/mcp_catalog.json` ist der Katalog gängiger Apps (Name, Beschreibung, MCP-Adresse,
+  Domain für das Logo). Neue Apps werden dort eingetragen, nicht im Code. Logos lädt das Backend
+  einmal von der Domain der App und speichert sie unter `~/.marketing-harness/icons/`.
+- Verbindungen gelten **pro Agent** und liegen lokal in `harness.sqlite`.
 - Zugangsdaten landen nie im Agent-Ordner: Die CLI bekommt eine eigene Config-Datei unter
   `~/.marketing-harness/private/` (`--mcp-config`, `--strict-mcp-config`), Deep Agents lädt die Tools
   über `langchain-mcp-adapters` (`MultiServerMCPClient`).
-- Für den Anfang API-Schlüssel und Token; Anmeldung per OAuth kommt später.
+- `HARNESS_PUBLIC_URL` muss auf das Backend zeigen, sonst passt die Rücksprungadresse der Anmeldung
+  nicht.
 
 ## Agent-Engine
 

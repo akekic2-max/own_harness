@@ -1,81 +1,158 @@
 {
-  "tools": [
+  "apps": [
     {
       "key": "notion",
       "name": "Notion",
-      "description": "Seiten und Datenbanken in Notion lesen und bearbeiten",
-      "color": "#111111",
-      "server": {"command": "npx", "args": ["-y", "@notionhq/notion-mcp-server"]},
-      "fields": [
-        {"name": "NOTION_TOKEN", "label": "Notion-Integrationstoken", "secret": true,
-         "help": "notion.so/profile/integrations, danach die Seiten für die Integration freigeben"}
-      ]
+      "description": "Seiten und Datenbanken lesen und bearbeiten",
+      "url": "https://mcp.notion.com/mcp",
+      "domain": "notion.so"
     },
     {
-      "key": "hubspot",
-      "name": "HubSpot",
-      "description": "Kontakte, Firmen und Deals im HubSpot-CRM abfragen und pflegen",
-      "color": "#ff7a59",
-      "server": {"command": "npx", "args": ["-y", "@hubspot/mcp-server"]},
-      "fields": [
-        {"name": "PRIVATE_APP_ACCESS_TOKEN", "label": "Zugriffstoken einer privaten App", "secret": true,
-         "help": "HubSpot: Einstellungen, Integrationen, Private Apps"}
-      ]
+      "key": "canva",
+      "name": "Canva",
+      "description": "Designs erstellen, suchen und exportieren",
+      "url": "https://mcp.canva.com/mcp",
+      "domain": "canva.com"
+    },
+    {
+      "key": "figma",
+      "name": "Figma",
+      "description": "Designs und Komponenten aus Figma lesen",
+      "url": "https://mcp.figma.com/mcp",
+      "domain": "figma.com"
+    },
+    {
+      "key": "miro",
+      "name": "Miro",
+      "description": "Boards lesen und Inhalte anlegen",
+      "url": "https://mcp.miro.com/",
+      "domain": "miro.com"
     },
     {
       "key": "airtable",
       "name": "Airtable",
-      "description": "Tabellen und Datensätze in Airtable lesen und schreiben",
-      "color": "#18bfff",
-      "server": {"command": "npx", "args": ["-y", "airtable-mcp-server"]},
-      "fields": [
-        {"name": "AIRTABLE_API_KEY", "label": "Persönlicher Zugriffstoken", "secret": true,
-         "help": "airtable.com/create/tokens"}
-      ]
+      "description": "Tabellen und Datensätze lesen und schreiben",
+      "url": "https://mcp.airtable.com/mcp",
+      "domain": "airtable.com"
     },
     {
-      "key": "brave",
-      "name": "Brave Search",
-      "description": "Websuche, News und Bilder über die Brave-Suche",
-      "color": "#fb542b",
-      "server": {"command": "npx", "args": ["-y", "@brave/brave-search-mcp-server"]},
-      "fields": [
-        {"name": "BRAVE_API_KEY", "label": "Brave-Search-API-Schlüssel", "secret": true,
-         "help": "brave.com/search/api"}
-      ]
+      "key": "mailchimp",
+      "name": "Mailchimp",
+      "description": "Zielgruppen, Kampagnen und Berichte",
+      "url": "https://mcp.mailchimp.com/mcp",
+      "domain": "mailchimp.com"
     },
     {
-      "key": "firecrawl",
-      "name": "Firecrawl",
-      "description": "Websites auslesen und durchsuchen, z. B. für Wettbewerber-Seiten",
-      "color": "#f97316",
-      "server": {"command": "npx", "args": ["-y", "firecrawl-mcp"]},
-      "fields": [
-        {"name": "FIRECRAWL_API_KEY", "label": "Firecrawl-API-Schlüssel", "secret": true,
-         "help": "firecrawl.dev"}
-      ]
+      "key": "klaviyo",
+      "name": "Klaviyo",
+      "description": "E-Mail- und SMS-Marketing, Segmente und Kampagnen",
+      "url": "https://mcp.klaviyo.com/mcp",
+      "domain": "klaviyo.com"
     },
     {
-      "key": "perplexity",
-      "name": "Perplexity",
-      "description": "Recherche mit Quellen über Perplexity",
-      "color": "#20808d",
-      "server": {"command": "npx", "args": ["-y", "@perplexity-ai/mcp-server"]},
-      "fields": [
-        {"name": "PERPLEXITY_API_KEY", "label": "Perplexity-API-Schlüssel", "secret": true,
-         "help": "perplexity.ai/settings/api"}
-      ]
+      "key": "buffer",
+      "name": "Buffer",
+      "description": "Social-Media-Beiträge planen",
+      "url": "https://mcp.buffer.com/mcp",
+      "domain": "buffer.com"
     },
     {
-      "key": "tavily",
-      "name": "Tavily",
-      "description": "Websuche und Seitenauszüge, speziell für KI-Agents",
-      "color": "#7c3aed",
-      "server": {"command": "npx", "args": ["-y", "tavily-mcp"]},
-      "fields": [
-        {"name": "TAVILY_API_KEY", "label": "Tavily-API-Schlüssel", "secret": true,
-         "help": "app.tavily.com"}
-      ]
+      "key": "hootsuite",
+      "name": "Hootsuite",
+      "description": "Social-Media-Beiträge planen und auswerten",
+      "url": "https://mcp.hootsuite.com/mcp",
+      "domain": "hootsuite.com"
+    },
+    {
+      "key": "semrush",
+      "name": "Semrush",
+      "description": "SEO-, Keyword- und Wettbewerbsdaten",
+      "url": "https://mcp.semrush.com/v1/mcp",
+      "domain": "semrush.com"
+    },
+    {
+      "key": "ahrefs",
+      "name": "Ahrefs",
+      "description": "Backlinks, Keywords und Traffic von Websites",
+      "url": "https://api.ahrefs.com/mcp/mcp",
+      "domain": "ahrefs.com"
+    },
+    {
+      "key": "webflow",
+      "name": "Webflow",
+      "description": "Website-Inhalte und CMS verwalten",
+      "url": "https://mcp.webflow.com/mcp",
+      "domain": "webflow.com"
+    },
+    {
+      "key": "wix",
+      "name": "Wix",
+      "description": "Website, Blog und Shop verwalten",
+      "url": "https://mcp.wix.com/mcp",
+      "domain": "wix.com"
+    },
+    {
+      "key": "intercom",
+      "name": "Intercom",
+      "description": "Kundengespräche und Kontakte durchsuchen",
+      "url": "https://mcp.intercom.com/mcp",
+      "domain": "intercom.com"
+    },
+    {
+      "key": "monday",
+      "name": "monday.com",
+      "description": "Boards, Aufgaben und Projekte",
+      "url": "https://mcp.monday.com/mcp",
+      "domain": "monday.com"
+    },
+    {
+      "key": "clickup",
+      "name": "ClickUp",
+      "description": "Aufgaben und Projekte verwalten",
+      "url": "https://mcp.clickup.com/mcp",
+      "domain": "clickup.com"
+    },
+    {
+      "key": "atlassian",
+      "name": "Jira & Confluence",
+      "description": "Tickets und Wiki-Seiten bei Atlassian",
+      "url": "https://mcp.atlassian.com/v1/mcp",
+      "domain": "atlassian.com"
+    },
+    {
+      "key": "linear",
+      "name": "Linear",
+      "description": "Issues und Projekte in Linear",
+      "url": "https://mcp.linear.app/mcp",
+      "domain": "linear.app"
+    },
+    {
+      "key": "dropbox",
+      "name": "Dropbox",
+      "description": "Dateien finden und lesen",
+      "url": "https://mcp.dropbox.com/mcp",
+      "domain": "dropbox.com"
+    },
+    {
+      "key": "gamma",
+      "name": "Gamma",
+      "description": "Präsentationen und Dokumente erstellen",
+      "url": "https://mcp.gamma.app/mcp",
+      "domain": "gamma.app"
+    },
+    {
+      "key": "zapier",
+      "name": "Zapier",
+      "description": "Tausende weitere Apps über Zapier",
+      "url": "https://mcp.zapier.com/api/mcp/mcp",
+      "domain": "zapier.com"
+    },
+    {
+      "key": "stripe",
+      "name": "Stripe",
+      "description": "Zahlungen, Kunden und Umsätze",
+      "url": "https://mcp.stripe.com",
+      "domain": "stripe.com"
     }
   ]
 }

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
@@ -34,6 +35,12 @@ CREATE TABLE IF NOT EXISTS connections (
     vals TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (agent_id, tool_key)
+);
+CREATE TABLE IF NOT EXISTS oauth_clients (
+    issuer TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (issuer, redirect_uri)
 );
 """
 
@@ -142,7 +149,24 @@ class Store:
                 (str(uuid.uuid4()), chat_id),
             )
 
-    def save_connection(self, agent_id: str, tool_key: str, values: dict[str, str]) -> None:
+    def oauth_client(self, issuer: str, redirect_uri: str) -> dict[str, Any] | None:
+        """Return the client registered earlier with an authorization server."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT data FROM oauth_clients WHERE issuer = ? AND redirect_uri = ?",
+                (issuer, redirect_uri),
+            ).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def save_oauth_client(self, issuer: str, redirect_uri: str, data: dict[str, Any]) -> None:
+        """Remember a client registration so we register only once per app."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO oauth_clients VALUES (?, ?, ?)",
+                (issuer, redirect_uri, json.dumps(data)),
+            )
+
+    def save_connection(self, agent_id: str, tool_key: str, values: dict[str, Any]) -> None:
         """Connect an MCP tool to an agent, replacing earlier values."""
         with self._connect() as db:
             db.execute(
@@ -157,7 +181,7 @@ class Store:
                 "DELETE FROM connections WHERE agent_id = ? AND tool_key = ?", (agent_id, tool_key)
             )
 
-    def connections(self, agent_id: str) -> dict[str, dict[str, str]]:
+    def connections(self, agent_id: str) -> dict[str, dict[str, Any]]:
         """Return an agent's connected tools with their stored values."""
         with self._connect() as db:
             rows = db.execute(

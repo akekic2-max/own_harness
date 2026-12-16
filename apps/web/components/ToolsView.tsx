@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
+import { API_URL, api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
 
 export function ToolsView({ agent }: { agent: Agent }) {
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setConnections(await api.connections(agent.id));
@@ -16,208 +18,164 @@ export function ToolsView({ agent }: { agent: Agent }) {
     api.catalog().then(setCatalog).catch(() => setCatalog([]));
   }, []);
   useEffect(() => {
-    setOpen(null);
     refresh().catch(() => setConnections([]));
   }, [refresh]);
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== new URL(API_URL).origin) return;
+      if (event.data?.type === "app-connected") {
+        setBusy(null);
+        void refresh();
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [refresh]);
 
-  const connected = new Set(connections.map((c) => c.key));
-  const custom = connections.filter((c) => c.key.startsWith("custom_"));
+  async function connect(target: string) {
+    setError(null);
+    setBusy(target);
+    // Open the login window right away so the browser does not block it as a pop-up.
+    const popup = window.open("", "app-login", "width=520,height=720");
+    try {
+      const result = await api.connectUrl(agent.id, target);
+      if (result.status === "login" && result.url && popup) {
+        popup.location.href = result.url;
+        return;
+      }
+      popup?.close();
+      setBusy(null);
+      setUrl("");
+      await refresh();
+    } catch (err) {
+      popup?.close();
+      setBusy(null);
+      setError((err as Error).message);
+    }
+  }
 
   async function disconnect(key: string) {
     await api.disconnect(agent.id, key);
     await refresh();
   }
 
+  const connected = new Map(connections.map((c) => [c.key, c]));
+  const catalogKeys = new Set(catalog.map((t) => t.key));
+  const custom = connections.filter((c) => !catalogKeys.has(c.key));
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Apps für {agent.name}</h1>
       <p className="mt-1 text-neutral-500">
-        Verbinde Apps, die nur dieser Agent benutzen darf. Zugangsdaten bleiben auf diesem Rechner.
+        Apps werden per MCP angebunden und gelten nur für diesen Agent. Nach dem Verbinden meldest
+        du dich direkt bei der App an.
       </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {catalog.map((tool) => (
-          <ToolCard
-            key={tool.key}
-            tool={tool}
-            connected={connected.has(tool.key)}
-            open={open === tool.key}
-            onOpen={() => setOpen(open === tool.key ? null : tool.key)}
-            onConnect={async (values) => {
-              await api.connect(agent.id, tool.key, values);
-              setOpen(null);
-              await refresh();
-            }}
-            onDisconnect={() => disconnect(tool.key)}
-          />
-        ))}
+      <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {custom.map((c) => (
-          <CustomConnectedCard key={c.key} connection={c} onDisconnect={() => disconnect(c.key)} />
-        ))}
-        <CustomToolCard
-          open={open === "custom"}
-          onOpen={() => setOpen(open === "custom" ? null : "custom")}
-          onConnect={async (body) => {
-            await api.connectCustom(agent.id, body);
-            setOpen(null);
-            await refresh();
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-const card =
-  "flex flex-col gap-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800";
-
-function ToolHeader({ name, color, connected }: { name: string; color: string; connected: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        aria-hidden
-        className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold text-white"
-        style={{ backgroundColor: color }}
-      >
-        {name.charAt(0)}
-      </span>
-      <span className="flex-1 font-medium">{name}</span>
-      {connected && (
-        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-950 dark:text-green-300">
-          Verbunden
-        </span>
-      )}
-    </div>
-  );
-}
-
-type ToolCardProps = {
-  tool: CatalogTool;
-  connected: boolean;
-  open: boolean;
-  onOpen: () => void;
-  onConnect: (values: Record<string, string>) => Promise<void>;
-  onDisconnect: () => void;
-};
-
-function ToolCard({ tool, connected, open, onOpen, onConnect, onDisconnect }: ToolCardProps) {
-  return (
-    <div className={card}>
-      <ToolHeader name={tool.name} color={tool.color} connected={connected} />
-      <p className="flex-1 text-sm text-neutral-600 dark:text-neutral-400">{tool.description}</p>
-      {open ? (
-        <ConnectForm
-          fields={tool.fields.map((f) => ({ ...f, required: true }))}
-          submitLabel={connected ? "Speichern" : "Verbinden"}
-          onSubmit={onConnect}
-          onCancel={onOpen}
-        />
-      ) : (
-        <div className="flex gap-2">
-          <Button onClick={onOpen}>{connected ? "Zugang ändern" : "Verbinden"}</Button>
-          {connected && (
-            <Button variant="ghost" onClick={onDisconnect}>
+          <AppCard key={c.key} name={c.name} description="Eigene MCP-Adresse" connected>
+            <Button variant="ghost" onClick={() => disconnect(c.key)}>
               Trennen
             </Button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CustomConnectedCard(props: { connection: Connection; onDisconnect: () => void }) {
-  return (
-    <div className={card}>
-      <ToolHeader name={props.connection.name} color="#525252" connected />
-      <p className="flex-1 text-sm text-neutral-600 dark:text-neutral-400">Eigener MCP-Server</p>
-      <div>
-        <Button variant="ghost" onClick={props.onDisconnect}>
-          Trennen
-        </Button>
+          </AppCard>
+        ))}
+        {catalog.map((tool) => (
+          <AppCard
+            key={tool.key}
+            name={tool.name}
+            description={tool.description}
+            icon={`${API_URL}/api/tools/${tool.key}/icon`}
+            connected={connected.has(tool.key)}
+          >
+            {connected.has(tool.key) ? (
+              <Button variant="ghost" onClick={() => disconnect(tool.key)}>
+                Trennen
+              </Button>
+            ) : (
+              <Button onClick={() => connect(tool.url)}>
+                {busy === tool.url ? "Anmeldung läuft …" : "Verbinden"}
+              </Button>
+            )}
+          </AppCard>
+        ))}
       </div>
     </div>
   );
 }
 
-type CustomBody = { name: string; url: string; token: string };
-
-function CustomToolCard(props: {
-  open: boolean;
-  onOpen: () => void;
-  onConnect: (body: CustomBody) => Promise<void>;
+function UrlForm(props: {
+  url: string;
+  busy: boolean;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
 }) {
-  const fields: FormField[] = [
-    { name: "name", label: "Name", secret: false, required: true },
-    { name: "url", label: "Adresse des MCP-Servers (https://…)", secret: false, required: true },
-    { name: "token", label: "Token (optional)", secret: true, required: false },
-  ];
   return (
-    <div className={`${card} border-dashed`}>
-      <ToolHeader name="Eigene App" color="#a3a3a3" connected={false} />
-      <p className="flex-1 text-sm text-neutral-600 dark:text-neutral-400">
-        Eine beliebige App per MCP-Adresse anbinden.
-      </p>
-      {props.open ? (
-        <ConnectForm
-          fields={fields}
-          submitLabel="Hinzufügen"
-          onSubmit={(v) => props.onConnect({ name: v.name, url: v.url, token: v.token ?? "" })}
-          onCancel={props.onOpen}
-        />
-      ) : (
-        <div>
-          <Button onClick={props.onOpen}>Hinzufügen</Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-type FormField = { name: string; label: string; secret: boolean; required: boolean; help?: string };
-
-function ConnectForm(props: {
-  fields: FormField[];
-  submitLabel: string;
-  onSubmit: (values: Record<string, string>) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      await props.onSubmit(values);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      {props.fields.map((field) => (
-        <label key={field.name} className="text-sm">
-          <span className="mb-1 block text-neutral-600 dark:text-neutral-400">{field.label}</span>
-          <input
-            type={field.secret ? "password" : "text"}
-            required={field.required}
-            autoComplete="off"
-            value={values[field.name] ?? ""}
-            onChange={(e) => setValues({ ...values, [field.name]: e.target.value })}
-            className="w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-1.5 outline-none focus:border-neutral-500 dark:border-neutral-700"
-          />
-          {field.help && <span className="mt-1 block text-xs text-neutral-500">{field.help}</span>}
-        </label>
-      ))}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="submit">{props.submitLabel}</Button>
-        <Button variant="ghost" onClick={props.onCancel}>
-          Abbrechen
-        </Button>
-      </div>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSubmit();
+      }}
+      className="mt-6 flex gap-2"
+    >
+      <input
+        type="url"
+        required
+        pattern="https://.*"
+        placeholder="MCP-Adresse, z. B. https://mcp.notion.com/mcp"
+        aria-label="MCP-Adresse der App"
+        value={props.url}
+        onChange={(e) => props.onChange(e.target.value)}
+        className="min-w-0 flex-1 rounded-xl border border-neutral-300 bg-transparent px-4 py-2 outline-none focus:border-neutral-500 dark:border-neutral-700"
+      />
+      <Button type="submit">{props.busy ? "Anmeldung läuft …" : "Verbinden"}</Button>
     </form>
+  );
+}
+
+function AppCard(props: {
+  name: string;
+  description: string;
+  icon?: string;
+  connected: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+      <div className="flex items-center gap-3">
+        <AppIcon name={props.name} src={props.icon} />
+        <span className="flex-1 font-medium">{props.name}</span>
+        {props.connected && (
+          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-950 dark:text-green-300">
+            Verbunden
+          </span>
+        )}
+      </div>
+      <p className="flex-1 text-sm text-neutral-600 dark:text-neutral-400">{props.description}</p>
+      <div>{props.children}</div>
+    </div>
+  );
+}
+
+function AppIcon({ name, src }: { name: string; src?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt=""
+        onError={() => setFailed(true)}
+        className="h-9 w-9 rounded-lg border border-neutral-200 bg-white object-contain p-1 dark:border-neutral-700"
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-500 text-sm font-semibold text-white"
+    >
+      {name.charAt(0)}
+    </span>
   );
 }
 
@@ -235,7 +193,7 @@ function Button(props: {
     <button
       type={props.type ?? "button"}
       onClick={props.onClick}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${style}`}
+      className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${style}`}
     >
       {props.children}
     </button>

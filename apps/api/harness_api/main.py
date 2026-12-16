@@ -2,15 +2,19 @@
 
 import asyncio
 import json
+import logging
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field
 
+from harness_api import oauth
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.claude_cli import ClaudeCliEngine
@@ -18,28 +22,21 @@ from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.profiles import AgentProfile, load_profiles
 from harness_api.store import Chat, Store
 from harness_api.tools import (
-    CUSTOM_PREFIX,
+    app_name_from_url,
     custom_key,
-    display_name,
+    fetch_icon,
+    find_by_url,
     load_catalog,
-    missing_fields,
     server_config,
 )
 from harness_api.workspace import list_skills, prepare_workspace
 
 
-class ConnectTool(BaseModel):
-    """Values needed to connect a catalog tool (e.g. an API key)."""
+class ConnectByUrl(BaseModel):
+    """A remote MCP server the person connects by its URL."""
 
-    values: dict[str, str]
-
-
-class ConnectCustomTool(BaseModel):
-    """A custom MCP server reached by URL."""
-
-    name: str = Field(min_length=1, max_length=60)
-    url: str = Field(pattern=r"^https?://")
-    token: str = ""
+    url: str = Field(pattern=r"^https://", max_length=500)
+    name: str = Field(default="", max_length=60)
 
 
 class SendMessage(BaseModel):
@@ -74,6 +71,29 @@ def agent_json(profile: AgentProfile) -> dict[str, object]:
         },
         "skills": [s.name for s in list_skills(profile.template.path)],
     }
+
+
+logger = logging.getLogger(__name__)
+
+CALLBACK_HTML = """<!doctype html><html lang="de"><meta charset="utf-8">
+<title>Marketing Harness</title>
+<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<p>{message}<br><small>Du kannst dieses Fenster schließen.</small></p>
+<script>
+if (window.opener) {{
+  window.opener.postMessage({{type: "app-connected", ok: {ok}}}, {origin});
+  setTimeout(() => window.close(), 800);
+}}
+</script></body></html>"""
+
+
+def callback_page(origin: str, ok: bool, message: str) -> str:
+    """Return the page shown in the login window after the app redirects back."""
+    from html import escape
+
+    return CALLBACK_HTML.format(
+        message=escape(message), ok=json.dumps(ok), origin=json.dumps(origin)
+    )
 
 
 def sse(event: str, data: dict[str, str]) -> str:
@@ -143,51 +163,113 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
         chat_or_404(chat_id)
         store.delete_chat(chat_id)
 
+    pending: dict[str, oauth.PendingLogin] = {}
+    redirect_uri = f"{settings.public_url}/api/oauth/callback"
+
     @app.get("/api/tools")
-    def list_catalog() -> list[dict[str, object]]:
-        return [tool.public() for tool in catalog.values()]
+    def list_catalog() -> list[dict[str, str]]:
+        return [entry.public() for entry in catalog.values()]
+
+    @app.get("/api/tools/{key}/icon", response_model=None)
+    async def app_icon(key: str) -> FileResponse:
+        if key not in catalog:
+            raise HTTPException(404, "App nicht im Katalog")
+        icon = await fetch_icon(catalog[key].domain, settings.data_dir / "icons" / key)
+        if icon is None:
+            raise HTTPException(404, "Kein Logo gefunden")
+        return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/api/agents/{agent_id}/tools")
     def list_connections(agent_id: str) -> list[dict[str, str]]:
         profile_or_404(agent_id)
         return [
-            {"key": key, "name": display_name(key, values, catalog)}
+            {"key": key, "name": values.get("name", key)}
             for key, values in store.connections(agent_id).items()
         ]
 
-    @app.put("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
-    def connect_tool(agent_id: str, tool_key: str, body: ConnectTool) -> None:
+    @app.post("/api/agents/{agent_id}/tools/{key}/connect")
+    async def connect_app(agent_id: str, key: str) -> dict[str, str]:
         profile_or_404(agent_id)
-        if tool_key not in catalog:
-            raise HTTPException(404, "Tool nicht im Katalog")
-        missing = missing_fields(catalog[tool_key], body.values)
-        if missing:
-            raise HTTPException(422, "Bitte ausfüllen: " + ", ".join(missing))
-        names = {f["name"] for f in catalog[tool_key].fields}
-        values = {k: v.strip() for k, v in body.values.items() if k in names}
-        store.save_connection(agent_id, tool_key, values)
+        if key not in catalog:
+            raise HTTPException(404, "App nicht im Katalog")
+        entry = catalog[key]
+        return await start_login(agent_id, key, entry.name, entry.url)
 
-    @app.post("/api/agents/{agent_id}/tools/custom", status_code=201)
-    def connect_custom_tool(agent_id: str, body: ConnectCustomTool) -> dict[str, str]:
+    @app.post("/api/agents/{agent_id}/tools/url")
+    async def connect_by_url(agent_id: str, body: ConnectByUrl) -> dict[str, str]:
         profile_or_404(agent_id)
+        entry = find_by_url(catalog, body.url)
+        key = entry.key if entry else custom_key(body.name or urlsplit(body.url).hostname or "")
+        name = body.name or (entry.name if entry else app_name_from_url(body.url))
         try:
-            key = custom_key(body.name)
-        except ValueError as error:
+            needs_login = await oauth.needs_login(body.url)
+        except Exception as error:  # noqa: BLE001 - any network failure means unreachable
+            raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
+        if needs_login:
+            return await start_login(agent_id, key, name, body.url)
+        store.save_connection(agent_id, key, {"name": name, "url": body.url})
+        return {"status": "connected", "key": key}
+
+    async def start_login(agent_id: str, key: str, name: str, url: str) -> dict[str, str]:
+        try:
+            metadata = await oauth.discover(url)
+            client = await registered_client(metadata)
+        except oauth.OAuthError as error:
             raise HTTPException(422, str(error)) from error
-        store.save_connection(agent_id, key, body.model_dump())
-        return {"key": key, "name": body.name}
+        except Exception as error:  # noqa: BLE001 - network errors are shown, not raised
+            raise HTTPException(502, f"{name} ist gerade nicht erreichbar.") from error
+        verifier, challenge = oauth.pkce_pair()
+        state = secrets.token_urlsafe(24)
+        login = oauth.PendingLogin(agent_id, key, name, url, verifier, client, metadata)
+        pending[state] = login
+        return {
+            "status": "login",
+            "url": oauth.authorization_url(login, state, challenge, redirect_uri),
+        }
+
+    async def registered_client(metadata: dict[str, object]) -> dict[str, object]:
+        issuer = str(metadata.get("issuer") or metadata["authorization_endpoint"])
+        client = store.oauth_client(issuer, redirect_uri)
+        if client is None:
+            client = await oauth.register_client(metadata, redirect_uri)
+            store.save_oauth_client(issuer, redirect_uri, client)
+        return client
+
+    @app.get("/api/oauth/callback", response_class=HTMLResponse)
+    async def oauth_callback(state: str = "", code: str = "", error: str = "") -> str:
+        login = pending.pop(state, None)
+        if login is None or not code:
+            return callback_page(settings.web_origin, False, error or "Anmeldung abgebrochen.")
+        try:
+            tokens = await oauth.exchange_code(login, code, redirect_uri)
+        except oauth.OAuthError as failure:
+            return callback_page(settings.web_origin, False, str(failure))
+        values = {
+            "name": login.name,
+            "url": login.server_url,
+            "token_endpoint": login.metadata["token_endpoint"],
+            "client": login.client,
+            **oauth.token_values(tokens),
+        }
+        store.save_connection(login.agent_id, login.key, values)
+        return callback_page(settings.web_origin, True, f"{login.name} ist verbunden.")
 
     @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
     def disconnect_tool(agent_id: str, tool_key: str) -> None:
         profile_or_404(agent_id)
         store.delete_connection(agent_id, tool_key)
 
-    def mcp_servers(agent_id: str) -> dict[str, McpServer]:
+    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
         servers = {}
         for key, values in store.connections(agent_id).items():
-            if key in catalog or key.startswith(CUSTOM_PREFIX):
-                config = server_config(key, values, catalog)
-                servers[key] = McpServer(display_name(key, values, catalog), config)
+            if oauth.expiring(values):
+                try:
+                    values = await oauth.refresh(values)
+                    store.save_connection(agent_id, key, values)
+                except Exception:  # noqa: BLE001 - a broken app must not block the chat
+                    logger.warning("Could not refresh token for %s", key, exc_info=True)
+                    continue
+            servers[key] = McpServer(values.get("name", key), server_config(values))
         return servers
 
     @app.get("/api/chats/{chat_id}/messages")
@@ -196,7 +278,7 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
         return store.list_messages(chat_id)
 
     @app.post("/api/chats/{chat_id}/messages")
-    def send_message(chat_id: str, body: SendMessage) -> StreamingResponse:
+    async def send_message(chat_id: str, body: SendMessage) -> StreamingResponse:
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
@@ -209,7 +291,7 @@ def create_app(settings: Settings | None = None, engine: AgentEngine | None = No
             session_id=chat.session_id,
             resume=chat.started,
             message=body.content,
-            mcp_servers=mcp_servers(profile.id),
+            mcp_servers=await mcp_servers(profile.id),
             private_dir=settings.data_dir / "private",
         )
         return StreamingResponse(

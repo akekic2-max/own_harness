@@ -554,6 +554,7 @@ source = { editable = "." }
 dependencies = [
     { name = "deepagents" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "langchain-mcp-adapters" },
     { name = "langgraph-checkpoint-sqlite" },
     { name = "pyyaml" },
@@ -571,6 +572,7 @@ dev = [
 requires-dist = [
     { name = "deepagents", editable = "../../libs/deepagents" },
     { name = "fastapi", specifier = ">=0.136.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "langchain-mcp-adapters", specifier = ">=0.3.2" },
     { name = "langgraph-checkpoint-sqlite", specifier = ">=3.2.0" },
     { name = "pyyaml", specifier = ">=6.0.3" },

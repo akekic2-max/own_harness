@@ -20,6 +20,7 @@ class Settings:
     templates_dir: Path
     catalog_file: Path
     web_origin: str
+    public_url: str
 
 
 def _resolve(raw: str) -> Path:
@@ -40,4 +41,5 @@ def load_settings() -> Settings:
         templates_dir=_resolve(env("HARNESS_TEMPLATES_DIR", "agents")),
         catalog_file=_resolve(env("HARNESS_CATALOG_FILE", "mcp_catalog.json")),
         web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
+        public_url=env("HARNESS_PUBLIC_URL") or f"http://localhost:{env('HARNESS_PORT', '8000')}",
     )
