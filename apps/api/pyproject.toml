@@ -1,0 +1,48 @@
+[project]
+name = "harness-api"
+version = "0.1.0"
+description = "Backend of the marketing harness: agent profiles, chats and a pluggable agent engine."
+requires-python = ">=3.12"
+dependencies = [
+    "deepagents>=0.7.53",
+    "fastapi>=0.136.0",
+    "httpx>=0.28.1",
+    "langchain-mcp-adapters>=0.3.2",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+    "pyyaml>=6.0.3",
+    "uvicorn>=0.40.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=8.4.0",
+    "ruff>=0.14.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["harness_api"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ANN", "D"]
+ignore = ["D100", "D104", "D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN"]
+
+[tool.pytest.ini_options]
+filterwarnings = ["error"]
+
+[project.scripts]
+harness-api = "harness_api.main:run"
+
+[tool.uv.sources]
+# Use the Deep Agents SDK from this repository (libs/deepagents), not the PyPI release.
+deepagents = { path = "../../libs/deepagents", editable = true }

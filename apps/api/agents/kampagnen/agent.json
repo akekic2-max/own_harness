@@ -1,0 +1,15 @@
+{
+  "name": "kampagnen",
+  "description": "Plant und erstellt Marketingkampagnen von der Zielsetzung bis zu fertigen Texten",
+  "tools": [],
+  "ui": {
+    "label": "Kampagnen",
+    "tagline": "Plant und erstellt Marketingkampagnen",
+    "color": "#2563eb",
+    "suggestions": [
+      "Plane eine Kampagne für unseren neuen Produktlaunch",
+      "Schreib drei Varianten für einen LinkedIn-Post",
+      "Erstelle einen Redaktionsplan für die nächsten vier Wochen"
+    ]
+  }
+}

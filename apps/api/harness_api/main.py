@@ -1,0 +1,538 @@
+"""HTTP API of the marketing harness."""
+
+import asyncio
+import base64
+import binascii
+import json
+import logging
+import re
+import secrets
+import shutil
+from collections.abc import AsyncIterator
+from contextlib import aclosing, asynccontextmanager
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from pydantic import BaseModel, Field
+
+from harness_api import oauth
+from harness_api.config import Settings, load_settings
+from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
+from harness_api.engine.claude_cli import ClaudeCliEngine
+from harness_api.engine.codex_cli import CodexCliEngine
+from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.engine.opencode_cli import OpenCodeEngine
+from harness_api.profiles import AgentProfile, load_profiles
+from harness_api.providers import Providers
+from harness_api.store import Chat, Store
+from harness_api.tools import (
+    app_name_from_url,
+    custom_key,
+    fetch_icon,
+    find_by_url,
+    load_catalog,
+    server_config,
+)
+from harness_api.workspace import list_skills, prepare_workspace
+
+
+class ConnectByUrl(BaseModel):
+    """A remote MCP server the person connects by its URL."""
+
+    url: str = Field(pattern=r"^https://", max_length=500)
+    name: str = Field(default="", max_length=60)
+
+
+class SendMessage(BaseModel):
+    """A message a person sends to an agent, optionally with uploaded files."""
+
+    content: str = Field(min_length=1, max_length=20_000)
+    files: list[str] = Field(default_factory=list, max_length=10)
+
+
+class ModelChoice(BaseModel):
+    """The provider and model an agent runs on; an empty model means the CLI's default."""
+
+    provider: str = Field(max_length=30)
+    model: str = Field(default="", max_length=120)
+
+
+class RenameChat(BaseModel):
+    """A new chat title."""
+
+    title: str = Field(min_length=1, max_length=120)
+
+
+class Upload(BaseModel):
+    """A file attached in the composer, base64-encoded."""
+
+    name: str = Field(min_length=1, max_length=200)
+    data: str = Field(max_length=14_000_000)
+
+
+HISTORY_LIMIT = 12_000
+UPLOAD_LIMIT = 10 * 1024 * 1024
+
+
+def default_provider(settings: Settings) -> str:
+    """Return the provider used until a person picks another one."""
+    if settings.engine == "deepagents":
+        return "deepagents"
+    if settings.engine == "claude_cli":
+        return "claude"
+    msg = f"Unknown AGENT_ENGINE={settings.engine}; use deepagents or claude_cli."
+    raise ValueError(msg)
+
+
+def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
+    """Build one engine per provider; Deep Agents only when `AGENT_ENGINE=deepagents`."""
+    engines: dict[str, AgentEngine] = {
+        "claude": ClaudeCliEngine(settings.claude_bin, settings.claude_model),
+        "codex": CodexCliEngine(settings.codex_bin),
+        "opencode": OpenCodeEngine(settings.opencode_bin),
+    }
+    if settings.engine == "deepagents":
+        engines["deepagents"] = DeepAgentsEngine(settings.agent_model, checkpointer)
+    return engines
+
+
+def with_history(message: str, history: list[dict[str, str | None]]) -> str:
+    """Prefix a message with the chat so far, for a fresh session after a model switch."""
+    lines: list[str] = []
+    for item in history:
+        if item["error"] and not item["content"]:
+            continue
+        speaker = "Nutzer" if item["role"] == "user" else "Agent"
+        lines.append(f"{speaker}: {item['content']}")
+    transcript = "\n\n".join(lines)[-HISTORY_LIMIT:]
+    if not any(item["role"] == "assistant" and item["content"] for item in history):
+        return message
+    return (
+        "Bisheriger Verlauf dieses Chats (mit einem anderen Modell geführt):\n"
+        f"<verlauf>\n{transcript}\n</verlauf>\n\nNeue Nachricht:\n{message}"
+    )
+
+
+def safe_filename(name: str) -> str:
+    """Keep only a plain file name without path parts or odd characters."""
+    base = re.sub(r"[^\w.\- ]", "_", name.replace("\\", "/").split("/")[-1]).strip(" .")
+    return base[:120] or "datei"
+
+
+def agent_json(profile: AgentProfile, model: dict[str, str]) -> dict[str, object]:
+    """Return what the frontend shows about an agent."""
+    ui = profile.template.ui
+    return {
+        "model": model,
+        "id": profile.id,
+        "name": profile.name,
+        "owner": profile.owner,
+        "template": {
+            "key": profile.template.key,
+            "label": ui.get("label", profile.template.key),
+            "tagline": ui.get("tagline", profile.template.config.get("description", "")),
+            "color": ui.get("color", "#525252"),
+            "suggestions": ui.get("suggestions", []),
+        },
+        "skills": [s.name for s in list_skills(profile.template.path)],
+    }
+
+
+logger = logging.getLogger(__name__)
+
+CALLBACK_HTML = """<!doctype html><html lang="de"><meta charset="utf-8">
+<title>Marketing Harness</title>
+<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<p>{message}<br><small>Du kannst dieses Fenster schließen.</small></p>
+<script>
+if (window.opener) {{
+  window.opener.postMessage({{type: "app-connected", ok: {ok}}}, {origin});
+  setTimeout(() => window.close(), 800);
+}}
+</script></body></html>"""
+
+
+def callback_page(origin: str, ok: bool, message: str) -> str:
+    """Return the page shown in the login window after the app redirects back."""
+    from html import escape
+
+    return CALLBACK_HTML.format(
+        message=escape(message), ok=json.dumps(ok), origin=json.dumps(origin)
+    )
+
+
+def sse(event: str, data: dict[str, str]) -> str:
+    """Format one server-sent event."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def create_app(
+    settings: Settings | None = None,
+    engine: AgentEngine | None = None,
+    engines: dict[str, AgentEngine] | None = None,
+) -> FastAPI:
+    """Build the FastAPI app; tests pass their own settings and engines.
+
+    `engine` replaces the default provider's engine, `engines` sets engines by provider.
+    """
+    settings = settings or load_settings()
+    profiles = load_profiles(settings.team_file, settings.templates_dir)
+    store = Store(settings.data_dir / "harness.sqlite")
+    catalog = load_catalog(settings.catalog_file)
+    providers = Providers(settings)
+    fallback = default_provider(settings)
+    injected = {**({fallback: engine} if engine else {}), **(engines or {})}
+    holder: dict[str, AgentEngine] = {}
+    busy: set[str] = set()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if injected:
+            holder.update(injected)
+            yield
+            return
+        path = str(settings.data_dir / "checkpoints.sqlite")
+        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
+            holder.update(make_engines(settings, checkpointer))
+            yield
+
+    def model_choice(agent_id: str) -> dict[str, str]:
+        saved = store.agent_model(agent_id)
+        if saved and saved[0] in holder:
+            return {"provider": saved[0], "model": saved[1]}
+        default_model = settings.claude_model if fallback == "claude" else ""
+        return {"provider": fallback, "model": default_model or ""}
+
+    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    def profile_or_404(agent_id: str) -> AgentProfile:
+        if agent_id not in profiles:
+            raise HTTPException(404, "Agent nicht gefunden")
+        return profiles[agent_id]
+
+    def chat_or_404(chat_id: str) -> Chat:
+        chat = store.get_chat(chat_id)
+        if chat is None:
+            raise HTTPException(404, "Chat nicht gefunden")
+        return chat
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "engine": settings.engine, "model": settings.agent_model}
+
+    @app.get("/api/agents")
+    def list_agents() -> list[dict[str, object]]:
+        return [agent_json(p, model_choice(p.id)) for p in profiles.values()]
+
+    @app.get("/api/providers")
+    async def list_providers(refresh: bool = False) -> list[dict[str, object]]:
+        result = [p.public() for p in await providers.check_all(refresh)]
+        if "deepagents" in holder:
+            result.append(
+                {
+                    "key": "deepagents",
+                    "label": "Claude API",
+                    "description": "Deep Agents mit API-Schlüssel aus der Claude Console",
+                    "status": "ready",
+                    "hint": "",
+                    "models": [{"id": "", "label": settings.agent_model}],
+                }
+            )
+        return result
+
+    @app.put("/api/agents/{agent_id}/model")
+    def set_model(agent_id: str, body: ModelChoice) -> dict[str, str]:
+        profile_or_404(agent_id)
+        if body.provider not in holder:
+            raise HTTPException(422, "Unbekannter Anbieter")
+        store.set_agent_model(agent_id, body.provider, body.model)
+        return model_choice(agent_id)
+
+    @app.delete("/api/agents/{agent_id}/chats", status_code=204)
+    def delete_all_chats(agent_id: str) -> None:
+        profile_or_404(agent_id)
+        store.delete_chats(agent_id)
+
+    @app.post("/api/agents/{agent_id}/memory/reset", status_code=204)
+    def reset_memory(agent_id: str) -> None:
+        profile_or_404(agent_id)
+        if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
+            raise HTTPException(409, "Der Agent arbeitet gerade")
+        shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
+
+    @app.get("/api/agents/{agent_id}/chats")
+    def list_chats(agent_id: str) -> list[dict[str, str]]:
+        profile_or_404(agent_id)
+        return [c.public() for c in store.list_chats(agent_id)]
+
+    @app.post("/api/agents/{agent_id}/chats", status_code=201)
+    def create_chat(agent_id: str) -> dict[str, str]:
+        profile_or_404(agent_id)
+        return store.create_chat(agent_id).public()
+
+    @app.patch("/api/chats/{chat_id}")
+    def rename_chat(chat_id: str, body: RenameChat) -> dict[str, str]:
+        chat_or_404(chat_id)
+        store.rename_chat(chat_id, " ".join(body.title.split()))
+        return chat_or_404(chat_id).public()
+
+    @app.post("/api/chats/{chat_id}/files", status_code=201)
+    def upload_file(chat_id: str, body: Upload) -> dict[str, str]:
+        chat = chat_or_404(chat_id)
+        try:
+            data = base64.b64decode(body.data, validate=True)
+        except binascii.Error as error:
+            raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
+        if len(data) > UPLOAD_LIMIT:
+            raise HTTPException(413, "Die Datei ist größer als 10 MB")
+        folder = prepare_workspace(settings.data_dir, profiles[chat.agent_id]) / "uploads"
+        folder.mkdir(exist_ok=True)
+        name = safe_filename(body.name)
+        target = folder / name
+        counter = 1
+        while target.exists():
+            target = folder / f"{target.stem.rsplit('-', 1)[0]}-{counter}{target.suffix}"
+            counter += 1
+        target.write_bytes(data)
+        return {"path": f"uploads/{target.name}", "name": target.name}
+
+    @app.delete("/api/chats/{chat_id}", status_code=204)
+    def delete_chat(chat_id: str) -> None:
+        chat_or_404(chat_id)
+        store.delete_chat(chat_id)
+
+    pending: dict[str, oauth.PendingLogin] = {}
+    redirect_uri = f"{settings.public_url}/api/oauth/callback"
+
+    @app.get("/api/tools")
+    def list_catalog() -> list[dict[str, str]]:
+        return [entry.public() for entry in catalog.values()]
+
+    @app.get("/api/tools/{key}/icon", response_model=None)
+    async def app_icon(key: str) -> FileResponse:
+        if key not in catalog:
+            raise HTTPException(404, "App nicht im Katalog")
+        icon = await fetch_icon(catalog[key].domain, settings.data_dir / "icons" / key)
+        if icon is None:
+            raise HTTPException(404, "Kein Logo gefunden")
+        return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
+
+    @app.get("/api/agents/{agent_id}/tools")
+    def list_connections(agent_id: str) -> list[dict[str, str]]:
+        profile_or_404(agent_id)
+        return [
+            {"key": key, "name": values.get("name", key)}
+            for key, values in store.connections(agent_id).items()
+        ]
+
+    @app.post("/api/agents/{agent_id}/tools/{key}/connect")
+    async def connect_app(agent_id: str, key: str) -> dict[str, str]:
+        profile_or_404(agent_id)
+        if key not in catalog:
+            raise HTTPException(404, "App nicht im Katalog")
+        entry = catalog[key]
+        return await start_login(agent_id, key, entry.name, entry.url)
+
+    @app.post("/api/agents/{agent_id}/tools/url")
+    async def connect_by_url(agent_id: str, body: ConnectByUrl) -> dict[str, str]:
+        profile_or_404(agent_id)
+        entry = find_by_url(catalog, body.url)
+        key = entry.key if entry else custom_key(body.name or urlsplit(body.url).hostname or "")
+        name = body.name or (entry.name if entry else app_name_from_url(body.url))
+        try:
+            needs_login = await oauth.needs_login(body.url)
+        except Exception as error:  # noqa: BLE001 - any network failure means unreachable
+            raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
+        if needs_login:
+            return await start_login(agent_id, key, name, body.url)
+        store.save_connection(agent_id, key, {"name": name, "url": body.url})
+        return {"status": "connected", "key": key}
+
+    async def start_login(agent_id: str, key: str, name: str, url: str) -> dict[str, str]:
+        try:
+            metadata = await oauth.discover(url)
+            client = await registered_client(metadata)
+        except oauth.OAuthError as error:
+            raise HTTPException(422, str(error)) from error
+        except Exception as error:  # noqa: BLE001 - network errors are shown, not raised
+            raise HTTPException(502, f"{name} ist gerade nicht erreichbar.") from error
+        verifier, challenge = oauth.pkce_pair()
+        state = secrets.token_urlsafe(24)
+        login = oauth.PendingLogin(agent_id, key, name, url, verifier, client, metadata)
+        pending[state] = login
+        return {
+            "status": "login",
+            "url": oauth.authorization_url(login, state, challenge, redirect_uri),
+        }
+
+    async def registered_client(metadata: dict[str, object]) -> dict[str, object]:
+        issuer = str(metadata.get("issuer") or metadata["authorization_endpoint"])
+        client = store.oauth_client(issuer, redirect_uri)
+        if client is None:
+            client = await oauth.register_client(metadata, redirect_uri)
+            store.save_oauth_client(issuer, redirect_uri, client)
+        return client
+
+    @app.get("/api/oauth/callback", response_class=HTMLResponse)
+    async def oauth_callback(state: str = "", code: str = "", error: str = "") -> str:
+        login = pending.pop(state, None)
+        if login is None or not code:
+            return callback_page(settings.web_origin, False, error or "Anmeldung abgebrochen.")
+        try:
+            tokens = await oauth.exchange_code(login, code, redirect_uri)
+        except oauth.OAuthError as failure:
+            return callback_page(settings.web_origin, False, str(failure))
+        values = {
+            "name": login.name,
+            "url": login.server_url,
+            "token_endpoint": login.metadata["token_endpoint"],
+            "client": login.client,
+            **oauth.token_values(tokens),
+        }
+        store.save_connection(login.agent_id, login.key, values)
+        return callback_page(settings.web_origin, True, f"{login.name} ist verbunden.")
+
+    @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
+    def disconnect_tool(agent_id: str, tool_key: str) -> None:
+        profile_or_404(agent_id)
+        store.delete_connection(agent_id, tool_key)
+
+    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
+        servers = {}
+        for key, values in store.connections(agent_id).items():
+            if oauth.expiring(values):
+                try:
+                    values = await oauth.refresh(values)
+                    store.save_connection(agent_id, key, values)
+                except Exception:  # noqa: BLE001 - a broken app must not block the chat
+                    logger.warning("Could not refresh token for %s", key, exc_info=True)
+                    continue
+            servers[key] = McpServer(values.get("name", key), server_config(values))
+        return servers
+
+    @app.get("/api/chats/{chat_id}/messages")
+    def list_messages(chat_id: str) -> list[dict[str, str | None]]:
+        chat_or_404(chat_id)
+        return store.list_messages(chat_id)
+
+    @app.post("/api/chats/{chat_id}/messages")
+    async def send_message(chat_id: str, body: SendMessage) -> StreamingResponse:
+        chat = chat_or_404(chat_id)
+        if chat_id in busy:
+            raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        files = [f for f in body.files if re.fullmatch(r"uploads/[\w.\- ]+", f)]
+        shown = body.content
+        if files:
+            shown += "\n\nAnhang: " + ", ".join(f.removeprefix("uploads/") for f in files)
+        engine_text = body.content
+        if files:
+            engine_text += "\n\nAngehängte Dateien in deinem Ordner: " + ", ".join(
+                f"./{f}" for f in files
+            )
+        history = store.list_messages(chat_id)
+        store.add_message(chat_id, "user", shown)
+        return await start_turn(chat, engine_text, history)
+
+    @app.post("/api/chats/{chat_id}/regenerate")
+    async def regenerate(chat_id: str) -> StreamingResponse:
+        chat = chat_or_404(chat_id)
+        if chat_id in busy:
+            raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        question = store.drop_last_answer(chat_id)
+        if question is None:
+            raise HTTPException(409, "Es gibt keine Antwort zum Neu-Erzeugen")
+        history = store.list_messages(chat_id)[:-1]
+        text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
+        return await start_turn(chat, text, history)
+
+    async def start_turn(
+        chat: Chat, message: str, history: list[dict[str, str | None]]
+    ) -> StreamingResponse:
+        profile = profile_or_404(chat.agent_id)
+        choice = model_choice(profile.id)
+        provider = choice["provider"]
+        if chat.started and chat.engine != provider:
+            store.reset_session(chat.id, force=True)
+            chat = chat_or_404(chat.id)
+        if not chat.started:
+            message = with_history(message, history)
+        busy.add(chat.id)
+        request = TurnRequest(
+            profile=profile,
+            workspace=prepare_workspace(settings.data_dir, profile),
+            session_id=chat.session_id,
+            resume=chat.started,
+            message=message,
+            mcp_servers=await mcp_servers(profile.id),
+            private_dir=settings.data_dir / "private",
+            model=choice["model"] or await providers.default_model(provider),
+        )
+        return StreamingResponse(
+            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return app
+
+
+async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
+    engine: AgentEngine,
+    store: Store,
+    chat_id: str,
+    provider: str,
+    request: TurnRequest,
+    busy: set[str],
+) -> AsyncIterator[str]:
+    """Run a turn, forward its events and store the answer, even if the client leaves."""
+    answer: list[str] = []
+    error: str | None = "Abgebrochen"
+    try:
+        async with aclosing(engine.run(request)) as events:
+            async for event in events:
+                if event.kind == "session":
+                    store.set_session(chat_id, event.text)
+                    continue
+                error = _apply(event, answer, error)
+                if event.kind == "done":
+                    store.mark_started(chat_id, provider)
+                yield sse(event.kind, {"text": event.text})
+                if event.kind in ("done", "error"):
+                    break
+    except asyncio.CancelledError:
+        error = "Abgebrochen"
+        raise
+    finally:
+        store.add_message(chat_id, "assistant", "".join(answer), error)
+        if error is not None and not request.resume:
+            store.reset_session(chat_id)
+        busy.discard(chat_id)
+
+
+def _apply(event: EngineEvent, answer: list[str], error: str | None) -> str | None:
+    if event.kind == "text":
+        answer.append(event.text)
+    if event.kind == "done":
+        return None
+    if event.kind == "error":
+        return event.text
+    return error
+
+
+def run() -> None:
+    """Start the API with uvicorn (used by `uv run harness-api`)."""
+    import os
+
+    import uvicorn
+
+    port = int(os.environ.get("HARNESS_PORT", "8000"))
+    uvicorn.run("harness_api.main:create_app", factory=True, host="127.0.0.1", port=port)

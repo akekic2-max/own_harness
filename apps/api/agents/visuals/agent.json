@@ -1,0 +1,15 @@
+{
+  "name": "visuals",
+  "description": "Entwickelt Bild- und Videoideen und bereitet sie für KI-Generatoren vor",
+  "tools": [],
+  "ui": {
+    "label": "Visuals",
+    "tagline": "Entwickelt Bilder und Videos mit KI",
+    "color": "#c026d3",
+    "suggestions": [
+      "Erstelle ein Bildbriefing für eine Instagram-Kampagne",
+      "Schreib fünf Bild-Prompts im Stil unserer Marke",
+      "Entwirf ein Storyboard für ein 15-Sekunden-Video"
+    ]
+  }
+}

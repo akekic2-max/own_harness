@@ -1,0 +1,269 @@
+"""SQLite storage for chats and their messages."""
+
+import json
+import sqlite3
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS chats (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    started INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    error TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
+CREATE TABLE IF NOT EXISTS connections (
+    agent_id TEXT NOT NULL,
+    tool_key TEXT NOT NULL,
+    vals TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (agent_id, tool_key)
+);
+CREATE TABLE IF NOT EXISTS agent_models (
+    agent_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS oauth_clients (
+    issuer TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (issuer, redirect_uri)
+);
+"""
+
+NEW_CHAT_TITLE = "Neuer Chat"
+
+
+@dataclass(frozen=True)
+class Chat:
+    """A conversation between a person and one agent."""
+
+    id: str
+    agent_id: str
+    title: str
+    session_id: str
+    started: bool
+    created_at: str
+    updated_at: str
+    engine: str = ""
+
+    def public(self) -> dict[str, str]:
+        """Return the fields the frontend needs."""
+        data = asdict(self)
+        return {k: data[k] for k in ("id", "agent_id", "title", "created_at", "updated_at")}
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class Store:
+    """Persist chats and messages in one SQLite file."""
+
+    def __init__(self, path: Path) -> None:
+        """Open (and create if needed) the database at `path`."""
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.executescript(SCHEMA)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(chats)")}
+            if "engine" not in columns:
+                db.execute("ALTER TABLE chats ADD COLUMN engine TEXT NOT NULL DEFAULT ''")
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def create_chat(self, agent_id: str) -> Chat:
+        """Create an empty chat with a fresh engine session id."""
+        now = _now()
+        chat = Chat(str(uuid.uuid4()), agent_id, NEW_CHAT_TITLE, str(uuid.uuid4()), False, now, now)
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO chats (id, agent_id, title, session_id, started, created_at, "
+                "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (chat.id, agent_id, chat.title, chat.session_id, 0, now, now),
+            )
+        return chat
+
+    def get_chat(self, chat_id: str) -> Chat | None:
+        """Return one chat, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM chats WHERE id = ?", (chat_id,)).fetchone()
+        return _chat(row) if row else None
+
+    def list_chats(self, agent_id: str) -> list[Chat]:
+        """Return an agent's chats, most recently active first."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM chats WHERE agent_id = ? ORDER BY updated_at DESC", (agent_id,)
+            ).fetchall()
+        return [_chat(row) for row in rows]
+
+    def delete_chat(self, chat_id: str) -> None:
+        """Delete a chat and its messages."""
+        with self._connect() as db:
+            db.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
+
+    def add_message(self, chat_id: str, role: str, content: str, error: str | None = None) -> None:
+        """Append a message and touch the chat; the first user message names the chat."""
+        now = _now()
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO messages (chat_id, role, content, error, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (chat_id, role, content, error, now),
+            )
+            db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
+            if role == "user":
+                db.execute(
+                    "UPDATE chats SET title = ? WHERE id = ? AND title = ?",
+                    (_title(content), chat_id, NEW_CHAT_TITLE),
+                )
+
+    def mark_started(self, chat_id: str, engine: str) -> None:
+        """Record that the engine session exists and later turns must resume it."""
+        with self._connect() as db:
+            db.execute("UPDATE chats SET started = 1, engine = ? WHERE id = ?", (engine, chat_id))
+
+    def set_session(self, chat_id: str, session_id: str) -> None:
+        """Store the session id an engine assigned itself (Codex, OpenCode)."""
+        with self._connect() as db:
+            db.execute("UPDATE chats SET session_id = ? WHERE id = ?", (session_id, chat_id))
+
+    def reset_session(self, chat_id: str, force: bool = False) -> None:
+        """Give a chat a fresh engine session: after a failed first turn or a model switch."""
+        query = "UPDATE chats SET session_id = ?, started = 0 WHERE id = ?"
+        with self._connect() as db:
+            db.execute(query if force else query + " AND started = 0", (str(uuid.uuid4()), chat_id))
+
+    def rename_chat(self, chat_id: str, title: str) -> None:
+        """Give a chat a new title."""
+        with self._connect() as db:
+            db.execute("UPDATE chats SET title = ? WHERE id = ?", (title, chat_id))
+
+    def delete_chats(self, agent_id: str) -> None:
+        """Delete all chats of one agent."""
+        with self._connect() as db:
+            db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
+
+    def drop_last_answer(self, chat_id: str) -> str | None:
+        """Remove the last answer and return the user message it answered."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, role, content FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 2",
+                (chat_id,),
+            ).fetchall()
+            if len(rows) < 2 or rows[0]["role"] != "assistant" or rows[1]["role"] != "user":
+                return None
+            db.execute("DELETE FROM messages WHERE id = ?", (rows[0]["id"],))
+        return rows[1]["content"]
+
+    def agent_model(self, agent_id: str) -> tuple[str, str] | None:
+        """Return the provider and model picked for an agent, if any."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT provider, model FROM agent_models WHERE agent_id = ?", (agent_id,)
+            ).fetchone()
+        return (row["provider"], row["model"]) if row else None
+
+    def set_agent_model(self, agent_id: str, provider: str, model: str) -> None:
+        """Pick the provider and model an agent runs on."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO agent_models VALUES (?, ?, ?)", (agent_id, provider, model)
+            )
+
+    def oauth_client(self, issuer: str, redirect_uri: str) -> dict[str, Any] | None:
+        """Return the client registered earlier with an authorization server."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT data FROM oauth_clients WHERE issuer = ? AND redirect_uri = ?",
+                (issuer, redirect_uri),
+            ).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def save_oauth_client(self, issuer: str, redirect_uri: str, data: dict[str, Any]) -> None:
+        """Remember a client registration so we register only once per app."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO oauth_clients VALUES (?, ?, ?)",
+                (issuer, redirect_uri, json.dumps(data)),
+            )
+
+    def save_connection(self, agent_id: str, tool_key: str, values: dict[str, Any]) -> None:
+        """Connect an MCP tool to an agent, replacing earlier values."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO connections VALUES (?, ?, ?, ?)",
+                (agent_id, tool_key, json.dumps(values), _now()),
+            )
+
+    def delete_connection(self, agent_id: str, tool_key: str) -> None:
+        """Disconnect an MCP tool from an agent."""
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM connections WHERE agent_id = ? AND tool_key = ?", (agent_id, tool_key)
+            )
+
+    def connections(self, agent_id: str) -> dict[str, dict[str, Any]]:
+        """Return an agent's connected tools with their stored values."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT tool_key, vals FROM connections WHERE agent_id = ? ORDER BY created_at",
+                (agent_id,),
+            ).fetchall()
+        return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
+
+    def list_messages(self, chat_id: str) -> list[dict[str, str | None]]:
+        """Return a chat's messages in order."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT role, content, error, created_at FROM messages "
+                "WHERE chat_id = ? ORDER BY id",
+                (chat_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def _chat(row: sqlite3.Row) -> Chat:
+    return Chat(
+        id=row["id"],
+        agent_id=row["agent_id"],
+        title=row["title"],
+        session_id=row["session_id"],
+        started=bool(row["started"]),
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        engine=row["engine"],
+    )
+
+
+def _title(text: str) -> str:
+    line = " ".join(text.split())
+    return line if len(line) <= 60 else line[:57].rstrip() + "…"

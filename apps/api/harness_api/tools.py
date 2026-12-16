@@ -1,0 +1,138 @@
+"""App catalog (remote MCP servers) and the per-agent connections built from it.
+
+Every app is an official remote MCP server. Connecting means logging in via OAuth; the access
+token is then sent as a bearer header. Custom apps are added by URL: with OAuth if the server
+asks for it, otherwise with an optional token.
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+CUSTOM_PREFIX = "custom_"
+ICON_PATHS = ("/apple-touch-icon.png", "/favicon.ico")
+
+
+@dataclass(frozen=True)
+class CatalogApp:
+    """One entry of the app catalog."""
+
+    key: str
+    name: str
+    description: str
+    url: str
+    domain: str
+
+    def public(self) -> dict[str, str]:
+        """Return what the frontend shows."""
+        return {
+            "key": self.key,
+            "name": self.name,
+            "description": self.description,
+            "domain": self.domain,
+            "url": self.url,
+        }
+
+
+def load_catalog(path: Path) -> dict[str, CatalogApp]:
+    """Read the catalog file, keyed by app key."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {entry["key"]: CatalogApp(**entry) for entry in data["apps"]}
+
+
+def custom_key(name: str) -> str:
+    """Build a stable key for a custom app from its display name."""
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40]
+    if not slug:
+        msg = "Bitte einen Namen für die App angeben"
+        raise ValueError(msg)
+    return CUSTOM_PREFIX + slug
+
+
+def find_by_url(catalog: dict[str, CatalogApp], url: str) -> CatalogApp | None:
+    """Return the catalog app with this MCP URL, ignoring a trailing slash."""
+    wanted = url.rstrip("/")
+    return next((app for app in catalog.values() if app.url.rstrip("/") == wanted), None)
+
+
+def app_name_from_url(url: str) -> str:
+    """Guess a readable name from a server URL, e.g. mcp.example.com -> Example."""
+    host = urlsplit(url).hostname or url
+    parts = [p for p in host.split(".") if p not in {"mcp", "api", "www"}]
+    return (parts[-2] if len(parts) >= 2 else parts[0]).capitalize()
+
+
+def server_config(values: dict[str, Any]) -> dict[str, Any]:
+    """Return the remote server config (`url` and `headers`) for a stored connection."""
+    token = values.get("access_token") or values.get("token")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return {"url": values["url"], "headers": headers}
+
+
+async def fetch_icon(domain: str, target: Path) -> Path | None:
+    """Download the app's icon from its own website once and cache it.
+
+    Tries the usual icon paths first and falls back to the icons declared in
+    the homepage's ``<link rel="icon">`` tags.
+    """
+    for cached in target.parent.glob(target.name + ".*"):
+        return cached
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+        for host in (domain, f"www.{domain}"):
+            candidates = [f"https://{host}{path}" for path in ICON_PATHS]
+            for url in [*candidates, *await _declared_icons(client, f"https://{host}/")]:
+                found = await _download(client, url)
+                if found:
+                    data, content_type = found
+                    file = target.with_name(f"{target.name}.{_suffix(content_type)}")
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_bytes(data)
+                    return file
+    return None
+
+
+_LINK_TAG = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
+_ATTR = re.compile(r'([a-zA-Z-]+)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))')
+_SUFFIXES = {"image/png": "png", "image/svg+xml": "svg", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
+def declared_icons(html: str, base_url: str) -> list[str]:
+    """Return absolute icon URLs from ``<link rel="...icon...">`` tags, biggest first."""
+    icons: list[tuple[int, str]] = []
+    for tag in _LINK_TAG.findall(html):
+        attrs = {m[0].lower(): m[2] or m[3] or m[4] for m in _ATTR.findall(tag)}
+        if "icon" not in attrs.get("rel", "").lower() or not attrs.get("href"):
+            continue
+        size = re.match(r"(\d+)", attrs.get("sizes", ""))
+        icons.append((int(size.group(1)) if size else 0, urljoin(base_url, attrs["href"])))
+    return [url for _, url in sorted(icons, key=lambda item: -item[0])]
+
+
+async def _declared_icons(client: httpx.AsyncClient, page_url: str) -> list[str]:
+    try:
+        response = await client.get(page_url, headers={"accept": "text/html"})
+    except httpx.HTTPError:
+        return []
+    if response.status_code != 200:
+        return []
+    return declared_icons(response.text, str(response.url))
+
+
+def _suffix(content_type: str) -> str:
+    return _SUFFIXES.get(content_type.split(";")[0].strip(), "ico")
+
+
+async def _download(client: httpx.AsyncClient, url: str) -> tuple[bytes, str] | None:
+    try:
+        response = await client.get(url)
+    except httpx.HTTPError:
+        return None
+    content_type = response.headers.get("content-type", "")
+    if response.status_code == 200 and content_type.startswith("image/"):
+        return response.content, content_type
+    return None
