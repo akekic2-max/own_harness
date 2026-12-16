@@ -11,7 +11,10 @@ Dieses Repo enthält zwei Dinge:
 Eine Web-Oberfläche, in der ein Marketing-Team gemeinsam mit KI-Agents arbeitet.
 
 - Jede Mitarbeiterin und jeder Mitarbeiter hat **einen eigenen Agent**, der für die jeweilige
-  Abteilung arbeitet (z. B. Content, Social Media, SEO, Performance, Brand).
+  Aufgabe arbeitet. Die ersten drei Agent-Vorlagen decken die täglichen Aufgaben des Teams ab:
+  - **Kampagnen:** Kampagnen planen und erstellen (Ziel, Zielgruppe, Botschaft, Kanäle, Texte).
+  - **Konkurrenzanalyse:** Wettbewerber recherchieren, vergleichen und zusammenfassen.
+  - **Visuals:** Bilder und Videos mit KI erstellen (Briefing, Prompts, Varianten).
 - Agents können **miteinander in Kontakt treten**: in Gruppenchats per `@`-Erwähnung und über ein
   Tool, mit dem ein Agent einen Kollegen-Agent um Zuarbeit bittet.
 - Das Interface ist **minimalistisch, aber effektiv**. Wer es zum ersten Mal öffnet, soll sich ohne
@@ -20,6 +23,10 @@ Eine Web-Oberfläche, in der ein Marketing-Team gemeinsam mit KI-Agents arbeitet
   ein Chatfenster in der Mitte, Composer unten mit `@`-Erwähnung und Datei-Upload, Antworten als
   Text oder Karten (z. B. Freigabe-Karten), eine Bibliothek für Dateien und Ergebnisse.
   Nur die Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
+
+Login und Benutzerverwaltung kommen bewusst später. Zuerst bauen wir die Oberfläche aus und
+testen, wie gut sie funktioniert. Danach folgt eine **Knowledge Factory** (gemeinsame
+Wissensbasis); ihr Aufbau wird noch festgelegt, also nichts dafür vorwegnehmen.
 
 Wir starten klein und bauen gemeinsam aus. Keine Funktion bauen, die nicht im aktuellen Schritt
 des Plans steht.
@@ -34,7 +41,8 @@ des Plans steht.
   Filesystem-Backends, Subagents, Memory, Skills, Human-in-the-loop.
 - Neue Abhängigkeiten nur mit Begründung hinzufügen.
 - Modell-IDs nie aus dem Gedächtnis schreiben, sondern in der offiziellen Doku des Anbieters prüfen.
-  Das Modell kommt aus der Konfiguration (`AGENT_MODEL`, z. B. `anthropic:<model-id>`).
+  Als Modell läuft für den Anfang Claude. Die Anbindung kommt aus der Konfiguration
+  (`AGENT_MODEL`, z. B. `anthropic:<model-id>`), damit sie später austauschbar bleibt.
 - Keine Secrets oder Kundendaten committen. Konfiguration über `.env` (liegt nicht im Repo),
   Vorlage in `.env.example`.
 - Datenschutz: Das Team sitzt in der EU. Personenbezogene Daten nur speichern, wo nötig, und
@@ -53,8 +61,9 @@ Die Struktur ist ein Vorschlag aus der Planungsphase. Wenn sie sich ändert, die
 ### Backend (`apps/api`)
 
 - Python 3.12, Paketverwaltung mit `uv`, Linting mit `ruff`, Tests mit `pytest`.
-- Pro Mitarbeiter ein Agent-Profil: Name, Abteilung, System-Prompt aus einer Abteilungsvorlage,
-  erlaubte Tools.
+- Pro Mitarbeiter ein Agent-Profil: Name, Vorlage (Kampagnen, Konkurrenzanalyse, Visuals),
+  System-Prompt aus der Vorlage, erlaubte Tools. Profile liegen anfangs in einer Konfigurationsdatei,
+  ohne Login.
 - Gesprächsverlauf über einen LangGraph-Checkpointer (lokal SQLite, später Postgres).
   Langzeit-Memory pro Agent über den LangGraph Store, getrennt nach Agent-ID.
 - Antworten werden per Server-Sent Events an das Frontend gestreamt.
