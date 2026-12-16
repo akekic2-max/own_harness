@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import { ChatView } from "@/components/ChatView";
+import { Composer } from "@/components/Composer";
+import { MenuIcon } from "@/components/Icons";
+import { Sidebar } from "@/components/Sidebar";
+import { useWorkspace } from "@/lib/useWorkspace";
+
+export default function Home() {
+  const ws = useWorkspace();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
+    setMenuOpen(false);
+    fn(arg);
+  };
+
+  if (ws.loadError) return <Notice text={ws.loadError} hint="Läuft das Backend (apps/api)?" />;
+  if (!ws.agent) return <Notice text="Lädt …" />;
+
+  return (
+    <div className="flex h-dvh">
+      <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex`}>
+        <Sidebar
+          agents={ws.agents}
+          agentId={ws.agentId}
+          chats={ws.chats}
+          chatId={ws.chatId}
+          onSelectAgent={close(ws.selectAgent)}
+          onSelectChat={close(ws.openChat)}
+          onNewChat={() => close(ws.newChat)(undefined)}
+          onDeleteChat={(id) => {
+            if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
+          }}
+        />
+        <button
+          aria-label="Menü schließen"
+          className="flex-1 bg-black/30 md:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      </div>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-2 px-4 py-3 md:hidden">
+          <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
+            <MenuIcon className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-medium">{ws.agent.name}</span>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <ChatView
+            agent={ws.agent}
+            messages={ws.messages}
+            activity={ws.activity}
+            streaming={ws.streaming}
+            onSuggestion={(text) => void ws.send(text)}
+          />
+        </div>
+        <Composer
+          agentName={ws.agent.name}
+          streaming={ws.streaming}
+          onSend={(text) => void ws.send(text)}
+          onStop={ws.stop}
+        />
+      </main>
+    </div>
+  );
+}
+
+function Notice({ text, hint }: { text: string; hint?: string }) {
+  return (
+    <div className="flex h-dvh flex-col items-center justify-center gap-1 text-center">
+      <p className="font-medium">{text}</p>
+      {hint && <p className="text-sm text-neutral-500">{hint}</p>}
+    </div>
+  );
+}

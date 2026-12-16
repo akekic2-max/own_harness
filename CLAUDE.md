@@ -42,6 +42,10 @@ des Plans steht.
 - Neue Abhängigkeiten nur mit Begründung hinzufügen.
 - Modell-IDs nie aus dem Gedächtnis schreiben, sondern in der offiziellen Doku des Anbieters prüfen.
   Als Modell läuft für den Anfang Claude.
+- Keine Secrets oder Kundendaten committen. Konfiguration über `.env` (liegt nicht im Repo),
+  Vorlage in `.env.example`.
+- Datenschutz: Das Team sitzt in der EU. Personenbezogene Daten nur speichern, wo nötig, und
+  Hosting- sowie Modell-Entscheidungen mit DSGVO im Blick treffen.
 
 ## Agent-Engine
 
@@ -61,17 +65,13 @@ Nachricht senden, Antwort streamen, Gespräch fortsetzen). Dahinter gibt es zwei
 
 Die Engine wird über `AGENT_ENGINE=claude_cli|deepagents` gewählt. UI und API dürfen nichts
 voraussetzen, was nur eine der beiden Engines kann.
-- Keine Secrets oder Kundendaten committen. Konfiguration über `.env` (liegt nicht im Repo),
-  Vorlage in `.env.example`.
-- Datenschutz: Das Team sitzt in der EU. Personenbezogene Daten nur speichern, wo nötig, und
-  Hosting- sowie Modell-Entscheidungen mit DSGVO im Blick treffen.
 
 ## Geplante Struktur
 
 ```text
 apps/
   api/        Python-Backend: FastAPI, Agent-Engine (Claude-CLI, später deepagents)
-  web/        Frontend: Next.js (TypeScript), Tailwind, shadcn/ui
+  web/        Frontend: Next.js (TypeScript), Tailwind
 ```
 
 Die Struktur ist ein Vorschlag aus der Planungsphase. Wenn sie sich ändert, diese Datei anpassen.
