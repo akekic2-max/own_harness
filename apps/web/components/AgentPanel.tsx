@@ -130,21 +130,29 @@ export function AgentPanel(props: Props) {
         <div className="flex flex-col items-center gap-1 pb-4 text-center">
           <Avatar agent={agent} size="xl" />
           <h2 className="mt-2 text-lg font-semibold">{agent.name}</h2>
+          <p className="text-sm text-fg-muted">{agent.template.label}</p>
+        </div>
+
+        <div className="mb-4 flex justify-center gap-2">
+          <button
+            type="button"
+            aria-pressed="true"
+            className="inline-flex items-center gap-1.5 rounded-full bg-active px-3 py-1.5 text-sm font-medium"
+          >
+            <FileIcon className="h-3.5 w-3.5" />
+            Bibliothek
+          </button>
           <button
             type="button"
             onClick={props.onOpenWindow}
-            className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-sm hover:bg-hover"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-fg-muted hover:bg-hover hover:text-fg"
           >
             <PencilIcon className="h-3.5 w-3.5" />
             Bearbeiten
           </button>
-          <p className="text-sm text-fg-muted">{agent.template.label}</p>
         </div>
 
-        <section aria-labelledby="library-heading">
-          <h3 id="library-heading" className="mb-2 text-sm font-semibold">
-            Bibliothek
-          </h3>
+        <section aria-label="Bibliothek">
           {libraryError && (
             <p className="mb-2 text-sm text-red-600 dark:text-red-400">{libraryError}</p>
           )}
