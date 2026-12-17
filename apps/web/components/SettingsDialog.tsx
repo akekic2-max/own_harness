@@ -85,8 +85,8 @@ export function SettingsDialog(props: Props) {
 
 const STATUS: Record<Provider["status"], { text: string; className: string }> = {
   ready: { text: "Verbunden", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
-  login: { text: "Anmeldung nötig", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  missing: { text: "Nicht installiert", className: "bg-active text-fg-muted" },
+  login: { text: "API-Schlüssel fehlt", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
+  missing: { text: "Nicht verfügbar", className: "bg-active text-fg-muted" },
 };
 
 function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel }: Props) {
@@ -105,8 +105,8 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
           </button>
         </div>
         <p className="mt-1 text-sm text-fg-muted">
-          Die Anbieter laufen über ihre eigenen Programme auf diesem Rechner und nutzen deine Abos.
-          Die Anmeldung erfolgt einmalig im Terminal.
+          Die Modelle laufen über die OpenCode-API mit dem Schlüssel in{" "}
+          <code className="rounded bg-active px-1 py-0.5 text-xs">apps/api/.env</code>.
         </p>
         <ul className="mt-4 space-y-2">
           {providers.map((provider) => (

@@ -1,21 +1,41 @@
-"""Agent engine built on Deep Agents (`create_deep_agent`).
+"""Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
 
 Each agent runs on its own folder: `/AGENTS.md` is memory, `/skills/` holds skills and
-`/subagents/<name>/` defines subagents, exactly like the Deep Agents examples.
+`/subagents/<name>/` defines subagents, exactly like the Deep Agents examples. The chat
+model is an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the
+harness' own User-Agent and the chat's stable session id in `x-opencode-session`.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from deepagents import SubAgent, create_deep_agent
 from deepagents.backends.filesystem import FilesystemBackend
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain_openai import ChatOpenAI
 from langgraph.types import Checkpointer
 
+from harness_api.config import Settings
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.workspace import SubagentInfo, list_subagents
+
+USER_AGENT = "marketing-harness/0.1"
+AUTH_ERROR_MARKERS = (
+    "api_key",
+    "api key",
+    "opencode_api_key",
+    "missing credentials",
+    "unauthorized",
+    "authentication",
+    "401",
+)
+API_KEY_HINT = "Kein gültiger API-Schlüssel. Bitte OPENCODE_API_KEY in apps/api/.env setzen."
+NO_SUBSCRIPTION_HINT = (
+    "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern."
+)
 
 ACTIVITY_LABELS = {
     "write_todos": "Plant die nächsten Schritte",
@@ -26,11 +46,12 @@ ACTIVITY_LABELS = {
     "glob": "Durchsucht Dateien",
     "grep": "Durchsucht Dateien",
     "task": "Gibt eine Teilaufgabe ab",
-    "web_search": "Sucht im Web",
 }
 
-WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 8}
-KNOWN_TOOLS: dict[str, dict[str, Any]] = {"web_search": WEB_SEARCH_TOOL}
+# Tools from agent.json that need server-side support; none are offered right now.
+KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
+
+ModelFactory = Callable[[str, str], BaseChatModel]
 
 
 def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
@@ -42,45 +63,98 @@ def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
     return [KNOWN_TOOLS[name] for name in names]
 
 
-class DeepAgentsEngine:
-    """Run agent turns with a Deep Agents graph and a shared checkpointer."""
+def plain_model_id(value: object) -> str | None:
+    """Return a plain OpenCode model id, ignoring empty values and `provider:model` forms."""
+    if not isinstance(value, str):
+        return None
+    model_id = value.strip()
+    if not model_id or ":" in model_id or any(ch.isspace() for ch in model_id):
+        return None
+    return model_id
 
-    def __init__(self, model: str, checkpointer: Checkpointer) -> None:
+
+def resolve_model_id(
+    request_model: str | None, template_model: object, default_model: str
+) -> str:
+    """Choose the model id: per-agent choice, plain template `model_id`, else default."""
+    return plain_model_id(request_model) or plain_model_id(template_model) or default_model
+
+
+class DeepAgentsEngine:
+    """Run agent turns on a Deep Agents graph with an OpenCode chat model."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        checkpointer: Checkpointer,
+        model_factory: ModelFactory | None = None,
+    ) -> None:
         """Create the engine.
 
         Args:
-            model: Default model in `provider:model-id` form; agent.json may override it.
+            settings: OpenCode base URL, API key and default model (`AGENT_MODEL`).
             checkpointer: Where conversation state is kept between turns.
+            model_factory: Builds a chat model for a model id and session id; tests inject
+                a scripted model here.
 
         """
-        self.model = model
+        self.settings = settings
         self.checkpointer = checkpointer
+        self.model_factory = model_factory or self._openai_model
+
+    def _openai_model(self, model_id: str, session_id: str) -> BaseChatModel:
+        """Build an OpenCode chat model with the harness headers."""
+        if not self.settings.api_key:
+            msg = "OPENCODE_API_KEY is not set"
+            raise RuntimeError(msg)
+        return ChatOpenAI(
+            model=model_id,
+            base_url=self.settings.base_url,
+            api_key=self.settings.api_key,
+            streaming=True,
+            default_headers={
+                "User-Agent": USER_AGENT,
+                "x-opencode-session": session_id,
+            },
+        )
+
+    def build_model(self, model_id: str, session_id: str) -> BaseChatModel:
+        """Build the chat model for one model id and conversation session."""
+        return self.model_factory(model_id, session_id)
 
     def build_agent(self, request: TurnRequest, mcp_tools: list[BaseTool]) -> Any:  # noqa: ANN401
         """Create the deep agent (a compiled LangGraph graph) for one team member."""
         config = request.profile.template.config
+        model_id = resolve_model_id(
+            request.model, config.get("model_id"), self.settings.agent_model
+        )
+        model = self.build_model(model_id, request.session_id)
         return create_deep_agent(
-            model=config.get("model_id") or self.model,
+            model=model,
             tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
             backend=FilesystemBackend(root_dir=request.workspace, virtual_mode=True),
             memory=["/AGENTS.md"],
             skills=["/skills/"],
-            subagents=[self._subagent(s) for s in list_subagents(request.workspace)],
+            subagents=[
+                self._subagent(info, model, request.session_id)
+                for info in list_subagents(request.workspace)
+            ],
             checkpointer=self.checkpointer,
             name=request.profile.id,
         )
 
-    def _subagent(self, info: SubagentInfo) -> SubAgent:
-        spec: SubAgent = {
+    def _subagent(self, info: SubagentInfo, model: BaseChatModel, session_id: str) -> SubAgent:
+        """Describe a subagent; it shares the model unless it names its own model id."""
+        override = plain_model_id(info.model)
+        sub_model = self.build_model(override, session_id) if override else model
+        return {
             "name": info.name,
             "description": info.description,
             "system_prompt": info.instructions,
             "tools": resolve_tools(info.tools),
+            "model": sub_model,
         }
-        if info.model:
-            spec["model"] = info.model
-        return spec
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         """Run one turn and stream the main agent's text and tool activity."""
@@ -143,19 +217,16 @@ def events_from_chunk(
         for call in calls
         if call.get("name")
     ]
-    events += [
-        EngineEvent("activity", label_for(str(block.get("name")), labels))
-        for block in chunk.content
-        if isinstance(block, dict) and block.get("type") == "server_tool_use" and block.get("name")
-    ]
     if chunk.text:
         events.append(EngineEvent("text", chunk.text))
     return events
 
 
 def describe_error(error: Exception) -> str:
-    """Return a short German error message for the chat."""
+    """Return a short German error message for the chat; never includes credentials."""
     text = str(error)
-    if "api_key" in text.lower() or "ANTHROPIC_API_KEY" in text:
-        return "Kein gültiger API-Schlüssel. Bitte ANTHROPIC_API_KEY in apps/api/.env setzen."
+    if "entitlementerror" in text.lower() or "subscription required" in text.lower():
+        return NO_SUBSCRIPTION_HINT
+    if any(marker in text.lower() for marker in AUTH_ERROR_MARKERS):
+        return API_KEY_HINT
     return f"Der Agent ist auf einen Fehler gestoßen: {text}"

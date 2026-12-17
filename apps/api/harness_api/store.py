@@ -152,7 +152,7 @@ class Store:
             db.execute("UPDATE chats SET started = 1, engine = ? WHERE id = ?", (engine, chat_id))
 
     def set_session(self, chat_id: str, session_id: str) -> None:
-        """Store the session id an engine assigned itself (Codex, OpenCode)."""
+        """Store the session id an engine assigned itself."""
         with self._connect() as db:
             db.execute("UPDATE chats SET session_id = ? WHERE id = ?", (session_id, chat_id))
 

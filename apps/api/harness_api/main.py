@@ -21,12 +21,9 @@ from pydantic import BaseModel, Field
 from harness_api import oauth
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
-from harness_api.engine.claude_cli import ClaudeCliEngine
-from harness_api.engine.codex_cli import CodexCliEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.engine.opencode_cli import OpenCodeEngine
 from harness_api.profiles import AgentProfile, load_profiles
-from harness_api.providers import Providers
+from harness_api.providers import PROVIDER_KEY, Providers
 from harness_api.store import Chat, Store
 from harness_api.tools import (
     app_name_from_url,
@@ -54,7 +51,7 @@ class SendMessage(BaseModel):
 
 
 class ModelChoice(BaseModel):
-    """The provider and model an agent runs on; an empty model means the CLI's default."""
+    """The provider and model an agent runs on; an empty model means AGENT_MODEL."""
 
     provider: str = Field(max_length=30)
     model: str = Field(default="", max_length=120)
@@ -77,26 +74,9 @@ HISTORY_LIMIT = 12_000
 UPLOAD_LIMIT = 10 * 1024 * 1024
 
 
-def default_provider(settings: Settings) -> str:
-    """Return the provider used until a person picks another one."""
-    if settings.engine == "deepagents":
-        return "deepagents"
-    if settings.engine == "claude_cli":
-        return "claude"
-    msg = f"Unknown AGENT_ENGINE={settings.engine}; use deepagents or claude_cli."
-    raise ValueError(msg)
-
-
 def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
-    """Build one engine per provider; Deep Agents only when `AGENT_ENGINE=deepagents`."""
-    engines: dict[str, AgentEngine] = {
-        "claude": ClaudeCliEngine(settings.claude_bin, settings.claude_model),
-        "codex": CodexCliEngine(settings.codex_bin),
-        "opencode": OpenCodeEngine(settings.opencode_bin),
-    }
-    if settings.engine == "deepagents":
-        engines["deepagents"] = DeepAgentsEngine(settings.agent_model, checkpointer)
-    return engines
+    """Build the Deep Agents engine for the OpenCode provider."""
+    return {PROVIDER_KEY: DeepAgentsEngine(settings, checkpointer)}
 
 
 def with_history(message: str, history: list[dict[str, str | None]]) -> str:
@@ -173,18 +153,18 @@ def create_app(
     settings: Settings | None = None,
     engine: AgentEngine | None = None,
     engines: dict[str, AgentEngine] | None = None,
+    providers: Providers | None = None,
 ) -> FastAPI:
-    """Build the FastAPI app; tests pass their own settings and engines.
+    """Build the FastAPI app; tests pass their own settings, engines and provider source.
 
-    `engine` replaces the default provider's engine, `engines` sets engines by provider.
+    `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider.
     """
     settings = settings or load_settings()
     profiles = load_profiles(settings.team_file, settings.templates_dir)
     store = Store(settings.data_dir / "harness.sqlite")
     catalog = load_catalog(settings.catalog_file)
-    providers = Providers(settings)
-    fallback = default_provider(settings)
-    injected = {**({fallback: engine} if engine else {}), **(engines or {})}
+    provider_source = providers or Providers(settings)
+    injected = {**({PROVIDER_KEY: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
 
@@ -201,10 +181,9 @@ def create_app(
 
     def model_choice(agent_id: str) -> dict[str, str]:
         saved = store.agent_model(agent_id)
-        if saved and saved[0] in holder:
-            return {"provider": saved[0], "model": saved[1]}
-        default_model = settings.claude_model if fallback == "claude" else ""
-        return {"provider": fallback, "model": default_model or ""}
+        if saved and saved[0] == PROVIDER_KEY and saved[0] in holder:
+            return {"provider": PROVIDER_KEY, "model": saved[1]}
+        return {"provider": PROVIDER_KEY, "model": ""}
 
     app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
     app.add_middleware(
@@ -227,7 +206,7 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "engine": settings.engine, "model": settings.agent_model}
+        return {"status": "ok", "provider": PROVIDER_KEY, "model": settings.agent_model}
 
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
@@ -235,19 +214,7 @@ def create_app(
 
     @app.get("/api/providers")
     async def list_providers(refresh: bool = False) -> list[dict[str, object]]:
-        result = [p.public() for p in await providers.check_all(refresh)]
-        if "deepagents" in holder:
-            result.append(
-                {
-                    "key": "deepagents",
-                    "label": "Claude API",
-                    "description": "Deep Agents mit API-Schlüssel aus der Claude Console",
-                    "status": "ready",
-                    "hint": "",
-                    "models": [{"id": "", "label": settings.agent_model}],
-                }
-            )
-        return result
+        return [p.public() for p in await provider_source.check_all(refresh)]
 
     @app.put("/api/agents/{agent_id}/model")
     def set_model(agent_id: str, body: ModelChoice) -> dict[str, str]:
@@ -473,8 +440,7 @@ def create_app(
             resume=chat.started,
             message=message,
             mcp_servers=await mcp_servers(profile.id),
-            private_dir=settings.data_dir / "private",
-            model=choice["model"] or await providers.default_model(provider),
+            model=choice["model"] or None,
         )
         return StreamingResponse(
             _stream_turn(holder[provider], store, chat.id, provider, request, busy),

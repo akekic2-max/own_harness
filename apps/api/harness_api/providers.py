@@ -1,27 +1,27 @@
-"""The AI providers a person can pick in the settings, with their sign-in state and models.
+"""The OpenCode provider shown in the settings: API-key state and model list.
 
-Each provider is driven through its own official CLI. Sign-in happens in that CLI; the
-harness only checks whether it is signed in and which models it offers.
+Models come from OpenCode's public, keyless model list (OpenAI-compatible API). The list is
+cached in memory for a minute and reloaded on demand ("Erneut prüfen").
 """
 
-import json
-import re
 import time
 from dataclasses import asdict, dataclass, field
 
-from harness_api.config import Settings
-from harness_api.engine.cli import resolve_command, run_quick
+import httpx
 
+from harness_api.config import Settings
+
+PROVIDER_KEY = "opencode"
+USER_AGENT = "marketing-harness/0.1"
 CACHE_SECONDS = 60.0
-# Aliases from https://code.claude.com/docs/en/model-config; the CLI resolves them itself.
-CLAUDE_MODELS = [("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku"), ("fable", "Fable")]
-OPENCODE_PROVIDER = "opencode-go"
-ANSI = re.compile(r"\x1b\[[0-9;]*m")
+TIMEOUT_SECONDS = 15.0
+KEY_HINT = "OPENCODE_API_KEY in apps/api/.env eintragen."
+NETWORK_HINT = "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen."
 
 
 @dataclass(frozen=True)
 class Model:
-    """One model a provider offers."""
+    """One chat model the provider offers."""
 
     id: str
     label: str
@@ -29,12 +29,12 @@ class Model:
 
 @dataclass
 class ProviderInfo:
-    """What the settings page shows about one provider."""
+    """What the settings page shows about the provider."""
 
     key: str
     label: str
     description: str
-    status: str = "missing"  # ready | login | missing
+    status: str = "login"  # ready | login
     hint: str = ""
     models: list[Model] = field(default_factory=list)
 
@@ -43,123 +43,85 @@ class ProviderInfo:
         return asdict(self)
 
 
-@dataclass(frozen=True)
-class ProviderSpec:
-    """Static description of a provider."""
-
-    key: str
-    label: str
-    description: str
-    install_hint: str
-    login_hint: str
-
-
-SPECS = {
-    "claude": ProviderSpec(
-        "claude",
-        "Claude",
-        "Über dein Claude-Abo mit der Claude-Code-CLI",
-        "Claude Code installieren: https://code.claude.com",
-        "Im Terminal `claude` starten und mit /login anmelden.",
-    ),
-    "codex": ProviderSpec(
-        "codex",
-        "ChatGPT",
-        "Über dein ChatGPT-Abo mit der Codex-CLI",
-        "Codex installieren: `npm install -g @openai/codex`",
-        "Im Terminal `codex login` ausführen und mit ChatGPT anmelden.",
-    ),
-    "opencode": ProviderSpec(
-        "opencode",
-        "OpenCode Go",
-        "Offene Modelle über dein OpenCode-Go-Abo",
-        "OpenCode installieren: `npm install -g opencode-ai`",
-        "Im Terminal `opencode auth login` ausführen und OpenCode Go verbinden.",
-    ),
-}
-
-
 class Providers:
-    """Check the providers' CLIs, caching the results for a minute."""
+    """Report the OpenCode provider's key state and its models, cached for a minute."""
 
-    def __init__(self, settings: Settings) -> None:
-        """Remember which executables to call."""
-        self.binaries = {
-            "claude": settings.claude_bin,
-            "codex": settings.codex_bin,
-            "opencode": settings.opencode_bin,
-        }
+    def __init__(
+        self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    ) -> None:
+        """Create the provider source.
+
+        Args:
+            settings: Supplies the API key state and the OpenCode base URL.
+            transport: Optional httpx transport; tests pass a mock transport.
+
+        """
+        self.settings = settings
+        self.transport = transport
         self._cache: tuple[float, list[ProviderInfo]] | None = None
 
     async def check_all(self, refresh: bool = False) -> list[ProviderInfo]:
-        """Return all providers with their current state."""
+        """Return the provider with its current state, reloading the list if due."""
         if self._cache and not refresh and time.monotonic() - self._cache[0] < CACHE_SECONDS:
             return self._cache[1]
-        result = [await self._check(spec) for spec in SPECS.values()]
+        result = [await self._opencode()]
         self._cache = (time.monotonic(), result)
         return result
 
-    async def default_model(self, key: str) -> str | None:
-        """Return the model used when the person picked "Standard".
-
-        Claude's CLI picks a sensible default itself. Codex and OpenCode would fall back to
-        whatever the person's own config names, which may not be in their plan, so the first
-        model the CLI lists is used instead.
-        """
-        if key not in ("codex", "opencode"):
-            return None
-        for info in await self.check_all():
-            if info.key == key and info.models:
-                return info.models[0].id
-        return None
-
-    async def _check(self, spec: ProviderSpec) -> ProviderInfo:
-        info = ProviderInfo(spec.key, spec.label, spec.description)
-        command = resolve_command(self.binaries[spec.key])
-        if command is None:
-            info.hint = spec.install_hint
-            return info
-        checks = {"claude": _claude, "codex": _codex, "opencode": _opencode}
-        signed_in, info.models = await checks[spec.key](command)
-        info.status = "ready" if signed_in else "login"
-        info.hint = "" if signed_in else spec.login_hint
+    async def _opencode(self) -> ProviderInfo:
+        has_key = bool(self.settings.api_key)
+        info = ProviderInfo(
+            key=PROVIDER_KEY,
+            label="OpenCode",
+            description="Modelle über die OpenCode-API mit deinem API-Schlüssel",
+            status="ready" if has_key else "login",
+            hint="" if has_key else KEY_HINT,
+        )
+        try:
+            info.models = await fetch_models(self.settings.base_url, self.transport)
+        except (httpx.HTTPError, ValueError):
+            info.hint = " ".join(part for part in (info.hint, NETWORK_HINT) if part)
         return info
 
 
-async def _claude(command: list[str]) -> tuple[bool, list[Model]]:
-    code, out = await run_quick([*command, "auth", "status"])
-    try:
-        signed_in = bool(json.loads(out).get("loggedIn"))
-    except (json.JSONDecodeError, AttributeError):
-        signed_in = code == 0
-    return signed_in, [Model(model_id, label) for model_id, label in CLAUDE_MODELS]
+async def fetch_models(
+    base_url: str, transport: httpx.AsyncBaseTransport | None = None
+) -> list[Model]:
+    """Load the chat models from OpenCode's public `GET {base_url}/models` endpoint."""
+    url = f"{base_url.rstrip('/')}/models"
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT_SECONDS, headers=headers, transport=transport
+    ) as client:
+        response = await client.get(url)
+    response.raise_for_status()
+    return parse_models(response.json())
 
 
-async def _codex(command: list[str]) -> tuple[bool, list[Model]]:
-    code, _ = await run_quick([*command, "login", "status"])
-    _, out = await run_quick([*command, "debug", "models"])
-    return code == 0, codex_models(out)
+def parse_models(payload: object) -> list[Model]:
+    """Pick the chat models that support tools from an OpenCode `/models` response.
 
-
-def codex_models(raw: str) -> list[Model]:
-    """Parse `codex debug models` into the models shown in Codex's own picker."""
-    try:
-        entries = json.loads(raw[raw.index("{") :]).get("models", [])
-    except (ValueError, AttributeError):
+    Entries without a `type` or tool-support field are kept, so a missing field does not
+    hide a usable chat model.
+    """
+    if not isinstance(payload, dict):
         return []
-    listed = [m for m in entries if m.get("visibility") == "list" and m.get("slug")]
-    listed.sort(key=lambda m: m.get("priority", 999))
-    return [Model(m["slug"], m.get("display_name") or m["slug"]) for m in listed]
-
-
-async def _opencode(command: list[str]) -> tuple[bool, list[Model]]:
-    _, out = await run_quick([*command, "models", OPENCODE_PROVIDER], timeout=40.0)
-    models = opencode_models(out)
-    return bool(models), models
-
-
-def opencode_models(raw: str) -> list[Model]:
-    """Parse `opencode models opencode-go` (one `provider/model` per line)."""
-    prefix = f"{OPENCODE_PROVIDER}/"
-    lines = (ANSI.sub("", line).strip() for line in raw.splitlines())
-    return [Model(line, line.removeprefix(prefix)) for line in lines if line.startswith(prefix)]
+    entries = payload.get("data")
+    if not isinstance(entries, list):
+        return []
+    models: list[Model] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        model_id = entry.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        if "type" in entry and entry["type"] != "chat":
+            continue
+        capabilities = entry.get("capabilities")
+        tools = capabilities.get("tools") if isinstance(capabilities, dict) else None
+        if isinstance(tools, dict) and "supported" in tools and tools["supported"] is not True:
+            continue
+        label = entry.get("name")
+        models.append(Model(model_id, label if isinstance(label, str) and label else model_id))
+    return models

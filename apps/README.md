@@ -5,10 +5,8 @@ Ziele, Regeln und Aufbau stehen in der [`CLAUDE.md`](../CLAUDE.md) im Hauptordne
 
 ## Voraussetzungen
 
-- [Claude Code](https://code.claude.com/docs) installiert und mit deinem Claude-Abo angemeldet
-  (einmal `claude` im Terminal starten und anmelden). Das ist die Standard-Engine.
-- Später fürs Team: ein API-Schlüssel aus der [Claude Console](https://platform.claude.com/) und
-  `AGENT_ENGINE=deepagents`
+- Ein API-Schlüssel für die OpenCode-API (`OPENCODE_API_KEY` in `apps/api/.env`; OpenCode Go oder
+  OpenCode Console, siehe `.env.example`)
 - Python 3.12 oder neuer und [uv](https://docs.astral.sh/uv/)
 - Node.js 20 oder neuer
 
@@ -19,7 +17,7 @@ Zwei Terminals:
 ```bash
 # 1. Backend
 cd apps/api
-cp .env.example .env        # optional anpassen
+cp .env.example .env        # OPENCODE_API_KEY eintragen
 uv sync
 uv run --env-file .env harness-api      # läuft auf http://localhost:8000
 ```
@@ -58,23 +56,22 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 
 ## Modelle und Einstellungen
 
-Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du, welche
-Anbieter angemeldet sind, und wählst je Agent ein Modell. Wechseln geht auch direkt im Eingabefeld.
+Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du den
+Anbieter OpenCode und wählst je Agent ein Modell. Wechseln geht auch direkt im Eingabefeld.
 
-- **Claude:** Claude Code installieren, `claude` starten und mit `/login` anmelden.
-- **ChatGPT:** `npm install -g @openai/codex`, dann `codex login`.
-- **OpenCode Go:** `npm install -g opencode-ai`, dann `opencode auth login` und OpenCode Go
-  verbinden.
-
-Nach der Anmeldung in den Einstellungen auf „Erneut prüfen" klicken. Unter „Darstellung" stellst
-du Design, Schriftgröße, Chatbreite und die Sendetaste ein, unter „Daten" löschst du Chats oder
-setzt das Gedächtnis eines Agents zurück.
+Die Modelle kommen über die OpenCode-API: Trag `OPENCODE_API_KEY` in `apps/api/.env` ein (Vorlage:
+`.env.example`). `AGENT_MODEL` bestimmt das Standardmodell, `OPENCODE_BASE_URL` die API-Adresse
+(OpenCode Go oder OpenCode Console). Nach dem Eintragen das Backend neu starten und in den
+Einstellungen auf „Erneut prüfen" klicken. Unter „Darstellung" stellst du Design, Schriftgröße,
+Chatbreite und die Sendetaste ein, unter „Daten" löschst du Chats oder setzt das Gedächtnis eines
+Agents zurück.
 
 ## Wichtig
 
-Claude, ChatGPT und OpenCode Go laufen mit deinen persönlichen Abos und sind nur für deine eigenen
-Tests gedacht. Bevor andere das Tool nutzen, stellen wir auf `AGENT_ENGINE=deepagents` mit
-API-Schlüssel um; die Agent-Ordner bleiben dabei gleich.
+Alle Agents laufen auf Deep Agents (`create_deep_agent`) und rufen Modelle über die
+OpenAI-kompatible OpenCode-API mit `OPENCODE_API_KEY` auf. Der Schlüssel steht nur in
+`apps/api/.env` (nicht im Repo). Frühere Claude-, Codex- und OpenCode-CLI-Engines gibt es nicht
+mehr; die Agent-Ordner bleiben unverändert.
 
 ## Tests
 

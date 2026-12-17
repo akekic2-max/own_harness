@@ -28,14 +28,23 @@ class ScriptedModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=next(self.replies))])
 
 
-def make_settings(tmp_path: Path, engine: str = "claude_cli", **overrides: Any) -> Settings:
+def scripted(*replies: str | AIMessage) -> ScriptedModel:
+    """Build a scripted model that replays the replies, then keeps answering 'Fertig.'."""
+
+    def generate() -> Iterator[AIMessage]:
+        for reply in replies:
+            yield AIMessage(content=reply) if isinstance(reply, str) else reply
+        while True:
+            yield AIMessage(content="Fertig.")
+
+    return ScriptedModel(replies=generate(), prompts=[])
+
+
+def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
-        "engine": engine,
-        "agent_model": "anthropic:test",
-        "claude_bin": str(Path(__file__).parent / "fake_claude.py"),
-        "claude_model": None,
-        "codex_bin": str(Path(__file__).parent / "fake_codex.py"),
-        "opencode_bin": str(Path(__file__).parent / "fake_opencode.py"),
+        "agent_model": "deepseek-v4.1-flash",
+        "api_key": None,
+        "base_url": "https://opencode.ai/inference/go/openai/v1",
         "data_dir": tmp_path,
         "team_file": API_ROOT / "team.toml",
         "templates_dir": API_ROOT / "agents",

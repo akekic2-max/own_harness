@@ -1,15 +1,21 @@
+import json
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.config import Settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
-from tests.conftest import ScriptedModel, make_settings
+from harness_api.profiles import load_profiles
+from harness_api.store import Store
+from harness_api.workspace import prepare_workspace
+from tests.conftest import ScriptedModel, make_settings, scripted
 
 
 @pytest.fixture
@@ -37,9 +43,8 @@ def model() -> ScriptedModel:
 
 @pytest.fixture
 def client(tmp_path: Path, model: ScriptedModel) -> Iterator[TestClient]:
-    settings: Settings = make_settings(tmp_path, engine="deepagents")
-    engine = DeepAgentsEngine(settings.agent_model, InMemorySaver())
-    engine.model = model  # type: ignore[assignment]
+    settings: Settings = make_settings(tmp_path)
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     with TestClient(create_app(settings, engine)) as test_client:
         yield test_client
 
@@ -70,28 +75,10 @@ def test_deep_agent_keeps_history_between_turns(client: TestClient, model: Scrip
     assert any("Zweite Frage" in c for c in contents)
 
 
-def test_server_side_web_search_shows_activity() -> None:
-    from langchain_core.messages import AIMessageChunk
-
-    from harness_api.engine.deep_agents import events_from_chunk
-
-    chunk = AIMessageChunk(
-        content=[{"type": "server_tool_use", "name": "web_search", "id": "s1", "index": 0}]
-    )
-    assert [e.text for e in events_from_chunk(chunk, {"checkpoint_ns": "model:1"})] == [
-        "Sucht im Web"
-    ]
-    assert events_from_chunk(chunk, {"checkpoint_ns": "tools:1|model:2"}) == []
-
-
 def test_deep_agent_calls_connected_mcp_tool(tmp_path: Path) -> None:
-    import sys
-
     from harness_api.engine.base import McpServer, TurnRequest
-    from harness_api.profiles import load_profiles
-    from harness_api.workspace import prepare_workspace
 
-    settings = make_settings(tmp_path, engine="deepagents")
+    settings = make_settings(tmp_path)
     profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
     script = str(Path(__file__).parent / "echo_mcp_server.py")
     server = McpServer("Echo", {"command": sys.executable, "args": [script], "env": {}})
@@ -107,8 +94,7 @@ def test_deep_agent_calls_connected_mcp_tool(tmp_path: Path) -> None:
         ),
         prompts=[],
     )
-    engine = DeepAgentsEngine("unused", InMemorySaver())
-    engine.model = model  # type: ignore[assignment]
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     request = TurnRequest(
         profile, prepare_workspace(tmp_path, profile), "t", False, "x", {"demo": server}
     )
@@ -123,3 +109,78 @@ def test_deep_agent_calls_connected_mcp_tool(tmp_path: Path) -> None:
     assert events[-1] == "done:"
     tool_result = model.prompts[-1][-1]
     assert "echo: hallo" in str(tool_result.content)
+
+
+def test_engine_builds_chat_model_with_base_url_and_chat_session(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, api_key="test-key")
+    engine = DeepAgentsEngine(settings, InMemorySaver())
+    with TestClient(create_app(settings, engine)) as client:
+        chat = client.post("/api/agents/kampagnen/chats").json()
+    session_id = Store(settings.data_dir / "harness.sqlite").get_chat(chat["id"]).session_id
+
+    model = engine.build_model(settings.agent_model, session_id)
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == settings.agent_model
+    assert model.openai_api_base == settings.base_url
+    assert model.streaming is True
+    assert model.default_headers["User-Agent"] == "marketing-harness/0.1"
+    assert model.default_headers["x-opencode-session"] == session_id
+    assert model.openai_api_key is not None
+    assert model.openai_api_key.get_secret_value() == "test-key"
+
+
+def test_template_model_id_is_used_only_when_plain() -> None:
+    from harness_api.engine.deep_agents import resolve_model_id
+
+    assert resolve_model_id(None, "kimi-k3", "deepseek-v4.1-flash") == "kimi-k3"
+    assert (
+        resolve_model_id(None, "anthropic:claude-sonnet-5-5", "deepseek-v4.1-flash")
+        == "deepseek-v4.1-flash"
+    )
+    assert resolve_model_id("glm-5.4", "kimi-k3", "deepseek-v4.1-flash") == "glm-5.4"
+    assert resolve_model_id("", None, "deepseek-v4.1-flash") == "deepseek-v4.1-flash"
+
+
+def test_subagents_share_model_unless_they_name_their_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from harness_api.engine import deep_agents as deep_agents_module
+    from harness_api.engine.base import TurnRequest
+
+    settings = make_settings(tmp_path)
+    calls: list[tuple[str, str]] = []
+
+    def factory(model_id: str, session_id: str) -> ScriptedModel:
+        calls.append((model_id, session_id))
+        return scripted()
+
+    captured: dict[str, object] = {}
+
+    def fake_create(**kwargs: object) -> object:
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(deep_agents_module, "create_deep_agent", fake_create)
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=factory)
+    profile = load_profiles(settings.team_file, settings.templates_dir)["konkurrenz"]
+    workspace = prepare_workspace(tmp_path, profile)
+    request = TurnRequest(profile, workspace, "sess-1", False, "hi")
+
+    engine.build_agent(request, [])
+    main_model = captured["model"]
+    first_subagent = next(iter(captured["subagents"]))  # type: ignore[arg-type]
+    assert calls == [(settings.agent_model, "sess-1")]
+    assert first_subagent["model"] is main_model
+
+    path = workspace / "subagents" / "web-recherche" / "agent.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["model_id"] = "kimi-k3"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    engine.build_agent(request, [])
+    assert calls == [
+        (settings.agent_model, "sess-1"),
+        (settings.agent_model, "sess-1"),
+        ("kimi-k3", "sess-1"),
+    ]
+    assert next(iter(captured["subagents"]))["model"] is not captured["model"]  # type: ignore[arg-type]

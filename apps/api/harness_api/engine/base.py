@@ -15,8 +15,8 @@ class EngineEvent:
     """One piece of a streamed agent answer.
 
     `text` carries a chunk of the answer, `activity` a short German status line such as
-    "Sucht im Web", `session` the engine's own session id (stored so the next turn can
-    resume it), `done` the end of the turn and `error` a message the user can read.
+    "Liest eine Datei", `session` an engine-assigned session id (stored so the next turn
+    can resume it), `done` the end of the turn and `error` a message the user can read.
     """
 
     kind: EventKind
@@ -27,8 +27,9 @@ class EngineEvent:
 class McpServer:
     """A connected MCP server: display name and neutral config.
 
-    `config` holds either `command`, `args` and `env` (local server) or `url` and `headers`
-    (remote server). It contains secrets and must never be written into the agent's folder.
+    `config` holds either `url` and `headers` (remote server) or `command`, `args` and `env`
+    (local server). It contains secrets and is only handed to the engine in memory, never
+    written into the agent's folder.
     """
 
     name: str
@@ -45,7 +46,6 @@ class TurnRequest:
     resume: bool
     message: str
     mcp_servers: dict[str, McpServer] = field(default_factory=dict)
-    private_dir: Path | None = None
     model: str | None = None
 
 

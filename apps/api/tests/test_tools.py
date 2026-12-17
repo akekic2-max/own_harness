@@ -1,16 +1,19 @@
-import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.tools import BaseTool
+from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api import oauth, tools
 from harness_api.config import Settings
-from harness_api.engine.base import TurnRequest
-from harness_api.engine.claude_cli import ClaudeCliEngine
+from harness_api.engine import deep_agents as deep_agents_module
+from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
+from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
+from tests.conftest import ScriptedModel, scripted
 
 METADATA = {
     "issuer": "https://auth.example.com",
@@ -20,14 +23,17 @@ METADATA = {
 }
 
 
-class RecordingEngine(ClaudeCliEngine):
-    def __init__(self, claude_bin: str) -> None:
-        super().__init__(claude_bin)
+class RecordingEngine(DeepAgentsEngine):
+    """Deep Agents engine that records every TurnRequest it is asked to run."""
+
+    def __init__(self, settings: Settings, model: ScriptedModel) -> None:
+        super().__init__(settings, InMemorySaver(), model_factory=lambda *_: model)
         self.requests: list[TurnRequest] = []
 
-    def run(self, request: TurnRequest):  # type: ignore[override]
+    async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         self.requests.append(request)
-        return super().run(request)
+        async for event in super().run(request):
+            yield event
 
 
 @pytest.fixture
@@ -53,7 +59,7 @@ def fake_oauth(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 @pytest.fixture
 def engine(settings: Settings) -> RecordingEngine:
-    return RecordingEngine(settings.claude_bin)
+    return RecordingEngine(settings, scripted())
 
 
 @pytest.fixture
@@ -80,9 +86,17 @@ def test_catalog_lists_remote_apps(client: TestClient) -> None:
     assert notion["domain"] == "notion.so"
 
 
-def test_login_connects_app_per_agent_and_reaches_cli(
-    client: TestClient, engine: RecordingEngine, fake_oauth: list[str], tmp_path: Path
+def test_login_connects_app_per_agent_and_reaches_deep_agent(
+    client: TestClient,
+    engine: RecordingEngine,
+    fake_oauth: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    async def no_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:
+        return []
+
+    monkeypatch.setattr(deep_agents_module, "load_mcp_tools", no_mcp_tools)
     login(client, "kampagnen", "notion")
     login(client, "kampagnen", "canva")
     assert len(fake_oauth) == 1  # client registered once per authorization server
@@ -94,15 +108,23 @@ def test_login_connects_app_per_agent_and_reaches_cli(
 
     chat = client.post("/api/agents/kampagnen/chats").json()
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "hi"})
-    command = engine.build_command(engine.requests[-1])
-    config = json.loads(Path(command[command.index("--mcp-config") + 1]).read_text())
-    assert config["mcpServers"]["notion"] == {
-        "type": "http",
+    request = engine.requests[-1]
+    assert {key: server.name for key, server in request.mcp_servers.items()} == {
+        "notion": "Notion",
+        "canva": "Canva",
+    }
+    assert request.mcp_servers["notion"].config == {
         "url": "https://mcp.notion.com/mcp",
         "headers": {"Authorization": "Bearer access-1"},
     }
-    assert "mcp__notion" in command
-    assert not list((tmp_path / "agents" / "kampagnen").rglob("*mcp*.json"))
+    workspace = tmp_path / "agents" / "kampagnen"
+    assert not list(workspace.rglob("*mcp*.json"))
+    assert all(
+        "access-1" not in path.read_text(encoding="utf-8", errors="ignore")
+        for path in workspace.rglob("*")
+        if path.is_file()
+    )
+    assert not (tmp_path / "private").exists()
 
     client.delete("/api/agents/kampagnen/tools/notion")
     assert [t["key"] for t in client.get("/api/agents/kampagnen/tools").json()] == ["canva"]
@@ -155,7 +177,6 @@ def test_well_known_inserts_path() -> None:
 def test_deep_agents_labels_mcp_tools() -> None:
     from langchain_core.messages import AIMessage
 
-    from harness_api.engine.base import McpServer
     from harness_api.engine.deep_agents import ACTIVITY_LABELS, events_from_chunk, mcp_labels
 
     labels = {**ACTIVITY_LABELS, **mcp_labels({"notion": McpServer("Notion", {})})}

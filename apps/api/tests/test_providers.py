@@ -1,149 +1,170 @@
-"""Switching between Claude, ChatGPT (Codex CLI) and OpenCode Go, plus chat actions."""
+"""OpenCode provider: public model list, API-key state, cache and stored model choices."""
 
-import base64
 import json
-from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.config import Settings
-from harness_api.engine.base import McpServer, TurnRequest
-from harness_api.engine.claude_cli import ClaudeCliEngine
-from harness_api.engine.codex_cli import CodexCliEngine, token_env
-from harness_api.engine.opencode_cli import OpenCodeEngine
+from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
-from harness_api.profiles import load_profiles
-from harness_api.providers import codex_models, opencode_models
+from harness_api.providers import Providers
+from harness_api.store import Store
+from tests.conftest import ScriptedModel, make_settings, scripted
+
+MODELS_URL = "https://opencode.ai/inference/go/openai/v1/models"
+MODELS = {
+    "object": "list",
+    "data": [
+        {
+            "id": "deepseek-v4.1-flash",
+            "name": "DeepSeek V4.1 Flash",
+            "type": "chat",
+            "capabilities": {"tools": {"supported": True}},
+        },
+        {
+            "id": "no-tools",
+            "name": "Ohne Tools",
+            "type": "chat",
+            "capabilities": {"tools": {"supported": False}},
+        },
+        {
+            "id": "planner",
+            "name": "Planner",
+            "type": "decision",
+            "capabilities": {"tools": {"supported": True}},
+        },
+        {"id": "embed", "name": "Embed", "type": "embedding"},
+        {"id": "plain-chat", "type": "chat"},
+    ],
+}
+
+
+def mock_transport(seen: list[httpx.Request]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=MODELS)
+
+    return httpx.MockTransport(handler)
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    engines = {
-        "claude": ClaudeCliEngine(settings.claude_bin),
-        "codex": CodexCliEngine(settings.codex_bin),
-        "opencode": OpenCodeEngine(settings.opencode_bin),
-    }
-    with TestClient(create_app(settings, engines=engines)) as test_client:
-        yield test_client
+def model() -> ScriptedModel:
+    return scripted()
 
 
-def answers(client: TestClient, chat_id: str) -> list[str]:
-    messages = client.get(f"/api/chats/{chat_id}/messages").json()
-    return [m["content"] for m in messages if m["role"] == "assistant"]
+def test_providers_endpoint_lists_opencode_models_without_key(
+    settings: Settings, model: ScriptedModel
+) -> None:
+    seen: list[httpx.Request] = []
+    provider_source = Providers(settings, transport=mock_transport(seen))
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine, providers=provider_source)) as client:
+        data = client.get("/api/providers").json()
 
-
-def test_codex_session_is_resumed(client: TestClient) -> None:
-    client.put("/api/agents/kampagnen/model", json={"provider": "codex", "model": "gpt-x"})
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    first = client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
-    assert "event: activity" in first.text
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "weiter"})
-    assert answers(client, chat["id"]) == [
-        "Codex gpt-x (new): Hallo",
-        "Codex gpt-x (resume): weiter",
+    assert len(data) == 1
+    provider = data[0]
+    assert provider["key"] == "opencode"
+    assert provider["label"] == "OpenCode"
+    assert provider["status"] == "login"
+    assert "OPENCODE_API_KEY" in provider["hint"]
+    assert provider["models"] == [
+        {"id": "deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash"},
+        {"id": "plain-chat", "label": "plain-chat"},
     ]
+    assert str(seen[0].url) == MODELS_URL
+    assert seen[0].headers["user-agent"] == "marketing-harness/0.1"
 
 
-def test_codex_standard_uses_first_listed_model(client: TestClient) -> None:
-    client.put("/api/agents/kampagnen/model", json={"provider": "codex", "model": ""})
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
-    assert answers(client, chat["id"]) == ["Codex gpt-plan (new): Hallo"]
+def test_providers_endpoint_is_ready_with_key(tmp_path: Path, model: ScriptedModel) -> None:
+    settings = make_settings(tmp_path, api_key="test-key")
+    seen: list[httpx.Request] = []
+    provider_source = Providers(settings, transport=mock_transport(seen))
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine, providers=provider_source)) as client:
+        data = client.get("/api/providers").json()
+
+    assert data[0]["status"] == "ready"
+    assert data[0]["hint"] == ""
+    assert data[0]["models"][0]["id"] == "deepseek-v4.1-flash"
+    assert "test-key" not in json.dumps(data)
 
 
-def test_switching_model_carries_the_chat_over(client: TestClient) -> None:
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Plan A"})
-    client.put("/api/agents/kampagnen/model", json={"provider": "opencode", "model": ""})
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "weiter"})
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "und dann"})
-    second, third = answers(client, chat["id"])[1:]
-    assert second.startswith("OpenCode (new, mit Anweisungen): Bisheriger Verlauf")
-    assert "Agent: Hallo (new): Plan A" in second and second.endswith("weiter")
-    assert third == "OpenCode (resume, mit Anweisungen): und dann"
+def test_provider_list_is_cached_until_refresh(settings: Settings, model: ScriptedModel) -> None:
+    seen: list[httpx.Request] = []
+    provider_source = Providers(settings, transport=mock_transport(seen))
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine, providers=provider_source)) as client:
+        client.get("/api/providers")
+        client.get("/api/providers")
+        assert len(seen) == 1
+        client.get("/api/providers", params={"refresh": "true"})
+    assert len(seen) == 2
 
 
-def test_model_choice_is_listed_and_validated(client: TestClient) -> None:
-    assert client.get("/api/agents").json()[0]["model"] == {"provider": "claude", "model": ""}
-    bad = client.put("/api/agents/kampagnen/model", json={"provider": "nope"})
-    assert bad.status_code == 422
+@pytest.mark.parametrize("failure", ["offline", "http-503"])
+def test_provider_network_failure_returns_hint(
+    tmp_path: Path, model: ScriptedModel, failure: str
+) -> None:
+    settings = make_settings(tmp_path, api_key="test-key")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if failure == "offline":
+            raise httpx.ConnectError("offline", request=request)
+        return httpx.Response(503, json={"error": "down"})
+
+    provider_source = Providers(settings, transport=httpx.MockTransport(handler))
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine, providers=provider_source)) as client:
+        data = client.get("/api/providers").json()
+
+    assert data[0]["key"] == "opencode"
+    assert data[0]["status"] == "ready"
+    assert data[0]["models"] == []
+    assert "Modellliste" in data[0]["hint"]
 
 
-def test_regenerate_replaces_last_answer(client: TestClient) -> None:
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Idee"})
-    client.post(f"/api/chats/{chat['id']}/regenerate")
-    messages = client.get(f"/api/chats/{chat['id']}/messages").json()
-    assert [m["role"] for m in messages] == ["user", "assistant"]
-    assert "noch einmal neu" in messages[1]["content"]
-
-
-def test_rename_and_delete_all_chats(client: TestClient) -> None:
-    chat = client.post("/api/agents/visuals/chats").json()
-    renamed = client.patch(f"/api/chats/{chat['id']}", json={"title": "  Herbst  Kampagne "})
-    assert renamed.json()["title"] == "Herbst Kampagne"
-    client.delete("/api/agents/visuals/chats")
-    assert client.get("/api/agents/visuals/chats").json() == []
-
-
-def test_upload_lands_in_agent_folder(client: TestClient, tmp_path: Path) -> None:
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    data = base64.b64encode(b"Briefing").decode()
-    upload = client.post(
-        f"/api/chats/{chat['id']}/files", json={"name": "../brief.txt", "data": data}
-    ).json()
-    assert upload == {"path": "uploads/brief.txt", "name": "brief.txt"}
-    assert (tmp_path / "agents" / "kampagnen" / "uploads" / "brief.txt").read_bytes() == b"Briefing"
-    client.post(
-        f"/api/chats/{chat['id']}/messages", json={"content": "Lies das", "files": [upload["path"]]}
+def test_old_stored_provider_falls_back_to_opencode_and_default_model(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, agent_model="test-default-model", api_key="test-key")
+    Store(settings.data_dir / "harness.sqlite").set_agent_model(
+        "kampagnen", "claude", "claude-sonnet-5-5"
     )
-    user, answer = client.get(f"/api/chats/{chat['id']}/messages").json()
-    assert user["content"] == "Lies das\n\nAnhang: brief.txt"
-    assert "./uploads/brief.txt" in answer["content"]
+    seen_models: list[str] = []
+
+    def factory(model_id: str, session_id: str) -> ScriptedModel:
+        seen_models.append(model_id)
+        return scripted("Antwort")
+
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=factory)
+    with TestClient(create_app(settings, engine)) as client:
+        agents = client.get("/api/agents").json()
+        kampagnen = next(agent for agent in agents if agent["id"] == "kampagnen")
+        assert kampagnen["model"] == {"provider": "opencode", "model": ""}
+        chat = client.post("/api/agents/kampagnen/chats").json()
+        response = client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
+        assert "Antwort" in response.text
+    assert seen_models == ["test-default-model"]
 
 
-def test_reset_memory_recopies_template(client: TestClient, tmp_path: Path) -> None:
-    chat = client.post("/api/agents/kampagnen/chats").json()
-    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "x"})
-    memory = tmp_path / "agents" / "kampagnen" / "AGENTS.md"
-    memory.write_text("gelernt", encoding="utf-8")
-    assert client.post("/api/agents/kampagnen/memory/reset").status_code == 204
-    assert not memory.exists()
+def test_per_agent_model_choice_overrides_default(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, agent_model="test-default-model")
+    seen_models: list[str] = []
 
+    def factory(model_id: str, session_id: str) -> ScriptedModel:
+        seen_models.append(model_id)
+        return scripted("Antwort")
 
-def test_codex_tokens_go_through_env(settings: Settings, tmp_path: Path) -> None:
-    profile = load_profiles(settings.team_file, settings.templates_dir)["konkurrenz"]
-    server = McpServer(
-        "Notion",
-        {"url": "https://mcp.notion.com/mcp", "headers": {"Authorization": "Bearer secret"}},
-    )
-    request = TurnRequest(
-        profile=profile,
-        workspace=profile.template.path,
-        session_id="s",
-        resume=False,
-        message="m",
-        mcp_servers={"notion": server},
-    )
-    args, env = CodexCliEngine().build_command(request)
-    assert "secret" not in " ".join(args)
-    assert env == {token_env("notion"): "secret"}
-    assert 'web_search="live"' in args
-    assert "--ignore-user-config" in args
-
-
-def test_provider_model_lists_are_parsed() -> None:
-    raw = json.dumps(
-        {
-            "models": [
-                {"slug": "b", "display_name": "B", "visibility": "list", "priority": 2},
-                {"slug": "hidden", "visibility": "hide", "priority": 0},
-                {"slug": "a", "display_name": "A", "visibility": "list", "priority": 1},
-            ]
-        }
-    )
-    assert [m.id for m in codex_models(raw)] == ["a", "b"]
-    listing = "\x1b[0mopencode-go/kimi-k3\nopencode-go/glm-5.4\nother/x\n"
-    assert [m.label for m in opencode_models(listing)] == ["kimi-k3", "glm-5.4"]
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=factory)
+    with TestClient(create_app(settings, engine)) as client:
+        chosen = client.put(
+            "/api/agents/kampagnen/model", json={"provider": "opencode", "model": "kimi-k3"}
+        )
+        assert chosen.json() == {"provider": "opencode", "model": "kimi-k3"}
+        bad = client.put("/api/agents/kampagnen/model", json={"provider": "claude"})
+        assert bad.status_code == 422
+        chat = client.post("/api/agents/kampagnen/chats").json()
+        client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
+    assert seen_models == ["kimi-k3"]
