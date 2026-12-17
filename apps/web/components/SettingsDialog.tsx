@@ -5,6 +5,7 @@ import type { Agent, ModelChoice, Provider } from "@/lib/api";
 import { usePreferences, type Preferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
 import { CloseIcon, RefreshIcon } from "./Icons";
+import { ModelSelect } from "./ModelSelect";
 
 export type SettingsTab = "models" | "display" | "data";
 
@@ -167,47 +168,6 @@ function Hint({ text }: { text: string }) {
         ),
       )}
     </p>
-  );
-}
-
-export function ModelSelect(props: {
-  value: ModelChoice;
-  providers: Provider[];
-  onChange: (choice: ModelChoice) => void;
-  label: string;
-  className?: string;
-}) {
-  const current = `${props.value.provider}|${props.value.model}`;
-  const known = props.providers.some(
-    (p) => p.key === props.value.provider && (props.value.model === "" || p.models.some((m) => m.id === props.value.model)),
-  );
-  return (
-    <select
-      aria-label={props.label}
-      value={current}
-      onChange={(event) => {
-        const [provider, ...rest] = event.target.value.split("|");
-        props.onChange({ provider, model: rest.join("|") });
-      }}
-      className={
-        props.className ??
-        "max-w-full rounded-lg border border-stroke bg-card px-2 py-1.5 text-sm"
-      }
-    >
-      {!known && <option value={current}>{props.value.provider} · {props.value.model || "Standard"}</option>}
-      {props.providers.map((provider) => (
-        <optgroup key={provider.key} label={`${provider.label}${provider.status === "ready" ? "" : " (nicht verbunden)"}`}>
-          <option value={`${provider.key}|`} disabled={provider.status !== "ready"}>
-            {provider.label} · Standard
-          </option>
-          {provider.models.map((model) => (
-            <option key={model.id} value={`${provider.key}|${model.id}`} disabled={provider.status !== "ready"}>
-              {provider.label} · {model.label}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
   );
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
 import { usePreferences } from "@/lib/preferences";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
-import { ModelSelect } from "./SettingsDialog";
+import { ModelSelect } from "./ModelSelect";
 
 type Props = {
   agentName: string;
@@ -148,7 +148,8 @@ export function Composer(props: Props) {
               providers={props.providers}
               onChange={props.onModelChange}
               label="Modell wählen"
-              className="field-sizing-content max-w-full cursor-pointer rounded-full bg-transparent px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
+              variant="pill"
+              placement="up"
             />
           </div>
           {streaming ? (
