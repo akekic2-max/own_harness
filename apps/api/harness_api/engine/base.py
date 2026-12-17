@@ -47,6 +47,7 @@ class TurnRequest:
     message: str
     mcp_servers: dict[str, McpServer] = field(default_factory=dict)
     model: str | None = None
+    effort: str | None = None
 
 
 class AgentEngine(Protocol):

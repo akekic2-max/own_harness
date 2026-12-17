@@ -8,7 +8,7 @@ export type Template = {
 
 export type Skill = { name: string; description: string; content: string };
 
-export type ModelChoice = { provider: string; model: string };
+export type ModelChoice = { provider: string; model: string; effort?: string | null };
 
 export type Agent = {
   id: string;
@@ -28,7 +28,12 @@ export type LibraryItem = {
   kind: "image" | "document" | "other";
 };
 
-export type ProviderModel = { id: string; label: string };
+export type ProviderModel = {
+  id: string;
+  label: string;
+  efforts: string[];
+  default_effort: string | null;
+};
 
 export type Provider = {
   key: string;

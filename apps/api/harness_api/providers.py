@@ -21,10 +21,12 @@ NETWORK_HINT = "Die Modellliste konnte nicht geladen werden. Bitte später erneu
 
 @dataclass(frozen=True)
 class Model:
-    """One chat model the provider offers."""
+    """One chat model the provider offers, including supported reasoning efforts."""
 
     id: str
     label: str
+    efforts: list[str] = field(default_factory=list)
+    default_effort: str | None = None
 
 
 @dataclass
@@ -123,5 +125,35 @@ def parse_models(payload: object) -> list[Model]:
         if isinstance(tools, dict) and "supported" in tools and tools["supported"] is not True:
             continue
         label = entry.get("name")
-        models.append(Model(model_id, label if isinstance(label, str) and label else model_id))
+        efforts, default_effort = reasoning_options(capabilities)
+        models.append(
+            Model(
+                model_id,
+                label if isinstance(label, str) and label else model_id,
+                efforts,
+                default_effort,
+            )
+        )
     return models
+
+
+def reasoning_options(capabilities: object) -> tuple[list[str], str | None]:
+    """Return the efforts and default effort a model's reasoning capability advertises."""
+    if not isinstance(capabilities, dict):
+        return [], None
+    reasoning = capabilities.get("reasoning")
+    if not isinstance(reasoning, dict) or reasoning.get("supported") is False:
+        return [], None
+    raw = reasoning.get("effort")
+    efforts = (
+        [item for item in raw if isinstance(item, str) and item]
+        if isinstance(raw, list)
+        else []
+    )
+    default = reasoning.get("default")
+    default_effort = None
+    if isinstance(default, dict) and default.get("type") == "effort":
+        value = default.get("value")
+        if isinstance(value, str) and value:
+            default_effort = value
+    return efforts, default_effort

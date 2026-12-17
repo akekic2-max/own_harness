@@ -30,6 +30,14 @@ function decode(value: string): ModelChoice {
   return { provider, model: rest.join("|") };
 }
 
+function withSupportedEffort(providers: Provider[], choice: ModelChoice, effort?: string | null): ModelChoice {
+  const supported =
+    providers
+      .find((p) => p.key === choice.provider)
+      ?.models.find((m) => m.id === choice.model)?.efforts ?? [];
+  return { ...choice, effort: effort && supported.includes(effort) ? effort : null };
+}
+
 function buildGroups(providers: Provider[]): Group[] {
   return providers.map((provider) => {
     const disabled = provider.status !== "ready";
@@ -106,7 +114,9 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
     if (option.disabled) return;
     setOpen(false);
     button.current?.focus();
-    if (option.value !== current) onChange(decode(option.value));
+    if (option.value !== current) {
+      onChange(withSupportedEffort(providers, decode(option.value), value.effort));
+    }
   };
 
   const move = (step: number) => {

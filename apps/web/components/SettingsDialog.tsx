@@ -5,6 +5,7 @@ import type { Agent, ModelChoice, Provider } from "@/lib/api";
 import { usePreferences, type Preferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
 import { CloseIcon, RefreshIcon } from "./Icons";
+import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
 export type SettingsTab = "models" | "display" | "data";
@@ -144,6 +145,12 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 providers={providers}
                 onChange={(choice) => void onSetModel(agent.id, choice)}
                 label={`Modell für ${agent.name}`}
+              />
+              <EffortSelect
+                value={agent.model}
+                providers={providers}
+                onChange={(choice) => void onSetModel(agent.id, choice)}
+                label={`Denkaufwand für ${agent.name}`}
               />
             </li>
           ))}

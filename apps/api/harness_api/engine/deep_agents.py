@@ -57,7 +57,7 @@ ACTIVITY_LABELS = {
 # Tools from agent.json that need server-side support; none are offered right now.
 KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
 
-ModelFactory = Callable[[str, str], BaseChatModel]
+ModelFactory = Callable[[str, str, str | None], BaseChatModel]
 
 
 def protected_write_permissions() -> list[FilesystemPermission]:
@@ -129,11 +129,16 @@ class DeepAgentsEngine:
         self.checkpointer = checkpointer
         self.model_factory = model_factory or self._openai_model
 
-    def _openai_model(self, model_id: str, session_id: str) -> BaseChatModel:
-        """Build an OpenCode chat model with the harness headers."""
+    def _openai_model(
+        self, model_id: str, session_id: str, effort: str | None = None
+    ) -> BaseChatModel:
+        """Build an OpenCode chat model with the harness headers and optional thinking effort."""
         if not self.settings.api_key:
             msg = "OPENCODE_API_KEY is not set"
             raise RuntimeError(msg)
+        options: dict[str, Any] = {}
+        if effort:
+            options["reasoning_effort"] = effort
         return ChatOpenAI(
             model=model_id,
             base_url=self.settings.base_url,
@@ -143,11 +148,14 @@ class DeepAgentsEngine:
                 "User-Agent": USER_AGENT,
                 "x-opencode-session": session_id,
             },
+            **options,
         )
 
-    def build_model(self, model_id: str, session_id: str) -> BaseChatModel:
-        """Build the chat model for one model id and conversation session."""
-        return self.model_factory(model_id, session_id)
+    def build_model(
+        self, model_id: str, session_id: str, effort: str | None = None
+    ) -> BaseChatModel:
+        """Build the chat model for one model id, conversation session and thinking effort."""
+        return self.model_factory(model_id, session_id, effort)
 
     def build_agent(self, request: TurnRequest, mcp_tools: list[BaseTool]) -> Any:  # noqa: ANN401
         """Create the deep agent (a compiled LangGraph graph) for one team member."""
@@ -155,7 +163,7 @@ class DeepAgentsEngine:
         model_id = resolve_model_id(
             request.model, config.get("model_id"), self.settings.agent_model
         )
-        model = self.build_model(model_id, request.session_id)
+        model = self.build_model(model_id, request.session_id, request.effort)
         permissions = protected_write_permissions()
         backend = agent_backend(
             request.workspace, self.settings.data_dir, request.profile.owner
@@ -169,7 +177,14 @@ class DeepAgentsEngine:
             permissions=permissions,
             skills=["/skills/"],
             subagents=[
-                self._subagent(info, model, request.session_id, permissions)
+                self._subagent(
+                    info,
+                    model,
+                    model_id,
+                    request.session_id,
+                    permissions,
+                    request.effort,
+                )
                 for info in list_subagents(request.workspace)
             ],
             checkpointer=self.checkpointer,
@@ -180,12 +195,20 @@ class DeepAgentsEngine:
         self,
         info: SubagentInfo,
         model: BaseChatModel,
+        model_id: str,
         session_id: str,
         permissions: list[FilesystemPermission],
+        effort: str | None,
     ) -> SubAgent:
-        """Describe a subagent; it shares the model unless it names its own model id."""
+        """Describe a subagent; it shares model and effort unless it names another model."""
         override = plain_model_id(info.model)
-        sub_model = self.build_model(override, session_id) if override else model
+        sub_model = (
+            self.build_model(
+                override, session_id, effort if override == model_id else None
+            )
+            if override
+            else model
+        )
         return {
             "name": info.name,
             "description": info.description,

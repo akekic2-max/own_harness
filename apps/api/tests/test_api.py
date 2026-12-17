@@ -42,7 +42,7 @@ def test_lists_agents_from_profiles(client: TestClient) -> None:
         "Konkurrenzanalyse",
         "Visuals",
     ]
-    assert all(a["model"] == {"provider": "opencode", "model": ""} for a in agents)
+    assert all(a["model"] == {"provider": "opencode", "model": "", "effort": None} for a in agents)
 
 
 def test_conversation_streams_and_resumes(client: TestClient, tmp_path: Path) -> None:

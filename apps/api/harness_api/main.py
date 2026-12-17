@@ -67,10 +67,11 @@ class SendMessage(BaseModel):
 
 
 class ModelChoice(BaseModel):
-    """The provider and model an agent runs on; an empty model means AGENT_MODEL."""
+    """The provider, model and thinking effort an agent runs on; empty model means AGENT_MODEL."""
 
     provider: str = Field(max_length=30)
     model: str = Field(default="", max_length=120)
+    effort: str | None = Field(default=None, max_length=20)
 
 
 class RenameChat(BaseModel):
@@ -125,6 +126,7 @@ class KnowledgeUpload(BaseModel):
 
 
 HISTORY_LIMIT = 12_000
+KNOWN_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 UPLOAD_LIMIT = 10 * 1024 * 1024
 AVATAR_LIMIT = 2 * 1024 * 1024
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
@@ -233,7 +235,7 @@ def file_kind(path: Path) -> str:
 
 def agent_json(
     profile: AgentProfile,
-    model: dict[str, str],
+    model: dict[str, str | None],
     name: str | None = None,
     avatar_url: str | None = None,
 ) -> dict[str, object]:
@@ -279,6 +281,24 @@ def callback_page(origin: str, ok: bool, message: str) -> str:
     )
 
 
+async def supported_efforts(
+    source: Providers, provider_key: str, model_id: str
+) -> list[str] | None:
+    """Return a model's reasoning efforts from the live list, or None if unavailable."""
+    for info in await source.check_all():
+        if info.key != provider_key or not info.models:
+            continue
+        model = next((entry for entry in info.models if entry.id == model_id), None)
+        if model is not None:
+            return model.efforts
+    return None
+
+
+def effort_allowed(effort: str, supported: list[str] | None) -> bool:
+    """Whether an effort is supported by the model, or in the known set without a live list."""
+    return effort in supported if supported is not None else effort in KNOWN_EFFORTS
+
+
 def sse(event: str, data: dict[str, str]) -> str:
     """Format one server-sent event."""
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -314,11 +334,11 @@ def create_app(
             holder.update(make_engines(settings, checkpointer))
             yield
 
-    def model_choice(agent_id: str) -> dict[str, str]:
+    def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
         if saved and saved[0] == PROVIDER_KEY and saved[0] in holder:
-            return {"provider": PROVIDER_KEY, "model": saved[1]}
-        return {"provider": PROVIDER_KEY, "model": ""}
+            return {"provider": PROVIDER_KEY, "model": saved[1], "effort": saved[2]}
+        return {"provider": PROVIDER_KEY, "model": "", "effort": None}
 
     def public_agent(profile: AgentProfile) -> dict[str, object]:
         overrides = store.agent_settings(profile.id)
@@ -560,11 +580,35 @@ def create_app(
         return [p.public() for p in await provider_source.check_all(refresh)]
 
     @app.put("/api/agents/{agent_id}/model")
-    def set_model(agent_id: str, body: ModelChoice) -> dict[str, str]:
+    async def set_model(agent_id: str, body: ModelChoice) -> dict[str, str | None]:
         profile_or_404(agent_id)
         if body.provider not in holder:
             raise HTTPException(422, "Unbekannter Anbieter")
-        store.set_agent_model(agent_id, body.provider, body.model)
+        stored = store.agent_model(agent_id)
+        same_choice = (
+            stored is not None
+            and stored[0] == body.provider
+            and stored[1] == body.model
+        )
+        target_model = body.model or settings.agent_model
+        explicit_effort = "effort" in body.model_fields_set
+        effort: str | None
+        if body.effort is not None:
+            supported = await supported_efforts(provider_source, body.provider, target_model)
+            if not effort_allowed(body.effort, supported):
+                raise HTTPException(422, "Denkaufwand wird von diesem Modell nicht unterstützt")
+            effort = body.effort
+        elif explicit_effort:
+            effort = None
+        else:
+            effort = stored[2] if stored else None
+            if effort is not None and not same_choice:
+                supported = await supported_efforts(
+                    provider_source, body.provider, target_model
+                )
+                if not effort_allowed(effort, supported):
+                    effort = None
+        store.set_agent_model(agent_id, body.provider, body.model, effort)
         return model_choice(agent_id)
 
     @app.delete("/api/agents/{agent_id}/chats", status_code=204)
@@ -770,7 +814,7 @@ def create_app(
     ) -> StreamingResponse:
         profile = profile_or_404(chat.agent_id)
         choice = model_choice(profile.id)
-        provider = choice["provider"]
+        provider = choice["provider"] or PROVIDER_KEY
         if chat.started and chat.engine != provider:
             store.reset_session(chat.id, force=True)
             chat = chat_or_404(chat.id)
@@ -785,6 +829,7 @@ def create_app(
             message=message,
             mcp_servers=await mcp_servers(profile.id),
             model=choice["model"] or None,
+            effort=choice["effort"],
         )
         return StreamingResponse(
             _stream_turn(holder[provider], store, chat.id, provider, request, busy),

@@ -133,6 +133,21 @@ def test_engine_builds_chat_model_with_base_url_and_chat_session(tmp_path: Path)
     assert model.default_headers["x-opencode-session"] == session_id
     assert model.openai_api_key is not None
     assert model.openai_api_key.get_secret_value() == "test-key"
+    assert model.reasoning_effort is None
+    assert "reasoning_effort" not in model.model_fields_set
+
+
+def test_engine_passes_reasoning_effort_only_when_set(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, api_key="test-key")
+    engine = DeepAgentsEngine(settings, InMemorySaver())
+
+    with_effort = engine.build_model("deepseek-v4.1-flash", "sess-1", "high")
+    without_effort = engine.build_model("deepseek-v4.1-flash", "sess-1")
+
+    assert isinstance(with_effort, ChatOpenAI)
+    assert with_effort.reasoning_effort == "high"
+    assert isinstance(without_effort, ChatOpenAI)
+    assert "reasoning_effort" not in without_effort.model_fields_set
 
 
 def test_template_model_id_is_used_only_when_plain() -> None:
@@ -153,10 +168,10 @@ def test_subagents_share_model_unless_they_name_their_own(
     from harness_api.engine.base import TurnRequest
 
     settings = make_settings(tmp_path)
-    calls: list[tuple[str, str]] = []
+    calls: list[tuple[str, str, str | None]] = []
 
-    def factory(model_id: str, session_id: str) -> ScriptedModel:
-        calls.append((model_id, session_id))
+    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
+        calls.append((model_id, session_id, effort))
         return scripted()
 
     captured: dict[str, object] = {}
@@ -169,12 +184,12 @@ def test_subagents_share_model_unless_they_name_their_own(
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=factory)
     profile = load_profiles(settings.team_file, settings.templates_dir)["konkurrenz"]
     workspace = prepare_workspace(tmp_path, profile)
-    request = TurnRequest(profile, workspace, "sess-1", False, "hi")
+    request = TurnRequest(profile, workspace, "sess-1", False, "hi", effort="high")
 
     engine.build_agent(request, [])
     main_model = captured["model"]
     first_subagent = next(iter(captured["subagents"]))  # type: ignore[arg-type]
-    assert calls == [(settings.agent_model, "sess-1")]
+    assert calls == [(settings.agent_model, "sess-1", "high")]
     assert first_subagent["model"] is main_model
 
     path = workspace / "subagents" / "web-recherche" / "agent.json"
@@ -183,11 +198,19 @@ def test_subagents_share_model_unless_they_name_their_own(
     path.write_text(json.dumps(data), encoding="utf-8")
     engine.build_agent(request, [])
     assert calls == [
-        (settings.agent_model, "sess-1"),
-        (settings.agent_model, "sess-1"),
-        ("kimi-k3", "sess-1"),
+        (settings.agent_model, "sess-1", "high"),
+        (settings.agent_model, "sess-1", "high"),
+        ("kimi-k3", "sess-1", None),
     ]
     assert next(iter(captured["subagents"]))["model"] is not captured["model"]  # type: ignore[arg-type]
+
+    data["model_id"] = settings.agent_model
+    path.write_text(json.dumps(data), encoding="utf-8")
+    engine.build_agent(request, [])
+    assert calls[-2:] == [
+        (settings.agent_model, "sess-1", "high"),
+        (settings.agent_model, "sess-1", "high"),
+    ]
 
 
 def collect_turn(engine: DeepAgentsEngine, request: TurnRequest) -> list[str]:

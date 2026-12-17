@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS connections (
 CREATE TABLE IF NOT EXISTS agent_models (
     agent_id TEXT PRIMARY KEY,
     provider TEXT NOT NULL,
-    model TEXT NOT NULL DEFAULT ''
+    model TEXT NOT NULL DEFAULT '',
+    effort TEXT
 );
 CREATE TABLE IF NOT EXISTS oauth_clients (
     issuer TEXT NOT NULL,
@@ -100,6 +101,9 @@ class Store:
             columns = {row["name"] for row in db.execute("PRAGMA table_info(chats)")}
             if "engine" not in columns:
                 db.execute("ALTER TABLE chats ADD COLUMN engine TEXT NOT NULL DEFAULT ''")
+            model_columns = {row["name"] for row in db.execute("PRAGMA table_info(agent_models)")}
+            if "effort" not in model_columns:
+                db.execute("ALTER TABLE agent_models ADD COLUMN effort TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -197,13 +201,13 @@ class Store:
             db.execute("DELETE FROM messages WHERE id = ?", (rows[0]["id"],))
         return rows[1]["content"]
 
-    def agent_model(self, agent_id: str) -> tuple[str, str] | None:
-        """Return the provider and model picked for an agent, if any."""
+    def agent_model(self, agent_id: str) -> tuple[str, str, str | None] | None:
+        """Return the provider, model and thinking effort picked for an agent, if any."""
         with self._connect() as db:
             row = db.execute(
-                "SELECT provider, model FROM agent_models WHERE agent_id = ?", (agent_id,)
+                "SELECT provider, model, effort FROM agent_models WHERE agent_id = ?", (agent_id,)
             ).fetchone()
-        return (row["provider"], row["model"]) if row else None
+        return (row["provider"], row["model"], row["effort"]) if row else None
 
     def agent_settings(self, agent_id: str) -> AgentSettings:
         """Return the name and avatar overrides stored for an agent."""
@@ -236,11 +240,16 @@ class Store:
         with self._connect() as db:
             db.execute("UPDATE agent_settings SET avatar = NULL WHERE agent_id = ?", (agent_id,))
 
-    def set_agent_model(self, agent_id: str, provider: str, model: str) -> None:
-        """Pick the provider and model an agent runs on."""
+    def set_agent_model(
+        self, agent_id: str, provider: str, model: str, effort: str | None = None
+    ) -> None:
+        """Pick the provider, model and thinking effort an agent runs on."""
         with self._connect() as db:
             db.execute(
-                "INSERT OR REPLACE INTO agent_models VALUES (?, ?, ?)", (agent_id, provider, model)
+                "INSERT INTO agent_models (agent_id, provider, model, effort) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(agent_id) DO UPDATE SET provider = excluded.provider, "
+                "model = excluded.model, effort = excluded.effort",
+                (agent_id, provider, model, effort),
             )
 
     def oauth_client(self, issuer: str, redirect_uri: str) -> dict[str, Any] | None:

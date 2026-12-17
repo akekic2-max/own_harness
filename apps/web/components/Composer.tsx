@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
 import { usePreferences } from "@/lib/preferences";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
+import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
@@ -142,7 +143,15 @@ export function Composer(props: Props) {
           >
             <PaperclipIcon />
           </button>
-          <div className="ml-auto flex min-w-0 justify-end">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+            <EffortSelect
+              value={props.model}
+              providers={props.providers}
+              onChange={props.onModelChange}
+              label="Denkaufwand wählen"
+              variant="pill"
+              placement="up"
+            />
             <ModelSelect
               value={props.model}
               providers={props.providers}

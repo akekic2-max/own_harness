@@ -76,6 +76,7 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 
 Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du den
 Anbieter OpenCode und wählst je Agent ein Modell. Wechseln geht auch direkt im Eingabefeld.
+Neben dem Modell stellst du je Agent den Denkaufwand ein (z. B. Niedrig bis Maximal), sofern das Modell ihn unterstützt.
 
 Die Modelle kommen über die OpenCode-API: Trag `OPENCODE_API_KEY` in `apps/api/.env` ein (Vorlage:
 `.env.example`). `AGENT_MODEL` bestimmt das Standardmodell, `OPENCODE_BASE_URL` die API-Adresse
