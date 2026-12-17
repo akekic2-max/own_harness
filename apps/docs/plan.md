@@ -1,7 +1,7 @@
 # Plan: own_harness-Oberfläche nach dem Aufbau von Grok Bot
 
 Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents; die UI wird wie Grok Bot aufgebaut.
-Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI (CLAUDE.md).
+Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 
 ## Belege
 
@@ -23,7 +23,7 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI (CLAUDE.md).
 | Skills | `skills/` (SkillsMiddleware) |
 | Aktivität | Verlauf/Tool-Aufrufe aus Checkpointer bzw. Chat-Store |
 | Freigabe-Karte | Human-in-the-loop (`interrupt_on`) |
-| Gruppenchat / @ | Agent-zu-Agent über Backend (CLAUDE.md), Subagents/`task` |
+| Gruppenchat / @ | Agent-zu-Agent über Backend, Subagents/`task` |
 
 ## Schritte (je ein PR)
 

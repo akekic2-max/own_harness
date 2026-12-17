@@ -1,7 +1,7 @@
 # Marketing Harness
 
 Eine Weboberfläche, in der jedes Teammitglied mit seinem eigenen KI-Agent arbeitet.
-Ziele, Regeln und Aufbau stehen in der [`CLAUDE.md`](../CLAUDE.md) im Hauptordner.
+Eigener Code liegt nur unter `apps/`; `libs/` und `examples/` stammen aus Deep Agents und bleiben unverändert.
 
 ## Voraussetzungen
 
