@@ -8,6 +8,7 @@ export type Preferences = {
   width: "normal" | "wide";
   sendKey: "enter" | "ctrl-enter";
   panelOpen: boolean;
+  panelWidth: number;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -16,6 +17,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   width: "normal",
   sendKey: "enter",
   panelOpen: true,
+  panelWidth: 320,
 };
 
 const KEY = "preferences";

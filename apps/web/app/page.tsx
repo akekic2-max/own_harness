@@ -126,6 +126,8 @@ export default function Home() {
           onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
           onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
           onOpenTools={() => setToolsOpen(true)}
+          width={prefs.panelWidth}
+          onResize={(panelWidth) => update({ panelWidth })}
         />
       )}
       {settings && (

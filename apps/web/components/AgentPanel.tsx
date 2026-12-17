@@ -23,6 +23,8 @@ type Props = {
   onRemoveAvatar: () => Promise<unknown>;
   onModelChange: (choice: ModelChoice) => void;
   onOpenTools: () => void;
+  width: number;
+  onResize: (width: number) => void;
 };
 
 type Tab = "library" | "edit";
@@ -32,6 +34,65 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "library", label: "Bibliothek" },
   { key: "edit", label: "Bearbeiten" },
 ];
+
+export const PANEL_MIN_WIDTH = 280;
+export const PANEL_MAX_WIDTH = 720;
+export const PANEL_DEFAULT_WIDTH = 320;
+
+const clampWidth = (value: number) =>
+  Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, value)));
+
+/** Drag handle on the panel's left edge; also works with arrow keys and resets on double click. */
+function ResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
+  const [dragging, setDragging] = useState(false);
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = width;
+    setDragging(true);
+    const onMove = (move: PointerEvent) => onResize(clampWidth(startWidth + startX - move.clientX));
+    const onUp = () => {
+      setDragging(false);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Panelbreite ändern"
+      aria-valuemin={PANEL_MIN_WIDTH}
+      aria-valuemax={PANEL_MAX_WIDTH}
+      aria-valuenow={width}
+      tabIndex={0}
+      title="Ziehen zum Ändern der Breite, Doppelklick setzt zurück"
+      onPointerDown={onPointerDown}
+      onDoubleClick={() => onResize(PANEL_DEFAULT_WIDTH)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          onResize(clampWidth(width + (event.key === "ArrowLeft" ? 24 : -24)));
+        }
+      }}
+      className="group absolute inset-y-0 left-0 z-10 w-2 -translate-x-1/2 cursor-col-resize outline-none"
+    >
+      <div
+        className={`mx-auto h-full w-0.5 rounded-full transition-colors group-hover:bg-accent group-focus-visible:bg-accent ${
+          dragging ? "bg-accent" : "bg-transparent"
+        }`}
+      />
+    </div>
+  );
+}
 
 const primaryButton =
   "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
@@ -182,7 +243,11 @@ export function AgentPanel(props: Props) {
   }
 
   return (
-    <aside className="relative hidden h-full w-(--panel-width) shrink-0 flex-col overflow-hidden bg-chrome md:flex">
+    <aside
+      style={{ width: clampWidth(props.width) }}
+      className="relative hidden h-full shrink-0 flex-col bg-chrome md:flex"
+    >
+      <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <div className="flex items-center justify-end">
           <button
