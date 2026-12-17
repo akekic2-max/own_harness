@@ -157,7 +157,7 @@ function AppCard(props: {
   );
 }
 
-function AppIcon({ name, src }: { name: string; src?: string }) {
+export function AppIcon({ name, src }: { name: string; src?: string }) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
     return (

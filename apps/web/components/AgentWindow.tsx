@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type Agent, type ModelChoice, type Provider, type Skill } from "@/lib/api";
+import {
+  api,
+  API_URL,
+  type Agent,
+  type Connection,
+  type ModelChoice,
+  type Provider,
+  type Skill,
+} from "@/lib/api";
 import { Avatar } from "./Avatar";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon } from "./Icons";
 import { Markdown } from "./Markdown";
+import { AppIcon } from "./ToolsView";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
@@ -353,10 +362,7 @@ export function AgentWindow(props: Props) {
                   </button>
                 }
               >
-                <p className="flex items-center gap-2 text-sm text-fg-muted">
-                  <PlugIcon className="h-4 w-4 shrink-0" />
-                  Verbundene Apps nutzt nur dieser Agent.
-                </p>
+                <ConnectedApps agentId={agent.id} />
               </Section>
 
               <Section
@@ -519,6 +525,52 @@ function SkillsTab({ agentId }: { agentId: string }) {
         )}
       </div>
     </Section>
+  );
+}
+
+/** Apps (MCP servers) connected to this agent; their tools are loaded on every turn. */
+function ConnectedApps({ agentId }: { agentId: string }) {
+  const [apps, setApps] = useState<Connection[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setApps(null);
+    setError(null);
+    api
+      .connections(agentId)
+      .then((list) => active && setApps(list))
+      .catch((err: Error) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [agentId]);
+
+  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
+  if (!apps) return <p className="text-sm text-fg-muted">Lädt …</p>;
+  if (apps.length === 0) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-fg-muted">
+        <PlugIcon className="h-4 w-4 shrink-0" />
+        Noch keine Apps verbunden.
+      </p>
+    );
+  }
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {apps.map((app) => (
+        <li
+          key={app.key}
+          className="flex items-center gap-2 rounded-full border border-stroke bg-pane py-1 pr-3 pl-1 text-sm"
+        >
+          <span className="[&_img]:h-6 [&_img]:w-6 [&_img]:rounded-full [&_img]:p-0.5 [&>span]:h-6 [&>span]:w-6 [&>span]:rounded-full [&>span]:text-xs">
+            <AppIcon name={app.name} src={`${API_URL}/api/tools/${app.key}/icon`} />
+          </span>
+          {app.name}
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-label="verbunden" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
