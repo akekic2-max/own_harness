@@ -23,6 +23,7 @@ export function useWorkspace() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [activity, setActivity] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [uploadTick, setUploadTick] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -100,7 +101,11 @@ export function useWorkspace() {
   }, [chatId, streaming]);
 
   const attach = useCallback(
-    async (file: File) => api.upload(await ensureChat(), file),
+    async (file: File) => {
+      const saved = await api.upload(await ensureChat(), file);
+      setUploadTick((n) => n + 1);
+      return saved;
+    },
     [ensureChat],
   );
 
@@ -113,6 +118,23 @@ export function useWorkspace() {
   const setAgentModel = useCallback(async (id: string, choice: ModelChoice) => {
     const saved = await api.setModel(id, choice);
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, model: saved } : a)));
+  }, []);
+
+  const updateAgent = useCallback(async (id: string, patch: { name: string }) => {
+    const saved = await api.updateAgent(id, patch);
+    setAgents((list) => list.map((a) => (a.id === id ? saved : a)));
+    return saved;
+  }, []);
+
+  const setAgentAvatar = useCallback(async (id: string, file: File) => {
+    const saved = await api.uploadAvatar(id, file);
+    setAgents((list) => list.map((a) => (a.id === id ? saved : a)));
+    return saved;
+  }, []);
+
+  const removeAgentAvatar = useCallback(async (id: string) => {
+    await api.deleteAvatar(id);
+    setAgents((list) => list.map((a) => (a.id === id ? { ...a, avatar_url: null } : a)));
   }, []);
 
   const renameChat = useCallback(
@@ -173,6 +195,7 @@ export function useWorkspace() {
     messages,
     activity,
     streaming,
+    uploadTick,
     loadError,
     selectAgent: setAgentId,
     openChat,
@@ -185,6 +208,9 @@ export function useWorkspace() {
     attach,
     setModel,
     setAgentModel,
+    updateAgent,
+    setAgentAvatar,
+    removeAgentAvatar,
     stop: () => abort.current?.abort(),
   };
 }

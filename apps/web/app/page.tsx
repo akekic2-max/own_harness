@@ -10,6 +10,7 @@ import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
 import { api } from "@/lib/api";
+import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
@@ -17,9 +18,10 @@ export default function Home() {
   const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(true);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
+  const panelOpen = prefs.panelOpen;
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
     setToolsOpen(false);
@@ -28,6 +30,7 @@ export default function Home() {
 
   if (ws.loadError) return <Notice text={ws.loadError} hint="Läuft das Backend (apps/api)?" />;
   if (!ws.agent) return <Notice text="Lädt …" />;
+  const agent = ws.agent;
 
   return (
     <div className="flex h-dvh">
@@ -68,17 +71,17 @@ export default function Home() {
           <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
             <MenuIcon className="h-5 w-5" />
           </button>
-          <span className="text-sm font-medium">{ws.agent.name}</span>
+          <span className="text-sm font-medium">{agent.name}</span>
         </header>
         <header className="hidden items-center justify-between gap-2 px-4 py-3 md:flex">
           <div className="flex min-w-0 items-center gap-2 rounded-full bg-card px-3 py-1.5 text-sm font-medium">
-            <Avatar agent={ws.agent} />
-            <span className="truncate">{ws.agent.name}</span>
+            <Avatar agent={agent} />
+            <span className="truncate">{agent.name}</span>
           </div>
           <button
             aria-label="Agent-Details ein-/ausblenden"
             aria-pressed={panelOpen}
-            onClick={() => setPanelOpen((open) => !open)}
+            onClick={() => update({ panelOpen: !panelOpen })}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <PanelIcon />
@@ -86,10 +89,10 @@ export default function Home() {
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {toolsOpen ? (
-            <ToolsView agent={ws.agent} />
+            <ToolsView agent={agent} />
           ) : (
             <ChatView
-              agent={ws.agent}
+              agent={agent}
               messages={ws.messages}
               activity={ws.activity}
               streaming={ws.streaming}
@@ -100,18 +103,31 @@ export default function Home() {
         </div>
         {!toolsOpen && (
           <Composer
-            agentName={ws.agent.name}
+            agentName={agent.name}
             streaming={ws.streaming}
             onSend={(text, files) => void ws.send(text, files)}
             onStop={ws.stop}
             onAttach={ws.attach}
-            model={ws.agent.model}
+            model={agent.model}
             providers={providers}
             onModelChange={(choice) => void ws.setModel(choice)}
           />
         )}
       </main>
-      {panelOpen && <AgentPanel agent={ws.agent} onClose={() => setPanelOpen(false)} />}
+      {panelOpen && (
+        <AgentPanel
+          agent={agent}
+          providers={providers}
+          streaming={ws.streaming}
+          uploadTick={ws.uploadTick}
+          onClose={() => update({ panelOpen: false })}
+          onRename={(name) => ws.updateAgent(agent.id, { name })}
+          onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
+          onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
+          onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
+          onOpenTools={() => setToolsOpen(true)}
+        />
+      )}
       {settings && (
         <SettingsDialog
           tab={settings}

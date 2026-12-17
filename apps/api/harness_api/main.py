@@ -5,14 +5,17 @@ import base64
 import binascii
 import json
 import logging
+import mimetypes
 import re
 import secrets
 import shutil
 from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -70,8 +73,64 @@ class Upload(BaseModel):
     data: str = Field(max_length=14_000_000)
 
 
+class AgentName(BaseModel):
+    """A new display name for an agent."""
+
+    name: str | None = Field(default=None, max_length=200)
+
+
+class AvatarUpload(BaseModel):
+    """An agent avatar sent by the browser, base64-encoded."""
+
+    name: str = Field(default="", max_length=200)
+    data: str = Field(max_length=14_000_000)
+
+
+class Instructions(BaseModel):
+    """The agent's AGENTS.md content."""
+
+    content: str = Field(max_length=100_000)
+
+
 HISTORY_LIMIT = 12_000
 UPLOAD_LIMIT = 10 * 1024 * 1024
+AVATAR_LIMIT = 2 * 1024 * 1024
+AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+LIBRARY_EXCLUDED_TOP = {"skills", "subagents"}
+LIBRARY_EXCLUDED_FILES = {"AGENTS.md", "agent.json"}
+IMAGE_SUFFIXES = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".gif",
+    # No .svg: SVG can carry script and would be served inline from the API origin.
+    ".bmp",
+    ".avif",
+    ".ico",
+    ".tif",
+    ".tiff",
+}
+DOCUMENT_SUFFIXES = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".odt",
+    ".rtf",
+    ".txt",
+    ".md",
+    ".csv",
+    ".xls",
+    ".xlsx",
+    ".ods",
+    ".ppt",
+    ".pptx",
+    ".odp",
+    ".json",
+    ".xml",
+    ".html",
+    ".htm",
+}
 
 
 def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
@@ -102,13 +161,57 @@ def safe_filename(name: str) -> str:
     return base[:120] or "datei"
 
 
-def agent_json(profile: AgentProfile, model: dict[str, str]) -> dict[str, object]:
+def clean_agent_name(raw: str) -> str:
+    """Collapse whitespace and enforce the 1 to 60 character agent name limit."""
+    name = " ".join(raw.split())
+    if not 1 <= len(name) <= 60:
+        raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+    return name
+
+
+def image_kind(data: bytes) -> str | None:
+    """Return the file extension when the bytes start like PNG, JPEG or WebP."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def library_excluded(rel: Path) -> bool:
+    """Whether a workspace-relative path is hidden from the library and file download."""
+    if any(part.startswith(".") for part in rel.parts):
+        return True
+    if len(rel.parts) == 1 and rel.name in LIBRARY_EXCLUDED_FILES:
+        return True
+    return rel.parts[0] in LIBRARY_EXCLUDED_TOP
+
+
+def file_kind(path: Path) -> str:
+    """Classify a library file as image, document or other."""
+    suffix = path.suffix.lower()
+    if suffix in IMAGE_SUFFIXES:
+        return "image"
+    if suffix in DOCUMENT_SUFFIXES:
+        return "document"
+    return "other"
+
+
+def agent_json(
+    profile: AgentProfile,
+    model: dict[str, str],
+    name: str | None = None,
+    avatar_url: str | None = None,
+) -> dict[str, object]:
     """Return what the frontend shows about an agent."""
     ui = profile.template.ui
     return {
         "model": model,
         "id": profile.id,
-        "name": profile.name,
+        "name": name or profile.name,
+        "avatar_url": avatar_url,
         "owner": profile.owner,
         "template": {
             "key": profile.template.key,
@@ -185,6 +288,15 @@ def create_app(
             return {"provider": PROVIDER_KEY, "model": saved[1]}
         return {"provider": PROVIDER_KEY, "model": ""}
 
+    def public_agent(profile: AgentProfile) -> dict[str, object]:
+        overrides = store.agent_settings(profile.id)
+        avatar_url = None
+        if overrides.avatar:
+            avatar = settings.data_dir / "avatars" / f"{profile.id}.{overrides.avatar}"
+            if avatar.is_file():
+                avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
+        return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url)
+
     app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
@@ -210,7 +322,126 @@ def create_app(
 
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
-        return [agent_json(p, model_choice(p.id)) for p in profiles.values()]
+        return [public_agent(p) for p in profiles.values()]
+
+    @app.patch("/api/agents/{agent_id}")
+    def update_agent(agent_id: str, body: AgentName) -> dict[str, object]:
+        profile = profile_or_404(agent_id)
+        if body.name is not None:
+            store.set_agent_name(agent_id, clean_agent_name(body.name))
+        return public_agent(profile)
+
+    @app.get("/api/agents/{agent_id}/avatar")
+    def get_avatar(agent_id: str) -> FileResponse:
+        profile_or_404(agent_id)
+        ext = store.agent_settings(agent_id).avatar
+        path = settings.data_dir / "avatars" / f"{agent_id}.{ext}" if ext else None
+        if path is None or not path.is_file():
+            raise HTTPException(404, "Kein Bild gesetzt")
+        return FileResponse(path, media_type=AVATAR_TYPES.get(ext or "", "image/png"))
+
+    @app.post("/api/agents/{agent_id}/avatar")
+    def upload_avatar(agent_id: str, body: AvatarUpload) -> dict[str, object]:
+        profile = profile_or_404(agent_id)
+        try:
+            data = base64.b64decode(body.data, validate=True)
+        except binascii.Error as error:
+            raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
+        if len(data) > AVATAR_LIMIT:
+            raise HTTPException(413, "Das Bild ist größer als 2 MB")
+        ext = image_kind(data)
+        if ext is None:
+            raise HTTPException(422, "Nur PNG, JPEG oder WebP werden unterstützt")
+        folder = settings.data_dir / "avatars"
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob(f"{agent_id}.*"):
+            old.unlink(missing_ok=True)
+        (folder / f"{agent_id}.{ext}").write_bytes(data)
+        store.set_agent_avatar(agent_id, ext)
+        return public_agent(profile)
+
+    @app.delete("/api/agents/{agent_id}/avatar", status_code=204)
+    def delete_avatar(agent_id: str) -> None:
+        profile_or_404(agent_id)
+        ext = store.agent_settings(agent_id).avatar
+        if ext:
+            (settings.data_dir / "avatars" / f"{agent_id}.{ext}").unlink(missing_ok=True)
+        store.clear_agent_avatar(agent_id)
+
+    @app.get("/api/agents/{agent_id}/instructions")
+    def get_instructions(agent_id: str) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        path = prepare_workspace(settings.data_dir, profile) / "AGENTS.md"
+        return {"content": path.read_text(encoding="utf-8") if path.is_file() else ""}
+
+    @app.put("/api/agents/{agent_id}/instructions")
+    def save_instructions(agent_id: str, body: Instructions) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        (workspace / "AGENTS.md").write_text(body.content, encoding="utf-8", newline="\n")
+        return {"content": body.content}
+
+    @app.get("/api/agents/{agent_id}/library")
+    def list_library(agent_id: str) -> list[dict[str, object]]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        entries: list[tuple[float, dict[str, object]]] = []
+        for path in workspace.rglob("*"):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(workspace)
+            if library_excluded(rel):
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            posix = rel.as_posix()
+            entries.append(
+                (
+                    stat.st_mtime,
+                    {
+                        "path": posix,
+                        "name": path.name,
+                        "size": stat.st_size,
+                        "modified": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
+                        "source": "upload" if posix.startswith("uploads/") else "agent",
+                        "kind": file_kind(path),
+                    },
+                )
+            )
+        entries.sort(key=lambda item: item[0], reverse=True)
+        return [entry for _, entry in entries]
+
+    @app.get("/api/agents/{agent_id}/library/file", response_model=None)
+    def library_file(
+        agent_id: str, path: str = Query(min_length=1, max_length=500)
+    ) -> FileResponse:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile).resolve()
+        if "\x00" in path or "\\" in path or path.startswith("/"):
+            raise HTTPException(404, "Datei nicht gefunden")
+        raw = Path(path)
+        if raw.is_absolute():
+            raise HTTPException(404, "Datei nicht gefunden")
+        candidate = (workspace / raw).resolve()
+        if (
+            candidate == workspace
+            or not candidate.is_relative_to(workspace)
+            or not candidate.is_file()
+        ):
+            raise HTTPException(404, "Datei nicht gefunden")
+        if library_excluded(candidate.relative_to(workspace)):
+            raise HTTPException(404, "Datei nicht gefunden")
+        kind = file_kind(candidate)
+        media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+        return FileResponse(
+            candidate,
+            media_type=media_type,
+            filename=candidate.name,
+            content_disposition_type="inline" if kind == "image" else "attachment",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
 
     @app.get("/api/providers")
     async def list_providers(refresh: bool = False) -> list[dict[str, object]]:

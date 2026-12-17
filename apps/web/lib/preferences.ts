@@ -7,6 +7,7 @@ export type Preferences = {
   fontSize: "small" | "normal" | "large";
   width: "normal" | "wide";
   sendKey: "enter" | "ctrl-enter";
+  panelOpen: boolean;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -14,6 +15,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   fontSize: "normal",
   width: "normal",
   sendKey: "enter",
+  panelOpen: true,
 };
 
 const KEY = "preferences";

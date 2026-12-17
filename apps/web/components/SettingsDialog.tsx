@@ -218,7 +218,9 @@ function DisplayTab() {
   );
 }
 
-function Choice<V extends Preferences[keyof Preferences]>(props: {
+type ChoiceValue = Preferences["theme" | "fontSize" | "width" | "sendKey"];
+
+function Choice<V extends ChoiceValue>(props: {
   label: string;
   value: V;
   options: [V, string][];

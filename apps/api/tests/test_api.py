@@ -1,5 +1,7 @@
 import base64
+import os
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -135,3 +137,183 @@ def test_settings_defaults_and_key_repr() -> None:
     assert settings.base_url == "https://opencode.ai/inference/go/openai/v1"
     assert settings.agent_model == "deepseek-v4.1-flash"
     assert "super-secret" not in repr(settings)
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 16
+WEBP = b"RIFF" + (12).to_bytes(4, "little") + b"WEBPVP8 " + b"\x00" * 4
+
+
+def test_agent_name_override_and_default(client: TestClient) -> None:
+    agents = client.get("/api/agents").json()
+    assert agents[0]["name"] == "Kampagnen-Agent"
+    assert all(agent["avatar_url"] is None for agent in agents)
+
+    renamed = client.patch("/api/agents/kampagnen", json={"name": "  Marketing  Chef  "})
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Marketing Chef"
+    assert client.get("/api/agents").json()[0]["name"] == "Marketing Chef"
+
+    empty = client.patch("/api/agents/kampagnen", json={"name": "   "})
+    assert empty.status_code == 422
+    long = client.patch("/api/agents/kampagnen", json={"name": "x" * 61})
+    assert long.status_code == 422
+    assert client.patch("/api/agents/nope", json={"name": "x"}).status_code == 404
+
+
+def test_avatar_upload_get_replace_and_delete(client: TestClient, tmp_path: Path) -> None:
+    client.patch("/api/agents/kampagnen", json={"name": "Kampagne"})
+    assert client.get("/api/agents/kampagnen/avatar").status_code == 404
+
+    uploaded = client.post(
+        "/api/agents/kampagnen/avatar",
+        json={"name": "me.png", "data": base64.b64encode(PNG).decode()},
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()["name"] == "Kampagne"
+    avatar_url = uploaded.json()["avatar_url"]
+    assert avatar_url.startswith("/api/agents/kampagnen/avatar?v=")
+    image = client.get("/api/agents/kampagnen/avatar")
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/png"
+    assert image.content == PNG
+    assert (tmp_path / "avatars" / "kampagnen.png").read_bytes() == PNG
+
+    jpeg = client.post(
+        "/api/agents/kampagnen/avatar",
+        json={"name": "me.png", "data": base64.b64encode(JPEG).decode()},
+    )
+    assert jpeg.status_code == 200
+    assert client.get("/api/agents/kampagnen/avatar").headers["content-type"] == "image/jpeg"
+    assert not (tmp_path / "avatars" / "kampagnen.png").exists()
+
+    webp = client.post(
+        "/api/agents/kampagnen/avatar",
+        json={"name": "me.webp", "data": base64.b64encode(WEBP).decode()},
+    )
+    assert webp.status_code == 200
+    assert client.get("/api/agents/kampagnen/avatar").headers["content-type"] == "image/webp"
+
+    gif = client.post(
+        "/api/agents/kampagnen/avatar",
+        json={"name": "me.gif", "data": base64.b64encode(b"GIF89a" + b"\x00" * 16).decode()},
+    )
+    assert gif.status_code == 422
+    too_big_data = base64.b64encode(PNG + b"\x00" * (2 * 1024 * 1024)).decode()
+    too_big = client.post(
+        "/api/agents/kampagnen/avatar", json={"name": "big.png", "data": too_big_data}
+    )
+    assert too_big.status_code == 413
+
+    assert client.delete("/api/agents/kampagnen/avatar").status_code == 204
+    assert client.get("/api/agents/kampagnen/avatar").status_code == 404
+    assert client.get("/api/agents").json()[0]["avatar_url"] is None
+    assert not (tmp_path / "avatars" / "kampagnen.webp").exists()
+    assert client.delete("/api/agents/kampagnen/avatar").status_code == 204
+    assert client.post("/api/agents/nope/avatar", json={"data": ""}).status_code == 404
+
+
+def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
+    workspace = tmp_path / "agents" / "visuals"
+    original = client.get("/api/agents/visuals/instructions").json()
+    assert original["content"] == (workspace / "AGENTS.md").read_text(encoding="utf-8")
+
+    content = "# Anweisungen\n\nImmer auf Deutsch antworten.\n"
+    saved = client.put("/api/agents/visuals/instructions", json={"content": content})
+    assert saved.status_code == 200
+    assert saved.json() == {"content": content}
+    assert client.get("/api/agents/visuals/instructions").json() == {"content": content}
+    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == content
+
+    too_long = client.put("/api/agents/visuals/instructions", json={"content": "x" * 100_001})
+    assert too_long.status_code == 422
+    assert client.get("/api/agents/nope/instructions").status_code == 404
+
+
+def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path: Path) -> None:
+    chat = client.post("/api/agents/kampagnen/chats").json()
+    uploaded = client.post(
+        f"/api/chats/{chat['id']}/files",
+        json={"name": "brief.txt", "data": base64.b64encode(b"Briefing").decode()},
+    ).json()
+    assert uploaded["path"] == "uploads/brief.txt"
+    workspace = tmp_path / "agents" / "kampagnen"
+    (workspace / "notizen.md").write_text("# Notizen", encoding="utf-8")
+    (workspace / "bild.png").write_bytes(PNG)
+    (workspace / "daten.bin").write_bytes(b"\x00\x01")
+    (workspace / ".geheim").write_text("x", encoding="utf-8")
+    for folder in ("skills", "subagents"):
+        (workspace / folder).mkdir(exist_ok=True)
+        (workspace / folder / "extra.md").write_text("x", encoding="utf-8")
+    base = 1_700_000_000
+    for offset, name in enumerate(
+        ["notizen.md", "bild.png", "daten.bin", "uploads/brief.txt"]
+    ):
+        stamp = base + offset * 10
+        os.utime(workspace / name, (stamp, stamp))
+
+    items = client.get("/api/agents/kampagnen/library").json()
+    paths = [item["path"] for item in items]
+    assert paths == ["uploads/brief.txt", "daten.bin", "bild.png", "notizen.md"]
+    by_path = {item["path"]: item for item in items}
+    upload = by_path["uploads/brief.txt"]
+    assert upload["name"] == "brief.txt"
+    assert upload["size"] == 8
+    assert upload["source"] == "upload"
+    assert upload["kind"] == "document"
+    assert datetime.fromisoformat(upload["modified"]).timestamp() == base + 30
+    assert by_path["bild.png"]["source"] == "agent"
+    assert by_path["bild.png"]["kind"] == "image"
+    assert by_path["notizen.md"]["kind"] == "document"
+    assert by_path["daten.bin"]["kind"] == "other"
+    for hidden in (
+        "AGENTS.md",
+        "agent.json",
+        ".geheim",
+        "skills/extra.md",
+        "subagents/extra.md",
+    ):
+        assert hidden not in paths
+
+
+def test_library_file_download_and_traversal(client: TestClient, tmp_path: Path) -> None:
+    chat = client.post("/api/agents/visuals/chats").json()
+    client.post(
+        f"/api/chats/{chat['id']}/files",
+        json={"name": "plan.txt", "data": base64.b64encode(b"Plan").decode()},
+    )
+    workspace = tmp_path / "agents" / "visuals"
+    (workspace / "logo.png").write_bytes(PNG)
+    (workspace / ".hidden").write_text("x", encoding="utf-8")
+
+    text = client.get("/api/agents/visuals/library/file", params={"path": "uploads/plan.txt"})
+    assert text.status_code == 200
+    assert text.content == b"Plan"
+    assert "attachment" in text.headers["content-disposition"]
+    assert "plan.txt" in text.headers["content-disposition"]
+
+    image = client.get("/api/agents/visuals/library/file", params={"path": "logo.png"})
+    assert image.status_code == 200
+    assert image.content == PNG
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["content-disposition"].startswith("inline")
+
+    rejected = [
+        "../x",
+        "/etc/passwd",
+        "\\windows\\win.ini",
+        str(workspace / "AGENTS.md"),
+        (workspace / "AGENTS.md").as_posix(),
+        "AGENTS.md",
+        "agent.json",
+        "skills/x",
+        "subagents/x",
+        "uploads/../AGENTS.md",
+        ".hidden",
+        "missing.txt",
+    ]
+    for path in rejected:
+        response = client.get("/api/agents/visuals/library/file", params={"path": path})
+        assert response.status_code == 404, path
+    missing = client.get("/api/agents/nope/library/file", params={"path": "x.txt"})
+    assert missing.status_code == 404

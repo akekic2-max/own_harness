@@ -11,9 +11,19 @@ export type ModelChoice = { provider: string; model: string };
 export type Agent = {
   id: string;
   name: string;
+  avatar_url: string | null;
   owner: string;
   template: Template;
   model: ModelChoice;
+};
+
+export type LibraryItem = {
+  path: string;
+  name: string;
+  size: number;
+  modified: string;
+  source: "upload" | "agent";
+  kind: "image" | "document" | "other";
 };
 
 export type ProviderModel = { id: string; label: string };
@@ -98,6 +108,25 @@ export const api = {
     request<Provider[]>(`/api/providers${refresh ? "?refresh=true" : ""}`),
   setModel: (agentId: string, choice: ModelChoice) =>
     request<ModelChoice>(`/api/agents/${agentId}/model`, json("PUT", choice)),
+  updateAgent: (agentId: string, patch: { name: string }) =>
+    request<Agent>(`/api/agents/${agentId}`, json("PATCH", patch)),
+  uploadAvatar: async (agentId: string, file: File) =>
+    request<Agent>(
+      `/api/agents/${agentId}/avatar`,
+      json("POST", { name: file.name, data: await toBase64(file) }),
+    ),
+  deleteAvatar: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}/avatar`, { method: "DELETE" }),
+  instructions: (agentId: string) =>
+    request<{ content: string }>(`/api/agents/${agentId}/instructions`),
+  saveInstructions: (agentId: string, content: string) =>
+    request<{ content: string }>(
+      `/api/agents/${agentId}/instructions`,
+      json("PUT", { content }),
+    ),
+  library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
+  libraryFileUrl: (agentId: string, path: string) =>
+    `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,
   renameChat: (chatId: string, title: string) =>
     request<Chat>(`/api/chats/${chatId}`, json("PATCH", { title })),
   deleteAllChats: (agentId: string) =>

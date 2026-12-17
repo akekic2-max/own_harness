@@ -76,6 +76,12 @@ body {
   @apply bg-chrome text-fg antialiased;
 }
 
+/* Thin themed scrollbars everywhere; Chrome on Windows ignores color-scheme for them. */
+* {
+  scrollbar-color: var(--stroke) transparent;
+  scrollbar-width: thin;
+}
+
 /* Markdown answers take their colours from the design tokens. */
 .prose {
   --tw-prose-body: var(--fg);

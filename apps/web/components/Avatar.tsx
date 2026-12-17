@@ -1,7 +1,31 @@
-import type { Agent } from "@/lib/api";
+"use client";
 
-export function Avatar({ agent, size = "md" }: { agent: Agent; size?: "md" | "lg" }) {
-  const box = size === "lg" ? "h-12 w-12 text-lg" : "h-8 w-8 text-sm";
+import { useEffect, useState } from "react";
+import { API_URL, type Agent } from "@/lib/api";
+
+type Size = "md" | "lg" | "xl";
+
+const SIZES: Record<Size, string> = {
+  md: "h-8 w-8 text-sm",
+  lg: "h-12 w-12 text-lg",
+  xl: "h-16 w-16 text-2xl",
+};
+
+export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [agent.avatar_url]);
+  const box = SIZES[size];
+  if (agent.avatar_url && !failed) {
+    return (
+      <img
+        src={`${API_URL}${agent.avatar_url}`}
+        alt=""
+        aria-hidden
+        onError={() => setFailed(true)}
+        className={`${box} shrink-0 rounded-full object-cover`}
+      />
+    );
+  }
   return (
     <span
       aria-hidden

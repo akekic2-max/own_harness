@@ -47,9 +47,22 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
     data TEXT NOT NULL,
     PRIMARY KEY (issuer, redirect_uri)
 );
-"""
+CREATE TABLE IF NOT EXISTS agent_settings (
+    agent_id TEXT PRIMARY KEY,
+    name TEXT,
+    avatar TEXT
+);
+""" 
 
 NEW_CHAT_TITLE = "Neuer Chat"
+
+
+@dataclass(frozen=True)
+class AgentSettings:
+    """Per-agent overrides kept outside the agent's workspace."""
+
+    name: str | None = None
+    avatar: str | None = None
 
 
 @dataclass(frozen=True)
@@ -191,6 +204,37 @@ class Store:
                 "SELECT provider, model FROM agent_models WHERE agent_id = ?", (agent_id,)
             ).fetchone()
         return (row["provider"], row["model"]) if row else None
+
+    def agent_settings(self, agent_id: str) -> AgentSettings:
+        """Return the name and avatar overrides stored for an agent."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT name, avatar FROM agent_settings WHERE agent_id = ?", (agent_id,)
+            ).fetchone()
+        return AgentSettings(row["name"], row["avatar"]) if row else AgentSettings()
+
+    def set_agent_name(self, agent_id: str, name: str) -> None:
+        """Store a display name for an agent, keeping its avatar."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO agent_settings (agent_id, name) VALUES (?, ?) "
+                "ON CONFLICT(agent_id) DO UPDATE SET name = excluded.name",
+                (agent_id, name),
+            )
+
+    def set_agent_avatar(self, agent_id: str, avatar: str) -> None:
+        """Store the avatar file extension for an agent, keeping its name."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO agent_settings (agent_id, avatar) VALUES (?, ?) "
+                "ON CONFLICT(agent_id) DO UPDATE SET avatar = excluded.avatar",
+                (agent_id, avatar),
+            )
+
+    def clear_agent_avatar(self, agent_id: str) -> None:
+        """Forget the avatar file extension for an agent."""
+        with self._connect() as db:
+            db.execute("UPDATE agent_settings SET avatar = NULL WHERE agent_id = ?", (agent_id,))
 
     def set_agent_model(self, agent_id: str, provider: str, model: str) -> None:
         """Pick the provider and model an agent runs on."""
