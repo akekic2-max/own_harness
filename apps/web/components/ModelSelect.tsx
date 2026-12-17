@@ -180,7 +180,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
 
   const trigger =
     variant === "pill"
-      ? "rounded-full px-3 py-1.5 text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
+      ? "rounded-full py-1.5 pr-1.5 pl-3 text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
       : "rounded-lg border border-stroke bg-card px-2.5 py-1.5 hover:bg-hover";
 
   return (

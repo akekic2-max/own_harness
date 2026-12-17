@@ -144,15 +144,17 @@ export function Composer(props: Props) {
             <PaperclipIcon />
           </button>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
-            <ModelSelect
-              value={props.model}
-              providers={props.providers}
-              onChange={props.onModelChange}
-              label="Modell wählen"
-              variant="pill"
-              placement="up"
-            />
-            <EffortSelect value={props.model} providers={props.providers} onChange={props.onModelChange} />
+            <div className="flex min-w-0 items-center gap-0.5">
+              <ModelSelect
+                value={props.model}
+                providers={props.providers}
+                onChange={props.onModelChange}
+                label="Modell wählen"
+                variant="pill"
+                placement="up"
+              />
+              <EffortSelect value={props.model} providers={props.providers} onChange={props.onModelChange} />
+            </div>
           </div>
           {streaming ? (
             <RoundButton label="Antwort stoppen" onClick={onStop}>
