@@ -14,7 +14,6 @@ import { Avatar } from "./Avatar";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
-import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
@@ -337,21 +336,13 @@ export function AgentWindow(props: Props) {
                 </div>
               </Section>
 
-              <Section label="Modell & Denkaufwand">
+              <Section label="Modell">
                 <div className="flex flex-wrap items-center gap-2">
                   <ModelSelect
                     value={agent.model}
                     providers={providers}
                     onChange={(choice) => props.onModelChange(choice)}
                     label="Modell"
-                    variant="field"
-                    placement="down"
-                  />
-                  <EffortSelect
-                    value={agent.model}
-                    providers={providers}
-                    onChange={(choice) => props.onModelChange(choice)}
-                    label="Denkaufwand"
                     variant="field"
                     placement="down"
                   />

@@ -4,7 +4,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ModelChoice, Provider } from "@/lib/api";
 import { CheckIcon, ChevronIcon } from "./Icons";
 
-type Option = { value: string; label: string; disabled: boolean };
+type Option = {
+  value: string;
+  label: string;
+  disabled: boolean;
+  efforts: string[];
+  defaultEffort: string | null;
+};
 type Group = { key: string; label: string; options: Option[] };
 
 type Props = {
@@ -18,7 +24,20 @@ type Props = {
   placement?: "up" | "down";
 };
 
-const MENU_MAX_HEIGHT = 320;
+const MENU_MAX_HEIGHT = 360;
+
+/** German labels for the reasoning efforts OpenCode reports per model. */
+const EFFORT_LABELS: Record<string, string> = {
+  none: "Aus",
+  minimal: "Minimal",
+  low: "Niedrig",
+  medium: "Mittel",
+  high: "Hoch",
+  xhigh: "Sehr hoch",
+  max: "Maximal",
+};
+
+export const effortLabel = (effort: string) => EFFORT_LABELS[effort] ?? effort;
 const MENU_GAP = 8;
 
 type MenuPosition = { right: number; top?: number; bottom?: number; maxHeight: number };
@@ -45,11 +64,19 @@ function buildGroups(providers: Provider[]): Group[] {
       key: provider.key,
       label: `${provider.label}${disabled ? " (nicht verbunden)" : ""}`,
       options: [
-        { value: `${provider.key}|`, label: `${provider.label} · Standard`, disabled },
+        {
+          value: `${provider.key}|`,
+          label: "Standardmodell",
+          disabled,
+          efforts: [],
+          defaultEffort: null,
+        },
         ...provider.models.map((model) => ({
           value: `${provider.key}|${model.id}`,
-          label: `${provider.label} · ${model.label}`,
+          label: model.label,
           disabled,
+          efforts: model.efforts ?? [],
+          defaultEffort: model.default_effort ?? null,
         })),
       ],
     };
@@ -68,9 +95,10 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
   const groups = buildGroups(providers);
   const enabled = groups.flatMap((g) => g.options).filter((o) => !o.disabled);
   const current = encode(value);
-  const currentLabel =
+  const modelLabel =
     groups.flatMap((g) => g.options).find((o) => o.value === current)?.label ??
-    `${value.provider} · ${value.model || "Standard"}`;
+    (value.model || "Standardmodell");
+  const currentLabel = value.effort ? `${modelLabel} · ${effortLabel(value.effort)}` : modelLabel;
 
   useEffect(() => {
     if (!open) return;
@@ -110,13 +138,15 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
     setOpen(true);
   };
 
-  const choose = (option: Option) => {
+  const choose = (option: Option, effort?: string | null) => {
     if (option.disabled) return;
     setOpen(false);
     button.current?.focus();
-    if (option.value !== current) {
-      onChange(withSupportedEffort(providers, decode(option.value), value.effort));
-    }
+    const next =
+      effort === undefined
+        ? withSupportedEffort(providers, decode(option.value), value.effort)
+        : { ...decode(option.value), effort };
+    if (option.value !== current || (next.effort ?? null) !== (value.effort ?? null)) onChange(next);
   };
 
   const move = (step: number) => {
@@ -176,7 +206,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
           role="listbox"
           aria-label={label}
           style={position}
-          className="fixed z-50 w-64 overflow-y-auto rounded-2xl border border-stroke bg-pane p-1.5 shadow-xl shadow-black/20 [scrollbar-color:var(--stroke)_transparent] [scrollbar-width:thin]"
+          className="fixed z-50 w-72 overflow-y-auto rounded-2xl border border-stroke bg-pane p-1.5 shadow-xl shadow-black/20 [scrollbar-color:var(--stroke)_transparent] [scrollbar-width:thin]"
         >
           {groups.map((group) => (
             <li key={group.key} role="presentation">
@@ -184,7 +214,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
               <ul role="group" aria-label={group.label}>
                 {group.options.map((option) => {
                   const selected = option.value === current;
-                  return (
+                  const row = (
                     <li
                       key={option.value}
                       id={`${listId}-${option.value}`}
@@ -198,9 +228,53 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                       } ${active === option.value ? "bg-hover" : ""}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                      {option.efforts.length > 0 && !(selected || active === option.value) && (
+                        <span className="shrink-0 text-xs text-fg-muted">Denken</span>
+                      )}
                       {selected && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-accent" />}
                     </li>
                   );
+                  const rows = [row];
+                  if (option.efforts.length > 0 && !option.disabled && (selected || active === option.value)) {
+                    const currentEffort = selected ? (value.effort ?? null) : null;
+                    rows.push(
+                      <li
+                        key={`${option.value}-effort`}
+                        role="presentation"
+                        onPointerEnter={() => setActive(option.value)}
+                        className="px-2.5 pt-0.5 pb-2"
+                      >
+                        <div className="mb-1 text-xs text-fg-muted">
+                          Denkaufwand
+                          {option.defaultEffort && ` (Standard: ${effortLabel(option.defaultEffort)})`}
+                        </div>
+                        <div role="group" aria-label={`Denkaufwand für ${option.label}`} className="flex flex-wrap gap-1">
+                          {[null, ...option.efforts].map((effort) => {
+                            const on = selected && currentEffort === effort;
+                            return (
+                              <button
+                                key={effort ?? "default"}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  choose(option, effort);
+                                }}
+                                className={`rounded-full border px-2 py-0.5 text-xs ${
+                                  on
+                                    ? "border-transparent bg-accent text-accent-fg"
+                                    : "border-stroke text-fg-muted hover:bg-hover hover:text-fg"
+                                }`}
+                              >
+                                {effort ? effortLabel(effort) : "Standard"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </li>,
+                    );
+                  }
+                  return rows;
                 })}
               </ul>
             </li>
