@@ -98,13 +98,16 @@ export default function Home() {
         <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
           <button
             type="button"
-            aria-label="Agent bearbeiten"
-            onClick={() => setAgentWindowOpen(true)}
+            aria-label="Agent-Details ein-/ausblenden"
+            aria-pressed={panelOpen}
+            onClick={() => update({ panelOpen: !panelOpen })}
             className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
           >
             <Avatar agent={agent} size="sm" />
             <span className="truncate">{agent.name}</span>
-            <ChevronIcon className="h-3.5 w-3.5 shrink-0 -rotate-90 text-fg-muted" />
+            <ChevronIcon
+              className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
+            />
           </button>
           <button
             aria-label="Agent-Details ein-/ausblenden"
