@@ -26,7 +26,7 @@ export function ChatView(props: Props) {
     return <EmptyState agent={agent} onSuggestion={onSuggestion} />;
   }
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) space-y-6 px-4 py-8">
+    <div className="mx-auto w-full max-w-(--chat-width) space-y-10 px-4 py-8">
       {messages.map((message, index) => (
         <MessageBubble
           key={index}
@@ -54,15 +54,15 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-(--radius-bubble) bg-card px-4 py-2.5">
+        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-2xl bg-card px-4 py-2.5 leading-relaxed">
           {message.content}
         </div>
       </div>
     );
   }
   return (
-    <div className="flex">
-      <div className="min-w-0 flex-1">
+    <div className="flex pr-4 md:pr-12">
+      <div className="min-w-0 flex-1 leading-relaxed">
         {message.content && <Markdown text={message.content} />}
         {status && <Status text={status} />}
         {message.error && (
