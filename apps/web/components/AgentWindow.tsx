@@ -1,0 +1,410 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { api, type Agent, type ModelChoice, type Provider } from "@/lib/api";
+import { Avatar } from "./Avatar";
+import { CloseIcon, LockIcon, PlugIcon } from "./Icons";
+import { ModelSelect } from "./ModelSelect";
+
+type Props = {
+  agent: Agent;
+  providers: Provider[];
+  onClose: () => void;
+  onRename: (name: string) => Promise<unknown>;
+  onUploadAvatar: (file: File) => Promise<unknown>;
+  onRemoveAvatar: () => Promise<unknown>;
+  onModelChange: (choice: ModelChoice) => void;
+  onOpenTools: () => void;
+};
+
+type Tab = "general" | "instructions";
+type HintState = { text: string; error: boolean } | null;
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: "general", label: "Allgemein" },
+  { key: "instructions", label: "Anweisungen" },
+];
+
+const primaryButton =
+  "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
+const secondaryButton =
+  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+
+export function AgentWindow(props: Props) {
+  const { agent, providers, onClose } = props;
+  const [tab, setTab] = useState<Tab>("general");
+
+  const [nameInput, setNameInput] = useState(agent.name);
+  const [nameHint, setNameHint] = useState<HintState>(null);
+  const [nameSaving, setNameSaving] = useState(false);
+
+  const [avatarHint, setAvatarHint] = useState<HintState>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const avatarPicker = useRef<HTMLInputElement>(null);
+
+  const [instructions, setInstructions] = useState("");
+  const [instructionsLoading, setInstructionsLoading] = useState(false);
+  const [instructionsSaving, setInstructionsSaving] = useState(false);
+  const [instructionsHint, setInstructionsHint] = useState<HintState>(null);
+
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    setNameInput(agent.name);
+  }, [agent.id, agent.name]);
+
+  useEffect(() => {
+    setNameHint(null);
+    setAvatarHint(null);
+    setInstructionsHint(null);
+  }, [agent.id]);
+
+  useEffect(() => {
+    if (tab !== "instructions") return;
+    let active = true;
+    setInstructionsLoading(true);
+    api
+      .instructions(agent.id)
+      .then((data) => {
+        if (!active) return;
+        setInstructions(data.content);
+        setInstructionsHint(null);
+      })
+      .catch((error: unknown) => {
+        if (active) setInstructionsHint({ text: (error as Error).message, error: true });
+      })
+      .finally(() => {
+        if (active) setInstructionsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [agent.id, tab]);
+
+  async function saveName(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!nameInput.trim()) {
+      setNameHint({ text: "Bitte einen Namen eingeben.", error: true });
+      return;
+    }
+    setNameSaving(true);
+    setNameHint(null);
+    try {
+      await props.onRename(nameInput);
+      setNameHint({ text: "Gespeichert.", error: false });
+    } catch (error) {
+      setNameHint({ text: (error as Error).message, error: true });
+    } finally {
+      setNameSaving(false);
+    }
+  }
+
+  async function chooseAvatar(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setAvatarSaving(true);
+    setAvatarHint(null);
+    try {
+      const blob = await cropToSquarePng(file);
+      await props.onUploadAvatar(new File([blob], "avatar.png", { type: "image/png" }));
+      setAvatarHint({ text: "Gespeichert.", error: false });
+    } catch (error) {
+      setAvatarHint({ text: (error as Error).message, error: true });
+    } finally {
+      setAvatarSaving(false);
+    }
+  }
+
+  async function removeAvatar() {
+    setAvatarSaving(true);
+    setAvatarHint(null);
+    try {
+      await props.onRemoveAvatar();
+      setAvatarHint({ text: "Bild entfernt.", error: false });
+    } catch (error) {
+      setAvatarHint({ text: (error as Error).message, error: true });
+    } finally {
+      setAvatarSaving(false);
+    }
+  }
+
+  async function saveInstructions() {
+    setInstructionsSaving(true);
+    setInstructionsHint(null);
+    try {
+      await api.saveInstructions(agent.id, instructions);
+      setInstructionsHint({ text: "Gespeichert.", error: false });
+    } catch (error) {
+      setInstructionsHint({ text: (error as Error).message, error: true });
+    } finally {
+      setInstructionsSaving(false);
+    }
+  }
+
+  const bannerGradient = `linear-gradient(120deg, color-mix(in srgb, ${agent.template.color} 55%, black) 0%, color-mix(in srgb, ${agent.template.color} 25%, black) 60%, color-mix(in srgb, ${agent.template.color} 40%, black) 100%)`;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Agent bearbeiten"
+      className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
+    >
+      <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
+        <button
+          ref={closeButton}
+          type="button"
+          onClick={onClose}
+          aria-label="Schließen"
+          title="Schließen"
+          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
+        >
+          <CloseIcon />
+        </button>
+      </div>
+
+      <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
+        <div className="-mt-8 w-fit rounded-full ring-4 ring-chrome">
+          <Avatar agent={agent} size="xl" />
+        </div>
+        <h1 className="mt-3 text-2xl font-semibold">{agent.name}</h1>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-fg-muted">
+          <LockIcon className="h-3.5 w-3.5" />
+          Nur für dich
+        </p>
+
+        <div className="mt-6 flex items-center gap-1">
+          {TABS.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => setTab(entry.key)}
+              aria-pressed={tab === entry.key}
+              className={`rounded-full px-3 py-1 text-sm ${
+                tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
+              }`}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 space-y-6">
+          {tab === "general" && (
+            <>
+              <Section label="Name">
+                <div className="space-y-2">
+                  <form onSubmit={(event) => void saveName(event)} className="flex gap-2">
+                    <input
+                      value={nameInput}
+                      onChange={(event) => setNameInput(event.target.value)}
+                      maxLength={60}
+                      aria-label="Name"
+                      className="min-w-0 flex-1 rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                    />
+                    <button type="submit" disabled={nameSaving} className={primaryButton}>
+                      {nameSaving ? "Speichert …" : "Speichern"}
+                    </button>
+                  </form>
+                  <StatusText hint={nameHint} />
+                </div>
+              </Section>
+
+              <Section label="Bild">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Avatar agent={agent} size="lg" />
+                    <input
+                      ref={avatarPicker}
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(event) => void chooseAvatar(event)}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => avatarPicker.current?.click()}
+                        disabled={avatarSaving}
+                        className={secondaryButton}
+                      >
+                        {avatarSaving ? "Speichert …" : "Bild wählen"}
+                      </button>
+                      {agent.avatar_url && (
+                        <button
+                          type="button"
+                          onClick={() => void removeAvatar()}
+                          disabled={avatarSaving}
+                          className={secondaryButton}
+                        >
+                          Entfernen
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-fg-muted">
+                    Wird quadratisch zugeschnitten (256 × 256 px).
+                  </p>
+                  <StatusText hint={avatarHint} />
+                </div>
+              </Section>
+
+              <Section label="Modell">
+                <ModelSelect
+                  value={agent.model}
+                  providers={providers}
+                  onChange={(choice) => props.onModelChange(choice)}
+                  label="Modell"
+                  variant="field"
+                  placement="down"
+                />
+              </Section>
+
+              <Section
+                label="Apps"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      props.onOpenTools();
+                      onClose();
+                    }}
+                    className="text-sm text-fg-muted hover:text-fg"
+                  >
+                    Apps verbinden
+                  </button>
+                }
+              >
+                <p className="flex items-center gap-2 text-sm text-fg-muted">
+                  <PlugIcon className="h-4 w-4 shrink-0" />
+                  Verbundene Apps nutzt nur dieser Agent.
+                </p>
+              </Section>
+            </>
+          )}
+
+          {tab === "instructions" && (
+            <Section label="Anweisungen (AGENTS.md)">
+              <div className="space-y-3">
+                <p className="text-sm text-fg-muted">
+                  Wer der Agent ist und wie er arbeitet. Der Agent liest das bei jedem Gespräch und
+                  ergänzt Gelerntes selbst.
+                </p>
+                <textarea
+                  value={instructions}
+                  onChange={(event) => setInstructions(event.target.value)}
+                  rows={16}
+                  disabled={instructionsLoading}
+                  aria-label="Anweisungen (AGENTS.md)"
+                  spellCheck={false}
+                  className="min-h-[50vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void saveInstructions()}
+                    disabled={instructionsSaving || instructionsLoading}
+                    className={primaryButton}
+                  >
+                    {instructionsSaving ? "Speichert …" : "Speichern"}
+                  </button>
+                  <StatusText hint={instructionsHint} />
+                </div>
+              </div>
+            </Section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  label,
+  action,
+  children,
+}: {
+  label: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-sm text-fg-muted">{label}</h2>
+        {action}
+      </div>
+      <div className="rounded-2xl border border-stroke bg-card px-4 py-3.5">{children}</div>
+    </section>
+  );
+}
+
+function StatusText({ hint }: { hint: HintState }) {
+  if (!hint) return null;
+  return (
+    <p
+      role="status"
+      className={`text-xs ${hint.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"}`}
+    >
+      {hint.text}
+    </p>
+  );
+}
+
+async function cropToSquarePng(file: File): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await loadImage(url);
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    if (!side) throw new Error("Das Bild konnte nicht gelesen werden.");
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Der Browser kann das Bild nicht bearbeiten.");
+    context.drawImage(
+      image,
+      (image.naturalWidth - side) / 2,
+      (image.naturalHeight - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      256,
+      256,
+    );
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Das Bild konnte nicht gespeichert werden."));
+      }, "image/png");
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Das Bild konnte nicht gelesen werden."));
+    image.src = url;
+  });
+}

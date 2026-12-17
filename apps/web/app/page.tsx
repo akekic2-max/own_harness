@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
+import { AgentWindow } from "@/components/AgentWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
@@ -18,6 +19,7 @@ export default function Home() {
   const ws = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [agentWindowOpen, setAgentWindowOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -59,6 +61,11 @@ export default function Home() {
             setMenuOpen(false);
             setSettings("models");
           }}
+          onEditAgent={(id) => {
+            setMenuOpen(false);
+            ws.selectAgent(id);
+            setAgentWindowOpen(true);
+          }}
         />
         <button
           aria-label="Menü schließen"
@@ -71,13 +78,25 @@ export default function Home() {
           <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
             <MenuIcon className="h-5 w-5" />
           </button>
-          <span className="text-sm font-medium">{agent.name}</span>
+          <button
+            type="button"
+            aria-label="Agent bearbeiten"
+            onClick={() => setAgentWindowOpen(true)}
+            className="text-sm font-medium"
+          >
+            {agent.name}
+          </button>
         </header>
         <header className="hidden items-center justify-between gap-2 px-4 py-3 md:flex">
-          <div className="flex min-w-0 items-center gap-2 rounded-full bg-card px-3 py-1.5 text-sm font-medium">
+          <button
+            type="button"
+            aria-label="Agent bearbeiten"
+            onClick={() => setAgentWindowOpen(true)}
+            className="flex min-w-0 items-center gap-2 rounded-full bg-card px-3 py-1.5 text-sm font-medium hover:bg-hover"
+          >
             <Avatar agent={agent} />
             <span className="truncate">{agent.name}</span>
-          </div>
+          </button>
           <button
             aria-label="Agent-Details ein-/ausblenden"
             aria-pressed={panelOpen}
@@ -117,17 +136,27 @@ export default function Home() {
       {panelOpen && (
         <AgentPanel
           agent={agent}
-          providers={providers}
           streaming={ws.streaming}
           uploadTick={ws.uploadTick}
           onClose={() => update({ panelOpen: false })}
+          onOpenWindow={() => setAgentWindowOpen(true)}
+          width={prefs.panelWidth}
+          onResize={(panelWidth) => update({ panelWidth })}
+        />
+      )}
+      {agentWindowOpen && (
+        <AgentWindow
+          agent={agent}
+          providers={providers}
+          onClose={() => setAgentWindowOpen(false)}
           onRename={(name) => ws.updateAgent(agent.id, { name })}
           onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
           onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
           onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
-          onOpenTools={() => setToolsOpen(true)}
-          width={prefs.panelWidth}
-          onResize={(panelWidth) => update({ panelWidth })}
+          onOpenTools={() => {
+            setToolsOpen(true);
+            setAgentWindowOpen(false);
+          }}
         />
       )}
       {settings && (

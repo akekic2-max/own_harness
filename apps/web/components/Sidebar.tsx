@@ -18,6 +18,7 @@ type Props = {
   toolsOpen: boolean;
   onOpenTools: () => void;
   onOpenSettings: () => void;
+  onEditAgent: (id: string) => void;
 };
 
 export function Sidebar(props: Props) {
@@ -31,17 +32,17 @@ export function Sidebar(props: Props) {
   );
 }
 
-function AgentList({ agents, agentId, onSelectAgent }: Props) {
+function AgentList({ agents, agentId, onSelectAgent, onEditAgent }: Props) {
   return (
     <section>
       <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Deine Agents</h2>
       <ul className="space-y-0.5">
         {agents.map((agent) => (
-          <li key={agent.id}>
+          <li key={agent.id} className="group flex items-center">
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId ? "page" : undefined}
-              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover aria-[current=page]:bg-active"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover aria-[current=page]:bg-active"
             >
               <Avatar agent={agent} />
               <span className="min-w-0">
@@ -51,6 +52,17 @@ function AgentList({ agents, agentId, onSelectAgent }: Props) {
                 </span>
               </span>
             </button>
+            <span className="ml-1 flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+              <button
+                type="button"
+                onClick={() => onEditAgent(agent.id)}
+                aria-label={`Agent ${agent.name} bearbeiten`}
+                title="Bearbeiten"
+                className="rounded p-1 text-fg-muted hover:bg-hover hover:text-fg"
+              >
+                <PencilIcon />
+              </button>
+            </span>
           </li>
         ))}
       </ul>
