@@ -54,7 +54,7 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-neutral-100 px-4 py-2.5 dark:bg-neutral-800">
+        <div className="max-w-[85%] whitespace-pre-wrap rounded-(--radius-bubble) bg-card px-4 py-2.5">
           {message.content}
         </div>
       </div>
@@ -72,7 +72,7 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
           </p>
         )}
         {!status && (message.content || onRegenerate) && (
-          <div className="mt-2 flex gap-1 text-neutral-500">
+          <div className="mt-2 flex gap-1 text-fg-muted">
             {message.content && <CopyButton text={message.content} />}
             {onRegenerate && (
               <ActionButton label="Neu erzeugen" onClick={onRegenerate}>
@@ -109,7 +109,7 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
       onClick={props.onClick}
       aria-label={props.label}
       title={props.label}
-      className="rounded-md p-1.5 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white"
+      className="rounded-md p-1.5 hover:bg-hover hover:text-fg"
     >
       {props.children}
     </button>
@@ -122,14 +122,14 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
       <Avatar agent={agent} size="lg" />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{agent.name}</h1>
-        <p className="mt-1 text-neutral-500">{agent.template.tagline}</p>
+        <p className="mt-1 text-fg-muted">{agent.template.tagline}</p>
       </div>
       <div className="grid w-full gap-2 sm:grid-cols-3">
         {agent.template.suggestions.map((text) => (
           <button
             key={text}
             onClick={() => onSuggestion(text)}
-            className="rounded-xl border border-neutral-200 p-3 text-left text-sm text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+            className="rounded-xl border border-stroke p-3 text-left text-sm text-fg hover:bg-hover"
           >
             {text}
           </button>
@@ -141,8 +141,8 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
 
 function Status({ text }: { text: string }) {
   return (
-    <p className="mt-1 flex items-center gap-2 text-sm text-neutral-500" aria-live="polite">
-      <span className="h-2 w-2 animate-pulse rounded-full bg-neutral-400" />
+    <p className="mt-1 flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" />
       {text} …
     </p>
   );

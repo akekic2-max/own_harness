@@ -22,7 +22,7 @@ type Props = {
 
 export function Sidebar(props: Props) {
   return (
-    <nav className="flex h-full w-72 flex-col gap-6 border-r border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900">
+    <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-6 bg-chrome p-3">
       <div className="px-2 pt-1 text-sm font-semibold tracking-tight">Marketing Harness</div>
       <AgentList {...props} />
       <ChatList {...props} />
@@ -34,19 +34,19 @@ export function Sidebar(props: Props) {
 function AgentList({ agents, agentId, onSelectAgent }: Props) {
   return (
     <section>
-      <h2 className="px-2 pb-1 text-xs font-medium text-neutral-500">Deine Agents</h2>
+      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Deine Agents</h2>
       <ul className="space-y-0.5">
         {agents.map((agent) => (
           <li key={agent.id}>
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId ? "page" : undefined}
-              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-neutral-200/70 aria-[current=page]:bg-neutral-200 dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-neutral-800"
+              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover aria-[current=page]:bg-active"
             >
               <Avatar agent={agent} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
-                <span className="block truncate text-xs text-neutral-500">
+                <span className="block truncate text-xs text-fg-muted">
                   {agent.template.label}
                 </span>
               </span>
@@ -59,7 +59,7 @@ function AgentList({ agents, agentId, onSelectAgent }: Props) {
 }
 
 const actionButton =
-  "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-neutral-200/70 aria-[current=page]:bg-neutral-200 dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-neutral-800";
+  "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-hover aria-[current=page]:bg-active";
 
 function ChatList(props: Props) {
   const { agentId, chats, chatId, onSelectChat, onNewChat } = props;
@@ -85,7 +85,7 @@ function ChatList(props: Props) {
       <button onClick={onNewChat} className={`${actionButton} mb-1`}>
         <PlusIcon /> Neuer Chat
       </button>
-      <label className="mb-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-500 focus-within:bg-neutral-200/70 hover:bg-neutral-200/70 dark:focus-within:bg-neutral-800 dark:hover:bg-neutral-800">
+      <label className="mb-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-fg-muted focus-within:bg-hover hover:bg-hover">
         <SearchIcon />
         <input
           ref={search}
@@ -94,16 +94,16 @@ function ChatList(props: Props) {
           onKeyDown={(event) => event.key === "Escape" && setQuery("")}
           placeholder="Chats durchsuchen"
           aria-label="Chats durchsuchen"
-          className="min-w-0 flex-1 bg-transparent text-neutral-900 outline-none placeholder:text-neutral-500 dark:text-neutral-100"
+          className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
         />
-        <kbd className="hidden rounded border border-neutral-300 px-1 text-[10px] text-neutral-400 md:inline dark:border-neutral-700">
+        <kbd className="hidden rounded border border-stroke px-1 text-[10px] text-fg-muted md:inline">
           Strg K
         </kbd>
       </label>
-      <h2 className="px-2 pb-1 text-xs font-medium text-neutral-500">Verlauf</h2>
+      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Verlauf</h2>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {visible.length === 0 && (
-          <p className="px-2 text-xs text-neutral-500">
+          <p className="px-2 text-xs text-fg-muted">
             {needle ? "Keine Treffer" : "Noch keine Chats"}
           </p>
         )}
@@ -154,7 +154,7 @@ function ChatItem(props: {
             if (event.key === "Escape") finish(false);
           }}
           aria-label="Neuer Name für den Chat"
-          className="w-full rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm outline-none dark:border-neutral-700 dark:bg-neutral-950"
+          className="w-full rounded-lg border border-stroke bg-card px-2 py-1 text-sm outline-none"
         />
       </li>
     );
@@ -165,7 +165,7 @@ function ChatItem(props: {
         onClick={props.onSelect}
         onDoubleClick={() => setEditing(true)}
         aria-current={props.current ? "page" : undefined}
-        className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-sm text-neutral-700 hover:bg-neutral-200/70 aria-[current=page]:bg-neutral-200 aria-[current=page]:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-neutral-800 dark:aria-[current=page]:text-white"
+        className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left text-sm hover:bg-hover aria-[current=page]:bg-active"
       >
         {props.chat.title}
       </button>
@@ -177,7 +177,7 @@ function ChatItem(props: {
           }}
           aria-label={`Chat „${props.chat.title}“ umbenennen`}
           title="Umbenennen"
-          className="rounded p-1 text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+          className="rounded p-1 text-fg-muted hover:text-fg"
         >
           <PencilIcon />
         </button>
@@ -185,7 +185,7 @@ function ChatItem(props: {
           onClick={props.onDelete}
           aria-label={`Chat „${props.chat.title}“ löschen`}
           title="Löschen"
-          className="rounded p-1 text-neutral-400 hover:text-red-600"
+          className="rounded p-1 text-fg-muted hover:text-red-600"
         >
           <TrashIcon />
         </button>
@@ -200,7 +200,7 @@ function ProfileBar({ agents, agentId, toolsOpen, onOpenTools, onOpenSettings }:
     <div className="mt-auto flex items-center gap-2 px-1">
       <button
         onClick={onOpenSettings}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-2 text-left hover:bg-neutral-200/70 dark:hover:bg-neutral-800"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-2 text-left hover:bg-hover"
         aria-label={`${owner}: Einstellungen öffnen`}
       >
         <span
@@ -233,13 +233,13 @@ function IconButton(props: {
         onClick={props.onClick}
         aria-label={props.label}
         aria-pressed={props.active}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 aria-pressed:bg-neutral-200 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:aria-pressed:bg-neutral-800"
+        className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted hover:bg-hover aria-pressed:bg-active"
       >
         {props.children}
       </button>
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-neutral-800 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+        className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs text-chrome opacity-0 transition-opacity group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
       >
         {props.label}
       </span>

@@ -88,7 +88,7 @@ export function Composer(props: Props) {
   return (
     <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
       <div
-        className="rounded-3xl border border-neutral-200 bg-white p-2 shadow-sm focus-within:border-neutral-400 dark:border-neutral-800 dark:bg-neutral-900 dark:focus-within:border-neutral-600"
+        className="rounded-3xl border border-stroke bg-card p-2 shadow-sm focus-within:border-fg-muted"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -100,20 +100,20 @@ export function Composer(props: Props) {
             {files.map((file) => (
               <li
                 key={file.path}
-                className="flex items-center gap-1 rounded-lg bg-neutral-100 py-1 pr-1 pl-2 text-xs dark:bg-neutral-800"
+                className="flex items-center gap-1 rounded-lg bg-active py-1 pr-1 pl-2 text-xs"
               >
                 <PaperclipIcon className="h-3 w-3" />
                 <span className="max-w-48 truncate">{file.name}</span>
                 <button
                   onClick={() => setFiles((current) => current.filter((f) => f.path !== file.path))}
                   aria-label={`${file.name} entfernen`}
-                  className="rounded p-0.5 hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                  className="rounded p-0.5 hover:bg-hover"
                 >
                   <CloseIcon className="h-3 w-3" />
                 </button>
               </li>
             ))}
-            {uploading > 0 && <li className="py-1 text-xs text-neutral-500">Lädt hoch …</li>}
+            {uploading > 0 && <li className="py-1 text-xs text-fg-muted">Lädt hoch …</li>}
           </ul>
         )}
         <textarea
@@ -124,7 +124,7 @@ export function Composer(props: Props) {
           rows={1}
           placeholder={`Nachricht an ${agentName}`}
           aria-label={`Nachricht an ${agentName}`}
-          className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-neutral-400"
+          className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
         />
         <div className="flex items-center gap-2">
           <input
@@ -138,7 +138,7 @@ export function Composer(props: Props) {
             onClick={() => picker.current?.click()}
             aria-label="Datei anhängen"
             title="Datei anhängen"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <PaperclipIcon />
           </button>
@@ -148,7 +148,7 @@ export function Composer(props: Props) {
               providers={props.providers}
               onChange={props.onModelChange}
               label="Modell wählen"
-              className="max-w-full cursor-pointer rounded-full bg-transparent px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              className="max-w-full cursor-pointer rounded-full bg-transparent px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
             />
           </div>
           {streaming ? (
@@ -162,7 +162,7 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-neutral-400">{uploadError ?? hint}</p>
+      <p className="mt-2 text-center text-xs text-fg-muted">{uploadError ?? hint}</p>
     </div>
   );
 }
@@ -179,7 +179,7 @@ function RoundButton(props: {
       disabled={props.disabled}
       aria-label={props.label}
       title={props.label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white disabled:bg-neutral-300 dark:bg-white dark:text-neutral-900 dark:disabled:bg-neutral-700"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg disabled:opacity-40"
     >
       {props.children}
     </button>

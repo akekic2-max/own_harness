@@ -7,6 +7,51 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Expose the design tokens below as Tailwind colours (bg-chrome, text-fg, border-stroke, ...). */
+@theme inline {
+  --color-chrome: var(--chrome);
+  --color-pane: var(--pane);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-stroke: var(--stroke);
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-card: var(--card);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+}
+
+:root {
+  --chrome: #f4f4f5;
+  --pane: #ffffff;
+  --fg: #141414;
+  --fg-muted: color-mix(in srgb, #141414 60%, transparent);
+  --stroke: color-mix(in srgb, #141414 12%, transparent);
+  --hover: #1414140d;
+  --active: #14141414;
+  --card: #1414140a;
+  --accent: #2f6fd6;
+  --accent-fg: #ffffff;
+
+  --sidebar-width: 280px;
+  --panel-width: 320px;
+  --radius-bubble: 18px;
+  --chat-min-width: 424px;
+}
+
+.dark {
+  --chrome: #141414;
+  --pane: #191919;
+  --fg: #f5f5f5;
+  --fg-muted: color-mix(in srgb, #f5f5f5 62%, transparent);
+  --stroke: color-mix(in srgb, #f5f5f5 12%, transparent);
+  --hover: #f5f5f50f;
+  --active: #f5f5f514;
+  --card: #f5f5f50f;
+  --accent: #71aeff;
+  --accent-fg: #141414;
+}
+
 html,
 body {
   height: 100%;
@@ -26,5 +71,26 @@ html[data-font="large"] {
 }
 
 body {
-  @apply bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100;
+  @apply bg-chrome text-fg antialiased;
+}
+
+/* Markdown answers take their colours from the design tokens. */
+.prose {
+  --tw-prose-body: var(--fg);
+  --tw-prose-headings: var(--fg);
+  --tw-prose-lead: var(--fg-muted);
+  --tw-prose-links: var(--accent);
+  --tw-prose-bold: var(--fg);
+  --tw-prose-counters: var(--fg-muted);
+  --tw-prose-bullets: var(--fg-muted);
+  --tw-prose-hr: var(--stroke);
+  --tw-prose-quotes: var(--fg);
+  --tw-prose-quote-borders: var(--stroke);
+  --tw-prose-captions: var(--fg-muted);
+  --tw-prose-kbd: var(--fg);
+  --tw-prose-code: var(--fg);
+  --tw-prose-pre-code: var(--fg);
+  --tw-prose-pre-bg: var(--card);
+  --tw-prose-th-borders: var(--stroke);
+  --tw-prose-td-borders: var(--stroke);
 }
