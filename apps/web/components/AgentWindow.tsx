@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type Agent, type ModelChoice, type Provider } from "@/lib/api";
+import { api, type Agent, type ModelChoice, type Provider, type Skill } from "@/lib/api";
 import { Avatar } from "./Avatar";
-import { CloseIcon, LockIcon, PlugIcon } from "./Icons";
+import { ChevronIcon, CloseIcon, LockIcon, PlugIcon } from "./Icons";
+import { Markdown } from "./Markdown";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
@@ -17,12 +18,13 @@ type Props = {
   onOpenTools: () => void;
 };
 
-type Tab = "general" | "instructions";
+type Tab = "general" | "instructions" | "skills";
 type HintState = { text: string; error: boolean } | null;
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "general", label: "Allgemein" },
   { key: "instructions", label: "Anweisungen" },
+  { key: "skills", label: "Skills" },
 ];
 
 const primaryButton =
@@ -299,6 +301,8 @@ export function AgentWindow(props: Props) {
             </>
           )}
 
+          {tab === "skills" && <SkillsTab agentId={agent.id} />}
+
           {tab === "instructions" && (
             <Section label="Anweisungen (AGENTS.md)">
               <div className="space-y-3">
@@ -332,6 +336,71 @@ export function AgentWindow(props: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Lists the agent's Deep Agents skills (`skills/<name>/SKILL.md`), expandable to the full text. */
+function SkillsTab({ agentId }: { agentId: string }) {
+  const [skills, setSkills] = useState<Skill[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setSkills(null);
+    setError(null);
+    api
+      .skills(agentId)
+      .then((list) => active && setSkills(list))
+      .catch((err: Error) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [agentId]);
+
+  return (
+    <Section label="Skills">
+      <div className="space-y-3">
+        <p className="text-sm text-fg-muted">
+          Arbeitsabläufe, die der Agent bei Bedarf lädt. Sie liegen im Ordner skills/ des Agents.
+        </p>
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {!skills && !error && <p className="text-sm text-fg-muted">Lädt …</p>}
+        {skills?.length === 0 && <p className="text-sm text-fg-muted">Noch keine Skills.</p>}
+        {skills && skills.length > 0 && (
+          <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
+            {skills.map((skill) => {
+              const expanded = open === skill.name;
+              return (
+                <li key={skill.name}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(expanded ? null : skill.name)}
+                    className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">{skill.name}</span>
+                      <span className="block text-sm text-fg-muted">{skill.description}</span>
+                    </span>
+                    <ChevronIcon
+                      className={`mt-1 h-4 w-4 shrink-0 text-fg-muted transition-transform ${
+                        expanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {expanded && (
+                    <div className="border-t border-stroke bg-pane px-4 py-3 text-sm">
+                      <Markdown text={skill.content.replace(/^---[\s\S]*?---\s*/, "")} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Section>
   );
 }
 

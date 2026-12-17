@@ -6,6 +6,8 @@ export type Template = {
   suggestions: string[];
 };
 
+export type Skill = { name: string; description: string; content: string };
+
 export type ModelChoice = { provider: string; model: string };
 
 export type Agent = {
@@ -117,6 +119,7 @@ export const api = {
     ),
   deleteAvatar: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/avatar`, { method: "DELETE" }),
+  skills: (agentId: string) => request<Skill[]>(`/api/agents/${agentId}/skills`),
   instructions: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/instructions`),
   saveInstructions: (agentId: string, content: string) =>

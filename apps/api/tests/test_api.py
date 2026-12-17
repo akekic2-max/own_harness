@@ -213,6 +213,14 @@ def test_avatar_upload_get_replace_and_delete(client: TestClient, tmp_path: Path
     assert client.post("/api/agents/nope/avatar", json={"data": ""}).status_code == 404
 
 
+def test_skills_list_workspace_skills(client: TestClient) -> None:
+    skills = client.get("/api/agents/kampagnen/skills").json()
+    names = {skill["name"] for skill in skills}
+    assert {"kampagnenplan", "social-posts"} <= names
+    assert all(skill["description"] and skill["content"] for skill in skills)
+    assert client.get("/api/agents/unbekannt/skills").status_code == 404
+
+
 def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
     workspace = tmp_path / "agents" / "visuals"
     original = client.get("/api/agents/visuals/instructions").json()

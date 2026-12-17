@@ -368,6 +368,19 @@ def create_app(
             (settings.data_dir / "avatars" / f"{agent_id}.{ext}").unlink(missing_ok=True)
         store.clear_agent_avatar(agent_id)
 
+    @app.get("/api/agents/{agent_id}/skills")
+    def get_skills(agent_id: str) -> list[dict[str, str]]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return [
+            {
+                "name": skill.name,
+                "description": skill.description,
+                "content": (workspace / skill.path.lstrip("/")).read_text(encoding="utf-8"),
+            }
+            for skill in list_skills(workspace)
+        ]
+
     @app.get("/api/agents/{agent_id}/instructions")
     def get_instructions(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
