@@ -26,15 +26,15 @@ type Props = {
 
 const MENU_MAX_HEIGHT = 360;
 
-/** German labels for the reasoning efforts OpenCode reports per model. */
+/** Display labels (English, as OpenCode names them) for the reasoning efforts OpenCode reports per model. */
 const EFFORT_LABELS: Record<string, string> = {
-  none: "Aus",
+  none: "None",
   minimal: "Minimal",
-  low: "Niedrig",
-  medium: "Mittel",
-  high: "Hoch",
-  xhigh: "Sehr hoch",
-  max: "Maximal",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra high",
+  max: "Max",
 };
 
 export const effortLabel = (effort: string) => EFFORT_LABELS[effort] ?? effort;
@@ -229,7 +229,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                     >
                       <span className="min-w-0 flex-1 truncate">{option.label}</span>
                       {option.efforts.length > 0 && !(selected || active === option.value) && (
-                        <span className="shrink-0 text-xs text-fg-muted">Denken</span>
+                        <span className="shrink-0 text-xs text-fg-muted">Reasoning</span>
                       )}
                       {selected && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-accent" />}
                     </li>
@@ -245,8 +245,8 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                         className="px-2.5 pt-0.5 pb-2"
                       >
                         <div className="mb-1 text-xs text-fg-muted">
-                          Denkaufwand
-                          {option.defaultEffort && ` (Standard: ${effortLabel(option.defaultEffort)})`}
+                          Reasoning effort
+                          {option.defaultEffort && ` (Default: ${effortLabel(option.defaultEffort)})`}
                         </div>
                         <div role="group" aria-label={`Denkaufwand für ${option.label}`} className="flex flex-wrap gap-1">
                           {[null, ...option.efforts].map((effort) => {
@@ -266,7 +266,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                                     : "border-stroke text-fg-muted hover:bg-hover hover:text-fg"
                                 }`}
                               >
-                                {effort ? effortLabel(effort) : "Standard"}
+                                {effort ? effortLabel(effort) : "Default"}
                               </button>
                             );
                           })}
