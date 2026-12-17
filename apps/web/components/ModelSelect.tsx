@@ -98,7 +98,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
   const modelLabel =
     groups.flatMap((g) => g.options).find((o) => o.value === current)?.label ??
     (value.model || "Standardmodell");
-  const currentLabel = value.effort ? `${modelLabel} · ${effortLabel(value.effort)}` : modelLabel;
+  const currentLabel = modelLabel;
 
   useEffect(() => {
     if (!open) return;
@@ -228,53 +228,10 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                       } ${active === option.value ? "bg-hover" : ""}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                      {option.efforts.length > 0 && !(selected || active === option.value) && (
-                        <span className="shrink-0 text-xs text-fg-muted">Reasoning</span>
-                      )}
                       {selected && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-accent" />}
                     </li>
                   );
-                  const rows = [row];
-                  if (option.efforts.length > 0 && !option.disabled && (selected || active === option.value)) {
-                    const currentEffort = selected ? (value.effort ?? null) : null;
-                    rows.push(
-                      <li
-                        key={`${option.value}-effort`}
-                        role="presentation"
-                        onPointerEnter={() => setActive(option.value)}
-                        className="px-2.5 pt-0.5 pb-2"
-                      >
-                        <div className="mb-1 text-xs text-fg-muted">
-                          Reasoning effort
-                          {option.defaultEffort && ` (Default: ${effortLabel(option.defaultEffort)})`}
-                        </div>
-                        <div role="group" aria-label={`Denkaufwand für ${option.label}`} className="flex flex-wrap gap-1">
-                          {[null, ...option.efforts].map((effort) => {
-                            const on = selected && currentEffort === effort;
-                            return (
-                              <button
-                                key={effort ?? "default"}
-                                type="button"
-                                aria-pressed={on}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  choose(option, effort);
-                                }}
-                                className={`rounded-full border px-2 py-0.5 text-xs ${
-                                  on
-                                    ? "border-transparent bg-accent text-accent-fg"
-                                    : "border-stroke text-fg-muted hover:bg-hover hover:text-fg"
-                                }`}
-                              >
-                                {effort ? effortLabel(effort) : "Default"}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </li>,
-                    );
-                  }
-                  return rows;
+                  return row;
                 })}
               </ul>
             </li>

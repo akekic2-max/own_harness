@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
 import { usePreferences } from "@/lib/preferences";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
+import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
@@ -151,6 +152,7 @@ export function Composer(props: Props) {
               variant="pill"
               placement="up"
             />
+            <EffortSelect value={props.model} providers={props.providers} onChange={props.onModelChange} />
           </div>
           {streaming ? (
             <RoundButton label="Antwort stoppen" onClick={onStop}>
