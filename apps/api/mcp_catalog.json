@@ -1,6 +1,13 @@
 {
   "apps": [
     {
+      "key": "exa",
+      "name": "Exa",
+      "description": "Im Web suchen und Seiten lesen (Websuche für Agents)",
+      "url": "https://mcp.exa.ai/mcp?login",
+      "domain": "exa.ai"
+    },
+    {
       "key": "notion",
       "name": "Notion",
       "description": "Seiten und Datenbanken lesen und bearbeiten",
