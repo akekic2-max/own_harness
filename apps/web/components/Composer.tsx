@@ -142,13 +142,13 @@ export function Composer(props: Props) {
           >
             <PaperclipIcon />
           </button>
-          <div className="ml-auto min-w-0">
+          <div className="ml-auto flex min-w-0 justify-end">
             <ModelSelect
               value={props.model}
               providers={props.providers}
               onChange={props.onModelChange}
               label="Modell wählen"
-              className="max-w-full cursor-pointer rounded-full bg-transparent px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
+              className="field-sizing-content max-w-full cursor-pointer rounded-full bg-transparent px-3 py-1.5 text-sm text-fg-muted hover:bg-hover"
             />
           </div>
           {streaming ? (
