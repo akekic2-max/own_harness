@@ -8,6 +8,10 @@ import yaml
 
 from harness_api.profiles import AgentProfile, read_agent_json
 
+MEMORY_HEADER = "# Gelernt\n"
+LEGACY_MEMORY_HEADING = "## Gedächtnis"
+_LEGACY_INSTRUCTION_PREFIXES = ("Hier hältst du", "Ergänze diesen Abschnitt")
+
 
 @dataclass(frozen=True)
 class SkillInfo:
@@ -29,15 +33,67 @@ class SubagentInfo:
     model: str | None
 
 
+def memory_path(workspace: Path) -> Path:
+    """Return the agent's learned-memory file inside its workspace."""
+    return workspace / "memories" / "gelernt.md"
+
+
+def ensure_memory(workspace: Path) -> Path:
+    """Create the learned-memory file with its header when it is missing."""
+    path = memory_path(workspace)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_text(MEMORY_HEADER, encoding="utf-8", newline="\n")
+    return path
+
+
 def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     """Copy the template into the agent's folder on first use and return the folder.
 
-    Existing files are kept, so what the agent learned in its AGENTS.md survives.
+    Existing files are kept, so what the agent learned survives. Legacy workspaces
+    whose AGENTS.md still holds a `## Gedächtnis` section are migrated into the
+    separate memory file.
     """
     workspace = data_dir / "agents" / profile.id
     if not workspace.exists():
         shutil.copytree(profile.template.path, workspace)
+    ensure_memory(workspace)
+    migrate_instructions_memory(workspace)
     return workspace
+
+
+def migrate_instructions_memory(workspace: Path) -> None:
+    """Move a legacy `## Gedächtnis` section from AGENTS.md into `memories/gelernt.md`."""
+    instructions = workspace / "AGENTS.md"
+    if not instructions.is_file():
+        return
+    lines = instructions.read_text(encoding="utf-8").splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if line.strip() == LEGACY_MEMORY_HEADING), None
+    )
+    if start is None:
+        return
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines)
+    )
+    learned = [
+        line
+        for line in lines[start + 1 : end]
+        if line.strip() and not line.lstrip().startswith(_LEGACY_INSTRUCTION_PREFIXES)
+    ]
+    if learned:
+        memory = ensure_memory(workspace)
+        current = memory.read_text(encoding="utf-8")
+        if current and not current.endswith("\n"):
+            current += "\n"
+        separator = "\n" if current.strip() and not current.endswith("\n\n") else ""
+        memory.write_text(
+            current + separator + "\n".join(learned) + "\n", encoding="utf-8", newline="\n"
+        )
+    remaining = lines[:start] + lines[end:]
+    instructions.write_text(
+        "\n".join(remaining).rstrip("\n") + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def list_skills(workspace: Path) -> list[SkillInfo]:

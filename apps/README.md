@@ -37,13 +37,15 @@ Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd ru
 
 Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 
-- `apps/api/agents/<vorlage>/AGENTS.md`: Anweisungen und Gedächtnis
+- `apps/api/agents/<vorlage>/AGENTS.md`: Anweisungen (für den Agent schreibgeschützt)
 - `apps/api/agents/<vorlage>/skills/<name>/SKILL.md`: Arbeitsabläufe
 - `apps/api/agents/<vorlage>/subagents/<name>/`: Subagents (z. B. `web-recherche`)
 - `apps/api/team.toml`: wer welchen Agent mit welcher Vorlage hat
 
-Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort lernt
-der Agent dazu. Wenn du eine Vorlage änderst, lösche diesen Ordner, damit er neu kopiert wird.
+Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort liegen die
+Anweisungen in `AGENTS.md` (schreibgeschützt) und das Gedächtnis des Agents in
+`memories/gelernt.md`, das er selbst ergänzt. Wenn du eine Vorlage änderst, lösche diesen Ordner,
+damit er neu kopiert wird.
 
 ## Tools anbinden
 

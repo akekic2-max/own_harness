@@ -18,12 +18,13 @@ type Props = {
   onOpenTools: () => void;
 };
 
-type Tab = "general" | "instructions" | "skills";
+type Tab = "general" | "instructions" | "memory" | "skills";
 type HintState = { text: string; error: boolean } | null;
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "general", label: "Allgemein" },
   { key: "instructions", label: "Anweisungen" },
+  { key: "memory", label: "Gedächtnis" },
   { key: "skills", label: "Skills" },
 ];
 
@@ -48,6 +49,12 @@ export function AgentWindow(props: Props) {
   const [instructionsLoading, setInstructionsLoading] = useState(false);
   const [instructionsSaving, setInstructionsSaving] = useState(false);
   const [instructionsHint, setInstructionsHint] = useState<HintState>(null);
+
+  const [memory, setMemory] = useState("");
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [memorySaving, setMemorySaving] = useState(false);
+  const [memoryClearing, setMemoryClearing] = useState(false);
+  const [memoryHint, setMemoryHint] = useState<HintState>(null);
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -74,6 +81,7 @@ export function AgentWindow(props: Props) {
     setNameHint(null);
     setAvatarHint(null);
     setInstructionsHint(null);
+    setMemoryHint(null);
   }, [agent.id]);
 
   useEffect(() => {
@@ -92,6 +100,28 @@ export function AgentWindow(props: Props) {
       })
       .finally(() => {
         if (active) setInstructionsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [agent.id, tab]);
+
+  useEffect(() => {
+    if (tab !== "memory") return;
+    let active = true;
+    setMemoryLoading(true);
+    api
+      .memory(agent.id)
+      .then((data) => {
+        if (!active) return;
+        setMemory(data.content);
+        setMemoryHint(null);
+      })
+      .catch((error: unknown) => {
+        if (active) setMemoryHint({ text: (error as Error).message, error: true });
+      })
+      .finally(() => {
+        if (active) setMemoryLoading(false);
       });
     return () => {
       active = false;
@@ -156,6 +186,35 @@ export function AgentWindow(props: Props) {
       setInstructionsHint({ text: (error as Error).message, error: true });
     } finally {
       setInstructionsSaving(false);
+    }
+  }
+
+  async function saveMemory() {
+    setMemorySaving(true);
+    setMemoryHint(null);
+    try {
+      await api.saveMemory(agent.id, memory);
+      setMemoryHint({ text: "Gespeichert.", error: false });
+    } catch (error) {
+      setMemoryHint({ text: (error as Error).message, error: true });
+    } finally {
+      setMemorySaving(false);
+    }
+  }
+
+  async function clearMemory() {
+    if (!window.confirm("Gedächtnis dieses Agents leeren?")) return;
+    setMemoryClearing(true);
+    setMemoryHint(null);
+    try {
+      await api.clearMemory(agent.id);
+      const data = await api.memory(agent.id);
+      setMemory(data.content);
+      setMemoryHint({ text: "Geleert.", error: false });
+    } catch (error) {
+      setMemoryHint({ text: (error as Error).message, error: true });
+    } finally {
+      setMemoryClearing(false);
     }
   }
 
@@ -307,8 +366,8 @@ export function AgentWindow(props: Props) {
             <Section label="Anweisungen (AGENTS.md)">
               <div className="space-y-3">
                 <p className="text-sm text-fg-muted">
-                  Wer der Agent ist und wie er arbeitet. Der Agent liest das bei jedem Gespräch und
-                  ergänzt Gelerntes selbst.
+                  Wer der Agent ist und wie er arbeitet. Der Agent liest das bei jedem Gespräch,
+                  kann es aber nicht verändern.
                 </p>
                 <textarea
                   value={instructions}
@@ -329,6 +388,45 @@ export function AgentWindow(props: Props) {
                     {instructionsSaving ? "Speichert …" : "Speichern"}
                   </button>
                   <StatusText hint={instructionsHint} />
+                </div>
+              </div>
+            </Section>
+          )}
+
+          {tab === "memory" && (
+            <Section label="Gedächtnis">
+              <div className="space-y-3">
+                <p className="text-sm text-fg-muted">
+                  Was der Agent dauerhaft gelernt hat. Er ergänzt das selbst; du kannst es
+                  korrigieren oder leeren.
+                </p>
+                <textarea
+                  value={memory}
+                  onChange={(event) => setMemory(event.target.value)}
+                  rows={14}
+                  disabled={memoryLoading}
+                  aria-label="Gedächtnis"
+                  spellCheck={false}
+                  className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void saveMemory()}
+                    disabled={memorySaving || memoryLoading || memoryClearing}
+                    className={primaryButton}
+                  >
+                    {memorySaving ? "Speichert …" : "Speichern"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void clearMemory()}
+                    disabled={memoryClearing || memoryLoading || memorySaving}
+                    className={secondaryButton}
+                  >
+                    {memoryClearing ? "Leert …" : "Leeren"}
+                  </button>
+                  <StatusText hint={memoryHint} />
                 </div>
               </div>
             </Section>

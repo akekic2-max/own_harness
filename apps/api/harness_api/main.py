@@ -36,7 +36,12 @@ from harness_api.tools import (
     load_catalog,
     server_config,
 )
-from harness_api.workspace import list_skills, prepare_workspace
+from harness_api.workspace import (
+    MEMORY_HEADER,
+    list_skills,
+    memory_path,
+    prepare_workspace,
+)
 
 
 class ConnectByUrl(BaseModel):
@@ -92,11 +97,17 @@ class Instructions(BaseModel):
     content: str = Field(max_length=100_000)
 
 
+class Memory(BaseModel):
+    """The agent's learned-memory file content."""
+
+    content: str = Field(max_length=100_000)
+
+
 HISTORY_LIMIT = 12_000
 UPLOAD_LIMIT = 10 * 1024 * 1024
 AVATAR_LIMIT = 2 * 1024 * 1024
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
-LIBRARY_EXCLUDED_TOP = {"skills", "subagents"}
+LIBRARY_EXCLUDED_TOP = {"skills", "subagents", "memories"}
 LIBRARY_EXCLUDED_FILES = {"AGENTS.md", "agent.json"}
 IMAGE_SUFFIXES = {
     ".png",
@@ -393,6 +404,25 @@ def create_app(
         workspace = prepare_workspace(settings.data_dir, profile)
         (workspace / "AGENTS.md").write_text(body.content, encoding="utf-8", newline="\n")
         return {"content": body.content}
+
+    @app.get("/api/agents/{agent_id}/memory")
+    def get_memory(agent_id: str) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return {"content": memory_path(workspace).read_text(encoding="utf-8")}
+
+    @app.put("/api/agents/{agent_id}/memory")
+    def save_memory(agent_id: str, body: Memory) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        memory_path(workspace).write_text(body.content, encoding="utf-8", newline="\n")
+        return {"content": body.content}
+
+    @app.delete("/api/agents/{agent_id}/memory", status_code=204)
+    def clear_memory(agent_id: str) -> None:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        memory_path(workspace).write_text(MEMORY_HEADER, encoding="utf-8", newline="\n")
 
     @app.get("/api/agents/{agent_id}/library")
     def list_library(agent_id: str) -> list[dict[str, object]]:

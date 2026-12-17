@@ -238,6 +238,44 @@ def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/agents/nope/instructions").status_code == 404
 
 
+def test_memory_round_trip_and_clear(client: TestClient, tmp_path: Path) -> None:
+    workspace = tmp_path / "agents" / "kampagnen"
+    memory = workspace / "memories" / "gelernt.md"
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
+    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+
+    content = "# Gelernt\n\n- Mag kurze Sätze.\n"
+    saved = client.put("/api/agents/kampagnen/memory", json={"content": content})
+    assert saved.status_code == 200
+    assert saved.json() == {"content": content}
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": content}
+    assert memory.read_text(encoding="utf-8") == content
+
+    too_long = client.put("/api/agents/kampagnen/memory", json={"content": "x" * 100_001})
+    assert too_long.status_code == 422
+
+    assert client.delete("/api/agents/kampagnen/memory").status_code == 204
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
+    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+
+    assert client.get("/api/agents/nope/memory").status_code == 404
+    assert client.put("/api/agents/nope/memory", json={"content": "x"}).status_code == 404
+    assert client.delete("/api/agents/nope/memory").status_code == 404
+
+
+def test_reset_memory_also_resets_learned_memory(client: TestClient, tmp_path: Path) -> None:
+    workspace = tmp_path / "agents" / "kampagnen"
+    memory = workspace / "memories" / "gelernt.md"
+    client.get("/api/agents/kampagnen/memory")
+    client.put("/api/agents/kampagnen/memory", json={"content": "# Gelernt\n\n- Gelernt.\n"})
+    assert memory.read_text(encoding="utf-8") != "# Gelernt\n"
+
+    assert client.post("/api/agents/kampagnen/memory/reset").status_code == 204
+    assert not workspace.exists()
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
+    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+
+
 def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path: Path) -> None:
     chat = client.post("/api/agents/kampagnen/chats").json()
     uploaded = client.post(
@@ -250,7 +288,7 @@ def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path
     (workspace / "bild.png").write_bytes(PNG)
     (workspace / "daten.bin").write_bytes(b"\x00\x01")
     (workspace / ".geheim").write_text("x", encoding="utf-8")
-    for folder in ("skills", "subagents"):
+    for folder in ("skills", "subagents", "memories"):
         (workspace / folder).mkdir(exist_ok=True)
         (workspace / folder / "extra.md").write_text("x", encoding="utf-8")
     base = 1_700_000_000
@@ -280,6 +318,8 @@ def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path
         ".geheim",
         "skills/extra.md",
         "subagents/extra.md",
+        "memories/gelernt.md",
+        "memories/extra.md",
     ):
         assert hidden not in paths
 
@@ -316,6 +356,8 @@ def test_library_file_download_and_traversal(client: TestClient, tmp_path: Path)
         "agent.json",
         "skills/x",
         "subagents/x",
+        "memories/x",
+        "memories/gelernt.md",
         "uploads/../AGENTS.md",
         ".hidden",
         "missing.txt",

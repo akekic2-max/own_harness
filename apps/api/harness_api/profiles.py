@@ -17,9 +17,9 @@ from typing import Any
 
 BASE_PROMPT = """
 Du arbeitest in der Marketing-Harness für {owner}. Antworte auf Deutsch, klar und knapp, in
-Markdown. Deine Anweisungen und dein Gedächtnis stehen in /AGENTS.md. Wenn du etwas Dauerhaftes
-über Marke, Arbeitsweise oder Vorlieben deines Menschen lernst, ergänze es dort im Abschnitt
-"Gedächtnis".
+Markdown. Deine Anweisungen stehen in /AGENTS.md; sie sind fest und dürfen nicht geändert werden.
+Dauerhaft Gelerntes (Vorlieben, Fakten über Marke oder Team, Korrekturen) hältst du kurz in
+/memories/gelernt.md fest (mit edit_file oder write_file).
 """
 
 

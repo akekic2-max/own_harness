@@ -127,6 +127,15 @@ export const api = {
       `/api/agents/${agentId}/instructions`,
       json("PUT", { content }),
     ),
+  memory: (agentId: string) =>
+    request<{ content: string }>(`/api/agents/${agentId}/memory`),
+  saveMemory: (agentId: string, content: string) =>
+    request<{ content: string }>(
+      `/api/agents/${agentId}/memory`,
+      json("PUT", { content }),
+    ),
+  clearMemory: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
   library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
   libraryFileUrl: (agentId: string, path: string) =>
     `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,

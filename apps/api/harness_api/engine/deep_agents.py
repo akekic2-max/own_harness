@@ -1,6 +1,7 @@
 """Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
 
-Each agent runs on its own folder: `/AGENTS.md` is memory, `/skills/` holds skills and
+Each agent runs on its own folder: `/AGENTS.md` holds its instructions and
+`/memories/gelernt.md` the learnings it may update, `/skills/` holds skills and
 `/subagents/<name>/` defines subagents, exactly like the Deep Agents examples. The chat
 model is an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the
 harness' own User-Agent and the chat's stable session id in `x-opencode-session`.
@@ -9,7 +10,7 @@ harness' own User-Agent and the chat's stable session id in `x-opencode-session`
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
-from deepagents import SubAgent, create_deep_agent
+from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends.filesystem import FilesystemBackend
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
@@ -23,6 +24,8 @@ from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.workspace import SubagentInfo, list_subagents
 
 USER_AGENT = "marketing-harness/0.1"
+MEMORY_PATHS = ["/AGENTS.md", "/memories/gelernt.md"]
+PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**"]
 AUTH_ERROR_MARKERS = (
     "api_key",
     "api key",
@@ -52,6 +55,13 @@ ACTIVITY_LABELS = {
 KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
 
 ModelFactory = Callable[[str, str], BaseChatModel]
+
+
+def protected_write_permissions() -> list[FilesystemPermission]:
+    """Deny agents and subagents writes to instructions, skills and subagent folders."""
+    return [
+        FilesystemPermission(operations=["write"], paths=PROTECTED_PATHS, mode="deny"),
+    ]
 
 
 def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
@@ -129,22 +139,30 @@ class DeepAgentsEngine:
             request.model, config.get("model_id"), self.settings.agent_model
         )
         model = self.build_model(model_id, request.session_id)
+        permissions = protected_write_permissions()
         return create_deep_agent(
             model=model,
             tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
             backend=FilesystemBackend(root_dir=request.workspace, virtual_mode=True),
-            memory=["/AGENTS.md"],
+            memory=MEMORY_PATHS,
+            permissions=permissions,
             skills=["/skills/"],
             subagents=[
-                self._subagent(info, model, request.session_id)
+                self._subagent(info, model, request.session_id, permissions)
                 for info in list_subagents(request.workspace)
             ],
             checkpointer=self.checkpointer,
             name=request.profile.id,
         )
 
-    def _subagent(self, info: SubagentInfo, model: BaseChatModel, session_id: str) -> SubAgent:
+    def _subagent(
+        self,
+        info: SubagentInfo,
+        model: BaseChatModel,
+        session_id: str,
+        permissions: list[FilesystemPermission],
+    ) -> SubAgent:
         """Describe a subagent; it shares the model unless it names its own model id."""
         override = plain_model_id(info.model)
         sub_model = self.build_model(override, session_id) if override else model
@@ -154,6 +172,7 @@ class DeepAgentsEngine:
             "system_prompt": info.instructions,
             "tools": resolve_tools(info.tools),
             "model": sub_model,
+            "permissions": permissions,
         }
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
