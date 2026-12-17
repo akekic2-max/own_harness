@@ -61,9 +61,8 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
     );
   }
   return (
-    <div className="flex gap-3">
-      <Avatar agent={agent} />
-      <div className="min-w-0 flex-1 pt-1">
+    <div className="flex">
+      <div className="min-w-0 flex-1">
         {message.content && <Markdown text={message.content} />}
         {status && <Status text={status} />}
         {message.error && (
