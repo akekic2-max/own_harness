@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from deepagents.backends import CompositeBackend
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_openai import ChatOpenAI
@@ -13,6 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.engine.base import McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine, resolve_model_id
+from harness_api.knowledge import add_document, user_memory_path
 from harness_api.main import create_app
 from harness_api.profiles import load_profiles
 from harness_api.store import Store
@@ -63,8 +65,10 @@ def test_deep_agent_uses_folder_memory_skills_and_subagents(
 
     system_prompt = str(model.prompts[0][0].content)
     assert "Konkurrenzanalyse-Agent" in system_prompt  # AGENTS.md loaded as memory
-    assert "/memories/gelernt.md" in system_prompt  # learned memory loaded too
-    assert "# Gelernt" in system_prompt
+    assert "/wissen/organization_memory.md" in system_prompt
+    assert "/nutzer/user_memory.md" in system_prompt
+    assert "# Unternehmensregeln" in system_prompt  # company rules loaded as memory
+    assert "# Gelernt über Admir" in system_prompt  # user memory loaded too
     assert "wettbewerber-vergleich" in system_prompt  # skill listed
     assert "web-recherche" in system_prompt  # subagent offered to the task tool
 
@@ -247,8 +251,9 @@ def test_agent_can_write_learned_memory(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
     workspace = prepare_workspace(tmp_path, profile)
-    learned = workspace / "memories" / "gelernt.md"
-    content = "# Gelernt\n\n- Mag kurze Sätze.\n"
+    learned = user_memory_path(tmp_path, profile.owner)
+    assert learned.read_text(encoding="utf-8") == "# Gelernt über Admir\n"
+    content = "# Gelernt über Admir\n\n- Mag kurze Sätze.\n"
     model = ScriptedModel(
         replies=iter(
             [
@@ -257,7 +262,7 @@ def test_agent_can_write_learned_memory(tmp_path: Path) -> None:
                     tool_calls=[
                         {
                             "name": "write_file",
-                            "args": {"file_path": "/memories/gelernt.md", "content": content},
+                            "args": {"file_path": "/nutzer/user_memory.md", "content": content},
                             "id": "call-1",
                         }
                     ],
@@ -273,9 +278,10 @@ def test_agent_can_write_learned_memory(tmp_path: Path) -> None:
     events = collect_turn(engine, request)
 
     assert events[-1] == "done:"
+    assert learned == tmp_path / "users" / "admir" / "user_memory.md"
     assert learned.read_text(encoding="utf-8") == content
     tool_results = [str(m.content) for m in model.prompts[-1] if isinstance(m, ToolMessage)]
-    assert tool_results == ["Updated file /memories/gelernt.md"]
+    assert tool_results == ["Updated file /nutzer/user_memory.md"]
 
 
 def test_engine_protects_instructions_for_agent_and_subagents(
@@ -296,13 +302,26 @@ def test_engine_protects_instructions_for_agent_and_subagents(
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: scripted())
     engine.build_agent(TurnRequest(profile, workspace, "sess-1", False, "hi"), [])
 
-    assert captured["memory"] == ["/AGENTS.md", "/memories/gelernt.md"]
+    assert captured["memory"] == [
+        "/AGENTS.md",
+        "/wissen/organization_memory.md",
+        "/nutzer/user_memory.md",
+    ]
+    backend = captured["backend"]
+    assert isinstance(backend, CompositeBackend)
+    assert set(backend.routes) == {"/wissen/", "/nutzer/"}
     rules = captured["permissions"]
     assert isinstance(rules, list) and len(rules) == 1  # type: ignore[arg-type]
     rule = rules[0]  # type: ignore[index]
     assert rule.operations == ["write"]
     assert rule.mode == "deny"
-    assert rule.paths == ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**"]
+    assert rule.paths == [
+        "/AGENTS.md",
+        "/agent.json",
+        "/skills/**",
+        "/subagents/**",
+        "/wissen/**",
+    ]
     subagents = list(captured["subagents"])  # type: ignore[arg-type]
     assert subagents
     assert all(spec["permissions"] == rules for spec in subagents)
@@ -312,8 +331,12 @@ def test_prepare_workspace_creates_and_migrates_memory(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     profile = load_profiles(settings.team_file, settings.templates_dir)["konkurrenz"]
     workspace = prepare_workspace(tmp_path, profile)
-    learned = workspace / "memories" / "gelernt.md"
-    assert learned.read_text(encoding="utf-8") == "# Gelernt\n"
+    user_memory = user_memory_path(tmp_path, profile.owner)
+    assert user_memory.read_text(encoding="utf-8") == "# Gelernt über Admir\n"
+    assert (tmp_path / "wissen" / "organization_memory.md").read_text(encoding="utf-8") == (
+        "# Unternehmensregeln\n"
+    )
+    assert not (workspace / "memories" / "gelernt.md").exists()
 
     legacy = (
         "# Konkurrenzanalyse-Agent\n\n## Arbeitsweise\n\n- Recherchieren.\n\n"
@@ -328,17 +351,117 @@ def test_prepare_workspace_creates_and_migrates_memory(tmp_path: Path) -> None:
 
     prepare_workspace(tmp_path, profile)
     instructions = (workspace / "AGENTS.md").read_text(encoding="utf-8")
-    memory = learned.read_text(encoding="utf-8")
+    memory = user_memory.read_text(encoding="utf-8")
     assert "## Gedächtnis" not in instructions
     assert "Bevorzugt Quellen" not in instructions
     assert "- Recherchieren." in instructions
     assert "## Hinweise" in instructions and "- Bleibt stehen." in instructions
     assert memory == (
-        "# Gelernt\n\n- Bevorzugt Quellen von 2025.\n- Wettbewerber Alpha ist wichtig.\n"
+        "# Gelernt über Admir\n\n"
+        "- Bevorzugt Quellen von 2025.\n"
+        "- Wettbewerber Alpha ist wichtig.\n"
     )
     assert "Hier hältst du" not in memory
     assert "Ergänze diesen Abschnitt" not in memory
+    assert (workspace / "memories" / "gelernt.migrated.md").is_file()
+    assert not (workspace / "memories" / "gelernt.md").exists()
 
     prepare_workspace(tmp_path, profile)
     assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == instructions
-    assert learned.read_text(encoding="utf-8") == memory
+    assert user_memory.read_text(encoding="utf-8") == memory
+
+
+def test_engine_knowledge_is_read_only_and_user_memory_is_writable(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
+    workspace = prepare_workspace(tmp_path, profile)
+    rules = tmp_path / "wissen" / "organization_memory.md"
+    rules.write_text("# Unternehmensregeln\n\n- Immer freundlich.\n", encoding="utf-8")
+    entry = add_document(tmp_path, "Leitfaden.txt", b"Unsere Marke spricht klar.")
+    document = tmp_path / "wissen" / "dokumente" / entry["text"]
+    original_document = document.read_text(encoding="utf-8")
+    other_document = tmp_path / "wissen" / "dokumente" / "x.md"
+    other_document.write_text("Alt", encoding="utf-8")
+    memory_file = user_memory_path(tmp_path, profile.owner)
+    new_memory = "# Gelernt über Admir\n\n- Bevorzugt Duzen.\n"
+    model = ScriptedModel(
+        replies=iter(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "write_file",
+                            "args": {
+                                "file_path": "/wissen/organization_memory.md",
+                                "content": "Geändert",
+                            },
+                            "id": "c1",
+                        },
+                        {
+                            "name": "write_file",
+                            "args": {"file_path": "/wissen/dokumente/x.md", "content": "Neu"},
+                            "id": "c2",
+                        },
+                    ],
+                ),
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "write_file",
+                            "args": {
+                                "file_path": "/nutzer/user_memory.md",
+                                "content": new_memory,
+                            },
+                            "id": "c3",
+                        }
+                    ],
+                ),
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "read_file",
+                            "args": {"file_path": f"/wissen/dokumente/{entry['text']}"},
+                            "id": "c4",
+                        }
+                    ],
+                ),
+                AIMessage(content="Fertig."),
+            ]
+        ),
+        prompts=[],
+    )
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    request = TurnRequest(profile, workspace, "sess-1", False, "Prüfe die Wissensbasis")
+
+    events = collect_turn(engine, request)
+
+    assert events[-1] == "done:"
+    tool_results = [str(m.content) for m in model.prompts[-1] if isinstance(m, ToolMessage)]
+    assert len(tool_results) == 4
+    assert all("permission denied" in result.lower() for result in tool_results[:2])
+    assert "Updated file /nutzer/user_memory.md" in tool_results[2]
+    assert "Unsere Marke spricht klar." in tool_results[3]
+    assert rules.read_text(encoding="utf-8") == "# Unternehmensregeln\n\n- Immer freundlich.\n"
+    assert other_document.read_text(encoding="utf-8") == "Alt"
+    assert document.read_text(encoding="utf-8") == original_document
+    assert memory_file.read_text(encoding="utf-8") == new_memory
+
+
+def test_legacy_memory_migration_is_idempotent(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path)
+    profile = load_profiles(settings.team_file, settings.templates_dir)["visuals"]
+    workspace = prepare_workspace(tmp_path, profile)
+    legacy = workspace / "memories" / "gelernt.md"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text("# Gelernt\n\n- Nutzt gern kurze Sätze.\n", encoding="utf-8")
+
+    prepare_workspace(tmp_path, profile)
+    prepare_workspace(tmp_path, profile)
+
+    memory = user_memory_path(tmp_path, profile.owner).read_text(encoding="utf-8")
+    assert memory == "# Gelernt über Admir\n\n- Nutzt gern kurze Sätze.\n"
+    assert not legacy.exists()
+    assert (workspace / "memories" / "gelernt.migrated.md").is_file()

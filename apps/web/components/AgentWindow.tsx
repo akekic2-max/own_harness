@@ -16,6 +16,7 @@ type Props = {
   onRemoveAvatar: () => Promise<unknown>;
   onModelChange: (choice: ModelChoice) => void;
   onOpenTools: () => void;
+  onOpenKnowledge: () => void;
 };
 
 type Tab = "general" | "instructions" | "memory" | "skills";
@@ -203,7 +204,7 @@ export function AgentWindow(props: Props) {
   }
 
   async function clearMemory() {
-    if (!window.confirm("Gedächtnis dieses Agents leeren?")) return;
+    if (!window.confirm(`Gedächtnis über ${agent.owner} leeren?`)) return;
     setMemoryClearing(true);
     setMemoryHint(null);
     try {
@@ -357,6 +358,26 @@ export function AgentWindow(props: Props) {
                   Verbundene Apps nutzt nur dieser Agent.
                 </p>
               </Section>
+
+              <Section
+                label="Unternehmenswissen"
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      props.onOpenKnowledge();
+                      onClose();
+                    }}
+                    className="text-sm font-medium text-accent hover:underline"
+                  >
+                    Wissen öffnen
+                  </button>
+                }
+              >
+                <p className="text-sm text-fg-muted">
+                  Dieser Agent nutzt die Unternehmensregeln und Dokumente.
+                </p>
+              </Section>
             </>
           )}
 
@@ -394,18 +415,17 @@ export function AgentWindow(props: Props) {
           )}
 
           {tab === "memory" && (
-            <Section label="Gedächtnis">
+            <Section label={`Gedächtnis über ${agent.owner}`}>
               <div className="space-y-3">
                 <p className="text-sm text-fg-muted">
-                  Was der Agent dauerhaft gelernt hat. Er ergänzt das selbst; du kannst es
-                  korrigieren oder leeren.
+                  Was die Agents über dich gelernt haben (gilt für alle deine Agents).
                 </p>
                 <textarea
                   value={memory}
                   onChange={(event) => setMemory(event.target.value)}
                   rows={14}
                   disabled={memoryLoading}
-                  aria-label="Gedächtnis"
+                  aria-label={`Gedächtnis über ${agent.owner}`}
                   spellCheck={false}
                   className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
                 />

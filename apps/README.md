@@ -43,9 +43,25 @@ Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 - `apps/api/team.toml`: wer welchen Agent mit welcher Vorlage hat
 
 Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort liegen die
-Anweisungen in `AGENTS.md` (schreibgeschützt) und das Gedächtnis des Agents in
-`memories/gelernt.md`, das er selbst ergänzt. Wenn du eine Vorlage änderst, lösche diesen Ordner,
-damit er neu kopiert wird.
+Anweisungen in `AGENTS.md` (schreibgeschützt); was der Agent über dich gelernt hat, steht in
+`~/.marketing-harness/users/<owner>/user_memory.md`. Wenn du eine Vorlage änderst, lösche diesen
+Ordner, damit er neu kopiert wird.
+
+## Wissen
+
+Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents:
+
+- **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
+  `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen.
+- **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
+  liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
+  Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
+
+Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie
+dein persönliches Gedächtnis unter `/nutzer/user_memory.md`. Neues Gelerntes schreibt er nur in
+dein Gedächtnis; die alten Dateien unter `memories/gelernt.md` werden beim ersten Start einmalig
+dorthin übernommen. Unter „Daten“ in den Einstellungen setzt „Gedächtnis zurücksetzen“ beides
+zurück (Agent-Ordner und dein Gedächtnis).
 
 ## Tools anbinden
 

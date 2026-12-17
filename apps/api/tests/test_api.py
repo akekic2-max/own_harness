@@ -239,24 +239,26 @@ def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_memory_round_trip_and_clear(client: TestClient, tmp_path: Path) -> None:
-    workspace = tmp_path / "agents" / "kampagnen"
-    memory = workspace / "memories" / "gelernt.md"
-    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
-    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+    memory = tmp_path / "users" / "admir" / "user_memory.md"
+    header = "# Gelernt über Admir\n"
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": header}
+    assert memory.read_text(encoding="utf-8") == header
 
-    content = "# Gelernt\n\n- Mag kurze Sätze.\n"
+    content = "# Gelernt über Admir\n\n- Mag kurze Sätze.\n"
     saved = client.put("/api/agents/kampagnen/memory", json={"content": content})
     assert saved.status_code == 200
     assert saved.json() == {"content": content}
     assert client.get("/api/agents/kampagnen/memory").json() == {"content": content}
     assert memory.read_text(encoding="utf-8") == content
+    # The memory belongs to the owner, so another agent of the same person sees it too.
+    assert client.get("/api/agents/visuals/memory").json() == {"content": content}
 
     too_long = client.put("/api/agents/kampagnen/memory", json={"content": "x" * 100_001})
     assert too_long.status_code == 422
 
     assert client.delete("/api/agents/kampagnen/memory").status_code == 204
-    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
-    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": header}
+    assert memory.read_text(encoding="utf-8") == header
 
     assert client.get("/api/agents/nope/memory").status_code == 404
     assert client.put("/api/agents/nope/memory", json={"content": "x"}).status_code == 404
@@ -265,15 +267,22 @@ def test_memory_round_trip_and_clear(client: TestClient, tmp_path: Path) -> None
 
 def test_reset_memory_also_resets_learned_memory(client: TestClient, tmp_path: Path) -> None:
     workspace = tmp_path / "agents" / "kampagnen"
-    memory = workspace / "memories" / "gelernt.md"
-    client.get("/api/agents/kampagnen/memory")
-    client.put("/api/agents/kampagnen/memory", json={"content": "# Gelernt\n\n- Gelernt.\n"})
-    assert memory.read_text(encoding="utf-8") != "# Gelernt\n"
+    user_memory = tmp_path / "users" / "admir" / "user_memory.md"
+    header = "# Gelernt über Admir\n"
+    client.get("/api/agents/kampagnen/instructions")
+    client.put(
+        "/api/agents/kampagnen/memory", json={"content": f"{header}\n- Gelernt.\n"}
+    )
+    assert user_memory.read_text(encoding="utf-8") != header
+    (workspace / "AGENTS.md").write_text("geändert", encoding="utf-8")
 
     assert client.post("/api/agents/kampagnen/memory/reset").status_code == 204
     assert not workspace.exists()
-    assert client.get("/api/agents/kampagnen/memory").json() == {"content": "# Gelernt\n"}
-    assert memory.read_text(encoding="utf-8") == "# Gelernt\n"
+    assert client.get("/api/agents/kampagnen/memory").json() == {"content": header}
+    assert user_memory.read_text(encoding="utf-8") == header
+    instructions = client.get("/api/agents/kampagnen/instructions").json()
+    assert "Kampagnen-Agent" in instructions["content"]
+    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == instructions["content"]
 
 
 def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path: Path) -> None:

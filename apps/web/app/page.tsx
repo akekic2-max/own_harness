@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
 import { MenuIcon, PanelIcon } from "@/components/Icons";
+import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
@@ -20,6 +21,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [agentWindowOpen, setAgentWindowOpen] = useState(false);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -52,6 +54,12 @@ export default function Home() {
           onOpenTools={() => {
             setMenuOpen(false);
             setToolsOpen(true);
+          }}
+          knowledgeOpen={knowledgeOpen}
+          onOpenKnowledge={() => {
+            setMenuOpen(false);
+            setAgentWindowOpen(false);
+            setKnowledgeOpen(true);
           }}
           onDeleteChat={(id) => {
             if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
@@ -157,8 +165,10 @@ export default function Home() {
             setToolsOpen(true);
             setAgentWindowOpen(false);
           }}
+          onOpenKnowledge={() => setKnowledgeOpen(true)}
         />
       )}
+      {knowledgeOpen && <KnowledgeWindow onClose={() => setKnowledgeOpen(false)} />}
       {settings && (
         <SettingsDialog
           tab={settings}

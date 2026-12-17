@@ -65,6 +65,17 @@ export type CatalogTool = {
 
 export type Connection = { key: string; name: string };
 
+export type KnowledgeDocument = {
+  id: string;
+  name: string;
+  original: string;
+  text: string;
+  size: number;
+  pages: number | null;
+  uploaded_at: string;
+  uploaded_by: string | null;
+};
+
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
@@ -136,6 +147,26 @@ export const api = {
     ),
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
+  knowledgeRules: () => request<{ content: string }>("/api/knowledge/rules"),
+  saveKnowledgeRules: (content: string) =>
+    request<{ content: string }>("/api/knowledge/rules", json("PUT", { content })),
+  knowledgeDocuments: () =>
+    request<KnowledgeDocument[]>("/api/knowledge/documents"),
+  uploadKnowledgeDocument: async (file: File) =>
+    request<KnowledgeDocument>(
+      "/api/knowledge/documents",
+      json("POST", { name: file.name, data: await toBase64(file) }),
+    ),
+  deleteKnowledgeDocument: (id: string) =>
+    request<void>(`/api/knowledge/documents/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  knowledgeDocumentText: (id: string) =>
+    request<{ content: string }>(
+      `/api/knowledge/documents/${encodeURIComponent(id)}/text`,
+    ),
+  knowledgeDocumentFileUrl: (id: string) =>
+    `${API_URL}/api/knowledge/documents/${encodeURIComponent(id)}/file`,
   library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
   libraryFileUrl: (agentId: string, path: string) =>
     `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,

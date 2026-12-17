@@ -1,17 +1,19 @@
 """Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
 
-Each agent runs on its own folder: `/AGENTS.md` holds its instructions and
-`/memories/gelernt.md` the learnings it may update, `/skills/` holds skills and
-`/subagents/<name>/` defines subagents, exactly like the Deep Agents examples. The chat
-model is an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the
-harness' own User-Agent and the chat's stable session id in `x-opencode-session`.
+Each agent runs on its own folder: `/AGENTS.md` holds its instructions, `/skills/` holds
+skills and `/subagents/<name>/` defines subagents, exactly like the Deep Agents examples.
+The backend routes `/wissen/` to the shared company knowledge folder and `/nutzer/` to
+the owner's memory file, both read-only except for the owner's memory. The chat model is
+an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the harness' own
+User-Agent and the chat's stable session id in `x-opencode-session`.
 """
 
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from typing import Any
 
 from deepagents import FilesystemPermission, SubAgent, create_deep_agent
-from deepagents.backends.filesystem import FilesystemBackend
+from deepagents.backends import CompositeBackend, FilesystemBackend
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.tools import BaseTool
@@ -21,11 +23,12 @@ from langgraph.types import Checkpointer
 
 from harness_api.config import Settings
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
+from harness_api.knowledge import ensure_knowledge, owner_slug
 from harness_api.workspace import SubagentInfo, list_subagents
 
 USER_AGENT = "marketing-harness/0.1"
-MEMORY_PATHS = ["/AGENTS.md", "/memories/gelernt.md"]
-PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**"]
+MEMORY_PATHS = ["/AGENTS.md", "/wissen/organization_memory.md", "/nutzer/user_memory.md"]
+PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**", "/wissen/**"]
 AUTH_ERROR_MARKERS = (
     "api_key",
     "api key",
@@ -58,10 +61,24 @@ ModelFactory = Callable[[str, str], BaseChatModel]
 
 
 def protected_write_permissions() -> list[FilesystemPermission]:
-    """Deny agents and subagents writes to instructions, skills and subagent folders."""
+    """Deny agents and subagents writes to instructions, skills, subagents and knowledge."""
     return [
         FilesystemPermission(operations=["write"], paths=PROTECTED_PATHS, mode="deny"),
     ]
+
+
+def agent_backend(workspace: Path, data_dir: Path, owner: str) -> CompositeBackend:
+    """Route `/wissen/` and `/nutzer/` to shared storage, everything else to the agent."""
+    ensure_knowledge(data_dir, owner)
+    return CompositeBackend(
+        default=FilesystemBackend(root_dir=workspace, virtual_mode=True),
+        routes={
+            "/wissen/": FilesystemBackend(root_dir=data_dir / "wissen", virtual_mode=True),
+            "/nutzer/": FilesystemBackend(
+                root_dir=data_dir / "users" / owner_slug(owner), virtual_mode=True
+            ),
+        },
+    )
 
 
 def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
@@ -140,11 +157,14 @@ class DeepAgentsEngine:
         )
         model = self.build_model(model_id, request.session_id)
         permissions = protected_write_permissions()
+        backend = agent_backend(
+            request.workspace, self.settings.data_dir, request.profile.owner
+        )
         return create_deep_agent(
             model=model,
             tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
-            backend=FilesystemBackend(root_dir=request.workspace, virtual_mode=True),
+            backend=backend,
             memory=MEMORY_PATHS,
             permissions=permissions,
             skills=["/skills/"],

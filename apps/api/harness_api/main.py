@@ -25,6 +25,19 @@ from harness_api import oauth
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.knowledge import (
+    KnowledgeError,
+    add_document,
+    delete_document,
+    document_file,
+    document_text,
+    list_documents,
+    read_rules,
+    read_user_memory,
+    reset_user_memory,
+    write_rules,
+    write_user_memory,
+)
 from harness_api.profiles import AgentProfile, load_profiles
 from harness_api.providers import PROVIDER_KEY, Providers
 from harness_api.store import Chat, Store
@@ -36,12 +49,7 @@ from harness_api.tools import (
     load_catalog,
     server_config,
 )
-from harness_api.workspace import (
-    MEMORY_HEADER,
-    list_skills,
-    memory_path,
-    prepare_workspace,
-)
+from harness_api.workspace import list_skills, prepare_workspace
 
 
 class ConnectByUrl(BaseModel):
@@ -101,6 +109,19 @@ class Memory(BaseModel):
     """The agent's learned-memory file content."""
 
     content: str = Field(max_length=100_000)
+
+
+class Rules(BaseModel):
+    """The company rules every agent follows in each conversation."""
+
+    content: str = Field(max_length=50_000)
+
+
+class KnowledgeUpload(BaseModel):
+    """A knowledge document sent by the browser, base64-encoded."""
+
+    name: str = Field(min_length=1, max_length=200)
+    data: str = Field(max_length=28_000_000)
 
 
 HISTORY_LIMIT = 12_000
@@ -408,21 +429,69 @@ def create_app(
     @app.get("/api/agents/{agent_id}/memory")
     def get_memory(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        workspace = prepare_workspace(settings.data_dir, profile)
-        return {"content": memory_path(workspace).read_text(encoding="utf-8")}
+        return {"content": read_user_memory(settings.data_dir, profile.owner)}
 
     @app.put("/api/agents/{agent_id}/memory")
     def save_memory(agent_id: str, body: Memory) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        workspace = prepare_workspace(settings.data_dir, profile)
-        memory_path(workspace).write_text(body.content, encoding="utf-8", newline="\n")
+        write_user_memory(settings.data_dir, profile.owner, body.content)
         return {"content": body.content}
 
     @app.delete("/api/agents/{agent_id}/memory", status_code=204)
     def clear_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
-        workspace = prepare_workspace(settings.data_dir, profile)
-        memory_path(workspace).write_text(MEMORY_HEADER, encoding="utf-8", newline="\n")
+        reset_user_memory(settings.data_dir, profile.owner)
+
+    @app.get("/api/knowledge/rules")
+    def get_rules() -> dict[str, str]:
+        return {"content": read_rules(settings.data_dir)}
+
+    @app.put("/api/knowledge/rules")
+    def save_rules(body: Rules) -> dict[str, str]:
+        write_rules(settings.data_dir, body.content)
+        return {"content": body.content}
+
+    @app.get("/api/knowledge/documents")
+    def list_knowledge_documents() -> list[dict[str, object]]:
+        return list_documents(settings.data_dir)
+
+    @app.post("/api/knowledge/documents", status_code=201)
+    def upload_knowledge_document(body: KnowledgeUpload) -> dict[str, object]:
+        try:
+            data = base64.b64decode(body.data, validate=True)
+        except binascii.Error as error:
+            raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
+        try:
+            return add_document(settings.data_dir, body.name, data)
+        except KnowledgeError as error:
+            raise HTTPException(error.status_code, str(error)) from error
+
+    @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
+    def remove_knowledge_document(doc_id: str) -> None:
+        if not delete_document(settings.data_dir, doc_id):
+            raise HTTPException(404, "Dokument nicht gefunden")
+
+    @app.get("/api/knowledge/documents/{doc_id}/file", response_model=None)
+    def download_knowledge_document(doc_id: str) -> FileResponse:
+        found = document_file(settings.data_dir, doc_id)
+        if found is None:
+            raise HTTPException(404, "Dokument nicht gefunden")
+        path, entry = found
+        name = str(entry.get("name", path.name))
+        return FileResponse(
+            path,
+            media_type=mimetypes.guess_type(name)[0] or "application/octet-stream",
+            filename=name,
+            content_disposition_type="attachment",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/api/knowledge/documents/{doc_id}/text")
+    def knowledge_document_text(doc_id: str) -> dict[str, str]:
+        text = document_text(settings.data_dir, doc_id)
+        if text is None:
+            raise HTTPException(404, "Dokument nicht gefunden")
+        return {"content": text}
 
     @app.get("/api/agents/{agent_id}/library")
     def list_library(agent_id: str) -> list[dict[str, object]]:
@@ -505,10 +574,11 @@ def create_app(
 
     @app.post("/api/agents/{agent_id}/memory/reset", status_code=204)
     def reset_memory(agent_id: str) -> None:
-        profile_or_404(agent_id)
+        profile = profile_or_404(agent_id)
         if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
             raise HTTPException(409, "Der Agent arbeitet gerade")
         shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
+        reset_user_memory(settings.data_dir, profile.owner)
 
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(agent_id: str) -> list[dict[str, str]]:

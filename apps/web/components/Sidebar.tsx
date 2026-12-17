@@ -3,7 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Agent, Chat } from "@/lib/api";
 import { Avatar } from "./Avatar";
-import { AppsIcon, PencilIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from "./Icons";
+import {
+  AppsIcon,
+  BookIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  TrashIcon,
+} from "./Icons";
 
 type Props = {
   agents: Agent[];
@@ -17,6 +25,8 @@ type Props = {
   onRenameChat: (id: string, title: string) => void;
   toolsOpen: boolean;
   onOpenTools: () => void;
+  knowledgeOpen: boolean;
+  onOpenKnowledge: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
 };
@@ -24,7 +34,18 @@ type Props = {
 export function Sidebar(props: Props) {
   return (
     <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-6 bg-chrome p-3">
-      <div className="px-2 pt-1 text-sm font-semibold tracking-tight">Marketing Harness</div>
+      <div className="space-y-2">
+        <div className="px-2 pt-1 text-sm font-semibold tracking-tight">Marketing Harness</div>
+        <button
+          type="button"
+          onClick={props.onOpenKnowledge}
+          aria-current={props.knowledgeOpen ? "page" : undefined}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-hover aria-[current=page]:bg-active"
+        >
+          <BookIcon />
+          Wissen
+        </button>
+      </div>
       <AgentList {...props} />
       <ChatList {...props} />
       <ProfileBar {...props} />

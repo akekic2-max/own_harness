@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from harness_api.knowledge import ensure_knowledge, migrate_legacy_memory
 from harness_api.profiles import AgentProfile, read_agent_json
 
 MEMORY_HEADER = "# Gelernt\n"
@@ -52,13 +53,15 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
 
     Existing files are kept, so what the agent learned survives. Legacy workspaces
     whose AGENTS.md still holds a `## Gedächtnis` section are migrated into the
-    separate memory file.
+    old memory file and then into the owner's user memory; any remaining legacy
+    `memories/gelernt.md` is moved there once as well.
     """
     workspace = data_dir / "agents" / profile.id
     if not workspace.exists():
         shutil.copytree(profile.template.path, workspace)
-    ensure_memory(workspace)
     migrate_instructions_memory(workspace)
+    migrate_legacy_memory(data_dir, profile.owner, workspace)
+    ensure_knowledge(data_dir, profile.owner)
     return workspace
 
 

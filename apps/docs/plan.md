@@ -43,14 +43,17 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI (CLAUDE.md).
    (direkt oder „mit KI überarbeiten“ per Änderungswunsch), Modell. Writer-Modell
    `AGENT_WRITER_MODEL=deepseek-v4.1-flash` (braucht Region „Global“ im OpenCode-Workspace). Backend: Agents nicht
    mehr nur aus team.toml, sondern auch selbst angelegt (store).
-4c. **Wissen (Knowledge Factory, Stufe 1)** – Sidebar-Eintrag „Wissen“ oben, eigenes Fenster mit
+4c. ✅ **Wissen (Knowledge Factory, Stufe 1)** – Sidebar-Eintrag „Wissen“ oben, eigenes Fenster mit
    Tabs „Regeln“ und „Dokumente“; Team pflegt, Agents nur lesend.
    - Regeln: `organization_memory.md`, für alle Agents in `memory=[...]` (immer im Prompt), deny write.
    - Dokumente: Upload PDF/DOCX/TXT/MD → Original + extrahierter Text (`.md`) unter
      `<data_dir>/wissen/`, per CompositeBackend-Route `/wissen/` read-only in jeden Agent eingehängt;
      Agents suchen mit `grep`/`read_file` (Deep-Agents-Bordmittel, kein Vektor-Index).
      Neue Deps: `pypdf` (PDF-Text), `python-docx` (Word-Text).
-   - Gedächtnis aufteilen: `user_memory.md` pro Teammitglied (Agent schreibt) + Organisation (read-only).
+   - Gedächtnis aufgeteilt: `user_memory.md` pro Teammitglied (Route `/nutzer/`, Agent schreibt)
+     + Organisation (read-only); Altbestand `memories/gelernt.md` wird einmalig migriert.
+   - Umgesetzt: `knowledge.py` (Regeln, Index, Upload/Extraktion, Nutzer-Gedächtnis), API unter
+     `/api/knowledge/*`, Agent-Fenster mit Gedächtnis-Tab und Verweis aufs Wissen-Fenster.
    - Später, falls Hunderte Dokumente: Volltext-/Vektorsuche als Tool.
 5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
 6. **Gruppenchats** – eigener Plan (Backend).
