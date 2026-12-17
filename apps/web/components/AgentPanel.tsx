@@ -141,16 +141,17 @@ export function AgentPanel(props: Props) {
           <p className="text-sm text-fg-muted">{agent.template.label}</p>
         </div>
 
-        <div>
+        <section aria-labelledby="library-heading">
+          <h3 id="library-heading" className="mb-2 text-sm font-semibold">
+            Bibliothek
+          </h3>
           {libraryError && (
             <p className="mb-2 text-sm text-red-600 dark:text-red-400">{libraryError}</p>
           )}
           {libraryLoading && library.length === 0 ? (
             <p className="text-sm text-fg-muted">Lädt …</p>
           ) : library.length === 0 ? (
-            <p className="text-sm text-fg-muted">
-              Noch keine Dateien. Alles, was du teilst oder der Agent erstellt, erscheint hier.
-            </p>
+            <p className="text-sm text-fg-muted">Noch nichts verfügbar.</p>
           ) : (
             <ul className="grid grid-cols-2 gap-2">
               {library.map((item) => (
@@ -160,7 +161,7 @@ export function AgentPanel(props: Props) {
               ))}
             </ul>
           )}
-        </div>
+        </section>
       </div>
     </aside>
   );
