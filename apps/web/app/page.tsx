@@ -6,7 +6,7 @@ import { AgentWindow } from "@/components/AgentWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
-import { MenuIcon, PanelIcon } from "@/components/Icons";
+import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
@@ -81,7 +81,7 @@ export default function Home() {
           onClick={() => setMenuOpen(false)}
         />
       </div>
-      <main className="flex min-w-0 flex-1 flex-col bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl">
+      <main className="relative flex min-w-0 flex-1 flex-col bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl">
         <header className="flex items-center gap-2 px-4 py-3 md:hidden">
           <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
             <MenuIcon className="h-5 w-5" />
@@ -95,26 +95,27 @@ export default function Home() {
             {agent.name}
           </button>
         </header>
-        <header className="hidden items-center justify-between gap-2 px-4 py-3 md:flex">
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
           <button
             type="button"
             aria-label="Agent bearbeiten"
             onClick={() => setAgentWindowOpen(true)}
-            className="flex min-w-0 items-center gap-2 rounded-full bg-card px-3 py-1.5 text-sm font-medium hover:bg-hover"
+            className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
           >
-            <Avatar agent={agent} />
+            <Avatar agent={agent} size="sm" />
             <span className="truncate">{agent.name}</span>
+            <ChevronIcon className="h-3.5 w-3.5 shrink-0 -rotate-90 text-fg-muted" />
           </button>
           <button
             aria-label="Agent-Details ein-/ausblenden"
             aria-pressed={panelOpen}
             onClick={() => update({ panelOpen: !panelOpen })}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+            className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <PanelIcon />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto md:pt-12">
           {toolsOpen ? (
             <ToolsView agent={agent} />
           ) : (

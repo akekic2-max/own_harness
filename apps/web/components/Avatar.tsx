@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { API_URL, type Agent } from "@/lib/api";
 
-type Size = "md" | "lg" | "xl";
+type Size = "sm" | "md" | "lg" | "xl";
 
 const SIZES: Record<Size, string> = {
+  sm: "h-7 w-7 text-xs",
   md: "h-8 w-8 text-sm",
   lg: "h-12 w-12 text-lg",
   xl: "h-16 w-16 text-2xl",
