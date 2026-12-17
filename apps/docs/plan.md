@@ -1,0 +1,61 @@
+# Plan: own_harness-Oberfläche nach dem Aufbau von Grok Bot
+
+Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents; die UI wird wie Grok Bot aufgebaut.
+Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI (CLAUDE.md).
+
+## Belege
+
+- REA `analyze_javascript_application` auf `Grok Bot/resources/app.asar` (Summary, record-and-continue):
+  982 Dateien, Integritätswidersprüche nur bei nativen `.node`/`.exe`.
+- CSS-Tokens: pane `#191919`, chrome `#141414`, Text `#f5f5f5`, Akzent `#71aeff`, Sidebar 280px
+  (Rail 88px), Chat min. 424px, Bubble-Radius 18px, Menü 16px / Zeile 10px.
+- Live-Aufnahme Bot-Chat: Sidebar (Suche/Neu, Bot-Zeilen mit Vorschau + Ungelesen, Gruppen,
+  Gruppenchats, Profil unten) | Chat (Titel-Pille, Karten, Composer-Pille) | Bot-Panel (Profil,
+  Tabs Aktivität/Bibliothek, Einstellungsblöcke).
+
+## Zuordnung Grok-UI -> Deep-Agents-Baustein (kein neues Agent-Konzept im Backend)
+
+| Grok-Bereich | Deep Agents |
+|---|---|
+| Bot | Agent-Ordner (`AGENTS.md`, `agent.json`) |
+| Bibliothek | Dateien im `FilesystemBackend` des Agents |
+| Gelerntes | `AGENTS.md` (MemoryMiddleware) |
+| Skills | `skills/` (SkillsMiddleware) |
+| Aktivität | Verlauf/Tool-Aufrufe aus Checkpointer bzw. Chat-Store |
+| Freigabe-Karte | Human-in-the-loop (`interrupt_on`) |
+| Gruppenchat / @ | Agent-zu-Agent über Backend (CLAUDE.md), Subagents/`task` |
+
+## Schritte (je ein PR)
+
+1. ✅ Design-Tokens + dreispaltiges Gerüst + Agent-Panel (Branch feat/web-grok-layout-step1),
+   dazu Modellauswahl als eigenes Menü.
+2. **Sidebar** – Suche/Neu als Icon-Knöpfe oben, Agent-Zeilen mit letzter Nachricht + Ungelesen-Punkt,
+   Gruppen (nach Vorlage), Profil + Apps unten. Backend: letzte Nachricht je Agent.
+3. **Chat + Composer** – Titel-Pille, Antworten als Karten, Nutzer-Bubbles 18px, Composer-Pille,
+   „neue Nachrichten“-Pille.
+4. **Agent-Panel (rechts)** – Bearbeiten (Name, Bild, AGENTS.md, Modell, Apps) + **Bibliothek**
+   (alle Assets, die im Chat geteilt/hochgeladen oder vom Agent erstellt wurden; Vorschau, Download).
+   Panel minimierbar, Zustand bleibt gespeichert. ToolsView entfällt.
+4b. **Agent erstellen** (Grok: bot-setup-flow, agent-avatar-editor, avatar-crop) – Dialog „Neuer Agent“:
+   Name, Bild (Upload + Zuschnitt, Fallback Initiale), Rolle in eigenen Worten. Ein zweites
+   OpenCode-Modell erzeugt daraus `AGENTS.md` + Kurzbeschreibung; Vorschau, bearbeitbar, erst
+   „Erstellen“ legt den Agent-Ordner an. Nachträglich im Panel bearbeitbar: Name, Bild, `AGENTS.md`
+   (direkt oder „mit KI überarbeiten“ per Änderungswunsch), Modell. Writer-Modell
+   `AGENT_WRITER_MODEL=deepseek-v4.1-flash` (braucht Region „Global“ im OpenCode-Workspace). Backend: Agents nicht
+   mehr nur aus team.toml, sondern auch selbst angelegt (store).
+4c. **Wissen (Knowledge Factory, Stufe 1)** – Sidebar-Eintrag „Wissen“ oben, eigenes Fenster mit
+   Tabs „Regeln“ und „Dokumente“; Team pflegt, Agents nur lesend.
+   - Regeln: `organization_memory.md`, für alle Agents in `memory=[...]` (immer im Prompt), deny write.
+   - Dokumente: Upload PDF/DOCX/TXT/MD → Original + extrahierter Text (`.md`) unter
+     `<data_dir>/wissen/`, per CompositeBackend-Route `/wissen/` read-only in jeden Agent eingehängt;
+     Agents suchen mit `grep`/`read_file` (Deep-Agents-Bordmittel, kein Vektor-Index).
+     Neue Deps: `pypdf` (PDF-Text), `python-docx` (Word-Text).
+   - Gedächtnis aufteilen: `user_memory.md` pro Teammitglied (Agent schreibt) + Organisation (read-only).
+   - Später, falls Hunderte Dokumente: Volltext-/Vektorsuche als Tool.
+5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
+6. **Gruppenchats** – eigener Plan (Backend).
+
+## Prüfung pro Schritt
+
+`npm run lint`, `npm run build`, Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
+Backend-Tests (`uv run pytest`) wenn API berührt.
