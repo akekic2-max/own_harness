@@ -39,7 +39,8 @@ BRAND_MARKDOWN_NAME = "markenprofil.md"
 MAX_PROMPT_TEXT = 16_000
 MAX_CONTEXT = 120
 MAX_TONE_STRING = 300
-MAX_PROFILE_STRING = 300
+MAX_BRAND_NAME = 300
+MAX_PROFILE_STRING = 600
 MAX_TONE_TRAITS = 6
 MAX_TONE_RULES = 6
 MAX_TONE_EXAMPLES = 3
@@ -95,7 +96,8 @@ Regeln:
   den Dokumenttexten ab und erfinde nichts. brand_name ist der kurze Markenname;
   description fasst die Marke in einem Satz auf Deutsch zusammen; brief erklärt in 2–4
   Sätzen, wie die Marke in Inhalten und visuell anzuwenden ist; audience beschreibt die
-  Zielgruppe; positioning die Positionierung. Jedes Feld höchstens 300 Zeichen und auf
+  Zielgruppe; positioning die Positionierung. brand_name höchstens 300 Zeichen;
+  description, brief, audience und positioning jeweils höchstens 600 Zeichen und auf
   Deutsch. Wenn die Dokumente ein Feld nicht hergeben, setze es auf null.
 - notes: nur weitere visuelle Regeln wie Logo-Nutzung, Abstände oder Bildsprache,
   höchstens 400 Zeichen; darf leer sein. Fasse dort keine Tonalität zusammen.
@@ -482,11 +484,11 @@ def _clean_tone_string(value: object) -> str:
     return " ".join(value.split())[:MAX_TONE_STRING].strip()
 
 
-def _clean_profile_text(value: object) -> str | None:
-    """Normalise a model-provided brand text field to max 300 chars, else None."""
+def _clean_profile_text(value: object, maximum: int = MAX_PROFILE_STRING) -> str | None:
+    """Normalise a model-provided brand text field to at most `maximum` chars, else None."""
     if not isinstance(value, str):
         return None
-    cleaned = " ".join(value.split())[:MAX_PROFILE_STRING].strip()
+    cleaned = " ".join(value.split())[:maximum].strip()
     return cleaned or None
 
 
@@ -694,7 +696,7 @@ def validate_model_output(
         "colors": result_colors,
         "fonts": result_fonts,
         "tone": clean_tone(raw.get("tone")),
-        "brand_name": _clean_profile_text(raw.get("brand_name")),
+        "brand_name": _clean_profile_text(raw.get("brand_name"), MAX_BRAND_NAME),
         "description": _clean_profile_text(raw.get("description")),
         "brief": _clean_profile_text(raw.get("brief")),
         "audience": _clean_profile_text(raw.get("audience")),
@@ -814,15 +816,15 @@ def _tone_markdown(tone: dict[str, Any]) -> list[str]:
 def _brand_details_markdown(profile: dict[str, Any]) -> list[str]:
     """Render brand name, description, briefing, audience and positioning as bullets."""
     fields = (
-        ("Name", "brand_name"),
-        ("Beschreibung", "description"),
-        ("Briefing", "brief"),
-        ("Zielgruppe", "audience"),
-        ("Positionierung", "positioning"),
+        ("Name", "brand_name", MAX_BRAND_NAME),
+        ("Beschreibung", "description", MAX_PROFILE_STRING),
+        ("Briefing", "brief", MAX_PROFILE_STRING),
+        ("Zielgruppe", "audience", MAX_PROFILE_STRING),
+        ("Positionierung", "positioning", MAX_PROFILE_STRING),
     )
     lines: list[str] = []
-    for label, key in fields:
-        text = _clean_profile_text(profile.get(key))
+    for label, key, maximum in fields:
+        text = _clean_profile_text(profile.get(key), maximum)
         if text:
             lines.append(f"- **{label}:** {text}")
     return lines
@@ -905,7 +907,7 @@ def load_brand_profile(data_dir: Path) -> dict[str, Any]:
         if isinstance(fonts, list)
         else [],
         "tone": clean_tone(data.get("tone")),
-        "brand_name": _clean_profile_text(data.get("brand_name")),
+        "brand_name": _clean_profile_text(data.get("brand_name"), MAX_BRAND_NAME),
         "description": _clean_profile_text(data.get("description")),
         "brief": _clean_profile_text(data.get("brief")),
         "audience": _clean_profile_text(data.get("audience")),

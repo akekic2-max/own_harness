@@ -473,11 +473,34 @@ def test_validate_model_output_clamps_brand_fields() -> None:
 
     assert 0 < len(result["brand_name"]) <= 300
     assert result["brand_name"].startswith("Marke Marke")
-    assert 0 < len(result["description"]) <= 300
+    assert 300 < len(result["description"]) <= 600
     assert result["brief"] == "Kurz und klar."
     assert result["audience"] is None
     assert result["positioning"] is None
     assert result["tone"] is None
+
+
+def test_validate_model_output_clamps_brand_texts_to_600() -> None:
+    long_text = "Klare Kommunikation für Teams. " * 30
+    raw = {
+        "colors": [],
+        "fonts": [],
+        "notes": "",
+        "brand_name": "Marke " * 100,
+        "description": long_text,
+        "brief": long_text,
+        "audience": long_text,
+        "positioning": long_text,
+        "tone": None,
+    }
+    result = validate_model_output(raw, [], [], [])
+
+    assert len(result["brand_name"]) <= 300
+    for field in ("description", "brief", "audience", "positioning"):
+        assert 300 < len(result[field]) <= 600
+    markdown = render_brand_markdown(result)
+    assert result["brief"] in markdown
+    assert result["positioning"] in markdown
 
 
 def test_render_brand_markdown_contains_tone_and_brand_sections() -> None:
