@@ -173,7 +173,14 @@ KNOWN_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 UPLOAD_LIMIT = 10 * 1024 * 1024
 AVATAR_LIMIT = 2 * 1024 * 1024
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
-LIBRARY_EXCLUDED_TOP = {"skills", "subagents", "memories"}
+# Deep Agents keeps offloaded tool output and summarised history in these folders.
+LIBRARY_EXCLUDED_TOP = {
+    "skills",
+    "subagents",
+    "memories",
+    "large_tool_results",
+    "conversation_history",
+}
 LIBRARY_EXCLUDED_FILES = {"AGENTS.md", "agent.json"}
 IMAGE_SUFFIXES = {
     ".png",
@@ -188,14 +195,14 @@ IMAGE_SUFFIXES = {
     ".tif",
     ".tiff",
 }
+# Only these are assets for the library; plain text, Markdown and data files are
+# the agent's working notes and stay hidden.
 DOCUMENT_SUFFIXES = {
     ".pdf",
     ".doc",
     ".docx",
     ".odt",
     ".rtf",
-    ".txt",
-    ".md",
     ".csv",
     ".xls",
     ".xlsx",
@@ -203,10 +210,16 @@ DOCUMENT_SUFFIXES = {
     ".ppt",
     ".pptx",
     ".odp",
-    ".json",
-    ".xml",
-    ".html",
-    ".htm",
+}
+MEDIA_SUFFIXES = {
+    ".mp4",
+    ".mov",
+    ".webm",
+    ".m4v",
+    ".mp3",
+    ".wav",
+    ".m4a",
+    ".ogg",
 }
 
 
@@ -267,12 +280,14 @@ def library_excluded(rel: Path) -> bool:
 
 
 def file_kind(path: Path) -> str:
-    """Classify a library file as image, document or other."""
+    """Classify a library file as image, document, media or other."""
     suffix = path.suffix.lower()
     if suffix in IMAGE_SUFFIXES:
         return "image"
     if suffix in DOCUMENT_SUFFIXES:
         return "document"
+    if suffix in MEDIA_SUFFIXES:
+        return "media"
     return "other"
 
 
@@ -645,7 +660,7 @@ def create_app(
             if not path.is_file():
                 continue
             rel = path.relative_to(workspace)
-            if library_excluded(rel):
+            if library_excluded(rel) or file_kind(path) == "other":
                 continue
             try:
                 stat = path.stat()

@@ -45,7 +45,7 @@ export type LibraryItem = {
   size: number;
   modified: string;
   source: "upload" | "agent";
-  kind: "image" | "document" | "other";
+  kind: "image" | "document" | "media" | "other";
 };
 
 export type ProviderModel = {
