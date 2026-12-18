@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckIcon } from "./Icons";
+
 import { useEffect, useRef, useState } from "react";
 import {
   api,
@@ -334,23 +336,41 @@ export function KnowledgeOverview({
         </Card>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-stroke bg-card px-4 py-3">
-        <span className="text-xs text-fg-muted">Gilt für</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {agents.map((agent) => (
-            <span
-              key={agent.id}
-              title={agent.name}
-              aria-label={agent.name}
-              className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white"
-              style={{ backgroundColor: agent.color }}
-            >
-              {agent.name.trim().slice(0, 1).toUpperCase() || "?"}
-            </span>
-          ))}
+      <section aria-labelledby="knowledge-bots" className="rounded-2xl border border-stroke bg-card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="knowledge-bots" className="text-sm font-semibold">
+            Gilt für {agents.length === 1 ? "1 Bot" : `alle ${agents.length} Bots`}
+          </h3>
+          <p className="text-xs text-fg-muted">
+            Jeder Bot liest Regeln und Markenprofil bei jedem Gespräch und durchsucht die Dokumente bei Bedarf.
+          </p>
         </div>
-        {agents.length === 0 && <span className="text-xs text-fg-muted">noch keine Bots</span>}
-      </div>
+        {agents.length === 0 ? (
+          <p className="mt-3 text-sm text-fg-muted">Noch keine Bots.</p>
+        ) : (
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {agents.map((agent) => (
+              <li
+                key={agent.id}
+                className="flex items-center gap-3 rounded-xl border border-stroke bg-pane px-3 py-2.5"
+              >
+                <span
+                  aria-hidden
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
+                  style={{ backgroundColor: agent.color }}
+                >
+                  {agent.name.trim().slice(0, 1).toUpperCase() || "?"}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{agent.name}</span>
+                  <span className="block truncate text-xs text-fg-muted">Regeln · Marke · Dokumente</span>
+                </span>
+                <CheckIcon className="h-4 w-4 shrink-0 text-emerald-500" aria-label="hat Zugriff" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
