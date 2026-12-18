@@ -1,11 +1,12 @@
-"""Extract a brand profile (colours and fonts) from the shared knowledge documents.
+"""Extract a brand profile (colours, fonts and tone of voice) from knowledge documents.
 
 Colours are found deterministically in the extracted document text (hex codes, RGB
 triples and `R=.. G=.. B=..` assignments, with nearby RGB/CMYK values and a short
 context snippet). Fonts come from embedded PDF BaseFont names, DOCX run fonts and
-optionally the document text. The builder model then names colours and assigns German
-roles; anything it invents outside the candidates (or the document text for fonts) is
-dropped. Without a model or key, the deterministic candidates are saved as-is.
+optionally the document text. The builder model then names colours, assigns German
+roles and derives a tone of voice strictly from the document texts; anything it
+invents outside the candidates (or the document text for fonts) is dropped. Without
+a model or key, the deterministic candidates are saved as-is and the tone is `None`.
 
 The result lives under `<data_dir>/wissen/markenprofil.json` plus an agent-readable
 `markenprofil.md` which the engine loads as memory.
@@ -35,8 +36,13 @@ logger = logging.getLogger(__name__)
 
 BRAND_JSON_NAME = "markenprofil.json"
 BRAND_MARKDOWN_NAME = "markenprofil.md"
-MAX_PROMPT_TEXT = 12_000
+MAX_PROMPT_TEXT = 16_000
 MAX_CONTEXT = 120
+MAX_TONE_STRING = 300
+MAX_PROFILE_STRING = 300
+MAX_TONE_TRAITS = 6
+MAX_TONE_RULES = 6
+MAX_TONE_EXAMPLES = 3
 NEARBY_LINES = 3
 
 ModelFactory = Callable[[str, str, str | None], BaseChatModel]
@@ -63,6 +69,7 @@ _STANDARD_FONT_PREFIXES = (
     "arial",
 )
 _GENERATED_BY = ("ki", "automatisch")
+_TONE_HINT_RE = re.compile(r"(?i)tone|tonalit|voice|stil|sprache")
 
 BRAND_SYSTEM = """Du analysierst Markenrichtlinien eines Marketing-Teams und antwortest auf Deutsch.
 Du bekommst eine Kandidatenliste mit Farben (HEX, RGB, CMYK, Kontext) und Schriften sowie
@@ -70,7 +77,11 @@ einen Auszug aus den Dokumenttexten. Erstelle daraus ein Markenprofil und antwor
 ausschließlich mit gültigem JSON in genau diesem Format:
 {"colors": [{"hex": "#RRGGBB", "name": "...", "role": "..."}],
  "fonts": [{"family": "...", "role": "...", "weights": ["..."]}],
- "notes": "..."}
+ "brand_name": "...", "description": "...", "brief": "...",
+ "audience": "...", "positioning": "...",
+ "notes": "...",
+ "tone": {"summary": "...", "traits": ["..."], "do": ["..."], "dont": ["..."],
+          "examples": [{"bad": "...", "good": "..."}]}}
 
 Regeln:
 - colors: nur HEX-Werte aus der Kandidatenliste verwenden, exakt in Großbuchstaben mit #.
@@ -80,8 +91,22 @@ Regeln:
 - fonts: family muss aus der Kandidatenliste stammen oder wörtlich im Dokumenttext
   vorkommen. role ist "Headlines" oder "Fließtext". weights listet die genannten
   Schriftschnitte (z. B. "Regular", "Bold", "Book").
-- notes: kurze deutsche Zusammenfassung der Markenwirkung, höchstens 400 Zeichen.
-- Erfinde keine Farben, Schriften oder Schnitte, die nicht belegt sind."""
+- brand_name, description, brief, audience, positioning: leite alles ausschließlich aus
+  den Dokumenttexten ab und erfinde nichts. brand_name ist der kurze Markenname;
+  description fasst die Marke in einem Satz auf Deutsch zusammen; brief erklärt in 2–4
+  Sätzen, wie die Marke in Inhalten und visuell anzuwenden ist; audience beschreibt die
+  Zielgruppe; positioning die Positionierung. Jedes Feld höchstens 300 Zeichen und auf
+  Deutsch. Wenn die Dokumente ein Feld nicht hergeben, setze es auf null.
+- notes: nur weitere visuelle Regeln wie Logo-Nutzung, Abstände oder Bildsprache,
+  höchstens 400 Zeichen; darf leer sein. Fasse dort keine Tonalität zusammen.
+- tone: leite die Tonalität ausschließlich aus den Dokumenttexten ab und erfinde nichts.
+  summary: 2–3 Sätze auf Deutsch zur Schreibstimme. traits: 3–6 kurze deutsche
+  Adjektive oder Phrasen. do: höchstens 6 Gebote ("So schreiben wir"). dont: höchstens
+  6 Verbote ("Vermeiden"). examples: höchstens 3 Beispiele als {"bad": "...", "good": "..."},
+  nur wenn die Dokumente solche Beispiele oder klare Anleitungen enthalten, sonst [].
+  Jeder einzelne Text höchstens 300 Zeichen. Wenn die Dokumente keine Tonalität
+  hergeben, setze tone auf null.
+- Erfinde keine Farben, Schriften, Schnitte oder Markenangaben, die nicht belegt sind."""
 
 
 def brand_json_path(data_dir: Path) -> Path:
@@ -99,6 +124,12 @@ def empty_profile() -> dict[str, Any]:
     return {
         "colors": [],
         "fonts": [],
+        "tone": None,
+        "brand_name": None,
+        "description": None,
+        "brief": None,
+        "audience": None,
+        "positioning": None,
         "notes": "",
         "updated_at": None,
         "generated_by": None,
@@ -393,9 +424,20 @@ def collect_candidates(
 
 
 def _text_sample(doc_texts: list[tuple[str, str]]) -> str:
-    """Return at most the first 12k characters of all document texts."""
-    joined = "\n\n".join(text for _, text in doc_texts)
+    """Return up to 16k characters of document text, preferring tone-related documents.
+
+    Documents whose name or text mentions tone, Tonalität, voice, Stil or Sprache come
+    first so the tone-of-voice guidance is part of the bounded model excerpt.
+    """
+    preferred = [pair for pair in doc_texts if _mentions_tone(*pair)]
+    others = [pair for pair in doc_texts if not _mentions_tone(*pair)]
+    joined = "\n\n".join(text for _, text in preferred + others if text.strip())
     return joined[:MAX_PROMPT_TEXT]
+
+
+def _mentions_tone(name: str, text: str) -> bool:
+    """Whether a document's name or text mentions tone, voice, style or language."""
+    return bool(_TONE_HINT_RE.search(name) or _TONE_HINT_RE.search(text))
 
 
 def _brand_prompt(
@@ -433,6 +475,76 @@ def _clean_role(value: object) -> str | None:
     return cleaned[:40] or None
 
 
+def _clean_tone_string(value: object) -> str:
+    """Collapse whitespace in a model-provided tone string and clamp it to 300 chars."""
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())[:MAX_TONE_STRING].strip()
+
+
+def _clean_profile_text(value: object) -> str | None:
+    """Normalise a model-provided brand text field to max 300 chars, else None."""
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(value.split())[:MAX_PROFILE_STRING].strip()
+    return cleaned or None
+
+
+def _clean_tone_list(value: object, maximum: int) -> list[str]:
+    """Return up to `maximum` unique non-empty tone strings from a model list."""
+    if not isinstance(value, list):
+        return []
+    items: list[str] = []
+    seen: set[str] = set()
+    for entry in value:
+        text = _clean_tone_string(entry)
+        key = text.casefold()
+        if text and key not in seen:
+            seen.add(key)
+            items.append(text)
+        if len(items) >= maximum:
+            break
+    return items
+
+
+def _clean_tone_examples(value: object) -> list[dict[str, str]]:
+    """Return up to three complete `bad`/`good` example pairs from model output."""
+    if not isinstance(value, list):
+        return []
+    examples: list[dict[str, str]] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        bad = _clean_tone_string(entry.get("bad"))
+        good = _clean_tone_string(entry.get("good"))
+        if bad and good:
+            examples.append({"bad": bad, "good": good})
+        if len(examples) >= MAX_TONE_EXAMPLES:
+            break
+    return examples
+
+
+def clean_tone(raw: object) -> dict[str, Any] | None:
+    """Validate and clamp a model-provided tone-of-voice block, else return None.
+
+    Strings are clamped to 300 characters, lists are capped (traits 6, do 6, dont 6,
+    examples 3) and empty or malformed values are dropped. A block without any
+    usable content yields None.
+    """
+    if not isinstance(raw, dict):
+        return None
+    tone: dict[str, Any] = {
+        "summary": _clean_tone_string(raw.get("summary")),
+        "traits": _clean_tone_list(raw.get("traits"), MAX_TONE_TRAITS),
+        "do": _clean_tone_list(raw.get("do"), MAX_TONE_RULES),
+        "dont": _clean_tone_list(raw.get("dont"), MAX_TONE_RULES),
+        "examples": _clean_tone_examples(raw.get("examples")),
+    }
+    if not any(tone.values()):
+        return None
+    return tone
+
+
 def _fallback_parts(
     colors: list[dict[str, Any]], fonts: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -463,6 +575,12 @@ def _fallback_parts(
             for item in ordered_fonts
         ],
         "notes": "",
+        "tone": None,
+        "brand_name": None,
+        "description": None,
+        "brief": None,
+        "audience": None,
+        "positioning": None,
         "generated_by": "automatisch",
     }
 
@@ -506,6 +624,23 @@ def validate_model_output(
                 "hex": hex_value,
                 "name": name,
                 "role": _clean_role(item.get("role")),
+                "rgb": candidate.get("rgb"),
+                "cmyk": candidate.get("cmyk"),
+                "sources": list(candidate.get("sources", [])),
+            }
+        )
+    # Colours the documents specify with RGB or CMYK values are official brand
+    # colours; keep them even when the model leaves them out.
+    for candidate in colors:
+        hex_value = str(candidate["hex"])
+        if hex_value in seen_colors or not (candidate.get("rgb") or candidate.get("cmyk")):
+            continue
+        seen_colors.add(hex_value)
+        result_colors.append(
+            {
+                "hex": hex_value,
+                "name": hex_value,
+                "role": None,
                 "rgb": candidate.get("rgb"),
                 "cmyk": candidate.get("cmyk"),
                 "sources": list(candidate.get("sources", [])),
@@ -558,6 +693,12 @@ def validate_model_output(
     return {
         "colors": result_colors,
         "fonts": result_fonts,
+        "tone": clean_tone(raw.get("tone")),
+        "brand_name": _clean_profile_text(raw.get("brand_name")),
+        "description": _clean_profile_text(raw.get("description")),
+        "brief": _clean_profile_text(raw.get("brief")),
+        "audience": _clean_profile_text(raw.get("audience")),
+        "positioning": _clean_profile_text(raw.get("positioning")),
         "notes": notes.strip()[:2000] if isinstance(notes, str) else "",
         "generated_by": "ki",
     }
@@ -597,10 +738,16 @@ class BrandProfileBuilder:
         doc_texts: list[tuple[str, str]],
     ) -> dict[str, Any]:
         """Return profile parts from candidates and text, or the automatic fallback."""
-        if not colors and not fonts:
+        if not colors and not fonts and not any(text.strip() for _, text in doc_texts):
             return {
                 "colors": [],
                 "fonts": [],
+                "tone": None,
+                "brand_name": None,
+                "description": None,
+                "brief": None,
+                "audience": None,
+                "positioning": None,
                 "notes": "",
                 "generated_by": "automatisch",
             }
@@ -629,14 +776,71 @@ def _table_cell(value: object) -> str:
     return text or "—"
 
 
+def _tone_markdown(tone: dict[str, Any]) -> list[str]:
+    """Render the tone-of-voice block as German Markdown subsections."""
+    lines = ["## Tonalität", ""]
+    summary = str(tone.get("summary", "")).strip()
+    if summary:
+        lines.extend([summary, ""])
+    traits = [str(item) for item in tone.get("traits", [])]
+    if traits:
+        lines.extend(["### Merkmale", ""])
+        lines.extend(f"- {item}" for item in traits)
+        lines.append("")
+    rules_do = [str(item) for item in tone.get("do", [])]
+    if rules_do:
+        lines.extend(["### So schreiben wir", ""])
+        lines.extend(f"- {item}" for item in rules_do)
+        lines.append("")
+    rules_dont = [str(item) for item in tone.get("dont", [])]
+    if rules_dont:
+        lines.extend(["### Vermeiden", ""])
+        lines.extend(f"- {item}" for item in rules_dont)
+        lines.append("")
+    examples = [item for item in tone.get("examples", []) if isinstance(item, dict)]
+    if examples:
+        lines.extend(["### Beispiele", ""])
+        for example in examples:
+            lines.extend(
+                [
+                    f"- **Statt:** {example.get('bad', '')}",
+                    f"  **Besser:** {example.get('good', '')}",
+                ]
+            )
+        lines.append("")
+    return lines
+
+
+def _brand_details_markdown(profile: dict[str, Any]) -> list[str]:
+    """Render brand name, description, briefing, audience and positioning as bullets."""
+    fields = (
+        ("Name", "brand_name"),
+        ("Beschreibung", "description"),
+        ("Briefing", "brief"),
+        ("Zielgruppe", "audience"),
+        ("Positionierung", "positioning"),
+    )
+    lines: list[str] = []
+    for label, key in fields:
+        text = _clean_profile_text(profile.get(key))
+        if text:
+            lines.append(f"- **{label}:** {text}")
+    return lines
+
+
 def render_brand_markdown(profile: dict[str, Any]) -> str:
     """Render the brand profile as German Markdown for people and agents."""
     colors = profile.get("colors", [])
     fonts = profile.get("fonts", [])
+    tone = clean_tone(profile.get("tone"))
+    details = _brand_details_markdown(profile)
     notes = str(profile.get("notes", "")).strip()
-    if not colors and not fonts:
+    if not colors and not fonts and tone is None and not details:
         return "# Markenprofil\n\nNoch keine Markendaten.\n"
-    lines = ["# Markenprofil", "", "## Farben", ""]
+    lines = ["# Markenprofil", ""]
+    if details:
+        lines.extend(["## Über die Marke", "", *details, ""])
+    lines.extend(["## Farben", ""])
     if colors:
         lines.extend(["| Name | Rolle | HEX | RGB | CMYK |", "| --- | --- | --- | --- | --- |"])
         for color in colors:
@@ -655,6 +859,9 @@ def render_brand_markdown(profile: dict[str, Any]) -> str:
             lines.append(f"- **{font.get('family', '')}** – {role} – Schnitte: {weights}")
     else:
         lines.append("Noch keine Schriften erkannt.")
+    if tone is not None:
+        lines.append("")
+        lines.extend(_tone_markdown(tone))
     if notes:
         lines.extend(["", "## Hinweise", "", notes])
     return "\n".join(lines).rstrip() + "\n"
@@ -697,6 +904,12 @@ def load_brand_profile(data_dir: Path) -> dict[str, Any]:
         "fonts": [item for item in fonts if isinstance(item, dict)]
         if isinstance(fonts, list)
         else [],
+        "tone": clean_tone(data.get("tone")),
+        "brand_name": _clean_profile_text(data.get("brand_name")),
+        "description": _clean_profile_text(data.get("description")),
+        "brief": _clean_profile_text(data.get("brief")),
+        "audience": _clean_profile_text(data.get("audience")),
+        "positioning": _clean_profile_text(data.get("positioning")),
         "notes": notes if isinstance(notes, str) else "",
         "updated_at": updated_at if isinstance(updated_at, str) else None,
         "generated_by": generated_by if generated_by in _GENERATED_BY else None,
@@ -720,6 +933,12 @@ def refresh_brand_profile(data_dir: Path, builder: BrandProfileBuilder) -> dict[
     profile: dict[str, Any] = {
         "colors": parts["colors"],
         "fonts": parts["fonts"],
+        "tone": parts.get("tone"),
+        "brand_name": parts.get("brand_name"),
+        "description": parts.get("description"),
+        "brief": parts.get("brief"),
+        "audience": parts.get("audience"),
+        "positioning": parts.get("positioning"),
         "notes": parts["notes"],
         "updated_at": datetime.now(UTC).isoformat(),
         "generated_by": parts["generated_by"],

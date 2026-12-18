@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type KnowledgeDocument } from "@/lib/api";
+import { BrandHub } from "./BrandHub";
 import {
   KnowledgeOverview,
   TypeBadge,
@@ -11,13 +12,14 @@ import {
 } from "./KnowledgeOverview";
 import { CloseIcon, SearchIcon } from "./Icons";
 
-type Tab = "overview" | "rules" | "documents";
+type Tab = "overview" | "brand" | "rules" | "documents";
 type HintState = { text: string; error: boolean } | null;
 type UploadTask = { key: number; name: string; error: string | null };
 type DocFilter = "all" | "pdf" | "docx" | "text";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "overview", label: "Übersicht" },
+  { key: "brand", label: "Marke" },
   { key: "rules", label: "Regeln" },
   { key: "documents", label: "Dokumente" },
 ];
@@ -243,7 +245,11 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
 
       <div
         className={`relative z-10 mx-auto w-full px-6 pb-16 ${
-          tab === "overview" ? "max-w-[64rem]" : "max-w-[56rem]"
+          tab === "brand"
+            ? "max-w-[80rem]"
+            : tab === "overview"
+              ? "max-w-[64rem]"
+              : "max-w-[56rem]"
         }`}
       >
         <h1 className="mt-3 text-2xl font-semibold">Wissen & Marke</h1>
@@ -272,7 +278,12 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
               onEditRules={() => setTab("rules")}
               onOpenDocuments={() => setTab("documents")}
               onUploadDocument={uploadFromOverview}
+              onOpenBrand={() => setTab("brand")}
             />
+          )}
+
+          {tab === "brand" && (
+            <BrandHub refreshKey={overviewRefresh} onUploadDocument={uploadFromOverview} />
           )}
 
           {tab === "rules" && (

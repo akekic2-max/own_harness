@@ -2,11 +2,9 @@
 
 import { CheckIcon } from "./Icons";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   api,
-  type BrandColor,
-  type BrandFont,
   type BrandProfile,
   type KnowledgeOverview as KnowledgeOverviewData,
 } from "@/lib/api";
@@ -18,14 +16,13 @@ type Props = {
   onEditRules: () => void;
   onOpenDocuments: () => void;
   onUploadDocument: () => void;
+  onOpenBrand: () => void;
 };
 
 const primaryButton =
   "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
 const secondaryButton =
   "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
-const subtleButton =
-  "shrink-0 rounded-lg border border-stroke px-2.5 py-1 text-xs font-medium hover:bg-hover disabled:opacity-50";
 
 const TYPE_LABELS: Record<DocumentKind, string> = {
   pdf: "PDF",
@@ -42,15 +39,6 @@ const TYPE_BADGE: Record<DocumentKind, string> = {
 };
 
 const TYPE_BAR_ORDER: DocumentKind[] = ["pdf", "docx", "txt", "md"];
-const ROLE_GROUPS = [
-  "Primär",
-  "Sekundär",
-  "Akzent",
-  "Verlauf",
-  "Hintergrund",
-  "Text",
-  "Weitere",
-] as const;
 
 export function documentKind(name: string): DocumentKind | null {
   const suffix = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
@@ -82,20 +70,18 @@ export function KnowledgeOverview({
   onEditRules,
   onOpenDocuments,
   onUploadDocument,
+  onOpenBrand,
 }: Props) {
   const [overview, setOverview] = useState<KnowledgeOverviewData | null>(null);
   const [profile, setProfile] = useState<BrandProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [brandRefreshing, setBrandRefreshing] = useState(false);
-  const [brandError, setBrandError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setOverview(null);
     setProfile(null);
     setError(null);
-    setBrandError(null);
     Promise.all([api.knowledgeOverview(), api.knowledgeBrand()])
       .then(([data, brand]) => {
         if (!active) return;
@@ -109,31 +95,6 @@ export function KnowledgeOverview({
       active = false;
     };
   }, [refreshKey, attempt]);
-
-  async function refreshBrand() {
-    setBrandRefreshing(true);
-    setBrandError(null);
-    try {
-      const next = await api.refreshKnowledgeBrand();
-      setProfile(next);
-      setOverview((current) =>
-        current
-          ? {
-              ...current,
-              brand: {
-                color_count: next.colors.length,
-                font_count: next.fonts.length,
-                updated_at: next.updated_at,
-              },
-            }
-          : current,
-      );
-    } catch (failure: unknown) {
-      setBrandError((failure as Error).message);
-    } finally {
-      setBrandRefreshing(false);
-    }
-  }
 
   if (error) {
     return (
@@ -158,6 +119,12 @@ export function KnowledgeOverview({
   const brand: BrandProfile = profile ?? {
     colors: [],
     fonts: [],
+    tone: null,
+    brand_name: null,
+    description: null,
+    brief: null,
+    audience: null,
+    positioning: null,
     notes: "",
     updated_at: overview.brand.updated_at,
     generated_by: null,
@@ -207,14 +174,7 @@ export function KnowledgeOverview({
         ))}
       </div>
 
-      <BrandProfileCard
-        profile={brand}
-        documentCount={documents.count}
-        refreshing={brandRefreshing}
-        error={brandError}
-        onRefresh={() => void refreshBrand()}
-        onUploadDocument={onUploadDocument}
-      />
+      <BrandCompactCard profile={brand} onOpenBrand={onOpenBrand} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card
@@ -375,242 +335,68 @@ export function KnowledgeOverview({
   );
 }
 
-function roleGroup(role: string | null): (typeof ROLE_GROUPS)[number] {
-  if (!role) return "Weitere";
-  const value = role.trim().toLowerCase();
-  if (value.startsWith("primär") || value.startsWith("primaer")) return "Primär";
-  if (value.startsWith("sekundär") || value.startsWith("sekundaer")) return "Sekundär";
-  if (value.startsWith("akzent")) return "Akzent";
-  if (value.startsWith("verlauf")) return "Verlauf";
-  if (value.startsWith("hintergrund")) return "Hintergrund";
-  if (value.startsWith("text")) return "Text";
-  return "Weitere";
-}
-
-function roleRank(role: string | null): number {
-  return ROLE_GROUPS.indexOf(roleGroup(role));
-}
-
-function BrandProfileCard({
+function BrandCompactCard({
   profile,
-  documentCount,
-  refreshing,
-  error,
-  onRefresh,
-  onUploadDocument,
+  onOpenBrand,
 }: {
   profile: BrandProfile;
-  documentCount: number;
-  refreshing: boolean;
-  error: string | null;
-  onRefresh: () => void;
-  onUploadDocument: () => void;
+  onOpenBrand: () => void;
 }) {
-  const hasBrand = profile.colors.length > 0 || profile.fonts.length > 0;
-  const orderedColors = [...profile.colors].sort(
-    (a, b) => roleRank(a.role) - roleRank(b.role),
-  );
+  const shownColors = profile.colors.slice(0, 10);
+  const hiddenColors = profile.colors.length - shownColors.length;
+  const traits = profile.tone?.traits.slice(0, 4) ?? [];
+  const hiddenTraits = (profile.tone?.traits.length ?? 0) - traits.length;
+  const fontNames = profile.fonts.map((font) => font.family).join(", ");
+  const hasContent =
+    profile.colors.length > 0 || profile.fonts.length > 0 || traits.length > 0;
 
   return (
-    <section className="rounded-2xl border border-stroke bg-card p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">Markenprofil</h3>
-        <div className="flex flex-wrap items-center gap-3">
-          {profile.updated_at && documentCount > 0 && (
-            <span className="text-xs text-fg-muted">
-              aus {formatNumber(documentCount)}{" "}
-              {documentCount === 1 ? "Dokument" : "Dokumenten"} ·{" "}
-              {formatDate(profile.updated_at)}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className={subtleButton}
-          >
-            {refreshing ? "Lese aus …" : "Neu auslesen"}
-          </button>
-        </div>
-      </div>
-
-      {error && (
-        <p className="mb-3 text-xs text-red-600 dark:text-red-400" role="alert">
-          Markenprofil konnte nicht neu ausgelesen werden. {error}
+    <Card title="Marke" action={<CardAction label="Marke öffnen" onClick={onOpenBrand} />}>
+      {!hasContent ? (
+        <p className="text-sm text-fg-muted">
+          Noch keine Markendaten erkannt. Öffne die Marke, um Farben, Schriften und Tonalität
+          auszulesen.
         </p>
-      )}
-
-      {!hasBrand ? (
-        <div className="space-y-3">
-          <p className="text-sm text-fg-muted">
-            Noch kein Markenprofil. Lade z. B. euer Corporate-Design-Handbuch als PDF hoch –
-            Farben und Schriften werden automatisch erkannt.
-          </p>
-          <button type="button" onClick={onUploadDocument} className={primaryButton}>
-            Dokument hochladen
-          </button>
-        </div>
       ) : (
-        <>
+        <div className="space-y-3">
           {profile.colors.length > 0 && (
-            <div>
-              <h4 className="mb-2 text-xs font-medium text-fg-muted">Farben</h4>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {orderedColors.map((color) => (
-                  <ColorCard key={color.hex} color={color} />
-                ))}
-              </div>
+            <div className="flex items-center gap-1.5" aria-label="Markenfarben">
+              {shownColors.map((color) => (
+                <span
+                  key={color.hex}
+                  title={`${color.name || color.hex} · ${color.hex}`}
+                  className="h-5 w-5 shrink-0 rounded-full border border-stroke"
+                  style={{ backgroundColor: color.hex }}
+                />
+              ))}
+              {hiddenColors > 0 && (
+                <span className="text-xs text-fg-muted">+{hiddenColors}</span>
+              )}
             </div>
           )}
-
           {profile.fonts.length > 0 && (
-            <div className={profile.colors.length > 0 ? "mt-5" : undefined}>
-              <h4 className="mb-2 text-xs font-medium text-fg-muted">Schriften</h4>
-              <div className="grid gap-3 md:grid-cols-2">
-                {profile.fonts.map((font) => (
-                  <FontCard key={font.family} font={font} />
-                ))}
-              </div>
+            <p className="truncate text-sm text-fg-muted" title={fontNames}>
+              Schriften: <span className="text-fg">{fontNames}</span>
+            </p>
+          )}
+          {traits.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {traits.map((trait) => (
+                <span
+                  key={trait}
+                  className="rounded-full border border-stroke bg-pane px-2 py-0.5 text-xs text-fg-muted"
+                >
+                  {trait}
+                </span>
+              ))}
+              {hiddenTraits > 0 && (
+                <span className="text-xs text-fg-muted">+{hiddenTraits}</span>
+              )}
             </div>
           )}
-
-          {profile.notes.trim() !== "" && (
-            <p className="mt-4 text-sm text-fg-muted">{profile.notes}</p>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function ColorCard({ color }: { color: BrandColor }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  async function copyHex() {
-    try {
-      await navigator.clipboard.writeText(color.hex);
-      setCopied(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  }
-
-  return (
-    <div className="rounded-2xl border border-stroke bg-pane p-3">
-      <div
-        className="h-20 rounded-xl border border-stroke"
-        style={{ backgroundColor: color.hex }}
-      />
-      <div className="mt-3 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium" title={color.name || color.hex}>
-            {color.name || color.hex}
-          </p>
-          {color.role && (
-            <span className="mt-1 inline-flex rounded-full bg-hover px-2 py-0.5 text-[11px] text-fg-muted">
-              {color.role}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="font-mono text-xs">{color.hex}</span>
-        <button
-          type="button"
-          onClick={() => void copyHex()}
-          aria-label={`HEX ${color.hex} kopieren`}
-          className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-fg-muted hover:bg-hover hover:text-fg"
-        >
-          {copied ? "Kopiert" : "Kopieren"}
-        </button>
-      </div>
-      {(color.rgb || color.cmyk) && (
-        <div className="mt-2 space-y-0.5 text-[11px] text-fg-muted">
-          {color.rgb && <p>RGB {color.rgb}</p>}
-          {color.cmyk && <p>CMYK {color.cmyk}</p>}
         </div>
       )}
-    </div>
-  );
-}
-
-function fontLikelyInstalled(family: string): boolean {
-  if (typeof document === "undefined") return true;
-  try {
-    if (
-      typeof document.fonts?.check === "function" &&
-      !document.fonts.check(`16px "${family}"`)
-    ) {
-      return false;
-    }
-  } catch {
-    return true;
-  }
-  const context = document.createElement("canvas").getContext("2d");
-  if (!context) return true;
-  const sample = "Aa Bb Cc 123 Die Marke spricht klar und freundlich.";
-  context.font = "16px monospace";
-  const fallbackWidth = context.measureText(sample).width;
-  context.font = `16px "${family}", monospace`;
-  return Math.abs(context.measureText(sample).width - fallbackWidth) > 0.1;
-}
-
-function FontCard({ font }: { font: BrandFont }) {
-  const family = font.family.replace(/["\\]/g, "");
-  const [installed, setInstalled] = useState(true);
-
-  useEffect(() => {
-    setInstalled(fontLikelyInstalled(family));
-  }, [family]);
-
-  const stack = `'${family}', system-ui, sans-serif`;
-
-  return (
-    <div className="rounded-2xl border border-stroke bg-pane p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 truncate text-xl font-medium" style={{ fontFamily: stack }}>
-          {font.family}
-        </p>
-        {font.role && (
-          <span className="inline-flex shrink-0 rounded-full bg-hover px-2 py-0.5 text-[11px] text-fg-muted">
-            {font.role}
-          </span>
-        )}
-      </div>
-      <p className="mt-3 text-2xl leading-tight" style={{ fontFamily: stack }}>
-        Aa Bb Cc 123
-      </p>
-      <p className="mt-1.5 text-base text-fg-muted" style={{ fontFamily: stack }}>
-        Die Marke spricht klar und freundlich.
-      </p>
-      {font.weights.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {font.weights.map((weight) => (
-            <span
-              key={weight}
-              className="rounded-full border border-stroke px-2 py-0.5 text-[11px] text-fg-muted"
-            >
-              {weight}
-            </span>
-          ))}
-        </div>
-      )}
-      {!installed && (
-        <p className="mt-3 text-xs text-fg-muted">
-          Vorschau mit Ersatzschrift – Schrift ist auf diesem Gerät nicht installiert.
-        </p>
-      )}
-    </div>
+    </Card>
   );
 }
 
@@ -710,6 +496,6 @@ export function formatDate(value: string): string {
   });
 }
 
-function formatNumber(value: number): string {
+export function formatNumber(value: number): string {
   return value.toLocaleString("de-DE");
 }

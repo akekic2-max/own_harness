@@ -143,9 +143,28 @@ export type BrandFont = {
   sources: string[];
 };
 
+export type BrandToneExample = {
+  bad: string;
+  good: string;
+};
+
+export type BrandTone = {
+  summary: string;
+  traits: string[];
+  do: string[];
+  dont: string[];
+  examples: BrandToneExample[];
+};
+
 export type BrandProfile = {
   colors: BrandColor[];
   fonts: BrandFont[];
+  tone: BrandTone | null;
+  brand_name: string | null;
+  description: string | null;
+  brief: string | null;
+  audience: string | null;
+  positioning: string | null;
   notes: string;
   updated_at: string | null;
   generated_by: "ki" | "automatisch" | null;
