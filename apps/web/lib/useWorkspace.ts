@@ -8,6 +8,7 @@ import {
   type Chat,
   type Message,
   type ModelChoice,
+  type NewAgentPayload,
   type TurnInput,
   type Upload,
 } from "./api";
@@ -137,6 +138,24 @@ export function useWorkspace() {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, avatar_url: null } : a)));
   }, []);
 
+  const addAgent = useCallback(async (payload: NewAgentPayload) => {
+    const created = await api.createAgent(payload);
+    const list = await api.agents();
+    setAgents(list);
+    setAgentId(created.id);
+    return created;
+  }, []);
+
+  const deleteAgent = useCallback(
+    async (id: string) => {
+      await api.deleteAgent(id);
+      const list = await api.agents();
+      setAgents(list);
+      if (id === agentId) setAgentId(list[0]?.id ?? null);
+    },
+    [agentId],
+  );
+
   const renameChat = useCallback(
     async (id: string, title: string) => {
       await api.renameChat(id, title);
@@ -211,6 +230,8 @@ export function useWorkspace() {
     updateAgent,
     setAgentAvatar,
     removeAgentAvatar,
+    addAgent,
+    deleteAgent,
     stop: () => abort.current?.abort(),
   };
 }

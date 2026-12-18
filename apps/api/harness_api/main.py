@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query
@@ -22,6 +23,8 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field
 
 from harness_api import oauth
+from harness_api.agent_builder import AgentBuilder, AgentDraft
+from harness_api.agent_registry import ProfileRegistry, add_custom_agent, delete_custom_agent
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
@@ -38,7 +41,7 @@ from harness_api.knowledge import (
     write_rules,
     write_user_memory,
 )
-from harness_api.profiles import AgentProfile, load_profiles
+from harness_api.profiles import AgentProfile
 from harness_api.providers import PROVIDER_KEY, Providers
 from harness_api.store import Chat, Store
 from harness_api.tools import (
@@ -123,6 +126,39 @@ class KnowledgeUpload(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     data: str = Field(max_length=28_000_000)
+
+
+class DescriptionRequest(BaseModel):
+    """What a new agent should do, written by the person."""
+
+    description: str = Field(min_length=1, max_length=2000)
+
+
+class BuilderAnswer(BaseModel):
+    """One answered follow-up question from the builder model."""
+
+    question: str = Field(max_length=500)
+    answer: str = Field(default="", max_length=1000)
+
+
+class DraftRequest(BaseModel):
+    """The description plus the answers used to draft the new agent."""
+
+    description: str = Field(min_length=1, max_length=2000)
+    answers: list[BuilderAnswer] = Field(default_factory=list, max_length=8)
+
+
+class NewAgent(BaseModel):
+    """A custom agent created from a draft."""
+
+    name: str = Field(min_length=1, max_length=60)
+    tagline: str = Field(min_length=1, max_length=120)
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    suggestions: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=6
+    )
+    agents_md: str = Field(min_length=1, max_length=50_000)
+    model: ModelChoice | None = None
 
 
 HISTORY_LIMIT = 12_000
@@ -247,6 +283,7 @@ def agent_json(
         "name": name or profile.name,
         "avatar_url": avatar_url,
         "owner": profile.owner,
+        "custom": profile.custom,
         "template": {
             "key": profile.template.key,
             "label": ui.get("label", profile.template.key),
@@ -309,13 +346,15 @@ def create_app(
     engine: AgentEngine | None = None,
     engines: dict[str, AgentEngine] | None = None,
     providers: Providers | None = None,
+    builder: AgentBuilder | None = None,
 ) -> FastAPI:
-    """Build the FastAPI app; tests pass their own settings, engines and provider source.
+    """Build the FastAPI app; tests pass their own settings, engines, provider source and builder.
 
     `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider.
     """
     settings = settings or load_settings()
-    profiles = load_profiles(settings.team_file, settings.templates_dir)
+    profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
+    builder_source = builder or AgentBuilder(settings)
     store = Store(settings.data_dir / "harness.sqlite")
     catalog = load_catalog(settings.catalog_file)
     provider_source = providers or Providers(settings)
@@ -375,6 +414,56 @@ def create_app(
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
         return [public_agent(p) for p in profiles.values()]
+
+    @app.post("/api/agents/builder/questions")
+    def builder_questions(body: DescriptionRequest) -> dict[str, list[str]]:
+        return {"questions": builder_source.follow_up_questions(body.description)}
+
+    @app.post("/api/agents/builder/draft")
+    def builder_draft(body: DraftRequest) -> AgentDraft:
+        answers = [{"question": item.question, "answer": item.answer} for item in body.answers]
+        return builder_source.draft_agent(body.description, answers)
+
+    @app.post("/api/agents", status_code=201)
+    def create_agent(body: NewAgent) -> dict[str, object]:
+        name = clean_agent_name(body.name)
+        tagline = " ".join(body.tagline.split())
+        if not tagline:
+            raise HTTPException(422, "Die Kurzbeschreibung darf nicht leer sein")
+        if body.model is not None and body.model.provider not in holder:
+            raise HTTPException(422, "Unbekannter Anbieter")
+        suggestions = [" ".join(item.split()) for item in body.suggestions if item.strip()]
+        profile = add_custom_agent(
+            settings.data_dir,
+            settings.team_file,
+            name=name,
+            tagline=tagline,
+            color=body.color.lower(),
+            suggestions=suggestions,
+            agents_md=body.agents_md,
+        )
+        if body.model is not None:
+            store.set_agent_model(
+                profile.id, body.model.provider, body.model.model, body.model.effort
+            )
+        profiles.reload()
+        return public_agent(profile)
+
+    @app.delete("/api/agents/{agent_id}", status_code=204)
+    def delete_agent(agent_id: str) -> None:
+        profile = profile_or_404(agent_id)
+        if not profile.custom:
+            raise HTTPException(
+                403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden."
+            )
+        if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
+            raise HTTPException(409, "Der Agent arbeitet gerade")
+        if not delete_custom_agent(settings.data_dir, agent_id):
+            raise HTTPException(404, "Agent nicht gefunden")
+        store.delete_agent(agent_id)
+        for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
+            path.unlink(missing_ok=True)
+        profiles.reload()
 
     @app.patch("/api/agents/{agent_id}")
     def update_agent(agent_id: str, body: AgentName) -> dict[str, object]:
@@ -621,7 +710,8 @@ def create_app(
         profile = profile_or_404(agent_id)
         if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
             raise HTTPException(409, "Der Agent arbeitet gerade")
-        shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
+        if not profile.custom:
+            shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
         reset_user_memory(settings.data_dir, profile.owner)
 
     @app.get("/api/agents/{agent_id}/chats")

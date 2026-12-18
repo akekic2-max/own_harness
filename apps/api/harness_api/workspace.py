@@ -54,11 +54,15 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     Existing files are kept, so what the agent learned survives. Legacy workspaces
     whose AGENTS.md still holds a `## Gedächtnis` section are migrated into the
     old memory file and then into the owner's user memory; any remaining legacy
-    `memories/gelernt.md` is moved there once as well.
+    `memories/gelernt.md` is moved there once as well. A custom agent's workspace
+    already exists from creation and is never overwritten.
     """
     workspace = data_dir / "agents" / profile.id
-    if not workspace.exists():
+    if not workspace.exists() and not profile.custom:
         shutil.copytree(profile.template.path, workspace)
+    if not workspace.exists():
+        msg = f"Workspace of custom agent is missing: {workspace}"
+        raise FileNotFoundError(msg)
     migrate_instructions_memory(workspace)
     migrate_legacy_memory(data_dir, profile.owner, workspace)
     ensure_knowledge(data_dir, profile.owner)

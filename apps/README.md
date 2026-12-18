@@ -47,6 +47,21 @@ Anweisungen in `AGENTS.md` (schreibgeschützt); was der Agent über dich gelernt
 `~/.marketing-harness/users/<owner>/user_memory.md`. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
 
+## Neuer Bot
+
+Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
+
+1. Beschreiben, was er tun soll (mindestens 20 Zeichen oder einen Beispiel-Vorschlag antippen).
+2. Rückfragen beantworten; leere Felder bedeuten, dass die KI sinnvolle Annahmen trifft.
+3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `AGENTS.md`), dann
+   „Bot erstellen“.
+
+Fragen und Entwurf erzeugt `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
+`apps/api/.env`). Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `AGENTS.md`,
+`agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
+`~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
+„Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
+
 ## Wissen
 
 Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents:

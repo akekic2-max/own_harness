@@ -27,6 +27,7 @@ type Props = {
   onModelChange: (choice: ModelChoice) => void;
   onOpenTools: () => void;
   onOpenKnowledge: () => void;
+  onDelete: () => Promise<unknown>;
 };
 
 type Tab = "general" | "instructions" | "memory" | "skills";
@@ -43,6 +44,8 @@ const primaryButton =
   "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
 const secondaryButton =
   "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+const dangerButton =
+  "shrink-0 rounded-lg border border-red-600/40 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400";
 
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
@@ -66,6 +69,8 @@ export function AgentWindow(props: Props) {
   const [memorySaving, setMemorySaving] = useState(false);
   const [memoryClearing, setMemoryClearing] = useState(false);
   const [memoryHint, setMemoryHint] = useState<HintState>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteHint, setDeleteHint] = useState<HintState>(null);
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -93,6 +98,8 @@ export function AgentWindow(props: Props) {
     setAvatarHint(null);
     setInstructionsHint(null);
     setMemoryHint(null);
+    setDeleteHint(null);
+    setDeleting(false);
   }, [agent.id]);
 
   useEffect(() => {
@@ -226,6 +233,19 @@ export function AgentWindow(props: Props) {
       setMemoryHint({ text: (error as Error).message, error: true });
     } finally {
       setMemoryClearing(false);
+    }
+  }
+
+  async function removeAgent() {
+    if (!window.confirm(`Bot „${agent.name}“ mit allen Chats und Dateien löschen?`)) return;
+    setDeleting(true);
+    setDeleteHint(null);
+    try {
+      await props.onDelete();
+      onClose();
+    } catch (error) {
+      setDeleteHint({ text: (error as Error).message, error: true });
+      setDeleting(false);
     }
   }
 
@@ -394,6 +414,28 @@ export function AgentWindow(props: Props) {
                   Dieser Agent nutzt die Unternehmensregeln und Dokumente.
                 </p>
               </Section>
+
+              {agent.custom && (
+                <Section label="Bot löschen">
+                  <div className="space-y-3">
+                    <p className="text-sm text-fg-muted">
+                      Löscht diesen Bot mit allen Chats und Dateien. Das lässt sich nicht
+                      rückgängig machen.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void removeAgent()}
+                        disabled={deleting}
+                        className={dangerButton}
+                      >
+                        {deleting ? "Löscht …" : "Bot löschen"}
+                      </button>
+                      <StatusText hint={deleteHint} />
+                    </div>
+                  </div>
+                </Section>
+              )}
             </>
           )}
 

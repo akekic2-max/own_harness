@@ -29,20 +29,31 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 
 1. ✅ Design-Tokens + dreispaltiges Gerüst + Agent-Panel (Branch feat/web-grok-layout-step1),
    dazu Modellauswahl als eigenes Menü.
-2. **Sidebar** – Suche/Neu als Icon-Knöpfe oben, Agent-Zeilen mit letzter Nachricht + Ungelesen-Punkt,
+2. ✅ **Sidebar** – Suche/Neu als Icon-Knöpfe oben, Agent-Zeilen mit letzter Nachricht + Ungelesen-Punkt,
    Gruppen (nach Vorlage), Profil + Apps unten. Backend: letzte Nachricht je Agent.
-3. **Chat + Composer** – Titel-Pille, Antworten als Karten, Nutzer-Bubbles 18px, Composer-Pille,
+   - Umgesetzt: Suche/Neu, Verlauf mit Umbenennen/Löschen, Agent-Zeilen mit Bearbeiten-Stift,
+     Profil + Apps unten.
+3. ✅ **Chat + Composer** – Titel-Pille, Antworten als Karten, Nutzer-Bubbles 18px, Composer-Pille,
    „neue Nachrichten“-Pille.
-4. **Agent-Panel (rechts)** – Bearbeiten (Name, Bild, AGENTS.md, Modell, Apps) + **Bibliothek**
+   - Umgesetzt: Titel-Pille, Antwortkarten, Nutzer-Bubbles, Composer-Pille mit Modell/Effort,
+     „neue Nachrichten“-Pille.
+4. ✅ **Agent-Panel (rechts)** – Bearbeiten (Name, Bild, AGENTS.md, Modell, Apps) + **Bibliothek**
    (alle Assets, die im Chat geteilt/hochgeladen oder vom Agent erstellt wurden; Vorschau, Download).
    Panel minimierbar, Zustand bleibt gespeichert. ToolsView entfällt.
-4b. **Agent erstellen** (Grok: bot-setup-flow, agent-avatar-editor, avatar-crop) – Dialog „Neuer Agent“:
+   - Umgesetzt: Panel minimierbar mit gespeichertem Zustand, Bibliothek mit Vorschau/Download,
+     Agent-Fenster für Name, Bild, Anweisungen, Gedächtnis, Skills, Modell und Apps.
+4b. ✅ **Agent erstellen** (Grok: bot-setup-flow, agent-avatar-editor, avatar-crop) – Dialog „Neuer Agent“:
    Name, Bild (Upload + Zuschnitt, Fallback Initiale), Rolle in eigenen Worten. Ein zweites
    OpenCode-Modell erzeugt daraus `AGENTS.md` + Kurzbeschreibung; Vorschau, bearbeitbar, erst
    „Erstellen“ legt den Agent-Ordner an. Nachträglich im Panel bearbeitbar: Name, Bild, `AGENTS.md`
    (direkt oder „mit KI überarbeiten“ per Änderungswunsch), Modell. Writer-Modell
    `AGENT_WRITER_MODEL=deepseek-v4.1-flash` (braucht Region „Global“ im OpenCode-Workspace). Backend: Agents nicht
    mehr nur aus team.toml, sondern auch selbst angelegt (store).
+   - Umgesetzt (Branch feat/new-agent): Sidebar-Knopf „Neuer Bot“, Dialog mit Beschreibung,
+     KI-Rückfragen, bearbeitbarem Entwurf (Name, Kurzbeschreibung, Farbe, Modell, `AGENTS.md`),
+     Generator `deepseek-v4.1-flash` (`HARNESS_BUILDER_MODEL`), eigene Agents in
+     `custom_agents.json`, Löschen im Agent-Fenster; offen: Bild-Upload im Dialog und
+     „mit KI überarbeiten“ im Panel.
 4c. ✅ **Wissen (Knowledge Factory, Stufe 1)** – Sidebar-Eintrag „Wissen“ oben, eigenes Fenster mit
    Tabs „Regeln“ und „Dokumente“; Team pflegt, Agents nur lesend.
    - Regeln: `organization_memory.md`, für alle Agents in `memory=[...]` (immer im Prompt), deny write.

@@ -29,13 +29,21 @@ type Props = {
   onOpenKnowledge: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
+  onNewAgent: () => void;
 };
 
 export function Sidebar(props: Props) {
   return (
     <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-6 bg-chrome p-3">
-      <div className="space-y-2">
-        <div className="px-2 pt-1 text-sm font-semibold tracking-tight">Marketing Harness</div>
+      <div className="space-y-0.5 pt-1">
+        <button
+          type="button"
+          onClick={props.onNewAgent}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-hover"
+        >
+          <PlusIcon />
+          Neuer Bot
+        </button>
         <button
           type="button"
           onClick={props.onOpenKnowledge}

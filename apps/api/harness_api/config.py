@@ -10,6 +10,8 @@ DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
 # Native chat-completions model on OpenCode Go with zero data retention; DeepSeek models need the
 # non-default "Global" region in the OpenCode workspace, so they are not the default.
 DEFAULT_AGENT_MODEL = "glm-5.3-flash"
+# Model that asks follow-up questions and drafts AGENTS.md for new agents.
+DEFAULT_BUILDER_MODEL = "deepseek-v4.1-flash"
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,7 @@ class Settings:
     catalog_file: Path
     web_origin: str
     public_url: str
+    builder_model: str = DEFAULT_BUILDER_MODEL
 
 
 def _resolve(raw: str) -> Path:
@@ -47,4 +50,5 @@ def load_settings() -> Settings:
         web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
         public_url=env("HARNESS_PUBLIC_URL")
         or f"http://localhost:{env('HARNESS_PORT', '8000')}",
+        builder_model=env("HARNESS_BUILDER_MODEL") or DEFAULT_BUILDER_MODEL,
     )

@@ -107,6 +107,29 @@ def resolve_model_id(
     return plain_model_id(request_model) or plain_model_id(template_model) or default_model
 
 
+def opencode_model(
+    settings: Settings, model_id: str, session_id: str, effort: str | None = None
+) -> BaseChatModel:
+    """Build an OpenCode chat model with the harness headers and optional thinking effort."""
+    if not settings.api_key:
+        msg = "OPENCODE_API_KEY is not set"
+        raise RuntimeError(msg)
+    options: dict[str, Any] = {}
+    if effort:
+        options["reasoning_effort"] = effort
+    return ChatOpenAI(
+        model=model_id,
+        base_url=settings.base_url,
+        api_key=settings.api_key,
+        streaming=True,
+        default_headers={
+            "User-Agent": USER_AGENT,
+            "x-opencode-session": session_id,
+        },
+        **options,
+    )
+
+
 class DeepAgentsEngine:
     """Run agent turns on a Deep Agents graph with an OpenCode chat model."""
 
@@ -133,23 +156,7 @@ class DeepAgentsEngine:
         self, model_id: str, session_id: str, effort: str | None = None
     ) -> BaseChatModel:
         """Build an OpenCode chat model with the harness headers and optional thinking effort."""
-        if not self.settings.api_key:
-            msg = "OPENCODE_API_KEY is not set"
-            raise RuntimeError(msg)
-        options: dict[str, Any] = {}
-        if effort:
-            options["reasoning_effort"] = effort
-        return ChatOpenAI(
-            model=model_id,
-            base_url=self.settings.base_url,
-            api_key=self.settings.api_key,
-            streaming=True,
-            default_headers={
-                "User-Agent": USER_AGENT,
-                "x-opencode-session": session_id,
-            },
-            **options,
-        )
+        return opencode_model(self.settings, model_id, session_id, effort)
 
     def build_model(
         self, model_id: str, session_id: str, effort: str | None = None

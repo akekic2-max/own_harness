@@ -49,10 +49,21 @@ class AgentProfile:
     name: str
     owner: str
     template: Template
+    custom: bool = False
 
     def system_prompt(self) -> str:
         """Return the harness instructions added in front of the agent's own AGENTS.md."""
         return BASE_PROMPT.format(owner=self.owner).strip()
+
+
+def default_owner(team_file: Path) -> str:
+    """Return the owner of the first team.toml agent, used for new agents until there is a login."""
+    data = tomllib.loads(team_file.read_text(encoding="utf-8"))
+    agents = data.get("agents", [])
+    if not agents:
+        msg = f"No agents in team file: {team_file}"
+        raise ValueError(msg)
+    return str(agents[0]["owner"])
 
 
 def read_agent_json(folder: Path) -> dict[str, Any]:

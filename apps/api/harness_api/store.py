@@ -189,6 +189,18 @@ class Store:
         with self._connect() as db:
             db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
 
+    def delete_agent(self, agent_id: str) -> None:
+        """Delete an agent's chats with their messages, model choice, settings and connections."""
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM messages WHERE chat_id IN (SELECT id FROM chats WHERE agent_id = ?)",
+                (agent_id,),
+            )
+            db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM agent_models WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
+
     def drop_last_answer(self, chat_id: str) -> str | None:
         """Remove the last answer and return the user message it answered."""
         with self._connect() as db:

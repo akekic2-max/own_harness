@@ -15,8 +15,28 @@ export type Agent = {
   name: string;
   avatar_url: string | null;
   owner: string;
+  custom: boolean;
   template: Template;
   model: ModelChoice;
+};
+
+export type BuilderAnswer = { question: string; answer: string };
+
+export type AgentDraft = {
+  name: string;
+  tagline: string;
+  color: string;
+  suggestions: string[];
+  agents_md: string;
+};
+
+export type NewAgentPayload = {
+  name: string;
+  tagline: string;
+  color: string;
+  suggestions: string[];
+  agents_md: string;
+  model?: ModelChoice;
 };
 
 export type LibraryItem = {
@@ -107,6 +127,20 @@ async function errorText(response: Response): Promise<string> {
 
 export const api = {
   agents: () => request<Agent[]>("/api/agents"),
+  agentQuestions: (description: string) =>
+    request<{ questions: string[] }>(
+      "/api/agents/builder/questions",
+      json("POST", { description }),
+    ),
+  draftAgent: (description: string, answers: BuilderAnswer[]) =>
+    request<AgentDraft>(
+      "/api/agents/builder/draft",
+      json("POST", { description, answers }),
+    ),
+  createAgent: (agent: NewAgentPayload) =>
+    request<Agent>("/api/agents", json("POST", agent)),
+  deleteAgent: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}`, { method: "DELETE" }),
   chats: (agentId: string) => request<Chat[]>(`/api/agents/${agentId}/chats`),
   createChat: (agentId: string) =>
     request<Chat>(`/api/agents/${agentId}/chats`, { method: "POST" }),
