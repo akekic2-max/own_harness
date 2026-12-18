@@ -16,6 +16,13 @@ import httpx
 
 CUSTOM_PREFIX = "custom_"
 ICON_PATHS = ("/apple-touch-icon.png", "/favicon.ico")
+# Some sites (e.g. behind bot protection) refuse requests without a browser user agent.
+ICON_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/140.0 Safari/537.36"
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -27,6 +34,8 @@ class CatalogApp:
     description: str
     url: str
     domain: str
+    icon: str | None = None
+    """Official icon URL, for sites whose homepage blocks automated requests."""
 
     def public(self) -> dict[str, str]:
         """Return what the frontend shows."""
@@ -74,26 +83,37 @@ def server_config(values: dict[str, Any]) -> dict[str, Any]:
     return {"url": values["url"], "headers": headers}
 
 
-async def fetch_icon(domain: str, target: Path) -> Path | None:
+async def fetch_icon(domain: str, target: Path, icon_url: str | None = None) -> Path | None:
     """Download the app's icon from its own website once and cache it.
 
-    Tries the usual icon paths first and falls back to the icons declared in
-    the homepage's ``<link rel="icon">`` tags.
+    Prefers the icons declared in the homepage's ``<link rel="icon">`` tags
+    (biggest first) and falls back to the usual icon paths. An explicit
+    ``icon_url`` from the catalog is tried before anything else.
     """
     for cached in target.parent.glob(target.name + ".*"):
         return cached
-    async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-        for host in (domain, f"www.{domain}"):
-            candidates = [f"https://{host}{path}" for path in ICON_PATHS]
-            for url in [*candidates, *await _declared_icons(client, f"https://{host}/")]:
-                found = await _download(client, url)
-                if found:
-                    data, content_type = found
-                    file = target.with_name(f"{target.name}.{_suffix(content_type)}")
-                    file.parent.mkdir(parents=True, exist_ok=True)
-                    file.write_bytes(data)
-                    return file
+    async with httpx.AsyncClient(
+        timeout=10.0, follow_redirects=True, headers=ICON_HEADERS
+    ) as client:
+        if icon_url and (found := await _download(client, icon_url)):
+            return _store_icon(target, *found)
+        hosts = (domain, f"www.{domain}")
+        declared: list[str] = []
+        for host in hosts:
+            declared.extend(await _declared_icons(client, f"https://{host}/"))
+        fallbacks = [f"https://{host}{path}" for host in hosts for path in ICON_PATHS]
+        for url in [*declared, *fallbacks]:
+            found = await _download(client, url)
+            if found:
+                return _store_icon(target, *found)
     return None
+
+
+def _store_icon(target: Path, data: bytes, content_type: str) -> Path:
+    file = target.with_name(f"{target.name}.{_suffix(content_type)}")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(data)
+    return file
 
 
 _LINK_TAG = re.compile(r"<link\b[^>]*>", re.IGNORECASE)

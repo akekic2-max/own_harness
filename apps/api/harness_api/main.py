@@ -800,7 +800,8 @@ def create_app(
     async def app_icon(key: str) -> FileResponse:
         if key not in catalog:
             raise HTTPException(404, "App nicht im Katalog")
-        icon = await fetch_icon(catalog[key].domain, settings.data_dir / "icons" / key)
+        entry = catalog[key]
+        icon = await fetch_icon(entry.domain, settings.data_dir / "icons" / key, entry.icon)
         if icon is None:
             raise HTTPException(404, "Kein Logo gefunden")
         return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
