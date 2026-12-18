@@ -5,7 +5,6 @@ import { api, type BrandProfile, type KnowledgeOverview } from "@/lib/api";
 import { CloseIcon } from "./Icons";
 import {
   KnowledgeNav,
-  type NavCounts,
   type SectionKey,
 } from "./knowledge/KnowledgeNav";
 import { OverviewPage } from "./knowledge/OverviewPage";
@@ -160,18 +159,6 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     docs.filePicker.current?.click();
   }
 
-  const counts: NavCounts = {
-    colors: profile?.colors.length ?? overview?.brand.color_count,
-    fonts: profile?.fonts.length ?? overview?.brand.font_count,
-    guidelines: profile
-      ? (profile.tone?.do.length ?? 0) + (profile.tone?.dont.length ?? 0)
-      : undefined,
-    rules: overview?.rules.count,
-    documents: overview?.documents.count,
-    memories: overview?.memories.length,
-    bots: overview?.agents.length,
-  };
-
   const brandPages = {
     profile,
     error: profileError,
@@ -221,7 +208,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
           </p>
 
           <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-            <KnowledgeNav section={section} counts={counts} onSelect={selectSection} />
+            <KnowledgeNav section={section} onSelect={selectSection} />
 
             <div className="min-w-0 flex-1 lg:max-w-[60rem]">
               {section === "overview" && (

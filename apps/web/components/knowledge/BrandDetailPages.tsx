@@ -28,14 +28,12 @@ export type BrandPageProps = {
 function BrandPageHeader({
   title,
   icon,
-  count,
   refreshing,
   refreshError,
   onRefresh,
 }: {
   title: string;
   icon: React.ReactNode;
-  count?: number;
   refreshing: boolean;
   refreshError: string | null;
   onRefresh: () => void;
@@ -46,9 +44,6 @@ function BrandPageHeader({
         <div className="flex items-center gap-2">
           <span className="text-fg-muted">{icon}</span>
           <h2 className="text-xl font-semibold">{title}</h2>
-          {count !== undefined && (
-            <span className="text-sm tabular-nums text-fg-muted">{count}</span>
-          )}
         </div>
         <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
       </div>
@@ -104,7 +99,6 @@ export function ColorsPage({
       <BrandPageHeader
         title="Farben"
         icon={<PaletteIcon className="h-5 w-5" />}
-        count={profile.colors.length}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
@@ -136,7 +130,6 @@ export function FontsPage({
       <BrandPageHeader
         title="Schriften"
         icon={<TypeIcon className="h-5 w-5" />}
-        count={profile.fonts.length}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
@@ -169,7 +162,6 @@ export function TonePage({
       <BrandPageHeader
         title="Tonalität"
         icon={<ToneIcon className="h-5 w-5" />}
-        count={tone?.traits.length ?? 0}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
@@ -205,7 +197,6 @@ export function GuidelinesPage({
       <BrandPageHeader
         title="Richtlinien"
         icon={<GuidelinesIcon className="h-5 w-5" />}
-        count={guidelineCount}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}

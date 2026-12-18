@@ -173,7 +173,6 @@ export function OverviewPage({
           <OverviewSection
             icon={<OverviewIcon className="h-4 w-4" />}
             title="Über die Marke"
-            count={brandFieldCount}
           >
             <div className="grid gap-4 md:grid-cols-2">
               <InfoCard title="Beschreibung">
@@ -198,7 +197,6 @@ export function OverviewPage({
           <OverviewSection
             icon={<GuidelinesIcon className="h-4 w-4" />}
             title="Richtlinien"
-            count={guidelineCount}
             action={
               <SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("guidelines")} />
             }
@@ -221,7 +219,6 @@ export function OverviewPage({
           <OverviewSection
             icon={<PaletteIcon className="h-4 w-4" />}
             title="Farben"
-            count={profile.colors.length}
             action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("colors")} />}
           >
             {profile.colors.length === 0 ? (
@@ -243,7 +240,6 @@ export function OverviewPage({
           <OverviewSection
             icon={<TypeIcon className="h-4 w-4" />}
             title="Schriften"
-            count={profile.fonts.length}
             action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("fonts")} />}
           >
             {profile.fonts.length === 0 ? (
@@ -260,7 +256,6 @@ export function OverviewPage({
           <OverviewSection
             icon={<ToneIcon className="h-4 w-4" />}
             title="Tonalität"
-            count={profile.tone?.traits.length ?? 0}
             action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("tone")} />}
           >
             {!hasToneContent(profile) ? (
@@ -278,7 +273,6 @@ export function OverviewPage({
       <OverviewSection
         icon={<RulesIcon className="h-4 w-4" />}
         title="Regeln"
-        count={rules.count}
         action={<SectionLink label="Bearbeiten" onClick={() => onNavigate("rules")} />}
       >
         <div className="rounded-2xl border border-stroke bg-card p-4">
@@ -320,7 +314,6 @@ export function OverviewPage({
       <OverviewSection
         icon={<DocumentsIcon className="h-4 w-4" />}
         title="Dokumente"
-        count={documents.count}
         action={
           <SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("documents")} />
         }
@@ -357,7 +350,6 @@ export function OverviewPage({
       <OverviewSection
         icon={<LearnedIcon className="h-4 w-4" />}
         title="Gelernt über Personen"
-        count={memories.length}
         action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("learned")} />}
       >
         <div className="rounded-2xl border border-stroke bg-card p-4">
@@ -373,7 +365,6 @@ export function OverviewPage({
       <OverviewSection
         icon={<BotsIcon className="h-4 w-4" />}
         title="Bots mit Zugriff"
-        count={agents.length}
         action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("bots")} />}
       >
         <div className="rounded-2xl border border-stroke bg-card p-4">
@@ -393,13 +384,11 @@ export function OverviewPage({
 function OverviewSection({
   icon,
   title,
-  count,
   action,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
-  count?: number;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -408,9 +397,6 @@ function OverviewSection({
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-fg-muted">{icon}</span>
         <h2 className="text-base font-semibold">{title}</h2>
-        {count !== undefined && (
-          <span className="text-sm tabular-nums text-fg-muted">{formatNumber(count)}</span>
-        )}
         {action && <div className="ml-auto">{action}</div>}
       </div>
       {children}

@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment } from "react";
-import { formatNumber } from "./shared";
 import {
   BotsIcon,
   DocumentsIcon,
@@ -25,42 +24,29 @@ export type SectionKey =
   | "learned"
   | "bots";
 
-export type NavCounts = {
-  colors?: number;
-  fonts?: number;
-  guidelines?: number;
-  rules?: number;
-  documents?: number;
-  memories?: number;
-  bots?: number;
-};
-
 type IconProps = { className?: string };
 
 const ITEMS: {
   key: SectionKey;
   label: string;
   Icon: React.ComponentType<IconProps>;
-  countKey?: keyof NavCounts;
 }[] = [
   { key: "overview", label: "Übersicht", Icon: OverviewIcon },
-  { key: "colors", label: "Farben", Icon: PaletteIcon, countKey: "colors" },
-  { key: "fonts", label: "Schriften", Icon: TypeIcon, countKey: "fonts" },
+  { key: "colors", label: "Farben", Icon: PaletteIcon },
+  { key: "fonts", label: "Schriften", Icon: TypeIcon },
   { key: "tone", label: "Tonalität", Icon: ToneIcon },
-  { key: "guidelines", label: "Richtlinien", Icon: GuidelinesIcon, countKey: "guidelines" },
-  { key: "rules", label: "Regeln", Icon: RulesIcon, countKey: "rules" },
-  { key: "documents", label: "Dokumente", Icon: DocumentsIcon, countKey: "documents" },
-  { key: "learned", label: "Gelernt", Icon: LearnedIcon, countKey: "memories" },
-  { key: "bots", label: "Bots", Icon: BotsIcon, countKey: "bots" },
+  { key: "guidelines", label: "Richtlinien", Icon: GuidelinesIcon },
+  { key: "rules", label: "Regeln", Icon: RulesIcon },
+  { key: "documents", label: "Dokumente", Icon: DocumentsIcon },
+  { key: "learned", label: "Gelernt", Icon: LearnedIcon },
+  { key: "bots", label: "Bots", Icon: BotsIcon },
 ];
 
 export function KnowledgeNav({
   section,
-  counts,
   onSelect,
 }: {
   section: SectionKey;
-  counts: NavCounts;
   onSelect: (section: SectionKey) => void;
 }) {
   return (
@@ -71,7 +57,6 @@ export function KnowledgeNav({
       <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
         {ITEMS.map((item, index) => {
           const active = section === item.key;
-          const count = item.countKey ? counts[item.countKey] : undefined;
           return (
             <Fragment key={item.key}>
               {index === 1 && (
@@ -93,11 +78,6 @@ export function KnowledgeNav({
                 >
                   <item.Icon className="h-4 w-4 shrink-0" />
                   <span className="text-left lg:min-w-0 lg:flex-1 lg:truncate">{item.label}</span>
-                  {count !== undefined && (
-                    <span className="text-xs tabular-nums text-fg-muted lg:ml-auto">
-                      {formatNumber(count)}
-                    </span>
-                  )}
                 </button>
               </li>
             </Fragment>
