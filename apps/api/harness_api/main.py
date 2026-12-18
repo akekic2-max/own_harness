@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
@@ -194,6 +194,9 @@ IMAGE_SUFFIXES = {
     ".ico",
     ".tif",
     ".tiff",
+    ".heic",
+    ".heif",
+    ".apng",
 }
 # Only these are assets for the library; plain text, Markdown and data files are
 # the agent's working notes and stay hidden.
@@ -216,6 +219,9 @@ MEDIA_SUFFIXES = {
     ".mov",
     ".webm",
     ".m4v",
+    ".mkv",
+    ".ogv",
+    ".avi",
     ".mp3",
     ".wav",
     ".m4a",
@@ -228,7 +234,7 @@ def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str
     return {PROVIDER_KEY: DeepAgentsEngine(settings, checkpointer)}
 
 
-def with_history(message: str, history: list[dict[str, str | None]]) -> str:
+def with_history(message: str, history: list[dict[str, Any]]) -> str:
     """Prefix a message with the chat so far, for a fresh session after a model switch."""
     lines: list[str] = []
     for item in history:
@@ -705,11 +711,12 @@ def create_app(
             raise HTTPException(404, "Datei nicht gefunden")
         kind = file_kind(candidate)
         media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+        inline = kind == "image" or (kind == "media" and media_type.startswith("video/"))
         return FileResponse(
             candidate,
             media_type=media_type,
             filename=candidate.name,
-            content_disposition_type="inline" if kind == "image" else "attachment",
+            content_disposition_type="inline" if inline else "attachment",
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
@@ -915,7 +922,7 @@ def create_app(
         return servers
 
     @app.get("/api/chats/{chat_id}/messages")
-    def list_messages(chat_id: str) -> list[dict[str, str | None]]:
+    def list_messages(chat_id: str) -> list[dict[str, Any]]:
         chat_or_404(chat_id)
         return store.list_messages(chat_id)
 
@@ -950,7 +957,7 @@ def create_app(
         return await start_turn(chat, text, history)
 
     async def start_turn(
-        chat: Chat, message: str, history: list[dict[str, str | None]]
+        chat: Chat, message: str, history: list[dict[str, Any]]
     ) -> StreamingResponse:
         profile = profile_or_404(chat.agent_id)
         choice = model_choice(profile.id)
@@ -990,12 +997,19 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
 ) -> AsyncIterator[str]:
     """Run a turn, forward its events and store the answer, even if the client leaves."""
     answer: list[str] = []
+    media: list[dict[str, str]] = []
     error: str | None = "Abgebrochen"
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
                 if event.kind == "session":
                     store.set_session(chat_id, event.text)
+                    continue
+                if event.kind == "media":
+                    item = media_item(event)
+                    if item is not None:
+                        media.append(item)
+                        yield sse("media", item)
                     continue
                 error = _apply(event, answer, error)
                 if event.kind == "done":
@@ -1007,10 +1021,28 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
         error = "Abgebrochen"
         raise
     finally:
-        store.add_message(chat_id, "assistant", "".join(answer), error)
+        store.add_message(chat_id, "assistant", "".join(answer), error, media or None)
         if error is not None and not request.resume:
             store.reset_session(chat_id)
         busy.discard(chat_id)
+
+
+def media_item(event: EngineEvent) -> dict[str, str] | None:
+    """Return the SSE payload of a media event, or None if it is incomplete."""
+    data: object = event.data or {}
+    if not event.data and event.text.lstrip().startswith("{"):
+        try:
+            data = json.loads(event.text)
+        except ValueError:
+            data = {}
+    if not isinstance(data, dict):
+        return None
+    path = str(data.get("path", ""))
+    kind = str(data.get("kind", ""))
+    name = str(data.get("name", ""))
+    if not path or not name or kind not in ("image", "video"):
+        return None
+    return {"path": path, "kind": kind, "name": name}
 
 
 def _apply(event: EngineEvent, answer: list[str], error: str | None) -> str | None:

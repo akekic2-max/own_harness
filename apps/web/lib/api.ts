@@ -74,10 +74,17 @@ export type Chat = {
   updated_at: string;
 };
 
+export type MediaItem = {
+  path: string;
+  kind: "image" | "video";
+  name: string;
+};
+
 export type Message = {
   role: "user" | "assistant";
   content: string;
   error: string | null;
+  media?: MediaItem[] | null;
 };
 
 export type CatalogTool = {
@@ -187,6 +194,7 @@ export type KnowledgeOverview = {
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
+  onMedia?: (item: MediaItem) => void;
 };
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -364,9 +372,20 @@ function handleEvent(block: string, handlers: StreamHandlers): boolean {
   const event = /^event: (.*)$/m.exec(block)?.[1];
   const data = /^data: (.*)$/m.exec(block)?.[1];
   if (!event || data === undefined) return false;
-  const { text } = JSON.parse(data) as { text: string };
+  const parsed = JSON.parse(data) as {
+    text?: string;
+    path?: string;
+    kind?: string;
+    name?: string;
+  };
+  const text = parsed.text ?? "";
   if (event === "text") handlers.onText(text);
   if (event === "activity") handlers.onActivity(text);
+  if (event === "media") {
+    if (parsed.path && parsed.name && (parsed.kind === "image" || parsed.kind === "video")) {
+      handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
+    }
+  }
   if (event === "error") throw new Error(text);
   return event === "done";
 }

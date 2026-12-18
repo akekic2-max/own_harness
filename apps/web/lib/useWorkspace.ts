@@ -6,6 +6,7 @@ import {
   streamMessage,
   type Agent,
   type Chat,
+  type MediaItem,
   type Message,
   type ModelChoice,
   type NewAgentPayload,
@@ -198,6 +199,11 @@ export function useWorkspace() {
         setMessages((list) => withLast(list, (m) => ({ ...m, content: m.content + chunk })));
       },
       onActivity: setActivity,
+      onMedia: (item: MediaItem) => {
+        setMessages((list) =>
+          withLast(list, (m) => ({ ...m, media: [...(m.media ?? []), item] })),
+        );
+      },
     };
   }
 

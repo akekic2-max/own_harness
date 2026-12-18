@@ -91,6 +91,8 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 `HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
+Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert.
+
 ## Modelle und Einstellungen
 
 Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du den

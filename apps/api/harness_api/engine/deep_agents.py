@@ -8,6 +8,8 @@ an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the harn
 User-Agent and the chat's stable session id in `x-opencode-session`.
 """
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -15,12 +17,13 @@ from typing import Any
 from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.types import Checkpointer
 
+from harness_api import media
 from harness_api.config import Settings
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.knowledge import ensure_knowledge, owner_slug
@@ -63,6 +66,10 @@ ACTIVITY_LABELS = {
 KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
 
 ModelFactory = Callable[[str, str, str | None], BaseChatModel]
+
+logger = logging.getLogger(__name__)
+
+logger = logging.getLogger(__name__)
 
 
 def protected_write_permissions() -> list[FilesystemPermission]:
@@ -231,8 +238,33 @@ class DeepAgentsEngine:
         }
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
-        """Run one turn and stream the main agent's text and tool activity."""
+        """Run one turn and stream the main agent's text, tool activity and media."""
         labels = {**ACTIVITY_LABELS, **mcp_labels(request.mcp_servers)}
+        answer: list[str] = []
+        pending: set[asyncio.Task[media.SavedMedia | None]] = set()
+        seen: set[str] = set()
+
+        def schedule(content: object) -> None:
+            """Start saving newly found media without blocking the text stream."""
+            for ref in media.extract_tool_media(content, request.workspace):
+                key = media.media_key(ref)
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                pending.add(asyncio.create_task(media.save_media(ref, request.workspace)))
+
+        def completed_events() -> list[EngineEvent]:
+            """Return events for media saves that finished since the last check."""
+            events: list[EngineEvent] = []
+            for task in list(pending):
+                if not task.done():
+                    continue
+                pending.discard(task)
+                saved = _task_result(task)
+                if saved is not None:
+                    events.append(_media_event(saved))
+            return events
+
         try:
             mcp_tools = await load_mcp_tools(request.mcp_servers)
             agent = self.build_agent(request, mcp_tools)
@@ -242,12 +274,43 @@ class DeepAgentsEngine:
                 stream_mode="messages",
             )
             async for chunk, metadata in stream:
+                if isinstance(chunk, ToolMessage) and "|" not in metadata.get("checkpoint_ns", ""):
+                    schedule(chunk.content)
                 for event in events_from_chunk(chunk, metadata, labels):
+                    if event.kind == "text":
+                        answer.append(event.text)
                     yield event
+                for event in completed_events():
+                    yield event
+            schedule("".join(answer))
+            while pending:
+                done, _ = await asyncio.wait(set(pending), return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    pending.discard(task)
+                    saved = _task_result(task)
+                    if saved is not None:
+                        yield _media_event(saved)
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
             yield EngineEvent("error", describe_error(error))
             return
+        finally:
+            for task in pending:
+                task.cancel()
         yield EngineEvent("done")
+
+
+def _task_result(task: asyncio.Task[media.SavedMedia | None]) -> media.SavedMedia | None:
+    """Return a finished media task's result, logging and ignoring failures."""
+    try:
+        return task.result()
+    except Exception:  # noqa: BLE001 - a failed media save must not break the turn
+        logger.warning("Saving generated media failed", exc_info=True)
+        return None
+
+
+def _media_event(saved: media.SavedMedia) -> EngineEvent:
+    """Build the engine event announcing a saved image or video."""
+    return EngineEvent("media", data={"path": saved.path, "kind": saved.kind, "name": saved.name})
 
 
 async def load_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:

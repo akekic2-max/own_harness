@@ -7,7 +7,7 @@ from typing import Any, Literal, Protocol
 
 from harness_api.profiles import AgentProfile
 
-EventKind = Literal["text", "activity", "session", "done", "error"]
+EventKind = Literal["text", "activity", "session", "done", "error", "media"]
 
 
 @dataclass(frozen=True)
@@ -16,11 +16,13 @@ class EngineEvent:
 
     `text` carries a chunk of the answer, `activity` a short German status line such as
     "Liest eine Datei", `session` an engine-assigned session id (stored so the next turn
-    can resume it), `done` the end of the turn and `error` a message the user can read.
+    can resume it), `media` a saved library image or video in `data` (`path`, `kind`,
+    `name`), `done` the end of the turn and `error` a message the user can read.
     """
 
     kind: EventKind
     text: str = ""
+    data: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)

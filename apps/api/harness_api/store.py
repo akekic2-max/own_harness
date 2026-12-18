@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS messages (
     role TEXT NOT NULL,
     content TEXT NOT NULL,
     error TEXT,
+    media TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
@@ -104,6 +105,9 @@ class Store:
             model_columns = {row["name"] for row in db.execute("PRAGMA table_info(agent_models)")}
             if "effort" not in model_columns:
                 db.execute("ALTER TABLE agent_models ADD COLUMN effort TEXT")
+            message_columns = {row["name"] for row in db.execute("PRAGMA table_info(messages)")}
+            if "media" not in message_columns:
+                db.execute("ALTER TABLE messages ADD COLUMN media TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -147,14 +151,22 @@ class Store:
         with self._connect() as db:
             db.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
 
-    def add_message(self, chat_id: str, role: str, content: str, error: str | None = None) -> None:
+    def add_message(
+        self,
+        chat_id: str,
+        role: str,
+        content: str,
+        error: str | None = None,
+        media: list[dict[str, str]] | None = None,
+    ) -> None:
         """Append a message and touch the chat; the first user message names the chat."""
         now = _now()
+        media_json = json.dumps(media, ensure_ascii=False) if media else None
         with self._connect() as db:
             db.execute(
-                "INSERT INTO messages (chat_id, role, content, error, created_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (chat_id, role, content, error, now),
+                "INSERT INTO messages (chat_id, role, content, error, media, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (chat_id, role, content, error, media_json, now),
             )
             db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
             if role == "user":
@@ -305,15 +317,21 @@ class Store:
             ).fetchall()
         return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
 
-    def list_messages(self, chat_id: str) -> list[dict[str, str | None]]:
-        """Return a chat's messages in order."""
+    def list_messages(self, chat_id: str) -> list[dict[str, Any]]:
+        """Return a chat's messages in order, including the saved media list."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT role, content, error, created_at FROM messages "
+                "SELECT role, content, error, media, created_at FROM messages "
                 "WHERE chat_id = ? ORDER BY id",
                 (chat_id,),
             ).fetchall()
-        return [dict(row) for row in rows]
+        messages: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            raw = item.get("media")
+            item["media"] = json.loads(raw) if raw else None
+            messages.append(item)
+        return messages
 
 
 def _chat(row: sqlite3.Row) -> Chat:
