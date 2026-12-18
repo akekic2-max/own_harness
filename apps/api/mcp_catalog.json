@@ -8,6 +8,13 @@
       "domain": "exa.ai"
     },
     {
+      "key": "magnific",
+      "name": "Magnific",
+      "description": "Bilder, Videos und Grafiken erzeugen, bearbeiten und hochskalieren",
+      "url": "https://mcp.magnific.com",
+      "domain": "magnific.com"
+    },
+    {
       "key": "notion",
       "name": "Notion",
       "description": "Seiten und Datenbanken lesen und bearbeiten",
