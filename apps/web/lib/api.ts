@@ -101,6 +101,41 @@ export type KnowledgeDocument = {
   uploaded_by: string | null;
 };
 
+export type KnowledgeOverviewRules = {
+  items: string[];
+  count: number;
+  words: number;
+  updated_at: string | null;
+};
+
+export type KnowledgeOverviewDocuments = {
+  count: number;
+  total_size: number;
+  total_pages: number;
+  words: number;
+  by_type: Record<"pdf" | "docx" | "txt" | "md", number>;
+  latest: KnowledgeDocument[];
+};
+
+export type KnowledgeOverviewMemory = {
+  owner: string;
+  entries: number;
+  updated_at: string;
+};
+
+export type KnowledgeOverviewAgent = {
+  id: string;
+  name: string;
+  color: string;
+};
+
+export type KnowledgeOverview = {
+  rules: KnowledgeOverviewRules;
+  documents: KnowledgeOverviewDocuments;
+  memories: KnowledgeOverviewMemory[];
+  agents: KnowledgeOverviewAgent[];
+};
+
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
@@ -186,6 +221,7 @@ export const api = {
     ),
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
+  knowledgeOverview: () => request<KnowledgeOverview>("/api/knowledge/overview"),
   knowledgeRules: () => request<{ content: string }>("/api/knowledge/rules"),
   saveKnowledgeRules: (content: string) =>
     request<{ content: string }>("/api/knowledge/rules", json("PUT", { content })),

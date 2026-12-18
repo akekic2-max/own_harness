@@ -2,15 +2,31 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type KnowledgeDocument } from "@/lib/api";
-import { CloseIcon, FileIcon } from "./Icons";
+import {
+  KnowledgeOverview,
+  TypeBadge,
+  documentKind,
+  formatDate,
+  formatSize,
+} from "./KnowledgeOverview";
+import { CloseIcon, SearchIcon } from "./Icons";
 
-type Tab = "rules" | "documents";
+type Tab = "overview" | "rules" | "documents";
 type HintState = { text: string; error: boolean } | null;
 type UploadTask = { key: number; name: string; error: string | null };
+type DocFilter = "all" | "pdf" | "docx" | "text";
 
 const TABS: { key: Tab; label: string }[] = [
+  { key: "overview", label: "Übersicht" },
   { key: "rules", label: "Regeln" },
   { key: "documents", label: "Dokumente" },
+];
+
+const DOC_FILTERS: { key: DocFilter; label: string }[] = [
+  { key: "all", label: "Alle" },
+  { key: "pdf", label: "PDF" },
+  { key: "docx", label: "Word" },
+  { key: "text", label: "Text" },
 ];
 
 const primaryButton =
@@ -18,8 +34,16 @@ const primaryButton =
 const secondaryButton =
   "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
 
+function matchesFilter(doc: KnowledgeDocument, filter: DocFilter): boolean {
+  if (filter === "all") return true;
+  const kind = documentKind(doc.name);
+  if (filter === "text") return kind === "txt" || kind === "md";
+  return kind === filter;
+}
+
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>("rules");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [overviewRefresh, setOverviewRefresh] = useState(0);
 
   const [rules, setRules] = useState("");
   const [rulesLoading, setRulesLoading] = useState(false);
@@ -33,6 +57,8 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const [uploading, setUploading] = useState(false);
   const [openText, setOpenText] = useState<string | null>(null);
   const [texts, setTexts] = useState<Record<string, { content?: string; error?: string }>>({});
+  const [docQuery, setDocQuery] = useState("");
+  const [docFilter, setDocFilter] = useState<DocFilter>("all");
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -97,6 +123,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     try {
       await api.saveKnowledgeRules(rules);
       setRulesHint({ text: "Gespeichert.", error: false });
+      setOverviewRefresh((value) => value + 1);
     } catch (error) {
       setRulesHint({ text: (error as Error).message, error: true });
     } finally {
@@ -115,6 +142,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         await api.uploadKnowledgeDocument(file);
         setUploads((current) => current.filter((task) => task.key !== key));
         await loadDocuments();
+        setOverviewRefresh((value) => value + 1);
       } catch (error) {
         setUploads((current) =>
           current.map((task) =>
@@ -130,6 +158,11 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     const files = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = "";
     void uploadFiles(files);
+  }
+
+  function uploadFromOverview() {
+    setTab("documents");
+    filePicker.current?.click();
   }
 
   async function toggleText(doc: KnowledgeDocument) {
@@ -163,10 +196,18 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         return next;
       });
       await loadDocuments();
+      setOverviewRefresh((value) => value + 1);
     } catch (error) {
       setDocumentsError((error as Error).message);
     }
   }
+
+  const query = docQuery.trim().toLowerCase();
+  const filteredDocuments = (documents ?? []).filter(
+    (doc) =>
+      matchesFilter(doc, docFilter) &&
+      (query === "" || doc.name.toLowerCase().includes(query)),
+  );
 
   const bannerGradient =
     "linear-gradient(120deg, color-mix(in srgb, var(--accent) 28%, black) 0%, color-mix(in srgb, var(--accent) 12%, black) 60%, color-mix(in srgb, var(--accent) 22%, black) 100%)";
@@ -191,9 +232,22 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
+      <input
+        ref={filePicker}
+        type="file"
+        multiple
+        accept=".pdf,.docx,.txt,.md"
+        hidden
+        onChange={chooseFiles}
+      />
+
+      <div
+        className={`relative z-10 mx-auto w-full px-6 pb-16 ${
+          tab === "overview" ? "max-w-[64rem]" : "max-w-[56rem]"
+        }`}
+      >
         <h1 className="mt-3 text-2xl font-semibold">Unternehmenswissen</h1>
-        <p className="mt-1 text-sm text-fg-muted">Gilt für alle Agents · vom Team gepflegt</p>
+        <p className="mt-1 text-sm text-fg-muted">Gilt für alle Bots · vom Team gepflegt</p>
 
         <div className="mt-6 flex items-center gap-1">
           {TABS.map((entry) => (
@@ -212,59 +266,71 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="mt-6 space-y-6">
+          {tab === "overview" && (
+            <KnowledgeOverview
+              refreshKey={overviewRefresh}
+              onEditRules={() => setTab("rules")}
+              onOpenDocuments={() => setTab("documents")}
+              onUploadDocument={uploadFromOverview}
+            />
+          )}
+
           {tab === "rules" && (
-            <Section label="Unternehmensregeln">
-              <div className="space-y-3">
-                <p className="text-sm text-fg-muted">
-                  Feste Regeln, die jeder Agent bei jedem Gespräch beachtet, z. B. Tonalität,
-                  No-Gos, Freigaben. Agents können sie nicht ändern.
-                </p>
-                <textarea
-                  value={rules}
-                  onChange={(event) => setRules(event.target.value)}
-                  rows={14}
-                  disabled={rulesLoading}
-                  aria-label="Unternehmensregeln"
-                  spellCheck={false}
-                  className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
-                />
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void saveRules()}
-                    disabled={rulesSaving || rulesLoading}
-                    className={primaryButton}
-                  >
-                    {rulesSaving ? "Speichert …" : "Speichern"}
-                  </button>
-                  <StatusText hint={rulesHint} />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+              <Section label="Unternehmensregeln">
+                <div className="space-y-3">
+                  <p className="text-sm text-fg-muted">
+                    Feste Regeln, die jeder Agent bei jedem Gespräch beachtet, z. B. Tonalität,
+                    No-Gos, Freigaben. Agents können sie nicht ändern.
+                  </p>
+                  <textarea
+                    value={rules}
+                    onChange={(event) => setRules(event.target.value)}
+                    rows={14}
+                    disabled={rulesLoading}
+                    aria-label="Unternehmensregeln"
+                    spellCheck={false}
+                    className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                  />
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void saveRules()}
+                      disabled={rulesSaving || rulesLoading}
+                      className={primaryButton}
+                    >
+                      {rulesSaving ? "Speichert …" : "Speichern"}
+                    </button>
+                    <StatusText hint={rulesHint} />
+                  </div>
                 </div>
-              </div>
-            </Section>
+              </Section>
+
+              <aside className="h-fit rounded-2xl border border-stroke bg-card p-4 lg:mt-7">
+                <h2 className="text-sm font-medium">So schreibst du gute Regeln</h2>
+                <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-fg-muted">
+                  <li>Kurze Stichpunkte</li>
+                  <li>Eine Regel pro Zeile</li>
+                  <li>Konkret statt allgemein</li>
+                </ul>
+              </aside>
+            </div>
           )}
 
           {tab === "documents" && (
             <Section label="Dokumente">
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => {
                     event.preventDefault();
                     void uploadFiles(Array.from(event.dataTransfer.files));
                   }}
-                  className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-stroke bg-pane px-4 py-8 text-center"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stroke bg-pane px-3 py-2"
                 >
-                  <p className="text-sm text-fg-muted">
+                  <p className="text-xs text-fg-muted">
                     PDF, DOCX, TXT oder MD hierher ziehen (max. 20 MB)
                   </p>
-                  <input
-                    ref={filePicker}
-                    type="file"
-                    multiple
-                    accept=".pdf,.docx,.txt,.md"
-                    hidden
-                    onChange={chooseFiles}
-                  />
                   <button
                     type="button"
                     onClick={() => filePicker.current?.click()}
@@ -292,6 +358,44 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
                   </ul>
                 )}
 
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-[12rem] flex-1">
+                      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-fg-muted" />
+                      <input
+                        value={docQuery}
+                        onChange={(event) => setDocQuery(event.target.value)}
+                        placeholder="Dokumente durchsuchen"
+                        aria-label="Dokumente durchsuchen"
+                        className="w-full rounded-lg border border-stroke bg-pane py-1.5 pr-3 pl-8 text-sm outline-none focus:border-fg-muted"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {DOC_FILTERS.map((entry) => (
+                        <button
+                          key={entry.key}
+                          type="button"
+                          onClick={() => setDocFilter(entry.key)}
+                          aria-pressed={docFilter === entry.key}
+                          className={`rounded-full px-2.5 py-1 text-xs ${
+                            docFilter === entry.key
+                              ? "bg-active text-fg"
+                              : "text-fg-muted hover:bg-hover hover:text-fg"
+                          }`}
+                        >
+                          {entry.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {documents && (
+                    <p className="text-xs text-fg-muted">
+                      {filteredDocuments.length}{" "}
+                      {filteredDocuments.length === 1 ? "Dokument" : "Dokumente"}
+                    </p>
+                  )}
+                </div>
+
                 {documentsError && (
                   <p className="text-sm text-red-600 dark:text-red-400">{documentsError}</p>
                 )}
@@ -301,20 +405,25 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
                 {documents?.length === 0 && (
                   <p className="text-sm text-fg-muted">Noch keine Dokumente.</p>
                 )}
-                {documents && documents.length > 0 && (
+                {documents && documents.length > 0 && filteredDocuments.length === 0 && (
+                  <p className="text-sm text-fg-muted">Keine Dokumente gefunden.</p>
+                )}
+                {filteredDocuments.length > 0 && (
                   <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
-                    {documents.map((doc) => {
+                    {filteredDocuments.map((doc) => {
                       const expanded = openText === doc.id;
                       const textState = texts[doc.id];
                       return (
                         <li key={doc.id}>
                           <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                            <FileIcon className="h-4 w-4 shrink-0 text-fg-muted" />
+                            <TypeBadge kind={documentKind(doc.name)} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium">{doc.name}</p>
                               <p className="text-xs text-fg-muted">
                                 {formatSize(doc.size)} · {formatDate(doc.uploaded_at)}
-                                {doc.pages ? ` · ${doc.pages} ${doc.pages === 1 ? "Seite" : "Seiten"}` : ""}
+                                {doc.pages
+                                  ? ` · ${doc.pages} ${doc.pages === 1 ? "Seite" : "Seiten"}`
+                                  : ""}
                               </p>
                             </div>
                             <div className="flex shrink-0 items-center gap-3 text-sm">
@@ -399,20 +508,4 @@ function StatusText({ hint }: { hint: HintState }) {
       {hint.text}
     </p>
   );
-}
-
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
-}
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
 }

@@ -29,11 +29,13 @@ from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.knowledge import (
+    DEFAULT_AGENT_COLOR,
     KnowledgeError,
     add_document,
     delete_document,
     document_file,
     document_text,
+    knowledge_overview,
     list_documents,
     read_rules,
     read_user_memory,
@@ -550,6 +552,18 @@ def create_app(
     def clear_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
         reset_user_memory(settings.data_dir, profile.owner)
+
+    @app.get("/api/knowledge/overview")
+    def get_knowledge_overview() -> dict[str, object]:
+        agents = [
+            {
+                "id": profile.id,
+                "name": profile.name,
+                "color": str(profile.template.ui.get("color") or DEFAULT_AGENT_COLOR),
+            }
+            for profile in profiles.values()
+        ]
+        return knowledge_overview(settings.data_dir, agents)
 
     @app.get("/api/knowledge/rules")
     def get_rules() -> dict[str, str]:

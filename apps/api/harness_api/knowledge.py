@@ -24,6 +24,13 @@ LEGACY_MEMORY_HEADER = "# Gelernt"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_TEXT_CHARS = 200_000
 ALLOWED_SUFFIXES = {".pdf", ".docx", ".txt", ".md"}
+DOCUMENT_TYPES = ("pdf", "docx", "txt", "md")
+DEFAULT_AGENT_COLOR = "#525252"
+RULE_ITEM_LIMIT = 50
+LATEST_DOCUMENTS_LIMIT = 5
+
+_RULE_ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.+?)\s*$")
+_LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
 class KnowledgeError(ValueError):
@@ -355,3 +362,130 @@ def delete_document(data_dir: Path, doc_id: str) -> bool:
             path.unlink(missing_ok=True)
     save_index(data_dir, [item for item in entries if item.get("id") != doc_id])
     return True
+
+
+def _body_lines(content: str) -> list[str]:
+    """Return the non-empty lines below a leading Markdown heading."""
+    lines = content.splitlines()
+    if lines and lines[0].lstrip().startswith("#"):
+        lines = lines[1:]
+    return [line for line in lines if line.strip()]
+
+
+def _word_count(text: str) -> int:
+    """Count whitespace-separated words in text."""
+    return len(text.split())
+
+
+def _rule_items(content: str) -> list[str]:
+    """Return every top-level bullet or numbered line of the rules without its marker."""
+    items: list[str] = []
+    for line in _body_lines(content):
+        match = _RULE_ITEM_RE.match(line)
+        if match:
+            items.append(match.group(1).strip())
+    return items
+
+
+def _rule_words(content: str) -> int:
+    """Count words in the rules body, ignoring list markers and headings."""
+    total = 0
+    for line in _body_lines(content):
+        if line.lstrip().startswith("#"):
+            continue
+        total += _word_count(_LIST_MARKER_RE.sub("", line, count=1))
+    return total
+
+
+def document_type(name: str) -> str:
+    """Return a document's lowercase file extension without the dot."""
+    return Path(name).suffix.lower().lstrip(".")
+
+
+def rules_overview(data_dir: Path) -> dict[str, Any]:
+    """Summarize the organization rules for the knowledge dashboard."""
+    path = ensure_rules(data_dir)
+    content = path.read_text(encoding="utf-8")
+    items = _rule_items(content)
+    has_body = bool(_body_lines(content))
+    updated_at = (
+        datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat() if has_body else None
+    )
+    return {
+        "items": items[:RULE_ITEM_LIMIT],
+        "count": len(items),
+        "words": _rule_words(content),
+        "updated_at": updated_at,
+    }
+
+
+def documents_overview(data_dir: Path) -> dict[str, Any]:
+    """Summarize indexed documents, their extracted text volume and file types."""
+    entries = list_documents(data_dir)
+    by_type = {key: 0 for key in DOCUMENT_TYPES}
+    total_size = 0
+    total_pages = 0
+    words = 0
+    for entry in entries:
+        kind = document_type(str(entry.get("name", "")))
+        if kind in by_type:
+            by_type[kind] += 1
+        size = entry.get("size")
+        if isinstance(size, int) and not isinstance(size, bool):
+            total_size += size
+        pages = entry.get("pages")
+        if isinstance(pages, int) and not isinstance(pages, bool):
+            total_pages += pages
+        text_path = _stored_file(data_dir, str(entry.get("text", "")))
+        if text_path is not None:
+            words += _word_count(text_path.read_text(encoding="utf-8"))
+    return {
+        "count": len(entries),
+        "total_size": total_size,
+        "total_pages": total_pages,
+        "words": words,
+        "by_type": by_type,
+        "latest": entries[:LATEST_DOCUMENTS_LIMIT],
+    }
+
+
+def _memory_owner(content: str, fallback: str) -> str:
+    """Return the owner named in a memory header, or the folder name as fallback."""
+    lines = content.splitlines()
+    if lines and lines[0].startswith(USER_MEMORY_PREFIX):
+        owner = lines[0][len(USER_MEMORY_PREFIX) :].strip()
+        if owner:
+            return owner
+    return fallback
+
+
+def memories_overview(data_dir: Path) -> list[dict[str, Any]]:
+    """Summarize learned-memory files for every folder under users/."""
+    folder = data_dir / "users"
+    if not folder.is_dir():
+        return []
+    memories: list[dict[str, Any]] = []
+    for path in folder.glob("*/user_memory.md"):
+        if not path.is_file():
+            continue
+        content = path.read_text(encoding="utf-8")
+        body = [line for line in _body_lines(content) if not line.lstrip().startswith("#")]
+        memories.append(
+            {
+                "owner": _memory_owner(content, path.parent.name),
+                "entries": len(body),
+                "updated_at": datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(),
+            }
+        )
+    memories.sort(key=lambda item: str(item["owner"]).casefold())
+    return memories
+
+
+def knowledge_overview(data_dir: Path, agents: list[dict[str, str]]) -> dict[str, Any]:
+    """Build the complete knowledge dashboard payload for the given agents."""
+    return {
+        "rules": rules_overview(data_dir),
+        "documents": documents_overview(data_dir),
+        "memories": memories_overview(data_dir),
+        "agents": agents,
+    }
