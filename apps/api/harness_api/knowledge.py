@@ -30,7 +30,6 @@ RULE_ITEM_LIMIT = 50
 LATEST_DOCUMENTS_LIMIT = 5
 
 _RULE_ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.+?)\s*$")
-_LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
 class KnowledgeError(ValueError):
@@ -372,11 +371,6 @@ def _body_lines(content: str) -> list[str]:
     return [line for line in lines if line.strip()]
 
 
-def _word_count(text: str) -> int:
-    """Count whitespace-separated words in text."""
-    return len(text.split())
-
-
 def _rule_items(content: str) -> list[str]:
     """Return every top-level bullet or numbered line of the rules without its marker."""
     items: list[str] = []
@@ -385,16 +379,6 @@ def _rule_items(content: str) -> list[str]:
         if match:
             items.append(match.group(1).strip())
     return items
-
-
-def _rule_words(content: str) -> int:
-    """Count words in the rules body, ignoring list markers and headings."""
-    total = 0
-    for line in _body_lines(content):
-        if line.lstrip().startswith("#"):
-            continue
-        total += _word_count(_LIST_MARKER_RE.sub("", line, count=1))
-    return total
 
 
 def document_type(name: str) -> str:
@@ -414,18 +398,16 @@ def rules_overview(data_dir: Path) -> dict[str, Any]:
     return {
         "items": items[:RULE_ITEM_LIMIT],
         "count": len(items),
-        "words": _rule_words(content),
         "updated_at": updated_at,
     }
 
 
 def documents_overview(data_dir: Path) -> dict[str, Any]:
-    """Summarize indexed documents, their extracted text volume and file types."""
+    """Summarize indexed documents, their file volume and file types."""
     entries = list_documents(data_dir)
     by_type = {key: 0 for key in DOCUMENT_TYPES}
     total_size = 0
     total_pages = 0
-    words = 0
     for entry in entries:
         kind = document_type(str(entry.get("name", "")))
         if kind in by_type:
@@ -436,14 +418,10 @@ def documents_overview(data_dir: Path) -> dict[str, Any]:
         pages = entry.get("pages")
         if isinstance(pages, int) and not isinstance(pages, bool):
             total_pages += pages
-        text_path = _stored_file(data_dir, str(entry.get("text", "")))
-        if text_path is not None:
-            words += _word_count(text_path.read_text(encoding="utf-8"))
     return {
         "count": len(entries),
         "total_size": total_size,
         "total_pages": total_pages,
-        "words": words,
         "by_type": by_type,
         "latest": entries[:LATEST_DOCUMENTS_LIMIT],
     }
@@ -483,9 +461,12 @@ def memories_overview(data_dir: Path) -> list[dict[str, Any]]:
 
 def knowledge_overview(data_dir: Path, agents: list[dict[str, str]]) -> dict[str, Any]:
     """Build the complete knowledge dashboard payload for the given agents."""
+    from harness_api.brand import brand_summary
+
     return {
         "rules": rules_overview(data_dir),
         "documents": documents_overview(data_dir),
+        "brand": brand_summary(data_dir),
         "memories": memories_overview(data_dir),
         "agents": agents,
     }

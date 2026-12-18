@@ -73,6 +73,21 @@ def test_deep_agent_uses_folder_memory_skills_and_subagents(
     assert "web-recherche" in system_prompt  # subagent offered to the task tool
 
 
+def test_deep_agent_loads_brand_profile_memory(
+    client: TestClient, model: ScriptedModel, tmp_path: Path
+) -> None:
+    brand_file = tmp_path / "wissen" / "markenprofil.md"
+    brand_file.parent.mkdir(parents=True, exist_ok=True)
+    brand_file.write_text("# Markenprofil\n\n- **Oswald** – Headlines\n", encoding="utf-8")
+    chat = client.post("/api/agents/konkurrenz/chats").json()
+    response = client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Marke"})
+
+    assert response.status_code == 200
+    system_prompt = str(model.prompts[0][0].content)
+    assert "/wissen/markenprofil.md" in system_prompt
+    assert "Oswald" in system_prompt
+
+
 def test_deep_agent_keeps_history_between_turns(client: TestClient, model: ScriptedModel) -> None:
     chat = client.post("/api/agents/konkurrenz/chats").json()
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Erste Frage"})
@@ -328,6 +343,7 @@ def test_engine_protects_instructions_for_agent_and_subagents(
     assert captured["memory"] == [
         "/AGENTS.md",
         "/wissen/organization_memory.md",
+        "/wissen/markenprofil.md",
         "/nutzer/user_memory.md",
     ]
     backend = captured["backend"]

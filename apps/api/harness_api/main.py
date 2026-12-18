@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
@@ -25,6 +25,11 @@ from pydantic import BaseModel, Field
 from harness_api import oauth
 from harness_api.agent_builder import AgentBuilder, AgentDraft
 from harness_api.agent_registry import ProfileRegistry, add_custom_agent, delete_custom_agent
+from harness_api.brand import (
+    BrandProfileBuilder,
+    load_brand_profile,
+    refresh_brand_profile,
+)
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
@@ -349,14 +354,16 @@ def create_app(
     engines: dict[str, AgentEngine] | None = None,
     providers: Providers | None = None,
     builder: AgentBuilder | None = None,
+    brand_builder: BrandProfileBuilder | None = None,
 ) -> FastAPI:
-    """Build the FastAPI app; tests pass their own settings, engines, provider source and builder.
+    """Build the FastAPI app; tests pass their own settings, engines, provider source and builders.
 
     `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider.
     """
     settings = settings or load_settings()
     profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
     builder_source = builder or AgentBuilder(settings)
+    brand_source = brand_builder or BrandProfileBuilder(settings)
     store = Store(settings.data_dir / "harness.sqlite")
     catalog = load_catalog(settings.catalog_file)
     provider_source = providers or Providers(settings)
@@ -565,6 +572,14 @@ def create_app(
         ]
         return knowledge_overview(settings.data_dir, agents)
 
+    @app.get("/api/knowledge/brand")
+    def get_brand_profile() -> dict[str, object]:
+        return load_brand_profile(settings.data_dir)
+
+    @app.post("/api/knowledge/brand/refresh")
+    def refresh_brand() -> dict[str, object]:
+        return refresh_brand_profile(settings.data_dir, brand_source)
+
     @app.get("/api/knowledge/rules")
     def get_rules() -> dict[str, str]:
         return {"content": read_rules(settings.data_dir)}
@@ -579,20 +594,25 @@ def create_app(
         return list_documents(settings.data_dir)
 
     @app.post("/api/knowledge/documents", status_code=201)
-    def upload_knowledge_document(body: KnowledgeUpload) -> dict[str, object]:
+    def upload_knowledge_document(
+        body: KnowledgeUpload, background_tasks: BackgroundTasks
+    ) -> dict[str, object]:
         try:
             data = base64.b64decode(body.data, validate=True)
         except binascii.Error as error:
             raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
         try:
-            return add_document(settings.data_dir, body.name, data)
+            entry = add_document(settings.data_dir, body.name, data)
         except KnowledgeError as error:
             raise HTTPException(error.status_code, str(error)) from error
+        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
+        return entry
 
     @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
-    def remove_knowledge_document(doc_id: str) -> None:
+    def remove_knowledge_document(doc_id: str, background_tasks: BackgroundTasks) -> None:
         if not delete_document(settings.data_dir, doc_id):
             raise HTTPException(404, "Dokument nicht gefunden")
+        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
 
     @app.get("/api/knowledge/documents/{doc_id}/file", response_model=None)
     def download_knowledge_document(doc_id: str) -> FileResponse:

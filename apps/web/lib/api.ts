@@ -104,7 +104,6 @@ export type KnowledgeDocument = {
 export type KnowledgeOverviewRules = {
   items: string[];
   count: number;
-  words: number;
   updated_at: string | null;
 };
 
@@ -112,7 +111,6 @@ export type KnowledgeOverviewDocuments = {
   count: number;
   total_size: number;
   total_pages: number;
-  words: number;
   by_type: Record<"pdf" | "docx" | "txt" | "md", number>;
   latest: KnowledgeDocument[];
 };
@@ -129,9 +127,40 @@ export type KnowledgeOverviewAgent = {
   color: string;
 };
 
+export type BrandColor = {
+  hex: string;
+  name: string | null;
+  role: string | null;
+  rgb: string | null;
+  cmyk: string | null;
+  sources: string[];
+};
+
+export type BrandFont = {
+  family: string;
+  role: string | null;
+  weights: string[];
+  sources: string[];
+};
+
+export type BrandProfile = {
+  colors: BrandColor[];
+  fonts: BrandFont[];
+  notes: string;
+  updated_at: string | null;
+  generated_by: "ki" | "automatisch" | null;
+};
+
+export type KnowledgeOverviewBrand = {
+  color_count: number;
+  font_count: number;
+  updated_at: string | null;
+};
+
 export type KnowledgeOverview = {
   rules: KnowledgeOverviewRules;
   documents: KnowledgeOverviewDocuments;
+  brand: KnowledgeOverviewBrand;
   memories: KnowledgeOverviewMemory[];
   agents: KnowledgeOverviewAgent[];
 };
@@ -222,6 +251,9 @@ export const api = {
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
   knowledgeOverview: () => request<KnowledgeOverview>("/api/knowledge/overview"),
+  knowledgeBrand: () => request<BrandProfile>("/api/knowledge/brand"),
+  refreshKnowledgeBrand: () =>
+    request<BrandProfile>("/api/knowledge/brand/refresh", { method: "POST" }),
   knowledgeRules: () => request<{ content: string }>("/api/knowledge/rules"),
   saveKnowledgeRules: (content: string) =>
     request<{ content: string }>("/api/knowledge/rules", json("PUT", { content })),

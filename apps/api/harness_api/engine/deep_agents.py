@@ -27,7 +27,12 @@ from harness_api.knowledge import ensure_knowledge, owner_slug
 from harness_api.workspace import SubagentInfo, list_subagents
 
 USER_AGENT = "marketing-harness/0.1"
-MEMORY_PATHS = ["/AGENTS.md", "/wissen/organization_memory.md", "/nutzer/user_memory.md"]
+MEMORY_PATHS = [
+    "/AGENTS.md",
+    "/wissen/organization_memory.md",
+    "/wissen/markenprofil.md",
+    "/nutzer/user_memory.md",
+]
 PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**", "/wissen/**"]
 AUTH_ERROR_MARKERS = (
     "api_key",

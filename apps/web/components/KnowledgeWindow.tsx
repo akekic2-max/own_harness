@@ -216,7 +216,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Unternehmenswissen"
+      aria-label="Wissen & Marke"
       className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
@@ -246,7 +246,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
           tab === "overview" ? "max-w-[64rem]" : "max-w-[56rem]"
         }`}
       >
-        <h1 className="mt-3 text-2xl font-semibold">Unternehmenswissen</h1>
+        <h1 className="mt-3 text-2xl font-semibold">Wissen & Marke</h1>
         <p className="mt-1 text-sm text-fg-muted">Gilt für alle Bots · vom Team gepflegt</p>
 
         <div className="mt-6 flex items-center gap-1">

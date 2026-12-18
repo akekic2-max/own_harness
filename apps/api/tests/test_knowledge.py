@@ -231,15 +231,15 @@ def test_knowledge_overview_empty_state(client: TestClient) -> None:
     response = client.get("/api/knowledge/overview")
     assert response.status_code == 200
     data = response.json()
-    assert data["rules"] == {"items": [], "count": 0, "words": 0, "updated_at": None}
+    assert data["rules"] == {"items": [], "count": 0, "updated_at": None}
     assert data["documents"] == {
         "count": 0,
         "total_size": 0,
         "total_pages": 0,
-        "words": 0,
         "by_type": {"pdf": 0, "docx": 0, "txt": 0, "md": 0},
         "latest": [],
     }
+    assert data["brand"] == {"color_count": 0, "font_count": 0, "updated_at": None}
     assert data["memories"] == []
     assert data["agents"] == [
         {"id": "kampagnen", "name": "Kampagnen-Agent", "color": "#2563eb"},
@@ -269,25 +269,22 @@ def test_knowledge_overview_rules_and_two_documents(
     rules = data["rules"]
     assert rules["items"] == ["Immer freundlich bleiben.", "Keine Versprechen ohne Freigabe."]
     assert rules["count"] == 2
-    assert rules["words"] == 12
     assert rules["updated_at"] is not None
     assert datetime.fromisoformat(rules["updated_at"])
 
     documents = data["documents"]
-    folder = tmp_path / "wissen" / "dokumente"
-    expected_words = sum(
-        len((folder / entry["text"]).read_text(encoding="utf-8").split())
-        for entry in (first, second)
-    )
     assert documents["count"] == 2
     assert documents["total_size"] == len(txt) + len(pdf)
     assert documents["total_pages"] == 1
-    assert documents["words"] == expected_words
+    assert "words" not in documents
+    assert "words" not in rules
     assert documents["by_type"] == {"pdf": 1, "docx": 0, "txt": 1, "md": 0}
     assert [document["id"] for document in documents["latest"]] == [
         second["id"],
         first["id"],
     ]
+    assert data["brand"]["color_count"] >= 0
+    assert data["brand"]["font_count"] >= 0
 
 
 def test_knowledge_overview_by_type_counts_and_latest_limit(client: TestClient) -> None:

@@ -71,6 +71,10 @@ Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für 
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
+- **Markenprofil:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK) und Schriften erkannt und
+  unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md` gespeichert.
+  Die Übersicht zeigt Farbkarten und Schriftmuster; „Neu auslesen“ aktualisiert das Profil,
+  ebenso jeder Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie
 dein persönliches Gedächtnis unter `/nutzer/user_memory.md`. Neues Gelerntes schreibt er nur in
