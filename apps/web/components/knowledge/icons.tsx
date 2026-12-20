@@ -68,13 +68,6 @@ export const DocumentsIcon = (props: IconProps) => (
   </Glyph>
 );
 
-export const LearnedIcon = (props: IconProps) => (
-  <Glyph {...props}>
-    <path d="M9 18h6M10 21h4" />
-    <path d="M12 3a6 6 0 0 0-4 10.5c.6.5 1 1.2 1 2V16h6v-.5c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" />
-  </Glyph>
-);
-
 export const BotsIcon = (props: IconProps) => (
   <Glyph {...props}>
     <rect x="4" y="8" width="16" height="11" rx="3" />

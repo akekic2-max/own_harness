@@ -10,7 +10,9 @@ STANDARD_SECTIONS = (
         "sie: Richte deine Arbeit an den Zielen mit `status: active` aus und arbeite auf deren "
         "Desired outcome hin. Aktualisiere nach jedem Fortschritt Current state, Next step und "
         "`updated`. Setze `completed` erst, wenn die Abschlusskriterien aus Desired outcome "
-        "erfüllt sind; `paused` oder `abandoned` nur auf Wunsch der Person.",
+        "erfüllt sind; `paused` oder `abandoned` nur auf Wunsch der Person. Alles zum "
+        "Fortschritt eines Ziels schreibst du nur in die Zieldatei, nie in "
+        "`/memories/user/buffer.md`.",
     ),
     (
         BUFFER_HEADING,

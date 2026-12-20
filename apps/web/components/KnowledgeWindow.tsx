@@ -17,7 +17,7 @@ import {
 import { RulesPage } from "./knowledge/RulesPage";
 import { DocumentsPage } from "./knowledge/DocumentsPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
-import { BotsPage, LearnedPage } from "./knowledge/InfoPages";
+import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
@@ -244,14 +244,6 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
               )}
 
               {section === "documents" && <DocumentsPage docs={docs} />}
-
-              {section === "learned" && (
-                <LearnedPage
-                  overview={overview}
-                  error={overviewError}
-                  onRetry={() => setOverviewAttempt((value) => value + 1)}
-                />
-              )}
 
               {section === "bots" && (
                 <BotsPage

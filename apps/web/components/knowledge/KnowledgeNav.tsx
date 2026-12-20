@@ -5,7 +5,6 @@ import {
   BotsIcon,
   DocumentsIcon,
   GuidelinesIcon,
-  LearnedIcon,
   OverviewIcon,
   PaletteIcon,
   RulesIcon,
@@ -21,7 +20,6 @@ export type SectionKey =
   | "guidelines"
   | "rules"
   | "documents"
-  | "learned"
   | "bots";
 
 type IconProps = { className?: string };
@@ -38,7 +36,6 @@ const ITEMS: {
   { key: "guidelines", label: "Richtlinien", Icon: GuidelinesIcon },
   { key: "rules", label: "Regeln", Icon: RulesIcon },
   { key: "documents", label: "Dokumente", Icon: DocumentsIcon },
-  { key: "learned", label: "Gelernt", Icon: LearnedIcon },
   { key: "bots", label: "Bots", Icon: BotsIcon },
 ];
 

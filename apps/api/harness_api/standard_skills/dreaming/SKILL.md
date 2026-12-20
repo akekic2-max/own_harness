@@ -59,7 +59,10 @@ die Person. `/memories/user/buffer.md` ist danach wieder leer.
    - <dauerhafter Hintergrund> (Nutzer|Schluss, <YYYY-MM-DD>, <Quelle>)
    ```
 
-   - Ein Eintrag = eine Zeile, knapp, ohne Wiederholungen.
+   - Ein Eintrag = eine Zeile, knapp. Jede Aussage steht in genau einem Abschnitt: eine
+     Korrektur nur unter „Korrekturen und Lektionen“, nicht zusätzlich unter „Entscheidungen“.
+     Der Kern fasst nur zusammen und darf auf Einträge verweisen.
+   - Abschnitte ohne Einträge lässt du komplett weg, auch ihre Überschrift.
    - Kennzeichne Herkunft: `Nutzer` = Aussage der Person, `Schluss` = deine eigene
      Schlussfolgerung. Übernimm Datum und Quelle aus der Notiz.
    - Die Kopfzeile `# Gedächtnis von …` bleibt unverändert.

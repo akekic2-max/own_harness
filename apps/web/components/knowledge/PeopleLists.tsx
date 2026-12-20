@@ -1,35 +1,7 @@
 "use client";
 
-import type { KnowledgeOverviewAgent, KnowledgeOverviewMemory } from "@/lib/api";
+import type { KnowledgeOverviewAgent } from "@/lib/api";
 import { CheckIcon } from "../Icons";
-import { formatDate, formatNumber } from "./shared";
-
-export function MemoryList({ memories }: { memories: KnowledgeOverviewMemory[] }) {
-  if (memories.length === 0) {
-    return <p className="text-sm text-fg-muted">Noch nichts über Personen gelernt.</p>;
-  }
-  return (
-    <ul className="divide-y divide-stroke">
-      {memories.map((memory) => (
-        <li key={memory.owner} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
-          <span
-            aria-hidden
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-active text-xs font-semibold"
-          >
-            {memory.owner.slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{memory.owner}</p>
-            <p className="text-xs text-fg-muted">
-              {formatNumber(memory.entries)} {memory.entries === 1 ? "Eintrag" : "Einträge"} ·{" "}
-              {formatDate(memory.updated_at)}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function BotList({ agents }: { agents: KnowledgeOverviewAgent[] }) {
   if (agents.length === 0) {

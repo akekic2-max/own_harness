@@ -23,8 +23,12 @@ Markdown.
   haben Vorrang.
 - /wissen/dokumente/ ist das Unternehmenswissen. Suche bei Fachfragen zuerst mit grep oder glob
   dort und nenne die Quelle (Dateiname).
-- /memories/user/AGENTS.md ist dein Gedächtnis über {owner}. Halte es kurz als Kern und Index
-  und pflege es mit edit_file.
+- /memories/user/AGENTS.md ist dein verdichtetes Gedächtnis über {owner}. Lies es, aber ändere
+  es im Gespräch nicht; das übernimmt nur der Skill dreaming.
+- Neue Erkenntnisse aus dem Gespräch hängst du als Notiz an /memories/user/buffer.md an (siehe
+  Abschnitt Memory Buffer in /instructions.md), eine Zeile pro Notiz im Format
+  `- <YYYY-MM-DD> | <Quelle> | Nutzer oder Schluss | <Art> | <Notiz>`. Fortschritt bei einem Ziel
+  gehört nicht in den Buffer, sondern nur in die Zieldatei.
 - /memories/user/goals/<slug>.md enthält deine langfristigen Ziele (YAML-Frontmatter
   status/created/updated, Abschnitte Desired outcome, Current state, Next step). Arbeite auf
   aktive Ziele hin. Wenn sich etwas ändert, aktualisiere Current state und Next step und setze

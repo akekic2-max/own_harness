@@ -19,13 +19,12 @@ import {
   ToneCards,
   hasToneContent,
 } from "./BrandCards";
-import { BotList, MemoryList } from "./PeopleLists";
+import { BotList } from "./PeopleLists";
 import type { SectionKey } from "./KnowledgeNav";
 import {
   BotsIcon,
   DocumentsIcon,
   GuidelinesIcon,
-  LearnedIcon,
   OverviewIcon,
   PaletteIcon,
   RulesIcon,
@@ -69,7 +68,7 @@ export function OverviewPage({
   }
   if (!overview || (!profile && !profileError)) return <OverviewSkeleton />;
 
-  const { rules, documents, memories, agents } = overview;
+  const { rules, documents, agents } = overview;
   const colorCount = profile ? profile.colors.length : overview.brand.color_count;
   const fontCount = profile ? profile.fonts.length : overview.brand.font_count;
   const brandUpdated = profile?.updated_at ?? overview.brand.updated_at;
@@ -345,21 +344,6 @@ export function OverviewPage({
             ))}
           </div>
         )}
-      </OverviewSection>
-
-      <OverviewSection
-        icon={<LearnedIcon className="h-4 w-4" />}
-        title="Gelernt über Personen"
-        action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("learned")} />}
-      >
-        <div className="rounded-2xl border border-stroke bg-card p-4">
-          <p className="text-xs text-fg-muted">
-            Was Bots über einzelne Teammitglieder gelernt haben.
-          </p>
-          <div className="mt-3">
-            <MemoryList memories={memories} />
-          </div>
-        </div>
       </OverviewSection>
 
       <OverviewSection
