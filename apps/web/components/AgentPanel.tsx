@@ -23,7 +23,7 @@ const clampWidth = (value: number) =>
   Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, value)));
 
 /** Drag handle on the panel's left edge; also works with arrow keys and resets on double click. */
-function ResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
+export function ResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
   const [dragging, setDragging] = useState(false);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {

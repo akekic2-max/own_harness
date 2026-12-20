@@ -5,9 +5,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from harness_api.consult import ConsultService
 from harness_api.profiles import AgentProfile
 
-EventKind = Literal["text", "activity", "session", "done", "error", "media"]
+EventKind = Literal["text", "activity", "session", "done", "error", "media", "consult"]
 
 
 @dataclass(frozen=True)
@@ -17,7 +18,9 @@ class EngineEvent:
     `text` carries a chunk of the answer, `activity` a short German status line such as
     "Liest eine Datei", `session` an engine-assigned session id (stored so the next turn
     can resume it), `media` a saved library image or video in `data` (`path`, `kind`,
-    `name`), `done` the end of the turn and `error` a message the user can read.
+    `name`), `consult` the status of a `frage_bot` call in `data` (`id`, `agent_id`, `name`,
+    `question`, `status`, and once finished `answer`), `done` the end of the turn and
+    `error` a message the user can read.
     """
 
     kind: EventKind
@@ -50,6 +53,8 @@ class TurnRequest:
     mcp_servers: dict[str, McpServer] = field(default_factory=dict)
     model: str | None = None
     effort: str | None = None
+    consult: ConsultService | None = None
+    consulted_by: str | None = None
 
 
 class AgentEngine(Protocol):

@@ -1,0 +1,249 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { mentionHandle, type Agent } from "@/lib/api";
+import { usePreferences } from "@/lib/preferences";
+import { Avatar } from "./Avatar";
+import { SendIcon, StopIcon } from "./Icons";
+
+type Props = {
+  groupTitle: string;
+  members: Agent[];
+  streaming: boolean;
+  onSend: (text: string) => void;
+  onStop: () => void;
+};
+
+type Mention = { start: number; query: string };
+
+// An open @token directly before the caret: start of text or after whitespace / "(".
+const MENTION_TOKEN = /(?:^|[\s(])@([^\s@]*)$/;
+
+export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }: Props) {
+  const { prefs } = usePreferences();
+  const [text, setText] = useState("");
+  const [mention, setMention] = useState<Mention | null>(null);
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const suppressed = useRef<string | null>(null);
+
+  const matches = useMemo(() => {
+    if (!mention) return [];
+    const query = mention.query.toLowerCase();
+    if (!query) return members;
+    return members.filter((agent) => {
+      const handle = mentionHandle(agent.name).slice(1).toLowerCase();
+      return handle.includes(query) || agent.name.toLowerCase().includes(query);
+    });
+  }, [mention, members]);
+
+  const open = mention !== null && matches.length > 0;
+
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const box = input.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 240)}px`;
+  }, [text]);
+
+  useEffect(() => {
+    setActive(0);
+  }, [mention?.start, mention?.query]);
+
+  useEffect(() => {
+    setActive((index) => (matches.length === 0 ? 0 : Math.min(index, matches.length - 1)));
+  }, [matches.length]);
+
+  function detect(box: HTMLTextAreaElement) {
+    const caret = box.selectionStart ?? box.value.length;
+    const match = MENTION_TOKEN.exec(box.value.slice(0, caret));
+    if (!match) {
+      setMention(null);
+      suppressed.current = null;
+      return;
+    }
+    const query = match[1];
+    const start = caret - query.length - 1;
+    if (suppressed.current === `${start}:${query}`) {
+      setMention(null);
+      return;
+    }
+    setMention((previous) =>
+      previous && previous.start === start && previous.query === query
+        ? previous
+        : { start, query },
+    );
+  }
+
+  function insert(agent: Agent) {
+    if (!mention) return;
+    const box = input.current;
+    const caret = box?.selectionStart ?? text.length;
+    const before = text.slice(0, mention.start);
+    const after = text.slice(caret);
+    const inserted = `${mentionHandle(agent.name)} `;
+    const next = before + inserted + after;
+    const nextCaret = before.length + inserted.length;
+    setText(next);
+    setMention(null);
+    suppressed.current = null;
+    requestAnimationFrame(() => {
+      const element = input.current;
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(nextCaret, nextCaret);
+    });
+  }
+
+  function submit() {
+    const trimmed = text.trim();
+    if (!trimmed || streaming) return;
+    onSend(trimmed);
+    setText("");
+    setMention(null);
+    suppressed.current = null;
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (open) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActive((index) => (index + 1) % matches.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActive((index) => (index - 1 + matches.length) % matches.length);
+        return;
+      }
+      if (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey)) {
+        if (!event.nativeEvent.isComposing) {
+          event.preventDefault();
+          insert(matches[active] ?? matches[0]);
+          return;
+        }
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (mention) suppressed.current = `${mention.start}:${mention.query}`;
+        setMention(null);
+        return;
+      }
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (prefs.sendKey === "enter" || ctrl) {
+        event.preventDefault();
+        submit();
+      }
+    }
+    if (event.key === "Escape" && streaming) onStop();
+  }
+
+  const hint =
+    prefs.sendKey === "enter"
+      ? "Enter zum Senden, Umschalt + Enter für eine neue Zeile"
+      : "Strg + Enter zum Senden, Enter für eine neue Zeile";
+
+  return (
+    <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
+      <div className="relative">
+        {open && (
+          <div
+            aria-label="Bots erwähnen"
+            className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-stroke bg-pane py-1 shadow-xl"
+          >
+            <p className="px-3 pt-1 pb-1 text-[11px] font-medium text-fg-muted">Bot erwähnen</p>
+            <ul>
+              {matches.map((agent, index) => (
+                <li key={agent.id}>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      insert(agent);
+                    }}
+                    onMouseEnter={() => setActive(index)}
+                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-left ${
+                      index === active ? "bg-active" : "hover:bg-hover"
+                    }`}
+                  >
+                    <Avatar agent={agent} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{agent.name}</span>
+                      <span className="block truncate text-xs text-fg-muted">
+                        {agent.template.tagline}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-accent">
+                      {mentionHandle(agent.name)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="rounded-3xl border border-stroke bg-card p-2 shadow-sm focus-within:border-fg-muted">
+          <textarea
+            ref={input}
+            value={text}
+            onChange={(event) => {
+              suppressed.current = null;
+              setText(event.target.value);
+              detect(event.target);
+            }}
+            onKeyDown={onKeyDown}
+            onSelect={(event) => detect(event.currentTarget)}
+            rows={1}
+            placeholder={`Nachricht an ${groupTitle}`}
+            aria-label={`Nachricht an ${groupTitle}`}
+            className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
+          />
+          <div className="flex items-center gap-2">
+            <span className="hidden px-2 text-xs text-fg-muted sm:block">
+              @ erwähnt einen Bot
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              {streaming ? (
+                <RoundButton label="Antwort stoppen" onClick={onStop}>
+                  <StopIcon />
+                </RoundButton>
+              ) : (
+                <RoundButton label="Senden" onClick={submit} disabled={!text.trim()}>
+                  <SendIcon />
+                </RoundButton>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="mt-2 text-center text-xs text-fg-muted">{hint}</p>
+    </div>
+  );
+}
+
+function RoundButton(props: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      disabled={props.disabled}
+      aria-label={props.label}
+      title={props.label}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg disabled:opacity-40"
+    >
+      {props.children}
+    </button>
+  );
+}

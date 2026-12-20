@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS messages (
     content TEXT NOT NULL,
     error TEXT,
     media TEXT,
+    consults TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
@@ -71,6 +72,29 @@ CREATE TABLE IF NOT EXISTS routines (
 CREATE INDEX IF NOT EXISTS routines_by_agent ON routines(agent_id, time);
 CREATE UNIQUE INDEX IF NOT EXISTS routines_one_dreaming
     ON routines(agent_id) WHERE kind = 'dreaming';
+CREATE TABLE IF NOT EXISTS group_chats (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL REFERENCES group_chats(id) ON DELETE CASCADE,
+    agent_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (group_id, agent_id)
+);
+CREATE TABLE IF NOT EXISTS group_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id TEXT NOT NULL REFERENCES group_chats(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    agent_id TEXT,
+    content TEXT NOT NULL,
+    error TEXT,
+    media TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS group_messages_by_group ON group_messages(group_id, id);
 """
 
 NEW_CHAT_TITLE = "Neuer Chat"
@@ -121,6 +145,17 @@ class Routine:
     created_at: str
 
 
+@dataclass(frozen=True)
+class Group:
+    """A group chat of the person with several bots."""
+
+    id: str
+    title: str
+    members: list[str]
+    created_at: str
+    updated_at: str
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -143,6 +178,8 @@ class Store:
             message_columns = {row["name"] for row in db.execute("PRAGMA table_info(messages)")}
             if "media" not in message_columns:
                 db.execute("ALTER TABLE messages ADD COLUMN media TEXT")
+            if "consults" not in message_columns:
+                db.execute("ALTER TABLE messages ADD COLUMN consults TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -193,15 +230,18 @@ class Store:
         content: str,
         error: str | None = None,
         media: list[dict[str, str]] | None = None,
+        *,
+        consults: list[dict[str, str]] | None = None,
     ) -> None:
         """Append a message and touch the chat; the first user message names the chat."""
         now = _now()
         media_json = json.dumps(media, ensure_ascii=False) if media else None
+        consults_json = json.dumps(consults, ensure_ascii=False) if consults else None
         with self._connect() as db:
             db.execute(
-                "INSERT INTO messages (chat_id, role, content, error, media, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (chat_id, role, content, error, media_json, now),
+                "INSERT INTO messages (chat_id, role, content, error, media, consults, "
+                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (chat_id, role, content, error, media_json, consults_json, now),
             )
             db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
             if role == "user":
@@ -248,6 +288,134 @@ class Store:
             db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM routines WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM group_members WHERE agent_id = ?", (agent_id,))
+
+    def create_group(self, title: str, agent_ids: list[str]) -> Group:
+        """Create a group chat with its bots in the given order."""
+        now = _now()
+        group = Group(str(uuid.uuid4()), title, list(agent_ids), now, now)
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO group_chats (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                (group.id, group.title, now, now),
+            )
+            for position, agent_id in enumerate(agent_ids):
+                db.execute(
+                    "INSERT INTO group_members (group_id, agent_id, position) VALUES (?, ?, ?)",
+                    (group.id, agent_id, position),
+                )
+        return group
+
+    def get_group(self, group_id: str) -> Group | None:
+        """Return one group chat with its ordered members, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM group_chats WHERE id = ?", (group_id,)).fetchone()
+            return self._group(db, row) if row else None
+
+    def list_groups(self) -> list[Group]:
+        """Return all group chats, most recently active first, each with its members."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM group_chats ORDER BY updated_at DESC, rowid DESC"
+            ).fetchall()
+            return [self._group(db, row) for row in rows]
+
+    def _group(self, db: sqlite3.Connection, row: sqlite3.Row) -> Group:
+        """Build a group with its ordered members from a database row."""
+        members = db.execute(
+            "SELECT agent_id FROM group_members WHERE group_id = ? ORDER BY position, rowid",
+            (row["id"],),
+        ).fetchall()
+        return Group(
+            id=row["id"],
+            title=row["title"],
+            members=[member["agent_id"] for member in members],
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def rename_group(self, group_id: str, title: str) -> None:
+        """Give a group chat a new title."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE group_chats SET title = ?, updated_at = ? WHERE id = ?",
+                (title, _now(), group_id),
+            )
+
+    def set_group_members(self, group_id: str, agent_ids: list[str]) -> None:
+        """Replace the bots of a group chat, keeping their given order."""
+        now = _now()
+        with self._connect() as db:
+            db.execute("DELETE FROM group_members WHERE group_id = ?", (group_id,))
+            for position, agent_id in enumerate(agent_ids):
+                db.execute(
+                    "INSERT INTO group_members (group_id, agent_id, position) VALUES (?, ?, ?)",
+                    (group_id, agent_id, position),
+                )
+            db.execute("UPDATE group_chats SET updated_at = ? WHERE id = ?", (now, group_id))
+
+    def delete_group(self, group_id: str) -> None:
+        """Delete a group chat with its members and messages."""
+        with self._connect() as db:
+            db.execute("DELETE FROM group_messages WHERE group_id = ?", (group_id,))
+            db.execute("DELETE FROM group_members WHERE group_id = ?", (group_id,))
+            db.execute("DELETE FROM group_chats WHERE id = ?", (group_id,))
+
+    def add_group_message(
+        self,
+        group_id: str,
+        role: str,
+        content: str,
+        agent_id: str | None = None,
+        error: str | None = None,
+        media: list[dict[str, str]] | None = None,
+    ) -> None:
+        """Append a message to a group chat and touch its updated_at time."""
+        now = _now()
+        media_json = json.dumps(media, ensure_ascii=False) if media else None
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO group_messages (group_id, role, agent_id, content, error, media, "
+                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (group_id, role, agent_id, content, error, media_json, now),
+            )
+            db.execute("UPDATE group_chats SET updated_at = ? WHERE id = ?", (now, group_id))
+
+    def list_group_messages(self, group_id: str) -> list[dict[str, Any]]:
+        """Return a group's messages in order, with parsed media lists."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT id, role, agent_id, content, error, media, created_at "
+                "FROM group_messages WHERE group_id = ? ORDER BY id",
+                (group_id,),
+            ).fetchall()
+        messages: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            raw = item.get("media")
+            item["media"] = json.loads(raw) if raw else None
+            messages.append(item)
+        return messages
+
+    def last_group_message(self, group_id: str) -> dict[str, Any] | None:
+        """Return role, agent_id and content of a group's newest message, or None."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT role, agent_id, content FROM group_messages "
+                "WHERE group_id = ? ORDER BY id DESC LIMIT 1",
+                (group_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def last_group_speaker(self, group_id: str) -> str | None:
+        """Return the bot that wrote the group's last bot message, if any."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT agent_id FROM group_messages WHERE group_id = ? AND role = 'assistant' "
+                "AND agent_id IS NOT NULL ORDER BY id DESC LIMIT 1",
+                (group_id,),
+            ).fetchone()
+        return str(row["agent_id"]) if row else None
 
     def create_routine(
         self,
@@ -469,18 +637,19 @@ class Store:
         return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
 
     def list_messages(self, chat_id: str) -> list[dict[str, Any]]:
-        """Return a chat's messages in order, including the saved media list."""
+        """Return a chat's messages in order, including saved media and consults."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT role, content, error, media, created_at FROM messages "
+                "SELECT role, content, error, media, consults, created_at FROM messages "
                 "WHERE chat_id = ? ORDER BY id",
                 (chat_id,),
             ).fetchall()
         messages: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
-            raw = item.get("media")
-            item["media"] = json.loads(raw) if raw else None
+            for field in ("media", "consults"):
+                raw = item.get(field)
+                item[field] = json.loads(raw) if raw else None
             messages.append(item)
         return messages
 

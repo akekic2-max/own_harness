@@ -9,7 +9,8 @@ import mimetypes
 import re
 import secrets
 import shutil
-from collections.abc import AsyncIterator
+import uuid
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,6 +32,7 @@ from harness_api.brand import (
     refresh_brand_profile,
 )
 from harness_api.config import Settings, load_settings
+from harness_api.consult import ConsultBot, ConsultService, consult_message
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.goals import (
@@ -42,6 +44,7 @@ from harness_api.goals import (
     update_goal,
     write_goal,
 )
+from harness_api.group_chat import build_group_prompt, find_mentions, profile_tagline
 from harness_api.knowledge import (
     DEFAULT_AGENT_COLOR,
     KnowledgeError,
@@ -68,7 +71,7 @@ from harness_api.routines import (
     ensure_default_routines,
     run_scheduler,
 )
-from harness_api.store import Chat, Routine, Store
+from harness_api.store import Chat, Group, Routine, Store
 from harness_api.tools import (
     app_name_from_url,
     custom_key,
@@ -225,6 +228,26 @@ class RoutineUpdate(BaseModel):
         return cleaned
 
 
+class GroupCreate(BaseModel):
+    """A new group chat with 2 to 8 bots."""
+
+    title: str = Field(min_length=1, max_length=80)
+    agent_ids: list[str] = Field(min_length=2, max_length=8)
+
+
+class GroupUpdate(BaseModel):
+    """Optional changes to a group chat."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=80)
+    agent_ids: list[str] | None = Field(default=None, min_length=2, max_length=8)
+
+
+class GroupMessage(BaseModel):
+    """A message a person sends into a group chat."""
+
+    content: str = Field(min_length=1, max_length=20_000)
+
+
 HISTORY_LIMIT = 12_000
 KNOWN_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 UPLOAD_LIMIT = 10 * 1024 * 1024
@@ -284,6 +307,8 @@ MEDIA_SUFFIXES = {
     ".m4a",
     ".ogg",
 }
+GROUP_REPLY_LIMIT = 4
+GROUP_LAST_PREVIEW = 120
 
 
 def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
@@ -421,7 +446,7 @@ def effort_allowed(effort: str, supported: list[str] | None) -> bool:
     return effort in supported if supported is not None else effort in KNOWN_EFFORTS
 
 
-def sse(event: str, data: dict[str, str]) -> str:
+def sse(event: str, data: Mapping[str, object]) -> str:
     """Format one server-sent event."""
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -448,6 +473,7 @@ def create_app(
     injected = {**({PROVIDER_KEY: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
+    group_busy: set[str] = set()
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
@@ -494,6 +520,78 @@ def create_app(
             servers[key] = McpServer(values.get("name", key), server_config(values))
         return servers
 
+    async def turn_request_for(
+        profile: AgentProfile,
+        message: str,
+        session_id: str,
+        resume: bool,
+        *,
+        allow_consult: bool = True,
+        consulted_by: str | None = None,
+    ) -> tuple[str, TurnRequest]:
+        """Build the provider and engine request for one turn of an agent profile."""
+        choice = model_choice(profile.id)
+        provider = choice["provider"] or PROVIDER_KEY
+        consult = consult_service_for(profile) if allow_consult and consulted_by is None else None
+        request = TurnRequest(
+            profile=profile,
+            workspace=prepare_workspace(settings.data_dir, profile),
+            session_id=session_id,
+            resume=resume,
+            message=message,
+            mcp_servers=await mcp_servers(profile.id),
+            model=choice["model"] or None,
+            effort=choice["effort"],
+            consult=consult,
+            consulted_by=consulted_by,
+        )
+        return provider, request
+
+    def consult_bots(profile: AgentProfile) -> tuple[ConsultBot, ...]:
+        """Return the other bots of the same owner that one bot may ask."""
+        return tuple(
+            ConsultBot(id=other.id, name=other.name, tagline=profile_tagline(other))
+            for other in profiles.values()
+            if other.id != profile.id and other.owner == profile.owner
+        )
+
+    def consult_service_for(profile: AgentProfile) -> ConsultService:
+        """Build the consult dependency for one asking bot."""
+        return ConsultService(bots=consult_bots(profile), run=run_consult)
+
+    async def run_consult(asking: AgentProfile, target: ConsultBot, question: str) -> str:
+        """Run a consult on the target bot in a fresh thread and return its answer."""
+        profile = profiles.get(target.id)
+        if profile is None:
+            msg = "Bot nicht gefunden"
+            raise RuntimeError(msg)
+        provider, request = await turn_request_for(
+            profile,
+            consult_message(asking.name, profile.owner, question),
+            str(uuid.uuid4()),
+            False,
+            allow_consult=False,
+            consulted_by=asking.name,
+        )
+        engine = holder.get(provider)
+        if engine is None:
+            msg = f"Kein Agent für Anbieter {provider}."
+            raise RuntimeError(msg)
+        parts: list[str] = []
+        error: str | None = None
+        async for event in engine.run(request):
+            if event.kind == "text":
+                parts.append(event.text)
+            elif event.kind == "error":
+                error = event.text
+        if error is not None:
+            raise RuntimeError(error)
+        answer = "".join(parts).strip()
+        if not answer:
+            msg = "Keine Antwort erhalten."
+            raise RuntimeError(msg)
+        return answer
+
     async def turn_request(
         chat: Chat, message: str, history: list[dict[str, Any]]
     ) -> tuple[str, TurnRequest]:
@@ -506,17 +604,14 @@ def create_app(
             chat = chat_or_404(chat.id)
         if not chat.started:
             message = with_history(message, history)
-        request = TurnRequest(
-            profile=profile,
-            workspace=prepare_workspace(settings.data_dir, profile),
-            session_id=chat.session_id,
-            resume=chat.started,
-            message=message,
-            mcp_servers=await mcp_servers(profile.id),
-            model=choice["model"] or None,
-            effort=choice["effort"],
+        return await turn_request_for(profile, message, chat.session_id, chat.started)
+
+    async def fresh_turn_request(agent_id: str, message: str) -> tuple[str, TurnRequest]:
+        """Build the engine request for one group answer on a fresh thread."""
+        profile = profile_or_404(agent_id)
+        return await turn_request_for(
+            profile, message, str(uuid.uuid4()), False, allow_consult=False
         )
-        return provider, request
 
     async def run_chat_turn(chat: Chat, message: str) -> tuple[str, str | None]:
         """Run one turn to completion in a chat and return its stored answer and error."""
@@ -553,6 +648,88 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    def group_or_404(group_id: str) -> Group:
+        group = store.get_group(group_id)
+        if group is None:
+            raise HTTPException(404, "Gruppenchat nicht gefunden")
+        return group
+
+    def clean_group_title(raw: str) -> str:
+        title = " ".join(raw.split())
+        if not title:
+            raise HTTPException(422, "Der Titel darf nicht leer sein")
+        return title
+
+    def clean_group_members(agent_ids: list[str]) -> list[str]:
+        if len(set(agent_ids)) != len(agent_ids):
+            raise HTTPException(422, "Jeder Bot darf nur einmal im Gruppenchat sein.")
+        for agent_id in agent_ids:
+            if agent_id not in profiles:
+                raise HTTPException(422, f"Unbekannter Bot: {agent_id}")
+        return list(agent_ids)
+
+    def group_json(group: Group) -> dict[str, object]:
+        last = store.last_group_message(group.id)
+        last_message = None
+        if last is not None:
+            last_message = {
+                "role": last["role"],
+                "agent_id": last["agent_id"],
+                "content": str(last["content"])[:GROUP_LAST_PREVIEW],
+            }
+        return {
+            "id": group.id,
+            "title": group.title,
+            "members": list(group.members),
+            "created_at": group.created_at,
+            "updated_at": group.updated_at,
+            "last_message": last_message,
+        }
+
+    async def stream_group_turn(group: Group, content: str) -> AsyncIterator[str]:
+        """Run the bot answers for one group message and stream their events."""
+        try:
+            member_ids = list(group.members)
+            member_profiles = [
+                profiles[agent_id] for agent_id in member_ids if agent_id in profiles
+            ]
+            queue = find_mentions(content, member_profiles)
+            if not queue:
+                last = store.last_group_speaker(group.id)
+                queue = [last if last in member_ids else member_ids[0]]
+            replies = 0
+            last_speaker: str | None = None
+            while queue and replies < GROUP_REPLY_LIMIT:
+                agent_id = queue.pop(0)
+                if agent_id == last_speaker:
+                    continue
+                profile = profile_or_404(agent_id)
+                prompt = build_group_prompt(
+                    title=group.title,
+                    owner=profile.owner,
+                    speaker=profile,
+                    members=member_profiles,
+                    messages=store.list_group_messages(group.id),
+                )
+                provider, request = await fresh_turn_request(agent_id, prompt)
+                yield sse("turn", {"agent_id": agent_id, "name": profile.name})
+                state: dict[str, Any] = {}
+                async with aclosing(
+                    _stream_group_bot(holder[provider], store, group.id, agent_id, request, state)
+                ) as chunks:
+                    async for chunk in chunks:
+                        yield chunk
+                replies += 1
+                last_speaker = agent_id
+                yield sse("turn_done", {"agent_id": agent_id, "error": state.get("error")})
+                answer = str(state.get("answer") or "")
+                for mentioned in find_mentions(answer, member_profiles):
+                    if mentioned != agent_id and mentioned not in queue:
+                        queue.append(mentioned)
+            yield sse("done", {"replies": replies, "limit_reached": bool(queue)})
+        finally:
+            group_busy.discard(group.id)
 
     runner = RoutineRunner(
         store=store,
@@ -592,6 +769,8 @@ def create_app(
         allow_headers=["*"],
     )
     app.state.routines = runner
+    app.state.store = store
+    app.state.group_busy = group_busy
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -644,6 +823,10 @@ def create_app(
             raise HTTPException(403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden.")
         if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
             raise HTTPException(409, "Der Agent arbeitet gerade")
+        for busy_group_id in list(group_busy):
+            busy_group = store.get_group(busy_group_id)
+            if busy_group is not None and agent_id in busy_group.members:
+                raise HTTPException(409, "Der Agent arbeitet gerade")
         if not delete_custom_agent(settings.data_dir, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
         store.delete_agent(agent_id)
@@ -1227,6 +1410,52 @@ def create_app(
         text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
         return await start_turn(chat, text, history)
 
+    @app.get("/api/groups")
+    def list_groups() -> list[dict[str, object]]:
+        return [group_json(group) for group in store.list_groups()]
+
+    @app.post("/api/groups", status_code=201)
+    def create_group(body: GroupCreate) -> dict[str, object]:
+        title = clean_group_title(body.title)
+        members = clean_group_members(body.agent_ids)
+        return group_json(store.create_group(title, members))
+
+    @app.patch("/api/groups/{group_id}")
+    def update_group(group_id: str, body: GroupUpdate) -> dict[str, object]:
+        group_or_404(group_id)
+        title = clean_group_title(body.title) if body.title is not None else None
+        members = clean_group_members(body.agent_ids) if body.agent_ids is not None else None
+        if title is not None:
+            store.rename_group(group_id, title)
+        if members is not None:
+            store.set_group_members(group_id, members)
+        return group_json(group_or_404(group_id))
+
+    @app.delete("/api/groups/{group_id}", status_code=204)
+    def delete_group(group_id: str) -> None:
+        group_or_404(group_id)
+        store.delete_group(group_id)
+
+    @app.get("/api/groups/{group_id}/messages")
+    def list_group_messages(group_id: str) -> list[dict[str, Any]]:
+        group_or_404(group_id)
+        return store.list_group_messages(group_id)
+
+    @app.post("/api/groups/{group_id}/messages")
+    async def send_group_message(group_id: str, body: GroupMessage) -> StreamingResponse:
+        group = group_or_404(group_id)
+        if len(group.members) < 2:
+            raise HTTPException(409, "Der Gruppenchat braucht mindestens zwei Bots.")
+        if group_id in group_busy:
+            raise HTTPException(409, "Im Gruppenchat antwortet gerade ein Bot.")
+        store.add_group_message(group_id, "user", body.content)
+        group_busy.add(group_id)
+        return StreamingResponse(
+            stream_group_turn(group, body.content),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     return app
 
 
@@ -1241,6 +1470,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
     """Run a turn, forward its events and store the answer, even if the client leaves."""
     answer: list[str] = []
     media: list[dict[str, str]] = []
+    consults: list[dict[str, str]] = []
     error: str | None = "Abgebrochen"
     try:
         async with aclosing(engine.run(request)) as events:
@@ -1254,6 +1484,12 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
                         media.append(item)
                         yield sse("media", item)
                     continue
+                if event.kind == "consult":
+                    data = event.data or {}
+                    yield sse("consult", data)
+                    if data.get("status") in ("done", "error"):
+                        consults.append(consult_entry(data))
+                    continue
                 error = _apply(event, answer, error)
                 if event.kind == "done":
                     store.mark_started(chat_id, provider)
@@ -1264,10 +1500,79 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
         error = "Abgebrochen"
         raise
     finally:
-        store.add_message(chat_id, "assistant", "".join(answer), error, media or None)
+        store.add_message(
+            chat_id,
+            "assistant",
+            "".join(answer),
+            error,
+            media or None,
+            consults=consults or None,
+        )
         if error is not None and not request.resume:
             store.reset_session(chat_id)
         busy.discard(chat_id)
+
+
+async def _stream_group_bot(
+    engine: AgentEngine,
+    store: Store,
+    group_id: str,
+    agent_id: str,
+    request: TurnRequest,
+    state: dict[str, Any],
+) -> AsyncGenerator[str, None]:
+    """Run one bot's turn in a group chat, forward its events and store its answer."""
+    answer: list[str] = []
+    media: list[dict[str, str]] = []
+    error: str | None = "Abgebrochen"
+    try:
+        async with aclosing(engine.run(request)) as events:
+            async for event in events:
+                if event.kind == "session":
+                    continue
+                if event.kind == "media":
+                    item = media_item(event)
+                    if item is not None:
+                        media.append(item)
+                        yield sse("media", {"agent_id": agent_id, **item})
+                    continue
+                if event.kind in ("activity", "consult"):
+                    continue
+                error = _apply(event, answer, error)
+                if event.kind == "text":
+                    yield sse("delta", {"agent_id": agent_id, "text": event.text})
+                if event.kind in ("done", "error"):
+                    break
+    except asyncio.CancelledError:
+        error = "Abgebrochen"
+        raise
+    except Exception as error_from_engine:  # noqa: BLE001 - one failing bot must not stop the chat
+        error = str(error_from_engine).strip() or type(error_from_engine).__name__
+    finally:
+        text = "".join(answer)
+        state["answer"] = text
+        state["error"] = error
+        store.add_group_message(
+            group_id,
+            "assistant",
+            text,
+            agent_id=agent_id,
+            error=error,
+            media=media or None,
+        )
+
+
+def consult_entry(data: Mapping[str, str]) -> dict[str, str]:
+    """Return the persisted fields of one finished consult event."""
+    status = data.get("status", "")
+    return {
+        "id": data.get("id", ""),
+        "agent_id": data.get("agent_id", ""),
+        "name": data.get("name", ""),
+        "question": data.get("question", ""),
+        "answer": data.get("answer", ""),
+        "status": "error" if status == "error" else "done",
+    }
 
 
 def media_item(event: EngineEvent) -> dict[str, str] | None:

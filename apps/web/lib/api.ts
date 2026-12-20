@@ -147,12 +147,57 @@ export type MediaItem = {
   name: string;
 };
 
+export type ConsultStatus = "running" | "done" | "error";
+
+export type Consult = {
+  id: string;
+  agent_id: string;
+  name: string;
+  question: string;
+  answer?: string;
+  status: ConsultStatus;
+};
+
 export type Message = {
   role: "user" | "assistant";
   content: string;
   error: string | null;
   media?: MediaItem[] | null;
+  consults?: Consult[] | null;
 };
+
+export type GroupLastMessage = {
+  role: "user" | "assistant";
+  agent_id: string | null;
+  content: string;
+};
+
+export type Group = {
+  id: string;
+  title: string;
+  members: string[];
+  created_at: string;
+  updated_at: string;
+  last_message: GroupLastMessage | null;
+};
+
+export type GroupMessage = {
+  id: number;
+  role: "user" | "assistant";
+  agent_id: string | null;
+  content: string;
+  error: string | null;
+  media: MediaItem[] | null;
+  created_at: string;
+};
+
+export type GroupStreamEvent =
+  | { event: "turn"; agent_id: string; name: string }
+  | { event: "delta"; agent_id: string; text: string }
+  | { event: "media"; agent_id: string; path: string; kind: MediaItem["kind"]; name: string }
+  | { event: "turn_done"; agent_id: string; error: string | null }
+  | { event: "done"; replies: number; limit_reached: boolean }
+  | { event: "error"; text: string };
 
 export type CatalogTool = {
   key: string;
@@ -262,6 +307,7 @@ export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
   onMedia?: (item: MediaItem) => void;
+  onConsult?: (consult: Consult) => void;
 };
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -305,6 +351,15 @@ export const api = {
   deleteChat: (chatId: string) =>
     request<void>(`/api/chats/${chatId}`, { method: "DELETE" }),
   messages: (chatId: string) => request<Message[]>(`/api/chats/${chatId}/messages`),
+  groups: () => request<Group[]>("/api/groups"),
+  createGroup: (title: string, agent_ids: string[]) =>
+    request<Group>("/api/groups", json("POST", { title, agent_ids })),
+  updateGroup: (groupId: string, patch: { title?: string; agent_ids?: string[] }) =>
+    request<Group>(`/api/groups/${groupId}`, json("PATCH", patch)),
+  deleteGroup: (groupId: string) =>
+    request<void>(`/api/groups/${groupId}`, { method: "DELETE" }),
+  groupMessages: (groupId: string) =>
+    request<GroupMessage[]>(`/api/groups/${groupId}/messages`),
   catalog: () => request<CatalogTool[]>("/api/tools"),
   connections: (agentId: string) => request<Connection[]>(`/api/agents/${agentId}/tools`),
   connectUrl: (agentId: string, url: string) =>
@@ -433,15 +488,139 @@ export async function streamMessage(
   signal: AbortSignal,
 ): Promise<void> {
   const regenerate = "regenerate" in input;
-  const response = await fetch(
-    `${API_URL}/api/chats/${chatId}/${regenerate ? "regenerate" : "messages"}`,
+  await streamEvents(
+    `/api/chats/${chatId}/${regenerate ? "regenerate" : "messages"}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: regenerate ? undefined : JSON.stringify(input),
       signal,
     },
+    (event, parsed) => {
+      const text = typeof parsed.text === "string" ? parsed.text : "";
+      if (event === "text") handlers.onText(text);
+      if (event === "activity") handlers.onActivity(text);
+      if (event === "consult") {
+        const consult = parseConsult(parsed);
+        if (consult) handlers.onConsult?.(consult);
+      }
+      if (event === "media") {
+        if (
+          typeof parsed.path === "string" &&
+          typeof parsed.name === "string" &&
+          (parsed.kind === "image" || parsed.kind === "video")
+        ) {
+          handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
+        }
+      }
+      if (event === "error") throw new Error(text);
+      return event === "done";
+    },
   );
+}
+
+/** Parse a `consult` SSE payload, returning null when it is incomplete. */
+function parseConsult(parsed: ParsedEvent): Consult | null {
+  const status = parsed.status;
+  if (
+    typeof parsed.id !== "string" ||
+    typeof parsed.agent_id !== "string" ||
+    typeof parsed.name !== "string" ||
+    typeof parsed.question !== "string" ||
+    (status !== "running" && status !== "done" && status !== "error")
+  ) {
+    return null;
+  }
+  return {
+    id: parsed.id,
+    agent_id: parsed.agent_id,
+    name: parsed.name,
+    question: parsed.question,
+    answer: typeof parsed.answer === "string" ? parsed.answer : undefined,
+    status,
+  };
+}
+
+/** @-handle of a bot: its name with spaces replaced by hyphens, e.g. "Kampagnen-Agent" -> "@Kampagnen-Agent". */
+export function mentionHandle(name: string): string {
+  return `@${name.trim().replace(/\s+/g, "-")}`;
+}
+
+/** Send a message to a group and stream every bot turn. Resolves after `done`; throws on errors. */
+export async function sendGroupMessage(
+  groupId: string,
+  content: string,
+  onEvent: (event: GroupStreamEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  await streamEvents(
+    `/api/groups/${groupId}/messages`,
+    { ...json("POST", { content }), signal },
+    (event, parsed) => {
+      const agentId = typeof parsed.agent_id === "string" ? parsed.agent_id : null;
+      if (event === "turn" && agentId) {
+        onEvent({
+          event: "turn",
+          agent_id: agentId,
+          name: typeof parsed.name === "string" ? parsed.name : "Bot",
+        });
+      }
+      if (event === "delta" && agentId) {
+        onEvent({
+          event: "delta",
+          agent_id: agentId,
+          text: typeof parsed.text === "string" ? parsed.text : "",
+        });
+      }
+      if (event === "media" && agentId) {
+        if (
+          typeof parsed.path === "string" &&
+          typeof parsed.name === "string" &&
+          (parsed.kind === "image" || parsed.kind === "video")
+        ) {
+          onEvent({
+            event: "media",
+            agent_id: agentId,
+            path: parsed.path,
+            kind: parsed.kind,
+            name: parsed.name,
+          });
+        }
+      }
+      if (event === "turn_done" && agentId) {
+        onEvent({
+          event: "turn_done",
+          agent_id: agentId,
+          error: typeof parsed.error === "string" ? parsed.error : null,
+        });
+      }
+      if (event === "done") {
+        onEvent({
+          event: "done",
+          replies: typeof parsed.replies === "number" ? parsed.replies : 0,
+          limit_reached: parsed.limit_reached === true,
+        });
+        return true;
+      }
+      if (event === "error") {
+        const text = typeof parsed.text === "string" ? parsed.text : "Fehler";
+        onEvent({ event: "error", text });
+        throw new Error(text);
+      }
+      return false;
+    },
+  );
+}
+
+type ParsedEvent = Record<string, unknown>;
+
+/** Send a request to an SSE endpoint and hand each `event:`/`data:` block to `onEvent`; stop when it returns true. */
+async function streamEvents(
+  path: string,
+  init: RequestInit,
+  onEvent: (event: string, parsed: ParsedEvent) => boolean | void,
+): Promise<void> {
+  const response = await fetch(`${API_URL}${path}`, init);
   if (!response.ok || !response.body) {
     throw new Error(await errorText(response));
   }
@@ -454,30 +633,11 @@ export async function streamMessage(
     const blocks = buffer.split("\n\n");
     buffer = blocks.pop() ?? "";
     for (const block of blocks) {
-      if (handleEvent(block, handlers)) return;
+      const event = /^event: (.*)$/m.exec(block)?.[1];
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (!event || data === undefined) continue;
+      const parsed = JSON.parse(data) as ParsedEvent;
+      if (onEvent(event, parsed) === true) return;
     }
   }
-}
-
-/** Apply one SSE block; returns true when the turn is over. */
-function handleEvent(block: string, handlers: StreamHandlers): boolean {
-  const event = /^event: (.*)$/m.exec(block)?.[1];
-  const data = /^data: (.*)$/m.exec(block)?.[1];
-  if (!event || data === undefined) return false;
-  const parsed = JSON.parse(data) as {
-    text?: string;
-    path?: string;
-    kind?: string;
-    name?: string;
-  };
-  const text = parsed.text ?? "";
-  if (event === "text") handlers.onText(text);
-  if (event === "activity") handlers.onActivity(text);
-  if (event === "media") {
-    if (parsed.path && parsed.name && (parsed.kind === "image" || parsed.kind === "video")) {
-      handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
-    }
-  }
-  if (event === "error") throw new Error(text);
-  return event === "done";
 }

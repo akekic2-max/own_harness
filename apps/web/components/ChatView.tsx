@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type Agent, type MediaItem, type Message } from "@/lib/api";
+import { api, type Agent, type Consult, type MediaItem, type Message } from "@/lib/api";
 import { Avatar } from "./Avatar";
-import { CheckIcon, CopyIcon, RefreshIcon } from "./Icons";
+import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 
 type Props = {
   agent: Agent;
+  agents?: Agent[];
   messages: Message[];
   activity: string | null;
   streaming: boolean;
@@ -31,6 +32,7 @@ export function ChatView(props: Props) {
         <MessageBubble
           key={index}
           agent={agent}
+          agents={props.agents ?? []}
           message={message}
           status={streaming && index === messages.length - 1 ? (activity ?? "Denkt nach") : null}
           onRegenerate={
@@ -45,12 +47,13 @@ export function ChatView(props: Props) {
 
 type BubbleProps = {
   agent: Agent;
+  agents: Agent[];
   message: Message;
   status: string | null;
   onRegenerate?: () => void;
 };
 
-function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
+function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -60,11 +63,23 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
       </div>
     );
   }
+  const consults = message.consults ?? [];
   return (
     <div className="flex pr-4 md:pr-12">
       <div className="min-w-0 flex-1 leading-relaxed">
+        {consults.length > 0 && (
+          <div className={`space-y-0.5 ${message.content ? "mb-1.5" : ""}`}>
+            {consults.map((consult) => (
+              <ConsultRow
+                key={consult.id}
+                consult={consult}
+                agent={agents.find((item) => item.id === consult.agent_id)}
+              />
+            ))}
+          </div>
+        )}
         {message.content && <Markdown text={message.content} />}
-        <MessageMedia agent={agent} items={message.media ?? []} />
+        <MessageMedia agentId={agent.id} items={message.media ?? []} />
         {status && <Status text={status} />}
         {message.error && (
           <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -86,7 +101,7 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
   );
 }
 
-function MessageMedia({ agent, items }: { agent: Agent; items: MediaItem[] }) {
+export function MessageMedia({ agentId, items }: { agentId: string; items: MediaItem[] }) {
   const [open, setOpen] = useState<MediaItem | null>(null);
   if (items.length === 0) return null;
   const images = items.filter((item) => item.kind === "image");
@@ -108,7 +123,7 @@ function MessageMedia({ agent, items }: { agent: Agent; items: MediaItem[] }) {
               className="block w-full overflow-hidden rounded-xl border border-stroke"
             >
               <img
-                src={api.libraryFileUrl(agent.id, item.path)}
+                src={api.libraryFileUrl(agentId, item.path)}
                 alt={item.name}
                 loading="lazy"
                 className="aspect-square w-full rounded-xl object-cover"
@@ -120,7 +135,7 @@ function MessageMedia({ agent, items }: { agent: Agent; items: MediaItem[] }) {
       {videos.map((item) => (
         <video
           key={item.path}
-          src={api.libraryFileUrl(agent.id, item.path)}
+          src={api.libraryFileUrl(agentId, item.path)}
           controls
           playsInline
           preload="metadata"
@@ -128,7 +143,7 @@ function MessageMedia({ agent, items }: { agent: Agent; items: MediaItem[] }) {
         />
       ))}
       {open && (
-        <Lightbox agentId={agent.id} item={open} onClose={() => setOpen(null)} />
+        <Lightbox agentId={agentId} item={open} onClose={() => setOpen(null)} />
       )}
     </div>
   );
@@ -235,6 +250,63 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
         ))}
       </div>
     </div>
+  );
+}
+
+function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
+  const running = consult.status === "running";
+  const failed = consult.status === "error";
+  return (
+    <details className="group text-sm text-fg-muted">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 text-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+        <ConsultAvatar agent={agent} name={consult.name} />
+        {running ? (
+          <>
+            <span>Fragt {consult.name} …</span>
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg-muted" aria-hidden />
+          </>
+        ) : (
+          <>
+            <span className={failed ? "text-red-600 dark:text-red-400" : undefined}>
+              Hat {consult.name} gefragt
+            </span>
+            <ChevronIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+          </>
+        )}
+      </summary>
+      <div className="mt-1.5 ml-1.5 space-y-2 border-l-2 border-stroke pb-0.5 pl-3">
+        <div>
+          <p className="text-xs font-medium text-fg-muted">Frage</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-fg">{consult.question}</p>
+        </div>
+        {consult.answer !== undefined && (
+          <div>
+            <p className="text-xs font-medium text-fg-muted">Antwort</p>
+            {failed ? (
+              <p className="mt-0.5 whitespace-pre-wrap text-red-600 dark:text-red-400">
+                {consult.answer}
+              </p>
+            ) : (
+              <div className="mt-0.5">
+                <Markdown text={consult.answer} />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
+  if (agent) return <Avatar agent={agent} size="xs" />;
+  return (
+    <span
+      aria-hidden
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-active text-[10px] font-semibold text-fg-muted"
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
   );
 }
 

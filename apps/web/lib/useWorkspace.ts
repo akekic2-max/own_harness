@@ -6,6 +6,7 @@ import {
   streamMessage,
   type Agent,
   type Chat,
+  type Consult,
   type MediaItem,
   type Message,
   type ModelChoice,
@@ -199,6 +200,20 @@ export function useWorkspace() {
         setMessages((list) => withLast(list, (m) => ({ ...m, content: m.content + chunk })));
       },
       onActivity: setActivity,
+      onConsult: (consult: Consult) => {
+        setMessages((list) =>
+          withLast(list, (m) => {
+            const existing = m.consults ?? [];
+            const found = existing.some((item) => item.id === consult.id);
+            return {
+              ...m,
+              consults: found
+                ? existing.map((item) => (item.id === consult.id ? consult : item))
+                : [...existing, consult],
+            };
+          }),
+        );
+      },
       onMedia: (item: MediaItem) => {
         setMessages((list) =>
           withLast(list, (m) => ({ ...m, media: [...(m.media ?? []), item] })),

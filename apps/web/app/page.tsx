@@ -1,29 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
 import { AgentWindow } from "@/components/AgentWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
+import { GroupChatView } from "@/components/GroupChatView";
+import { GroupMembersPanel } from "@/components/GroupMembersPanel";
 import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
+import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
 import { api } from "@/lib/api";
+import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 export default function Home() {
   const ws = useWorkspace();
+  const groups = useGroups(ws.agents);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [agentWindowOpen, setAgentWindowOpen] = useState(false);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
+  const [newGroupOpen, setNewGroupOpen] = useState(false);
+  const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -34,9 +41,14 @@ export default function Home() {
     fn(arg);
   };
 
+  useEffect(() => {
+    if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
+  }, []);
+
   if (ws.loadError) return <Notice text={ws.loadError} hint="Läuft das Backend (apps/api)?" />;
   if (!ws.agent) return <Notice text="Lädt …" />;
   const agent = ws.agent;
+  const activeGroup = toolsOpen ? null : groups.group;
 
   return (
     <div className="flex h-dvh">
@@ -46,15 +58,51 @@ export default function Home() {
           agentId={ws.agentId}
           chats={ws.chats}
           chatId={ws.chatId}
+          groups={groups.groups}
+          groupId={groups.groupId}
+          groupOpen={Boolean(activeGroup)}
           onSelectAgent={(id) => {
             setMenuOpen(false);
+            groups.close();
             ws.selectAgent(id);
           }}
-          onSelectChat={close(ws.openChat)}
-          onNewChat={() => close(ws.newChat)(undefined)}
+          onSelectChat={(id) => {
+            groups.close();
+            close(ws.openChat)(id);
+          }}
+          onNewChat={() => {
+            groups.close();
+            close(ws.newChat)(undefined);
+          }}
+          onDeleteChat={(id) => {
+            if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
+          }}
+          onRenameChat={(id, title) => void ws.renameChat(id, title)}
+          onSelectGroup={(id) => {
+            setMenuOpen(false);
+            setToolsOpen(false);
+            void groups.open(id);
+          }}
+          onNewGroup={() => {
+            setMenuOpen(false);
+            setNewGroupOpen(true);
+          }}
+          onRenameGroup={(id, title) => {
+            void groups.rename(id, title).catch((error: unknown) => {
+              window.alert((error as Error).message);
+            });
+          }}
+          onDeleteGroup={(id) => {
+            if (window.confirm("Diesen Gruppenchat löschen?")) {
+              void groups.remove(id).catch((error: unknown) => {
+                window.alert((error as Error).message);
+              });
+            }
+          }}
           toolsOpen={toolsOpen}
           onOpenTools={() => {
             setMenuOpen(false);
+            groups.close();
             setToolsOpen(true);
           }}
           knowledgeOpen={knowledgeOpen}
@@ -68,10 +116,6 @@ export default function Home() {
             setAgentWindowOpen(false);
             setKnowledgeOpen(true);
           }}
-          onDeleteChat={(id) => {
-            if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
-          }}
-          onRenameChat={(id, title) => void ws.renameChat(id, title)}
           onOpenSettings={() => {
             setMenuOpen(false);
             setSettings("models");
@@ -89,70 +133,90 @@ export default function Home() {
         />
       </div>
       <main className="relative flex min-w-0 flex-1 flex-col bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl">
-        <header className="flex items-center gap-2 px-4 py-3 md:hidden">
-          <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
-            <MenuIcon className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Agent bearbeiten"
-            onClick={() => setAgentWindowOpen(true)}
-            className="text-sm font-medium"
-          >
-            {agent.name}
-          </button>
-        </header>
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
-          <button
-            type="button"
-            aria-label="Agent-Details ein-/ausblenden"
-            aria-pressed={panelOpen}
-            onClick={() => update({ panelOpen: !panelOpen })}
-            className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
-          >
-            <Avatar agent={agent} size="sm" />
-            <span className="truncate">{agent.name}</span>
-            <ChevronIcon
-              className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
-            />
-          </button>
-          <button
-            aria-label="Agent-Details ein-/ausblenden"
-            aria-pressed={panelOpen}
-            onClick={() => update({ panelOpen: !panelOpen })}
-            className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
-          >
-            <PanelIcon />
-          </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto md:pt-12">
-          {toolsOpen ? (
-            <ToolsView agent={agent} />
-          ) : (
-            <ChatView
-              agent={agent}
-              messages={ws.messages}
-              activity={ws.activity}
-              streaming={ws.streaming}
-              onSuggestion={(text) => void ws.send(text)}
-              onRegenerate={() => void ws.regenerate()}
-            />
-          )}
-        </div>
-        {!toolsOpen && (
-          <Composer
-            agentName={agent.name}
-            streaming={ws.streaming}
-            onSend={(text, files) => void ws.send(text, files)}
-            onStop={ws.stop}
-            onAttach={ws.attach}
-            model={agent.model}
-            providers={providers}
-            onModelChange={(choice) => void ws.setModel(choice)}
+        {activeGroup ? (
+          <GroupChatView
+            group={activeGroup}
+            agents={ws.agents}
+            messages={groups.messages}
+            loading={groups.loading}
+            streaming={groups.streaming}
+            limitReached={groups.limitReached}
+            sendError={groups.sendError}
+            panelOpen={groupPanelOpen}
+            onTogglePanel={() => setGroupPanelOpen((open) => !open)}
+            onOpenMenu={() => setMenuOpen(true)}
+            onSend={(text) => void groups.send(text)}
+            onStop={groups.stop}
           />
+        ) : (
+          <>
+            <header className="flex items-center gap-2 px-4 py-3 md:hidden">
+              <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
+                <MenuIcon className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Agent bearbeiten"
+                onClick={() => setAgentWindowOpen(true)}
+                className="text-sm font-medium"
+              >
+                {agent.name}
+              </button>
+            </header>
+            <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
+              <button
+                type="button"
+                aria-label="Agent-Details ein-/ausblenden"
+                aria-pressed={panelOpen}
+                onClick={() => update({ panelOpen: !panelOpen })}
+                className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
+              >
+                <Avatar agent={agent} size="sm" />
+                <span className="truncate">{agent.name}</span>
+                <ChevronIcon
+                  className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
+                />
+              </button>
+              <button
+                aria-label="Agent-Details ein-/ausblenden"
+                aria-pressed={panelOpen}
+                onClick={() => update({ panelOpen: !panelOpen })}
+                className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+              >
+                <PanelIcon />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto md:pt-12">
+              {toolsOpen ? (
+                <ToolsView agent={agent} />
+              ) : (
+                <ChatView
+                  agent={agent}
+                  agents={ws.agents}
+                  messages={ws.messages}
+                  activity={ws.activity}
+                  streaming={ws.streaming}
+                  onSuggestion={(text) => void ws.send(text)}
+                  onRegenerate={() => void ws.regenerate()}
+                />
+              )}
+            </div>
+            {!toolsOpen && (
+              <Composer
+                agentName={agent.name}
+                streaming={ws.streaming}
+                onSend={(text, files) => void ws.send(text, files)}
+                onStop={ws.stop}
+                onAttach={ws.attach}
+                model={agent.model}
+                providers={providers}
+                onModelChange={(choice) => void ws.setModel(choice)}
+              />
+            )}
+          </>
         )}
       </main>
-      {panelOpen && (
+      {!activeGroup && panelOpen && (
         <AgentPanel
           agent={agent}
           streaming={ws.streaming}
@@ -162,6 +226,25 @@ export default function Home() {
           width={prefs.panelWidth}
           onResize={(panelWidth) => update({ panelWidth })}
         />
+      )}
+      {activeGroup && groupPanelOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Panel schließen"
+            onClick={() => setGroupPanelOpen(false)}
+            className="fixed inset-0 z-20 bg-black/30 md:hidden"
+          />
+          <GroupMembersPanel
+            group={activeGroup}
+            agents={ws.agents}
+            width={prefs.panelWidth}
+            onResize={(panelWidth) => update({ panelWidth })}
+            onClose={() => setGroupPanelOpen(false)}
+            onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
+            className="fixed inset-y-0 right-0 z-30 max-w-[86vw] md:static md:z-auto md:max-w-none"
+          />
+        </>
       )}
       {agentWindowOpen && (
         <AgentWindow
@@ -187,6 +270,16 @@ export default function Home() {
           onClose={() => setNewAgentOpen(false)}
           onCreated={async (payload) => {
             await ws.addAgent(payload);
+            setToolsOpen(false);
+          }}
+        />
+      )}
+      {newGroupOpen && (
+        <NewGroupDialog
+          agents={ws.agents}
+          onClose={() => setNewGroupOpen(false)}
+          onCreate={async (title, agentIds) => {
+            await groups.create(title, agentIds);
             setToolsOpen(false);
           }}
         />

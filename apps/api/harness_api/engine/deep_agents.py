@@ -10,6 +10,7 @@ OpenCode; every turn sends the harness' own User-Agent and the chat's stable ses
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -26,6 +27,13 @@ from langgraph.types import Checkpointer
 
 from harness_api import media
 from harness_api.config import Settings
+from harness_api.consult import (
+    CONSULT_TOOL_NAME,
+    MAX_ANSWER_CHARS,
+    MAX_QUESTION_CHARS,
+    ConsultService,
+    is_failure_text,
+)
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.goals import goal_paths
 from harness_api.knowledge import ensure_knowledge
@@ -187,11 +195,23 @@ class DeepAgentsEngine:
         )
         model = self.build_model(model_id, request.session_id, request.effort)
         permissions = protected_write_permissions()
+        if request.consulted_by is not None:
+            permissions = [
+                *permissions,
+                FilesystemPermission(operations=["write"], paths=["/memories/**"], mode="deny"),
+            ]
+        consult = request.consult if request.consulted_by is None else None
+        tools: list[Any] = [*resolve_tools(config.get("tools", [])), *mcp_tools]
+        if consult is not None:
+            tools.append(consult.tool(request.profile))
+        system_prompt = request.profile.system_prompt()
+        if consult is not None:
+            system_prompt = f"{system_prompt}\n\n{consult.prompt(request.profile.owner)}"
         backend = agent_backend(request.workspace, self.settings.data_dir)
         return create_deep_agent(
             model=model,
-            tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
-            system_prompt=request.profile.system_prompt(),
+            tools=tools,
+            system_prompt=system_prompt,
             backend=backend,
             memory=[*MEMORY_PATHS, *goal_paths(request.workspace)],
             permissions=permissions,
@@ -239,6 +259,8 @@ class DeepAgentsEngine:
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         """Run one turn and stream the main agent's text, tool activity and media."""
         labels = {**ACTIVITY_LABELS, **mcp_labels(request.mcp_servers)}
+        consult = request.consult if request.consulted_by is None else None
+        tracker = ConsultTracker(consult)
         answer: list[str] = []
         pending: set[asyncio.Task[media.SavedMedia | None]] = set()
         seen: set[str] = set()
@@ -275,6 +297,8 @@ class DeepAgentsEngine:
             async for chunk, metadata in stream:
                 if isinstance(chunk, ToolMessage) and "|" not in metadata.get("checkpoint_ns", ""):
                     schedule(chunk.content)
+                for event in tracker.events(chunk, metadata):
+                    yield event
                 for event in events_from_chunk(chunk, metadata, labels):
                     if event.kind == "text":
                         answer.append(event.text)
@@ -351,11 +375,128 @@ def events_from_chunk(
     events = [
         EngineEvent("activity", label_for(call["name"] or "", labels))
         for call in calls
-        if call.get("name")
+        if call.get("name") and call["name"] != CONSULT_TOOL_NAME
     ]
     if chunk.text:
         events.append(EngineEvent("text", chunk.text))
     return events
+
+
+class ConsultTracker:
+    """Follow frage_bot calls in the main stream and emit consult events."""
+
+    def __init__(self, consult: ConsultService | None) -> None:
+        """Track frage_bot calls for one turn; without a service no events are emitted."""
+        self.consult = consult
+        self.calls: dict[str, dict[str, str]] = {}
+        self.pending: dict[str, dict[str, str]] = {}
+
+    def events(self, chunk: object, metadata: dict[str, Any]) -> list[EngineEvent]:
+        """Return consult events for one streamed chunk of the main agent."""
+        if self.consult is None or "|" in metadata.get("checkpoint_ns", ""):
+            return []
+        if isinstance(chunk, ToolMessage):
+            return self._result_events(chunk)
+        if isinstance(chunk, AIMessage):
+            return self._call_events(chunk)
+        return []
+
+    def _call_events(self, chunk: AIMessage) -> list[EngineEvent]:
+        """Emit running events for complete or streamed frage_bot tool calls."""
+        if isinstance(chunk, AIMessageChunk) and chunk.tool_call_chunks:
+            return self._streaming_calls(chunk)
+        events: list[EngineEvent] = []
+        for call in chunk.tool_calls:
+            if call.get("name") != CONSULT_TOOL_NAME:
+                continue
+            args = call.get("args")
+            parsed = args if isinstance(args, dict) else {}
+            event = self._start(str(call.get("id") or ""), parsed)
+            if event is not None:
+                events.append(event)
+        return events
+
+    def _streaming_calls(self, chunk: AIMessageChunk) -> list[EngineEvent]:
+        """Collect fragmented frage_bot tool-call arguments and emit when complete."""
+        events: list[EngineEvent] = []
+        for part in chunk.tool_call_chunks:
+            index = str(part.get("index", 0))
+            entry = self.pending.setdefault(index, {"id": "", "name": "", "args": ""})
+            if part.get("id") and str(part["id"]) != entry["id"]:
+                # A new id at this index starts a new tool call (indices restart per message).
+                entry = {"id": str(part["id"]), "name": "", "args": ""}
+                self.pending[index] = entry
+            if part.get("name"):
+                entry["name"] = str(part["name"])
+            fragment = part.get("args")
+            if isinstance(fragment, str):
+                entry["args"] += fragment
+            if entry["name"] != CONSULT_TOOL_NAME or entry["id"] in self.calls:
+                continue
+            try:
+                parsed = json.loads(entry["args"] or "{}")
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(parsed, dict):
+                continue
+            event = self._start(entry["id"], parsed)
+            if event is not None:
+                events.append(event)
+        return events
+
+    def _start(self, call_id: str, args: dict[str, Any]) -> EngineEvent | None:
+        """Register a frage_bot call and return its running consult event."""
+        if call_id in self.calls or self.consult is None:
+            return None
+        bot = str(args.get("bot") or "")
+        question = str(args.get("frage") or "")
+        target = self.consult.resolve(bot)
+        info = {
+            "id": call_id,
+            "agent_id": target.id if target is not None else "",
+            "name": target.name if target is not None else (bot.strip() or "?"),
+            "question": question[:MAX_QUESTION_CHARS],
+        }
+        self.calls[call_id] = info
+        return EngineEvent("consult", data={**info, "status": "running"})
+
+    def _result_events(self, chunk: ToolMessage) -> list[EngineEvent]:
+        """Return running (if missed) and finished events for a frage_bot tool result."""
+        call_id = str(chunk.tool_call_id or "")
+        events: list[EngineEvent] = []
+        info = self.calls.get(call_id)
+        if info is None:
+            pending = next(
+                (
+                    item
+                    for item in self.pending.values()
+                    if item["id"] == call_id and item["name"] == CONSULT_TOOL_NAME
+                ),
+                None,
+            )
+            if pending is None:
+                return []
+            try:
+                parsed = json.loads(pending["args"] or "{}")
+            except json.JSONDecodeError:
+                parsed = {}
+            start = self._start(call_id, parsed if isinstance(parsed, dict) else {})
+            if start is not None:
+                events.append(start)
+            info = self.calls.get(call_id)
+            if info is None:
+                return events
+        self.calls.pop(call_id, None)
+        content = chunk.content
+        text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+        failed = getattr(chunk, "status", "success") == "error" or is_failure_text(text)
+        data = {
+            **info,
+            "answer": text[:MAX_ANSWER_CHARS],
+            "status": "error" if failed else "done",
+        }
+        events.append(EngineEvent("consult", data=data))
+        return events
 
 
 def describe_error(error: Exception) -> str:

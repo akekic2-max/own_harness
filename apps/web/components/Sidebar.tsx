@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Agent, Chat } from "@/lib/api";
-import { Avatar } from "./Avatar";
+import type { Agent, Chat, Group } from "@/lib/api";
+import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
   BookIcon,
@@ -18,11 +18,18 @@ type Props = {
   agentId: string | null;
   chats: Chat[];
   chatId: string | null;
+  groups: Group[];
+  groupId: string | null;
+  groupOpen: boolean;
   onSelectAgent: (id: string) => void;
   onSelectChat: (id: string) => void;
   onNewChat: () => void;
   onDeleteChat: (id: string) => void;
   onRenameChat: (id: string, title: string) => void;
+  onSelectGroup: (id: string) => void;
+  onNewGroup: () => void;
+  onRenameGroup: (id: string, title: string) => void;
+  onDeleteGroup: (id: string) => void;
   toolsOpen: boolean;
   onOpenTools: () => void;
   knowledgeOpen: boolean;
@@ -55,13 +62,152 @@ export function Sidebar(props: Props) {
         </button>
       </div>
       <AgentList {...props} />
+      <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
       <ChatList {...props} />
       <ProfileBar {...props} />
     </nav>
   );
 }
 
-function AgentList({ agents, agentId, onSelectAgent, onEditAgent }: Props) {
+function GroupList(props: Props) {
+  const { agents, groups, groupId, onNewGroup } = props;
+  return (
+    <section>
+      <div className="flex items-center justify-between gap-2 px-2 pb-1">
+        <h2 className="text-xs font-medium text-fg-muted">Gruppenchats</h2>
+        <button
+          type="button"
+          onClick={onNewGroup}
+          aria-label="Neuer Gruppenchat"
+          title="Neuer Gruppenchat"
+          className="rounded p-0.5 text-fg-muted hover:bg-hover hover:text-fg"
+        >
+          <PlusIcon className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      {groups.length === 0 ? (
+        <p className="px-2 text-xs text-fg-muted">Noch keine Gruppenchats</p>
+      ) : (
+        <ul className="max-h-60 space-y-0.5 overflow-y-auto">
+          {groups.map((group) => (
+            <GroupItem
+              key={group.id}
+              group={group}
+              agents={agents}
+              current={group.id === groupId}
+              onSelect={() => props.onSelectGroup(group.id)}
+              onRename={(title) => props.onRenameGroup(group.id, title)}
+              onDelete={() => props.onDeleteGroup(group.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function GroupItem(props: {
+  group: Group;
+  agents: Agent[];
+  current: boolean;
+  onSelect: () => void;
+  onRename: (title: string) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(props.group.title);
+
+  useEffect(() => {
+    if (!editing) setTitle(props.group.title);
+  }, [props.group.title, editing]);
+
+  function finish(save: boolean) {
+    setEditing(false);
+    const trimmed = title.trim();
+    if (save && trimmed && trimmed !== props.group.title) props.onRename(trimmed);
+    else setTitle(props.group.title);
+  }
+
+  if (editing) {
+    return (
+      <li>
+        <input
+          autoFocus
+          value={title}
+          maxLength={80}
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={() => finish(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") finish(true);
+            if (event.key === "Escape") finish(false);
+          }}
+          aria-label="Neuer Name für den Gruppenchat"
+          className="w-full rounded-lg border border-stroke bg-card px-2 py-1 text-sm outline-none"
+        />
+      </li>
+    );
+  }
+
+  const members = props.group.members
+    .map((id) => props.agents.find((agent) => agent.id === id))
+    .filter((agent): agent is Agent => Boolean(agent));
+  const preview = groupPreview(props.group, props.agents);
+
+  return (
+    <li className="group flex items-center">
+      <button
+        type="button"
+        onClick={props.onSelect}
+        onDoubleClick={() => setEditing(true)}
+        aria-current={props.current ? "page" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-hover aria-[current=page]:bg-active"
+      >
+        <AvatarStack agents={members} size="xs" max={3} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{props.group.title}</span>
+          <span className="block truncate text-xs text-fg-muted">
+            {preview || `${props.group.members.length} Bots`}
+          </span>
+        </span>
+      </button>
+      <span className="ml-1 flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={() => {
+            setTitle(props.group.title);
+            setEditing(true);
+          }}
+          aria-label={`Gruppenchat „${props.group.title}“ umbenennen`}
+          title="Umbenennen"
+          className="rounded p-1 text-fg-muted hover:text-fg"
+        >
+          <PencilIcon />
+        </button>
+        <button
+          type="button"
+          onClick={props.onDelete}
+          aria-label={`Gruppenchat „${props.group.title}“ löschen`}
+          title="Löschen"
+          className="rounded p-1 text-fg-muted hover:text-red-600"
+        >
+          <TrashIcon />
+        </button>
+      </span>
+    </li>
+  );
+}
+
+function groupPreview(group: Group, agents: Agent[]): string {
+  const last = group.last_message;
+  if (!last) return "";
+  const content = last.content.replace(/\s+/g, " ").trim();
+  if (!content) return "";
+  if (last.role === "user") return `Du: ${content}`;
+  const name = agents.find((agent) => agent.id === last.agent_id)?.name ?? "Bot";
+  return `${name}: ${content}`;
+}
+
+function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: Props) {
   return (
     <section>
       <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Deine Agents</h2>
@@ -70,7 +216,7 @@ function AgentList({ agents, agentId, onSelectAgent, onEditAgent }: Props) {
           <li key={agent.id} className="group flex items-center">
             <button
               onClick={() => onSelectAgent(agent.id)}
-              aria-current={agent.id === agentId ? "page" : undefined}
+              aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-hover aria-[current=page]:bg-active"
             >
               <Avatar agent={agent} />

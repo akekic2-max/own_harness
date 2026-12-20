@@ -41,6 +41,13 @@ Markdown.
 """
 
 
+CONSULT_PROMPT = (
+    "Mit frage_bot kannst du einen anderen Bot deines Teams fragen, wenn du dessen Fachwissen "
+    "brauchst. Frag gezielt und nur bei Bedarf, fasse die Antwort für {owner} zusammen und "
+    "nenne, wen du gefragt hast."
+)
+
+
 @dataclass(frozen=True)
 class Template:
     """A role folder an agent is created from."""

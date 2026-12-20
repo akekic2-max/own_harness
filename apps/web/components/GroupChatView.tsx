@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { Agent, Group } from "@/lib/api";
+import type { GroupViewMessage } from "@/lib/useGroups";
+import { Avatar, AvatarStack } from "./Avatar";
+import { MessageMedia } from "./ChatView";
+import { GroupComposer } from "./GroupComposer";
+import { ChevronIcon, MenuIcon, PanelIcon } from "./Icons";
+import { Markdown, MentionText } from "./Markdown";
+
+type Props = {
+  group: Group;
+  agents: Agent[];
+  messages: GroupViewMessage[];
+  loading: boolean;
+  streaming: boolean;
+  limitReached: boolean;
+  sendError: string | null;
+  panelOpen: boolean;
+  onTogglePanel: () => void;
+  onOpenMenu: () => void;
+  onSend: (text: string) => void;
+  onStop: () => void;
+};
+
+export function GroupChatView(props: Props) {
+  const { group, agents, messages, loading, streaming, panelOpen } = props;
+  const members = group.members
+    .map((id) => agents.find((agent) => agent.id === id))
+    .filter((agent): agent is Agent => Boolean(agent));
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [messages, loading]);
+
+  return (
+    <>
+      <header className="flex items-center gap-2 px-4 py-3 md:hidden">
+        <button type="button" aria-label="Menü öffnen" onClick={props.onOpenMenu}>
+          <MenuIcon className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Bots in diesem Gruppenchat ein-/ausblenden"
+          aria-pressed={panelOpen}
+          onClick={props.onTogglePanel}
+          className="flex min-w-0 items-center gap-2 text-sm font-medium"
+        >
+          <AvatarStack agents={members} size="xs" max={3} ringClassName="ring-pane" />
+          <span className="truncate">{group.title}</span>
+        </button>
+      </header>
+
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
+        <button
+          type="button"
+          aria-label="Bots in diesem Gruppenchat ein-/ausblenden"
+          aria-pressed={panelOpen}
+          onClick={props.onTogglePanel}
+          className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
+        >
+          <AvatarStack agents={members} size="xs" max={4} ringClassName="ring-pane" />
+          <span className="truncate">{group.title}</span>
+          <ChevronIcon
+            className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${
+              panelOpen ? "rotate-90" : "-rotate-90"
+            }`}
+          />
+        </button>
+        <button
+          type="button"
+          aria-label="Bots in diesem Gruppenchat ein-/ausblenden"
+          aria-pressed={panelOpen}
+          onClick={props.onTogglePanel}
+          className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+        >
+          <PanelIcon />
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto md:pt-12">
+        {loading ? (
+          <p className="p-8 text-center text-sm text-fg-muted">Lädt …</p>
+        ) : messages.length === 0 ? (
+          <EmptyState group={group} members={members} />
+        ) : (
+          <div className="mx-auto w-full max-w-(--chat-width) space-y-6 px-4 py-8">
+            {messages.map((message) => (
+              <MessageItem key={message.key} message={message} agents={agents} />
+            ))}
+            <div ref={end} />
+          </div>
+        )}
+      </div>
+
+      {props.limitReached && (
+        <p className="mx-auto w-full max-w-(--chat-width) px-4 pb-2 text-center text-xs text-fg-muted">
+          Bots haben das Limit von 4 Antworten pro Nachricht erreicht.
+        </p>
+      )}
+      {props.sendError && (
+        <p
+          role="alert"
+          className="mx-auto w-full max-w-(--chat-width) px-4 pb-2 text-sm text-red-600 dark:text-red-400"
+        >
+          {props.sendError}
+        </p>
+      )}
+
+      <GroupComposer
+        key={group.id}
+        groupTitle={group.title}
+        members={members}
+        streaming={streaming}
+        onSend={props.onSend}
+        onStop={props.onStop}
+      />
+    </>
+  );
+}
+
+function EmptyState({ group, members }: { group: Group; members: Agent[] }) {
+  return (
+    <div className="mx-auto flex h-full w-full max-w-(--chat-width) flex-col items-center justify-center gap-5 px-4 text-center">
+      <AvatarStack agents={members} size="md" max={5} ringClassName="ring-pane" />
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{group.title}</h1>
+        <p className="mt-2 text-fg-muted">
+          Sprich einen Bot mit @ an, um ihn ins Gespräch zu holen. Ohne @ antwortet der zuletzt
+          aktive Bot.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function MessageItem({
+  message,
+  agents,
+}: {
+  message: GroupViewMessage;
+  agents: Agent[];
+}) {
+  if (message.role === "user") {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-2xl bg-card px-4 py-2.5 leading-relaxed">
+          <MentionText text={message.content} />
+        </div>
+      </div>
+    );
+  }
+  const agent = message.agent_id
+    ? (agents.find((entry) => entry.id === message.agent_id) ?? null)
+    : null;
+  const name = agent?.name ?? message.agentName ?? "Bot";
+  return (
+    <div className="flex gap-3">
+      {agent ? (
+        <Avatar agent={agent} size="sm" />
+      ) : (
+        <span aria-hidden className="h-7 w-7 shrink-0 rounded-full bg-active" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="mb-1.5 text-sm font-medium">{name}</p>
+        {message.pending && !message.content && !message.error ? (
+          <TypingIndicator name={name} />
+        ) : (
+        <div className="rounded-2xl border border-stroke bg-card px-4 py-3 leading-relaxed">
+          {message.content && <Markdown text={message.content} highlightMentions />}
+          {message.agent_id && message.media && message.media.length > 0 && (
+            <MessageMedia agentId={message.agent_id} items={message.media} />
+          )}
+          {message.error && (
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {message.error}
+            </p>
+          )}
+        </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TypingIndicator({ name }: { name: string }) {
+  return (
+    <p className="flex items-center gap-2 text-sm text-fg-muted" role="status" aria-live="polite">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" />
+      {name} schreibt …
+    </p>
+  );
+}
