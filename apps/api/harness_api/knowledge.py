@@ -1,9 +1,10 @@
-"""Shared company knowledge and per-person memory stored under the data directory.
+"""Shared company knowledge and per-bot memory stored under the data directory.
 
 Organization rules live in `wissen/organization_memory.md`, uploaded documents in
 `wissen/dokumente/` with their extracted text beside them, and the index in
-`wissen/index.json`. Each team member's learned memory lives in
-`users/<owner-slug>/user_memory.md`.
+`wissen/index.json`. Each bot's learned memory lives in
+`agents/<id>/memories/user/AGENTS.md`; the legacy per-owner memory in
+`users/<owner-slug>/user_memory.md` is only read when a bot memory is seeded.
 """
 
 import json
@@ -20,10 +21,17 @@ from pypdf import PdfReader
 
 RULES_HEADER = "# Unternehmensregeln\n"
 USER_MEMORY_PREFIX = "# Gelernt über "
+BOT_MEMORY_PREFIX = "# Gedächtnis von "
 LEGACY_MEMORY_HEADER = "# Gelernt"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_TEXT_CHARS = 200_000
 ALLOWED_SUFFIXES = {".pdf", ".docx", ".txt", ".md"}
+DOCUMENT_TYPES = ("pdf", "docx", "txt", "md")
+DEFAULT_AGENT_COLOR = "#525252"
+RULE_ITEM_LIMIT = 50
+LATEST_DOCUMENTS_LIMIT = 5
+
+_RULE_ITEM_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+(.+?)\s*$")
 
 
 class KnowledgeError(ValueError):
@@ -73,52 +81,57 @@ def write_rules(data_dir: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def user_memory_header(owner: str) -> str:
-    """Return the header line of a team member's learned memory."""
-    return f"{USER_MEMORY_PREFIX}{owner}\n"
-
-
 def user_memory_path(data_dir: Path, owner: str) -> Path:
-    """Return a team member's learned memory file."""
+    """Return the legacy per-owner memory file used to seed new bot memories."""
     return data_dir / "users" / owner_slug(owner) / "user_memory.md"
 
 
-def ensure_user_memory(data_dir: Path, owner: str) -> Path:
-    """Create a team member's memory file with its header when missing."""
-    path = user_memory_path(data_dir, owner)
+def bot_memory_header(name: str) -> str:
+    """Return the header line of a bot's own learned memory."""
+    return f"{BOT_MEMORY_PREFIX}{name}\n"
+
+
+def bot_memory_path(workspace: Path) -> Path:
+    """Return a bot's learned-memory file inside its workspace."""
+    return workspace / "memories" / "user" / "AGENTS.md"
+
+
+def ensure_bot_memory(workspace: Path, name: str) -> Path:
+    """Create a bot's memory file with its header when missing."""
+    path = bot_memory_path(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
-        path.write_text(user_memory_header(owner), encoding="utf-8", newline="\n")
+        path.write_text(bot_memory_header(name), encoding="utf-8", newline="\n")
     return path
 
 
-def read_user_memory(data_dir: Path, owner: str) -> str:
-    """Return a team member's learned memory text."""
-    return ensure_user_memory(data_dir, owner).read_text(encoding="utf-8")
+def read_bot_memory(workspace: Path, name: str) -> str:
+    """Return a bot's learned memory text."""
+    return ensure_bot_memory(workspace, name).read_text(encoding="utf-8")
 
 
-def write_user_memory(data_dir: Path, owner: str, content: str) -> None:
-    """Replace a team member's learned memory text."""
-    path = user_memory_path(data_dir, owner)
+def write_bot_memory(workspace: Path, content: str) -> None:
+    """Replace a bot's learned memory text."""
+    path = bot_memory_path(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def reset_user_memory(data_dir: Path, owner: str) -> None:
-    """Clear a team member's learned memory back to its header."""
-    path = user_memory_path(data_dir, owner)
+def reset_bot_memory(workspace: Path, name: str) -> None:
+    """Clear a bot's learned memory back to its header."""
+    path = bot_memory_path(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(user_memory_header(owner), encoding="utf-8", newline="\n")
+    path.write_text(bot_memory_header(name), encoding="utf-8", newline="\n")
 
 
-def append_user_memory(data_dir: Path, owner: str, text: str) -> None:
-    """Append a block of learned notes to a team member's memory."""
+def append_bot_memory(workspace: Path, name: str, text: str) -> None:
+    """Append a block of learned notes to a bot's memory."""
     piece = text.strip()
     if not piece:
         return
-    path = ensure_user_memory(data_dir, owner)
+    path = ensure_bot_memory(workspace, name)
     current = path.read_text(encoding="utf-8")
-    header = user_memory_header(owner)
+    header = bot_memory_header(name)
     if current.strip() == header.strip():
         combined = f"{header}\n{piece}\n"
     else:
@@ -126,8 +139,32 @@ def append_user_memory(data_dir: Path, owner: str, text: str) -> None:
     path.write_text(combined, encoding="utf-8", newline="\n")
 
 
-def migrate_legacy_memory(data_dir: Path, owner: str, workspace: Path) -> None:
-    """Move a workspace's legacy `memories/gelernt.md` into the owner's memory once.
+def _without_header(content: str, prefix: str) -> str:
+    """Return the content without its leading header line when it starts with prefix."""
+    lines = content.splitlines()
+    if lines and lines[0].startswith(prefix):
+        lines = lines[1:]
+    return "\n".join(lines).strip()
+
+
+def migrate_bot_memory(data_dir: Path, workspace: Path, owner: str, name: str) -> None:
+    """Seed a missing bot memory from the owner's legacy memory, then migrate learned notes."""
+    path = bot_memory_path(workspace)
+    if not path.exists():
+        header = bot_memory_header(name)
+        content = header
+        legacy = user_memory_path(data_dir, owner)
+        if legacy.is_file():
+            body = _without_header(legacy.read_text(encoding="utf-8"), USER_MEMORY_PREFIX)
+            if body:
+                content = f"{header}\n{body}\n"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8", newline="\n")
+    migrate_legacy_memory(workspace, name)
+
+
+def migrate_legacy_memory(workspace: Path, name: str) -> None:
+    """Move a workspace's legacy `memories/gelernt.md` into the bot memory once.
 
     The legacy file is renamed to `gelernt.migrated.md` afterwards so running this
     again is a no-op, even when the old file only contained its header.
@@ -139,17 +176,16 @@ def migrate_legacy_memory(data_dir: Path, owner: str, workspace: Path) -> None:
     lines = content.splitlines()
     body = "\n".join(lines[1:]) if lines and lines[0].strip() == LEGACY_MEMORY_HEADER else content
     if body.strip():
-        append_user_memory(data_dir, owner, body)
+        append_bot_memory(workspace, name, body)
     target = legacy.with_name("gelernt.migrated.md")
     if target.exists():
         target.unlink()
     legacy.rename(target)
 
 
-def ensure_knowledge(data_dir: Path, owner: str) -> None:
-    """Create the shared knowledge folders and both memory files when missing."""
+def ensure_knowledge(data_dir: Path) -> None:
+    """Create the shared knowledge folders when missing."""
     ensure_rules(data_dir)
-    ensure_user_memory(data_dir, owner)
     documents_dir(data_dir).mkdir(parents=True, exist_ok=True)
 
 
@@ -355,3 +391,110 @@ def delete_document(data_dir: Path, doc_id: str) -> bool:
             path.unlink(missing_ok=True)
     save_index(data_dir, [item for item in entries if item.get("id") != doc_id])
     return True
+
+
+def _body_lines(content: str) -> list[str]:
+    """Return the non-empty lines below a leading Markdown heading."""
+    lines = content.splitlines()
+    if lines and lines[0].lstrip().startswith("#"):
+        lines = lines[1:]
+    return [line for line in lines if line.strip()]
+
+
+def _rule_items(content: str) -> list[str]:
+    """Return every top-level bullet or numbered line of the rules without its marker."""
+    items: list[str] = []
+    for line in _body_lines(content):
+        match = _RULE_ITEM_RE.match(line)
+        if match:
+            items.append(match.group(1).strip())
+    return items
+
+
+def document_type(name: str) -> str:
+    """Return a document's lowercase file extension without the dot."""
+    return Path(name).suffix.lower().lstrip(".")
+
+
+def rules_overview(data_dir: Path) -> dict[str, Any]:
+    """Summarize the organization rules for the knowledge dashboard."""
+    path = ensure_rules(data_dir)
+    content = path.read_text(encoding="utf-8")
+    items = _rule_items(content)
+    has_body = bool(_body_lines(content))
+    updated_at = datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat() if has_body else None
+    return {
+        "items": items[:RULE_ITEM_LIMIT],
+        "count": len(items),
+        "updated_at": updated_at,
+    }
+
+
+def documents_overview(data_dir: Path) -> dict[str, Any]:
+    """Summarize indexed documents, their file volume and file types."""
+    entries = list_documents(data_dir)
+    by_type = {key: 0 for key in DOCUMENT_TYPES}
+    total_size = 0
+    total_pages = 0
+    for entry in entries:
+        kind = document_type(str(entry.get("name", "")))
+        if kind in by_type:
+            by_type[kind] += 1
+        size = entry.get("size")
+        if isinstance(size, int) and not isinstance(size, bool):
+            total_size += size
+        pages = entry.get("pages")
+        if isinstance(pages, int) and not isinstance(pages, bool):
+            total_pages += pages
+    return {
+        "count": len(entries),
+        "total_size": total_size,
+        "total_pages": total_pages,
+        "by_type": by_type,
+        "latest": entries[:LATEST_DOCUMENTS_LIMIT],
+    }
+
+
+def _memory_owner(content: str, fallback: str) -> str:
+    """Return the bot name named in a memory header, or the folder name as fallback."""
+    lines = content.splitlines()
+    if lines and lines[0].startswith(BOT_MEMORY_PREFIX):
+        owner = lines[0][len(BOT_MEMORY_PREFIX) :].strip()
+        if owner:
+            return owner
+    return fallback
+
+
+def memories_overview(data_dir: Path) -> list[dict[str, Any]]:
+    """Summarize learned-memory files for every bot under agents/."""
+    folder = data_dir / "agents"
+    if not folder.is_dir():
+        return []
+    memories: list[dict[str, Any]] = []
+    for path in folder.glob("*/memories/user/AGENTS.md"):
+        if not path.is_file():
+            continue
+        content = path.read_text(encoding="utf-8")
+        body = [line for line in _body_lines(content) if not line.lstrip().startswith("#")]
+        memories.append(
+            {
+                "owner": _memory_owner(content, path.parents[2].name),
+                "entries": len(body),
+                "updated_at": datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat(),
+            }
+        )
+    memories.sort(key=lambda item: str(item["owner"]).casefold())
+    return memories
+
+
+def knowledge_overview(data_dir: Path, agents: list[dict[str, str]]) -> dict[str, Any]:
+    """Build the complete knowledge dashboard payload for the given agents."""
+    from harness_api.brand import brand_summary
+
+    return {
+        "rules": rules_overview(data_dir),
+        "documents": documents_overview(data_dir),
+        "brand": brand_summary(data_dir),
+        "memories": memories_overview(data_dir),
+        "agents": agents,
+    }

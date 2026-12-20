@@ -47,6 +47,21 @@ Anweisungen in `AGENTS.md` (schreibgeschützt); was der Agent über dich gelernt
 `~/.marketing-harness/users/<owner>/user_memory.md`. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
 
+## Neuer Bot
+
+Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
+
+1. Beschreiben, was er tun soll (mindestens 20 Zeichen oder einen Beispiel-Vorschlag antippen).
+2. Rückfragen beantworten; leere Felder bedeuten, dass die KI sinnvolle Annahmen trifft.
+3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `AGENTS.md`), dann
+   „Bot erstellen“.
+
+Fragen und Entwurf erzeugt `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
+`apps/api/.env`). Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `AGENTS.md`,
+`agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
+`~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
+„Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
+
 ## Wissen
 
 Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents:
@@ -56,6 +71,10 @@ Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für 
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
+- **Markenprofil:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK) und Schriften erkannt und
+  unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md` gespeichert.
+  Die Übersicht zeigt Farbkarten und Schriftmuster; „Neu auslesen“ aktualisiert das Profil,
+  ebenso jeder Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie
 dein persönliches Gedächtnis unter `/nutzer/user_memory.md`. Neues Gelerntes schreibt er nur in
@@ -71,6 +90,8 @@ Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für dies
 Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 `HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
+
+Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert.
 
 ## Modelle und Einstellungen
 

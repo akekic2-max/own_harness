@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Agent, Message } from "@/lib/api";
+import { api, type Agent, type MediaItem, type Message } from "@/lib/api";
 import { Avatar } from "./Avatar";
 import { CheckIcon, CopyIcon, RefreshIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -64,6 +64,7 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
     <div className="flex pr-4 md:pr-12">
       <div className="min-w-0 flex-1 leading-relaxed">
         {message.content && <Markdown text={message.content} />}
+        <MessageMedia agent={agent} items={message.media ?? []} />
         {status && <Status text={status} />}
         {message.error && (
           <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -80,6 +81,105 @@ function MessageBubble({ agent, message, status, onRegenerate }: BubbleProps) {
             )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function MessageMedia({ agent, items }: { agent: Agent; items: MediaItem[] }) {
+  const [open, setOpen] = useState<MediaItem | null>(null);
+  if (items.length === 0) return null;
+  const images = items.filter((item) => item.kind === "image");
+  const videos = items.filter((item) => item.kind === "video");
+  return (
+    <div className="mt-2 space-y-2">
+      {images.length > 0 && (
+        <div
+          className={
+            images.length === 1 ? "max-w-md" : "grid max-w-2xl grid-cols-2 gap-2"
+          }
+        >
+          {images.map((item) => (
+            <button
+              key={item.path}
+              type="button"
+              onClick={() => setOpen(item)}
+              aria-label={`${item.name} vergrößern`}
+              className="block w-full overflow-hidden rounded-xl border border-stroke"
+            >
+              <img
+                src={api.libraryFileUrl(agent.id, item.path)}
+                alt={item.name}
+                loading="lazy"
+                className="aspect-square w-full rounded-xl object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+      {videos.map((item) => (
+        <video
+          key={item.path}
+          src={api.libraryFileUrl(agent.id, item.path)}
+          controls
+          playsInline
+          preload="metadata"
+          className="max-w-xl w-full rounded-xl"
+        />
+      ))}
+      {open && (
+        <Lightbox agentId={agent.id} item={open} onClose={() => setOpen(null)} />
+      )}
+    </div>
+  );
+}
+
+function Lightbox({
+  agentId,
+  item,
+  onClose,
+}: {
+  agentId: string;
+  item: MediaItem;
+  onClose: () => void;
+}) {
+  const src = api.libraryFileUrl(agentId, item.path);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={item.name}
+      className="fixed inset-0 bg-black/80 z-50 flex flex-col items-center justify-center gap-4 p-4"
+      onClick={onClose}
+    >
+      <img
+        src={src}
+        alt={item.name}
+        className="max-h-[80vh] max-w-full rounded-xl object-contain"
+        onClick={(event) => event.stopPropagation()}
+      />
+      <div className="flex gap-2" onClick={(event) => event.stopPropagation()}>
+        <a
+          href={src}
+          download={item.name}
+          className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
+        >
+          Herunterladen
+        </a>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
+        >
+          Schließen
+        </button>
       </div>
     </div>
   );

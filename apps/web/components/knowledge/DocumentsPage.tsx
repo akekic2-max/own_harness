@@ -1,0 +1,200 @@
+"use client";
+
+import { api } from "@/lib/api";
+import { SearchIcon } from "../Icons";
+import {
+  SectionBlock,
+  TypeBadge,
+  documentKind,
+  formatDate,
+  formatSize,
+  secondaryButton,
+} from "./shared";
+import type { DocFilter, KnowledgeDocumentsState } from "./useKnowledgeDocuments";
+
+const DOC_FILTERS: { key: DocFilter; label: string }[] = [
+  { key: "all", label: "Alle" },
+  { key: "pdf", label: "PDF" },
+  { key: "docx", label: "Word" },
+  { key: "text", label: "Text" },
+];
+
+export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
+  const {
+    documents,
+    documentsLoading,
+    documentsError,
+    uploads,
+    uploading,
+    openText,
+    texts,
+    docQuery,
+    setDocQuery,
+    docFilter,
+    setDocFilter,
+    filteredDocuments,
+    filePicker,
+    uploadFiles,
+    toggleText,
+    removeDocument,
+  } = docs;
+
+  return (
+    <SectionBlock label="Dokumente">
+      <div className="space-y-3">
+        <div
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            void uploadFiles(Array.from(event.dataTransfer.files));
+          }}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stroke bg-pane px-3 py-2"
+        >
+          <p className="text-xs text-fg-muted">
+            PDF, DOCX, TXT oder MD hierher ziehen (max. 20 MB)
+          </p>
+          <button
+            type="button"
+            onClick={() => filePicker.current?.click()}
+            disabled={uploading}
+            className={secondaryButton}
+          >
+            {uploading ? "Lädt …" : "Dateien wählen"}
+          </button>
+        </div>
+
+        {uploads.length > 0 && (
+          <ul className="space-y-1">
+            {uploads.map((task) => (
+              <li key={task.key} className="flex items-center gap-2 text-sm text-fg-muted">
+                <span className="min-w-0 truncate">{task.name}</span>
+                <span
+                  className={
+                    task.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"
+                  }
+                >
+                  {task.error ? `Fehlgeschlagen: ${task.error}` : "Wird hochgeladen …"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[12rem] flex-1">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-fg-muted" />
+              <input
+                value={docQuery}
+                onChange={(event) => setDocQuery(event.target.value)}
+                placeholder="Dokumente durchsuchen"
+                aria-label="Dokumente durchsuchen"
+                className="w-full rounded-lg border border-stroke bg-pane py-1.5 pr-3 pl-8 text-sm outline-none focus:border-fg-muted"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {DOC_FILTERS.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setDocFilter(entry.key)}
+                  aria-pressed={docFilter === entry.key}
+                  className={`rounded-full px-2.5 py-1 text-xs ${
+                    docFilter === entry.key
+                      ? "bg-active text-fg"
+                      : "text-fg-muted hover:bg-hover hover:text-fg"
+                  }`}
+                >
+                  {entry.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {documents && (
+            <p className="text-xs text-fg-muted">
+              {filteredDocuments.length}{" "}
+              {filteredDocuments.length === 1 ? "Dokument" : "Dokumente"}
+            </p>
+          )}
+        </div>
+
+        {documentsError && (
+          <p className="text-sm text-red-600 dark:text-red-400">{documentsError}</p>
+        )}
+        {documentsLoading && !documents && (
+          <p className="text-sm text-fg-muted">Lädt …</p>
+        )}
+        {documents?.length === 0 && (
+          <p className="text-sm text-fg-muted">Noch keine Dokumente.</p>
+        )}
+        {documents && documents.length > 0 && filteredDocuments.length === 0 && (
+          <p className="text-sm text-fg-muted">Keine Dokumente gefunden.</p>
+        )}
+        {filteredDocuments.length > 0 && (
+          <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
+            {filteredDocuments.map((doc) => {
+              const expanded = openText === doc.id;
+              const textState = texts[doc.id];
+              return (
+                <li key={doc.id}>
+                  <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                    <TypeBadge kind={documentKind(doc.name)} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{doc.name}</p>
+                      <p className="text-xs text-fg-muted">
+                        {formatSize(doc.size)} · {formatDate(doc.uploaded_at)}
+                        {doc.pages
+                          ? ` · ${doc.pages} ${doc.pages === 1 ? "Seite" : "Seiten"}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={() => void toggleText(doc)}
+                        aria-expanded={expanded}
+                        className="text-fg-muted hover:text-fg"
+                      >
+                        {expanded ? "Text ausblenden" : "Text ansehen"}
+                      </button>
+                      <a
+                        href={api.knowledgeDocumentFileUrl(doc.id)}
+                        download={doc.name}
+                        className="text-fg-muted hover:text-fg"
+                      >
+                        Herunterladen
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => void removeDocument(doc)}
+                        aria-label={`Dokument „${doc.name}“ löschen`}
+                        className="text-fg-muted hover:text-red-600 dark:hover:text-red-400"
+                      >
+                        Löschen
+                      </button>
+                    </div>
+                  </div>
+                  {expanded && (
+                    <div className="border-t border-stroke bg-pane px-4 py-3">
+                      {textState?.content !== undefined ? (
+                        <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed">
+                          {textState.content}
+                        </pre>
+                      ) : textState?.error ? (
+                        <p className="text-sm text-red-600 dark:text-red-400">
+                          {textState.error}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-fg-muted">Lädt …</p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </SectionBlock>
+  );
+}

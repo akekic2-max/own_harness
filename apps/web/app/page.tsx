@@ -8,6 +8,7 @@ import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
 import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
+import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
@@ -22,6 +23,7 @@ export default function Home() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [agentWindowOpen, setAgentWindowOpen] = useState(false);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -56,6 +58,11 @@ export default function Home() {
             setToolsOpen(true);
           }}
           knowledgeOpen={knowledgeOpen}
+          onNewAgent={() => {
+            setMenuOpen(false);
+            setAgentWindowOpen(false);
+            setNewAgentOpen(true);
+          }}
           onOpenKnowledge={() => {
             setMenuOpen(false);
             setAgentWindowOpen(false);
@@ -165,6 +172,7 @@ export default function Home() {
           onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
           onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
           onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
+          onDelete={() => ws.deleteAgent(agent.id)}
           onOpenTools={() => {
             setToolsOpen(true);
             setAgentWindowOpen(false);
@@ -173,6 +181,16 @@ export default function Home() {
         />
       )}
       {knowledgeOpen && <KnowledgeWindow onClose={() => setKnowledgeOpen(false)} />}
+      {newAgentOpen && (
+        <NewAgentDialog
+          providers={providers}
+          onClose={() => setNewAgentOpen(false)}
+          onCreated={async (payload) => {
+            await ws.addAgent(payload);
+            setToolsOpen(false);
+          }}
+        />
+      )}
       {settings && (
         <SettingsDialog
           tab={settings}

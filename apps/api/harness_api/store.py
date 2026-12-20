@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS messages (
     role TEXT NOT NULL,
     content TEXT NOT NULL,
     error TEXT,
+    media TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
@@ -53,7 +54,24 @@ CREATE TABLE IF NOT EXISTS agent_settings (
     name TEXT,
     avatar TEXT
 );
-""" 
+CREATE TABLE IF NOT EXISTS routines (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    time TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    chat_id TEXT,
+    last_run_at TEXT,
+    last_status TEXT,
+    last_message TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS routines_by_agent ON routines(agent_id, time);
+CREATE UNIQUE INDEX IF NOT EXISTS routines_one_dreaming
+    ON routines(agent_id) WHERE kind = 'dreaming';
+"""
 
 NEW_CHAT_TITLE = "Neuer Chat"
 
@@ -85,6 +103,24 @@ class Chat:
         return {k: data[k] for k in ("id", "agent_id", "title", "created_at", "updated_at")}
 
 
+@dataclass(frozen=True)
+class Routine:
+    """A scheduled daily run of one agent."""
+
+    id: str
+    agent_id: str
+    name: str
+    kind: str
+    prompt: str
+    time: str
+    enabled: bool
+    chat_id: str | None
+    last_run_at: str | None
+    last_status: str | None
+    last_message: str | None
+    created_at: str
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -104,6 +140,9 @@ class Store:
             model_columns = {row["name"] for row in db.execute("PRAGMA table_info(agent_models)")}
             if "effort" not in model_columns:
                 db.execute("ALTER TABLE agent_models ADD COLUMN effort TEXT")
+            message_columns = {row["name"] for row in db.execute("PRAGMA table_info(messages)")}
+            if "media" not in message_columns:
+                db.execute("ALTER TABLE messages ADD COLUMN media TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -147,14 +186,22 @@ class Store:
         with self._connect() as db:
             db.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
 
-    def add_message(self, chat_id: str, role: str, content: str, error: str | None = None) -> None:
+    def add_message(
+        self,
+        chat_id: str,
+        role: str,
+        content: str,
+        error: str | None = None,
+        media: list[dict[str, str]] | None = None,
+    ) -> None:
         """Append a message and touch the chat; the first user message names the chat."""
         now = _now()
+        media_json = json.dumps(media, ensure_ascii=False) if media else None
         with self._connect() as db:
             db.execute(
-                "INSERT INTO messages (chat_id, role, content, error, created_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (chat_id, role, content, error, now),
+                "INSERT INTO messages (chat_id, role, content, error, media, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (chat_id, role, content, error, media_json, now),
             )
             db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
             if role == "user":
@@ -188,6 +235,134 @@ class Store:
         """Delete all chats of one agent."""
         with self._connect() as db:
             db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
+
+    def delete_agent(self, agent_id: str) -> None:
+        """Delete an agent's chats with their messages, model choice, settings and connections."""
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM messages WHERE chat_id IN (SELECT id FROM chats WHERE agent_id = ?)",
+                (agent_id,),
+            )
+            db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM agent_models WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM routines WHERE agent_id = ?", (agent_id,))
+
+    def create_routine(
+        self,
+        agent_id: str,
+        *,
+        name: str,
+        kind: str,
+        prompt: str,
+        time: str,
+        enabled: bool = True,
+        chat_id: str | None = None,
+    ) -> Routine:
+        """Create a routine for an agent and return it."""
+        routine = Routine(
+            id=uuid.uuid4().hex,
+            agent_id=agent_id,
+            name=name,
+            kind=kind,
+            prompt=prompt,
+            time=time,
+            enabled=enabled,
+            chat_id=chat_id,
+            last_run_at=None,
+            last_status=None,
+            last_message=None,
+            created_at=_now(),
+        )
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO routines (id, agent_id, name, kind, prompt, time, enabled, "
+                "chat_id, last_run_at, last_status, last_message, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    routine.id,
+                    routine.agent_id,
+                    routine.name,
+                    routine.kind,
+                    routine.prompt,
+                    routine.time,
+                    int(routine.enabled),
+                    routine.chat_id,
+                    routine.last_run_at,
+                    routine.last_status,
+                    routine.last_message,
+                    routine.created_at,
+                ),
+            )
+        return routine
+
+    def get_routine(self, routine_id: str) -> Routine | None:
+        """Return one routine, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM routines WHERE id = ?", (routine_id,)).fetchone()
+        return _routine(row) if row else None
+
+    def list_routines(self, agent_id: str | None = None) -> list[Routine]:
+        """Return one agent's routines, or every routine, Dreaming first then by time."""
+        query = "SELECT * FROM routines"
+        params: tuple[str, ...] = ()
+        if agent_id is not None:
+            query += " WHERE agent_id = ?"
+            params = (agent_id,)
+        query += " ORDER BY CASE WHEN kind = 'dreaming' THEN 0 ELSE 1 END, time, created_at, id"
+        with self._connect() as db:
+            rows = db.execute(query, params).fetchall()
+        return [_routine(row) for row in rows]
+
+    def update_routine(
+        self,
+        routine_id: str,
+        *,
+        name: str | None = None,
+        prompt: str | None = None,
+        time: str | None = None,
+        enabled: bool | None = None,
+    ) -> Routine | None:
+        """Update the given fields of a routine and return it, or None when unknown."""
+        fields: list[str] = []
+        values: list[object] = []
+        for column, value in (
+            ("name", name),
+            ("prompt", prompt),
+            ("time", time),
+            ("enabled", None if enabled is None else int(enabled)),
+        ):
+            if value is not None:
+                fields.append(f"{column} = ?")
+                values.append(value)
+        if fields:
+            values.append(routine_id)
+            with self._connect() as db:
+                db.execute(f"UPDATE routines SET {', '.join(fields)} WHERE id = ?", values)
+        return self.get_routine(routine_id)
+
+    def set_routine_chat(self, routine_id: str, chat_id: str) -> None:
+        """Remember which chat belongs to a routine."""
+        with self._connect() as db:
+            db.execute("UPDATE routines SET chat_id = ? WHERE id = ?", (chat_id, routine_id))
+
+    def set_routine_result(
+        self, routine_id: str, *, run_at: str, status: str, message: str
+    ) -> None:
+        """Store the outcome of a routine run."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE routines SET last_run_at = ?, last_status = ?, last_message = ? "
+                "WHERE id = ?",
+                (run_at, status, message, routine_id),
+            )
+
+    def delete_routine(self, routine_id: str) -> bool:
+        """Delete a routine; return False when unknown."""
+        with self._connect() as db:
+            cursor = db.execute("DELETE FROM routines WHERE id = ?", (routine_id,))
+        return cursor.rowcount > 0
 
     def drop_last_answer(self, chat_id: str) -> str | None:
         """Remove the last answer and return the user message it answered."""
@@ -293,15 +468,21 @@ class Store:
             ).fetchall()
         return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
 
-    def list_messages(self, chat_id: str) -> list[dict[str, str | None]]:
-        """Return a chat's messages in order."""
+    def list_messages(self, chat_id: str) -> list[dict[str, Any]]:
+        """Return a chat's messages in order, including the saved media list."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT role, content, error, created_at FROM messages "
+                "SELECT role, content, error, media, created_at FROM messages "
                 "WHERE chat_id = ? ORDER BY id",
                 (chat_id,),
             ).fetchall()
-        return [dict(row) for row in rows]
+        messages: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            raw = item.get("media")
+            item["media"] = json.loads(raw) if raw else None
+            messages.append(item)
+        return messages
 
 
 def _chat(row: sqlite3.Row) -> Chat:
@@ -314,6 +495,23 @@ def _chat(row: sqlite3.Row) -> Chat:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         engine=row["engine"],
+    )
+
+
+def _routine(row: sqlite3.Row) -> Routine:
+    return Routine(
+        id=row["id"],
+        agent_id=row["agent_id"],
+        name=row["name"],
+        kind=row["kind"],
+        prompt=row["prompt"],
+        time=row["time"],
+        enabled=bool(row["enabled"]),
+        chat_id=row["chat_id"],
+        last_run_at=row["last_run_at"],
+        last_status=row["last_status"],
+        last_message=row["last_message"],
+        created_at=row["created_at"],
     )
 
 

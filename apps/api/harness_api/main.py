@@ -10,37 +10,65 @@ import re
 import secrets
 import shutil
 from collections.abc import AsyncIterator
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from harness_api import oauth
+from harness_api.agent_builder import AgentBuilder, AgentDraft
+from harness_api.agent_registry import ProfileRegistry, add_custom_agent, delete_custom_agent
+from harness_api.brand import (
+    BrandProfileBuilder,
+    load_brand_profile,
+    refresh_brand_profile,
+)
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.goals import (
+    Goal,
+    GoalCreate,
+    GoalInput,
+    GoalUpdate,
+    list_goals,
+    update_goal,
+    write_goal,
+)
 from harness_api.knowledge import (
+    DEFAULT_AGENT_COLOR,
     KnowledgeError,
     add_document,
     delete_document,
     document_file,
     document_text,
+    knowledge_overview,
     list_documents,
+    read_bot_memory,
     read_rules,
-    read_user_memory,
-    reset_user_memory,
+    reset_bot_memory,
+    write_bot_memory,
     write_rules,
-    write_user_memory,
 )
-from harness_api.profiles import AgentProfile, load_profiles
+from harness_api.profiles import AgentProfile
 from harness_api.providers import PROVIDER_KEY, Providers
-from harness_api.store import Chat, Store
+from harness_api.routines import (
+    CUSTOM_KIND,
+    DREAMING_DELETE_ERROR,
+    DREAMING_KIND,
+    TIME_PATTERN,
+    RoutineRunner,
+    ensure_default_routines,
+    run_scheduler,
+)
+from harness_api.store import Chat, Routine, Store
 from harness_api.tools import (
     app_name_from_url,
     custom_key,
@@ -101,7 +129,7 @@ class AvatarUpload(BaseModel):
 
 
 class Instructions(BaseModel):
-    """The agent's AGENTS.md content."""
+    """The agent's instructions.md content."""
 
     content: str = Field(max_length=100_000)
 
@@ -125,13 +153,92 @@ class KnowledgeUpload(BaseModel):
     data: str = Field(max_length=28_000_000)
 
 
+class DescriptionRequest(BaseModel):
+    """What a new agent should do, written by the person."""
+
+    description: str = Field(min_length=1, max_length=2000)
+
+
+class BuilderAnswer(BaseModel):
+    """One answered follow-up question from the builder model."""
+
+    question: str = Field(max_length=500)
+    answer: str = Field(default="", max_length=1000)
+
+
+class DraftRequest(BaseModel):
+    """The description plus the answers used to draft the new agent."""
+
+    description: str = Field(min_length=1, max_length=2000)
+    answers: list[BuilderAnswer] = Field(default_factory=list, max_length=8)
+
+
+class NewAgent(BaseModel):
+    """A custom agent created from a draft."""
+
+    name: str = Field(min_length=1, max_length=60)
+    tagline: str = Field(min_length=1, max_length=120)
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    suggestions: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=6
+    )
+    instructions: str = Field(min_length=1, max_length=50_000)
+    goals: list[GoalInput] = Field(default_factory=list, max_length=5)
+    model: ModelChoice | None = None
+
+
+class RoutineCreate(BaseModel):
+    """A new custom routine created through the API."""
+
+    name: str = Field(min_length=1, max_length=60)
+    prompt: str = Field(min_length=1, max_length=4000)
+    time: str = Field(pattern=TIME_PATTERN)
+    enabled: bool = True
+
+    @field_validator("name", "prompt")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "value must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+
+class RoutineUpdate(BaseModel):
+    """Optional changes to an existing routine through the API."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    prompt: str | None = Field(default=None, min_length=1, max_length=4000)
+    time: str | None = Field(default=None, pattern=TIME_PATTERN)
+    enabled: bool | None = None
+
+    @field_validator("name", "prompt")
+    @classmethod
+    def _not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "value must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+
 HISTORY_LIMIT = 12_000
 KNOWN_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 UPLOAD_LIMIT = 10 * 1024 * 1024
 AVATAR_LIMIT = 2 * 1024 * 1024
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
-LIBRARY_EXCLUDED_TOP = {"skills", "subagents", "memories"}
-LIBRARY_EXCLUDED_FILES = {"AGENTS.md", "agent.json"}
+# Deep Agents keeps offloaded tool output and summarised history in these folders.
+LIBRARY_EXCLUDED_TOP = {
+    "skills",
+    "subagents",
+    "memories",
+    "large_tool_results",
+    "conversation_history",
+}
+LIBRARY_EXCLUDED_FILES = {"instructions.md", "agent.json"}
 IMAGE_SUFFIXES = {
     ".png",
     ".jpg",
@@ -144,15 +251,18 @@ IMAGE_SUFFIXES = {
     ".ico",
     ".tif",
     ".tiff",
+    ".heic",
+    ".heif",
+    ".apng",
 }
+# Only these are assets for the library; plain text, Markdown and data files are
+# the agent's working notes and stay hidden.
 DOCUMENT_SUFFIXES = {
     ".pdf",
     ".doc",
     ".docx",
     ".odt",
     ".rtf",
-    ".txt",
-    ".md",
     ".csv",
     ".xls",
     ".xlsx",
@@ -160,10 +270,19 @@ DOCUMENT_SUFFIXES = {
     ".ppt",
     ".pptx",
     ".odp",
-    ".json",
-    ".xml",
-    ".html",
-    ".htm",
+}
+MEDIA_SUFFIXES = {
+    ".mp4",
+    ".mov",
+    ".webm",
+    ".m4v",
+    ".mkv",
+    ".ogv",
+    ".avi",
+    ".mp3",
+    ".wav",
+    ".m4a",
+    ".ogg",
 }
 
 
@@ -172,7 +291,7 @@ def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str
     return {PROVIDER_KEY: DeepAgentsEngine(settings, checkpointer)}
 
 
-def with_history(message: str, history: list[dict[str, str | None]]) -> str:
+def with_history(message: str, history: list[dict[str, Any]]) -> str:
     """Prefix a message with the chat so far, for a fresh session after a model switch."""
     lines: list[str] = []
     for item in history:
@@ -224,12 +343,14 @@ def library_excluded(rel: Path) -> bool:
 
 
 def file_kind(path: Path) -> str:
-    """Classify a library file as image, document or other."""
+    """Classify a library file as image, document, media or other."""
     suffix = path.suffix.lower()
     if suffix in IMAGE_SUFFIXES:
         return "image"
     if suffix in DOCUMENT_SUFFIXES:
         return "document"
+    if suffix in MEDIA_SUFFIXES:
+        return "media"
     return "other"
 
 
@@ -247,6 +368,7 @@ def agent_json(
         "name": name or profile.name,
         "avatar_url": avatar_url,
         "owner": profile.owner,
+        "custom": profile.custom,
         "template": {
             "key": profile.template.key,
             "label": ui.get("label", profile.template.key),
@@ -309,30 +431,23 @@ def create_app(
     engine: AgentEngine | None = None,
     engines: dict[str, AgentEngine] | None = None,
     providers: Providers | None = None,
+    builder: AgentBuilder | None = None,
+    brand_builder: BrandProfileBuilder | None = None,
 ) -> FastAPI:
-    """Build the FastAPI app; tests pass their own settings, engines and provider source.
+    """Build the FastAPI app; tests pass their own settings, engines, provider source and builders.
 
     `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider.
     """
     settings = settings or load_settings()
-    profiles = load_profiles(settings.team_file, settings.templates_dir)
+    profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
+    builder_source = builder or AgentBuilder(settings)
+    brand_source = brand_builder or BrandProfileBuilder(settings)
     store = Store(settings.data_dir / "harness.sqlite")
     catalog = load_catalog(settings.catalog_file)
     provider_source = providers or Providers(settings)
     injected = {**({PROVIDER_KEY: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
-
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if injected:
-            holder.update(injected)
-            yield
-            return
-        path = str(settings.data_dir / "checkpoints.sqlite")
-        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
-            holder.update(make_engines(settings, checkpointer))
-            yield
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
@@ -349,14 +464,6 @@ def create_app(
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
         return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url)
 
-    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[settings.web_origin],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
             raise HTTPException(404, "Agent nicht gefunden")
@@ -368,6 +475,124 @@ def create_app(
             raise HTTPException(404, "Chat nicht gefunden")
         return chat
 
+    def routine_or_404(agent_id: str, routine_id: str) -> Routine:
+        routine = store.get_routine(routine_id)
+        if routine is None or routine.agent_id != agent_id:
+            raise HTTPException(404, "Routine nicht gefunden")
+        return routine
+
+    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
+        servers = {}
+        for key, values in store.connections(agent_id).items():
+            if oauth.expiring(values):
+                try:
+                    values = await oauth.refresh(values)
+                    store.save_connection(agent_id, key, values)
+                except Exception:  # noqa: BLE001 - a broken app must not block the chat
+                    logger.warning("Could not refresh token for %s", key, exc_info=True)
+                    continue
+            servers[key] = McpServer(values.get("name", key), server_config(values))
+        return servers
+
+    async def turn_request(
+        chat: Chat, message: str, history: list[dict[str, Any]]
+    ) -> tuple[str, TurnRequest]:
+        """Build the engine request for one chat turn, including a model-switch reset."""
+        profile = profile_or_404(chat.agent_id)
+        choice = model_choice(profile.id)
+        provider = choice["provider"] or PROVIDER_KEY
+        if chat.started and chat.engine != provider:
+            store.reset_session(chat.id, force=True)
+            chat = chat_or_404(chat.id)
+        if not chat.started:
+            message = with_history(message, history)
+        request = TurnRequest(
+            profile=profile,
+            workspace=prepare_workspace(settings.data_dir, profile),
+            session_id=chat.session_id,
+            resume=chat.started,
+            message=message,
+            mcp_servers=await mcp_servers(profile.id),
+            model=choice["model"] or None,
+            effort=choice["effort"],
+        )
+        return provider, request
+
+    async def run_chat_turn(chat: Chat, message: str) -> tuple[str, str | None]:
+        """Run one turn to completion in a chat and return its stored answer and error."""
+        busy.add(chat.id)
+        try:
+            provider, request = await turn_request(chat, message, [])
+        except BaseException:
+            busy.discard(chat.id)
+            raise
+        try:
+            async for _ in _stream_turn(holder[provider], store, chat.id, provider, request, busy):
+                pass
+        finally:
+            busy.discard(chat.id)
+        messages = store.list_messages(chat.id)
+        if not messages:
+            return "", "Keine Antwort erhalten"
+        last = messages[-1]
+        error = last.get("error")
+        return str(last.get("content") or ""), str(error) if error else None
+
+    async def start_turn(
+        chat: Chat, message: str, history: list[dict[str, Any]]
+    ) -> StreamingResponse:
+        """Build the turn request and stream its events to the browser."""
+        busy.add(chat.id)
+        try:
+            provider, request = await turn_request(chat, message, history)
+        except BaseException:
+            busy.discard(chat.id)
+            raise
+        return StreamingResponse(
+            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    runner = RoutineRunner(
+        store=store,
+        settings=settings,
+        profiles=profiles,
+        busy=busy,
+        execute_turn=run_chat_turn,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        for profile in list(profiles.values()):
+            ensure_default_routines(store, profile.id, settings.dreaming_time)
+        if injected:
+            holder.update(injected)
+            yield
+            return
+        path = str(settings.data_dir / "checkpoints.sqlite")
+        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
+            holder.update(make_engines(settings, checkpointer))
+            task: asyncio.Task[None] | None = None
+            if settings.routines_enabled:
+                task = asyncio.create_task(run_scheduler(runner, settings.routine_interval))
+            try:
+                yield
+            finally:
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+
+    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.state.routines = runner
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "provider": PROVIDER_KEY, "model": settings.agent_model}
@@ -375,6 +600,56 @@ def create_app(
     @app.get("/api/agents")
     def list_agents() -> list[dict[str, object]]:
         return [public_agent(p) for p in profiles.values()]
+
+    @app.post("/api/agents/builder/questions")
+    def builder_questions(body: DescriptionRequest) -> dict[str, list[str]]:
+        return {"questions": builder_source.follow_up_questions(body.description)}
+
+    @app.post("/api/agents/builder/draft")
+    def builder_draft(body: DraftRequest) -> AgentDraft:
+        answers = [{"question": item.question, "answer": item.answer} for item in body.answers]
+        return builder_source.draft_agent(body.description, answers)
+
+    @app.post("/api/agents", status_code=201)
+    def create_agent(body: NewAgent) -> dict[str, object]:
+        name = clean_agent_name(body.name)
+        tagline = " ".join(body.tagline.split())
+        if not tagline:
+            raise HTTPException(422, "Die Kurzbeschreibung darf nicht leer sein")
+        if body.model is not None and body.model.provider not in holder:
+            raise HTTPException(422, "Unbekannter Anbieter")
+        suggestions = [" ".join(item.split()) for item in body.suggestions if item.strip()]
+        profile = add_custom_agent(
+            settings.data_dir,
+            settings.team_file,
+            name=name,
+            tagline=tagline,
+            color=body.color.lower(),
+            suggestions=suggestions,
+            instructions=body.instructions,
+            goals=body.goals,
+        )
+        if body.model is not None:
+            store.set_agent_model(
+                profile.id, body.model.provider, body.model.model, body.model.effort
+            )
+        profiles.reload()
+        ensure_default_routines(store, profile.id, settings.dreaming_time)
+        return public_agent(profile)
+
+    @app.delete("/api/agents/{agent_id}", status_code=204)
+    def delete_agent(agent_id: str) -> None:
+        profile = profile_or_404(agent_id)
+        if not profile.custom:
+            raise HTTPException(403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden.")
+        if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
+            raise HTTPException(409, "Der Agent arbeitet gerade")
+        if not delete_custom_agent(settings.data_dir, agent_id):
+            raise HTTPException(404, "Agent nicht gefunden")
+        store.delete_agent(agent_id)
+        for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
+            path.unlink(missing_ok=True)
+        profiles.reload()
 
     @app.patch("/api/agents/{agent_id}")
     def update_agent(agent_id: str, body: AgentName) -> dict[str, object]:
@@ -436,31 +711,184 @@ def create_app(
     @app.get("/api/agents/{agent_id}/instructions")
     def get_instructions(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        path = prepare_workspace(settings.data_dir, profile) / "AGENTS.md"
+        path = prepare_workspace(settings.data_dir, profile) / "instructions.md"
         return {"content": path.read_text(encoding="utf-8") if path.is_file() else ""}
 
     @app.put("/api/agents/{agent_id}/instructions")
     def save_instructions(agent_id: str, body: Instructions) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
-        (workspace / "AGENTS.md").write_text(body.content, encoding="utf-8", newline="\n")
+        (workspace / "instructions.md").write_text(body.content, encoding="utf-8", newline="\n")
         return {"content": body.content}
 
     @app.get("/api/agents/{agent_id}/memory")
     def get_memory(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        return {"content": read_user_memory(settings.data_dir, profile.owner)}
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return {"content": read_bot_memory(workspace, profile.name)}
 
     @app.put("/api/agents/{agent_id}/memory")
     def save_memory(agent_id: str, body: Memory) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        write_user_memory(settings.data_dir, profile.owner, body.content)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        write_bot_memory(workspace, body.content)
         return {"content": body.content}
 
     @app.delete("/api/agents/{agent_id}/memory", status_code=204)
     def clear_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
-        reset_user_memory(settings.data_dir, profile.owner)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        reset_bot_memory(workspace, profile.name)
+
+    def goal_dict(goal: Goal) -> dict[str, str]:
+        return {
+            "slug": goal.slug,
+            "title": goal.title,
+            "status": goal.status,
+            "created": goal.created,
+            "updated": goal.updated,
+            "desired_outcome": goal.desired_outcome,
+            "current_state": goal.current_state,
+            "next_step": goal.next_step,
+        }
+
+    @app.get("/api/agents/{agent_id}/goals")
+    def get_goals(agent_id: str) -> list[dict[str, str]]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return [goal_dict(goal) for goal in list_goals(workspace)]
+
+    @app.post("/api/agents/{agent_id}/goals", status_code=201)
+    def create_goal(agent_id: str, body: GoalCreate) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        goal = write_goal(
+            workspace,
+            body.title,
+            body.desired_outcome,
+            body.next_step,
+            body.current_state,
+        )
+        return goal_dict(goal)
+
+    @app.patch("/api/agents/{agent_id}/goals/{slug}")
+    def patch_goal(agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        try:
+            goal = update_goal(
+                workspace,
+                slug,
+                title=body.title,
+                status=body.status,
+                desired_outcome=body.desired_outcome,
+                current_state=body.current_state,
+                next_step=body.next_step,
+            )
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if goal is None:
+            raise HTTPException(404, "Ziel nicht gefunden")
+        return goal_dict(goal)
+
+    def routine_json(routine: Routine) -> dict[str, object]:
+        return {
+            "id": routine.id,
+            "agent_id": routine.agent_id,
+            "name": routine.name,
+            "kind": routine.kind,
+            "prompt": routine.prompt,
+            "time": routine.time,
+            "enabled": routine.enabled,
+            "chat_id": routine.chat_id,
+            "last_run_at": routine.last_run_at,
+            "last_status": routine.last_status,
+            "last_message": routine.last_message,
+            "running": routine.id in runner.running,
+        }
+
+    def sorted_routines(agent_id: str) -> list[Routine]:
+        routines = store.list_routines(agent_id)
+        routines.sort(
+            key=lambda item: (item.kind != DREAMING_KIND, item.time, item.name.casefold())
+        )
+        return routines
+
+    @app.get("/api/agents/{agent_id}/routines")
+    def get_routines(agent_id: str) -> list[dict[str, object]]:
+        profile_or_404(agent_id)
+        ensure_default_routines(store, agent_id, settings.dreaming_time)
+        return [routine_json(routine) for routine in sorted_routines(agent_id)]
+
+    @app.post("/api/agents/{agent_id}/routines", status_code=201)
+    def create_routine(agent_id: str, body: RoutineCreate) -> dict[str, object]:
+        profile_or_404(agent_id)
+        routine = store.create_routine(
+            agent_id,
+            name=body.name,
+            kind=CUSTOM_KIND,
+            prompt=body.prompt,
+            time=body.time,
+            enabled=body.enabled,
+        )
+        return routine_json(routine)
+
+    @app.patch("/api/agents/{agent_id}/routines/{routine_id}")
+    def patch_routine(agent_id: str, routine_id: str, body: RoutineUpdate) -> dict[str, object]:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.kind == DREAMING_KIND and (body.name is not None or body.prompt is not None):
+            raise HTTPException(
+                422, "Name und Auftrag der Dreaming-Routine können nicht geändert werden."
+            )
+        updated = store.update_routine(
+            routine.id,
+            name=body.name,
+            prompt=body.prompt,
+            time=body.time,
+            enabled=body.enabled,
+        )
+        if updated is None:
+            raise HTTPException(404, "Routine nicht gefunden")
+        return routine_json(updated)
+
+    @app.delete("/api/agents/{agent_id}/routines/{routine_id}", status_code=204)
+    def delete_routine(agent_id: str, routine_id: str) -> None:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.kind == DREAMING_KIND:
+            raise HTTPException(403, DREAMING_DELETE_ERROR)
+        store.delete_routine(routine.id)
+
+    @app.post("/api/agents/{agent_id}/routines/{routine_id}/run", status_code=202)
+    async def run_routine(agent_id: str, routine_id: str) -> dict[str, str]:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.id in runner.running or (routine.chat_id and routine.chat_id in busy):
+            raise HTTPException(409, "Die Routine läuft gerade")
+        if not runner.start(routine):
+            raise HTTPException(409, "Die Routine läuft gerade")
+        return {"status": "started"}
+
+    @app.get("/api/knowledge/overview")
+    def get_knowledge_overview() -> dict[str, object]:
+        agents = [
+            {
+                "id": profile.id,
+                "name": profile.name,
+                "color": str(profile.template.ui.get("color") or DEFAULT_AGENT_COLOR),
+            }
+            for profile in profiles.values()
+        ]
+        return knowledge_overview(settings.data_dir, agents)
+
+    @app.get("/api/knowledge/brand")
+    def get_brand_profile() -> dict[str, object]:
+        return load_brand_profile(settings.data_dir)
+
+    @app.post("/api/knowledge/brand/refresh")
+    def refresh_brand() -> dict[str, object]:
+        return refresh_brand_profile(settings.data_dir, brand_source)
 
     @app.get("/api/knowledge/rules")
     def get_rules() -> dict[str, str]:
@@ -476,20 +904,25 @@ def create_app(
         return list_documents(settings.data_dir)
 
     @app.post("/api/knowledge/documents", status_code=201)
-    def upload_knowledge_document(body: KnowledgeUpload) -> dict[str, object]:
+    def upload_knowledge_document(
+        body: KnowledgeUpload, background_tasks: BackgroundTasks
+    ) -> dict[str, object]:
         try:
             data = base64.b64decode(body.data, validate=True)
         except binascii.Error as error:
             raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
         try:
-            return add_document(settings.data_dir, body.name, data)
+            entry = add_document(settings.data_dir, body.name, data)
         except KnowledgeError as error:
             raise HTTPException(error.status_code, str(error)) from error
+        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
+        return entry
 
     @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
-    def remove_knowledge_document(doc_id: str) -> None:
+    def remove_knowledge_document(doc_id: str, background_tasks: BackgroundTasks) -> None:
         if not delete_document(settings.data_dir, doc_id):
             raise HTTPException(404, "Dokument nicht gefunden")
+        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
 
     @app.get("/api/knowledge/documents/{doc_id}/file", response_model=None)
     def download_knowledge_document(doc_id: str) -> FileResponse:
@@ -522,7 +955,7 @@ def create_app(
             if not path.is_file():
                 continue
             rel = path.relative_to(workspace)
-            if library_excluded(rel):
+            if library_excluded(rel) or file_kind(path) == "other":
                 continue
             try:
                 stat = path.stat()
@@ -567,11 +1000,12 @@ def create_app(
             raise HTTPException(404, "Datei nicht gefunden")
         kind = file_kind(candidate)
         media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+        inline = kind == "image" or (kind == "media" and media_type.startswith("video/"))
         return FileResponse(
             candidate,
             media_type=media_type,
             filename=candidate.name,
-            content_disposition_type="inline" if kind == "image" else "attachment",
+            content_disposition_type="inline" if inline else "attachment",
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
@@ -585,11 +1019,7 @@ def create_app(
         if body.provider not in holder:
             raise HTTPException(422, "Unbekannter Anbieter")
         stored = store.agent_model(agent_id)
-        same_choice = (
-            stored is not None
-            and stored[0] == body.provider
-            and stored[1] == body.model
-        )
+        same_choice = stored is not None and stored[0] == body.provider and stored[1] == body.model
         target_model = body.model or settings.agent_model
         explicit_effort = "effort" in body.model_fields_set
         effort: str | None
@@ -603,9 +1033,7 @@ def create_app(
         else:
             effort = stored[2] if stored else None
             if effort is not None and not same_choice:
-                supported = await supported_efforts(
-                    provider_source, body.provider, target_model
-                )
+                supported = await supported_efforts(provider_source, body.provider, target_model)
                 if not effort_allowed(effort, supported):
                     effort = None
         store.set_agent_model(agent_id, body.provider, body.model, effort)
@@ -621,8 +1049,10 @@ def create_app(
         profile = profile_or_404(agent_id)
         if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
             raise HTTPException(409, "Der Agent arbeitet gerade")
-        shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
-        reset_user_memory(settings.data_dir, profile.owner)
+        if not profile.custom:
+            shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        reset_bot_memory(workspace, profile.name)
 
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(agent_id: str) -> list[dict[str, str]]:
@@ -676,7 +1106,8 @@ def create_app(
     async def app_icon(key: str) -> FileResponse:
         if key not in catalog:
             raise HTTPException(404, "App nicht im Katalog")
-        icon = await fetch_icon(catalog[key].domain, settings.data_dir / "icons" / key)
+        entry = catalog[key]
+        icon = await fetch_icon(entry.domain, settings.data_dir / "icons" / key, entry.icon)
         if icon is None:
             raise HTTPException(404, "Kein Logo gefunden")
         return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
@@ -761,21 +1192,8 @@ def create_app(
         profile_or_404(agent_id)
         store.delete_connection(agent_id, tool_key)
 
-    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
-        servers = {}
-        for key, values in store.connections(agent_id).items():
-            if oauth.expiring(values):
-                try:
-                    values = await oauth.refresh(values)
-                    store.save_connection(agent_id, key, values)
-                except Exception:  # noqa: BLE001 - a broken app must not block the chat
-                    logger.warning("Could not refresh token for %s", key, exc_info=True)
-                    continue
-            servers[key] = McpServer(values.get("name", key), server_config(values))
-        return servers
-
     @app.get("/api/chats/{chat_id}/messages")
-    def list_messages(chat_id: str) -> list[dict[str, str | None]]:
+    def list_messages(chat_id: str) -> list[dict[str, Any]]:
         chat_or_404(chat_id)
         return store.list_messages(chat_id)
 
@@ -809,34 +1227,6 @@ def create_app(
         text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
         return await start_turn(chat, text, history)
 
-    async def start_turn(
-        chat: Chat, message: str, history: list[dict[str, str | None]]
-    ) -> StreamingResponse:
-        profile = profile_or_404(chat.agent_id)
-        choice = model_choice(profile.id)
-        provider = choice["provider"] or PROVIDER_KEY
-        if chat.started and chat.engine != provider:
-            store.reset_session(chat.id, force=True)
-            chat = chat_or_404(chat.id)
-        if not chat.started:
-            message = with_history(message, history)
-        busy.add(chat.id)
-        request = TurnRequest(
-            profile=profile,
-            workspace=prepare_workspace(settings.data_dir, profile),
-            session_id=chat.session_id,
-            resume=chat.started,
-            message=message,
-            mcp_servers=await mcp_servers(profile.id),
-            model=choice["model"] or None,
-            effort=choice["effort"],
-        )
-        return StreamingResponse(
-            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
-
     return app
 
 
@@ -850,12 +1240,19 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
 ) -> AsyncIterator[str]:
     """Run a turn, forward its events and store the answer, even if the client leaves."""
     answer: list[str] = []
+    media: list[dict[str, str]] = []
     error: str | None = "Abgebrochen"
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
                 if event.kind == "session":
                     store.set_session(chat_id, event.text)
+                    continue
+                if event.kind == "media":
+                    item = media_item(event)
+                    if item is not None:
+                        media.append(item)
+                        yield sse("media", item)
                     continue
                 error = _apply(event, answer, error)
                 if event.kind == "done":
@@ -867,10 +1264,28 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
         error = "Abgebrochen"
         raise
     finally:
-        store.add_message(chat_id, "assistant", "".join(answer), error)
+        store.add_message(chat_id, "assistant", "".join(answer), error, media or None)
         if error is not None and not request.resume:
             store.reset_session(chat_id)
         busy.discard(chat_id)
+
+
+def media_item(event: EngineEvent) -> dict[str, str] | None:
+    """Return the SSE payload of a media event, or None if it is incomplete."""
+    data: object = event.data or {}
+    if not event.data and event.text.lstrip().startswith("{"):
+        try:
+            data = json.loads(event.text)
+        except ValueError:
+            data = {}
+    if not isinstance(data, dict):
+        return None
+    path = str(data.get("path", ""))
+    kind = str(data.get("kind", ""))
+    name = str(data.get("name", ""))
+    if not path or not name or kind not in ("image", "video"):
+        return None
+    return {"path": path, "kind": kind, "name": name}
 
 
 def _apply(event: EngineEvent, answer: list[str], error: str | None) -> str | None:

@@ -1,13 +1,16 @@
 """Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
 
-Each agent runs on its own folder: `/AGENTS.md` holds its instructions, `/skills/` holds
-skills and `/subagents/<name>/` defines subagents, exactly like the Deep Agents examples.
-The backend routes `/wissen/` to the shared company knowledge folder and `/nutzer/` to
-the owner's memory file, both read-only except for the owner's memory. The chat model is
-an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the harness' own
-User-Agent and the chat's stable session id in `x-opencode-session`.
+Each agent runs on its own folder: `/instructions.md` holds its fixed role, `/skills/` holds
+skills, `/subagents/<name>/` defines subagents and `/memories/user/` holds the bot's own
+memory and goals. The backend routes `/wissen/` to the shared, read-only company knowledge
+folder and everything else to the bot's workspace, where the role file, skills, subagents and
+knowledge stay read-only. The chat model is an OpenAI-compatible `ChatOpenAI` pointed at
+OpenCode; every turn sends the harness' own User-Agent and the chat's stable session id in
+`x-opencode-session`.
 """
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
@@ -15,20 +18,33 @@ from typing import Any
 from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 from langgraph.types import Checkpointer
 
+from harness_api import media
 from harness_api.config import Settings
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
-from harness_api.knowledge import ensure_knowledge, owner_slug
+from harness_api.goals import goal_paths
+from harness_api.knowledge import ensure_knowledge
 from harness_api.workspace import SubagentInfo, list_subagents
 
 USER_AGENT = "marketing-harness/0.1"
-MEMORY_PATHS = ["/AGENTS.md", "/wissen/organization_memory.md", "/nutzer/user_memory.md"]
-PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**", "/wissen/**"]
+MEMORY_PATHS = [
+    "/instructions.md",
+    "/wissen/organization_memory.md",
+    "/wissen/markenprofil.md",
+    "/memories/user/AGENTS.md",
+]
+PROTECTED_PATHS = [
+    "/instructions.md",
+    "/agent.json",
+    "/skills/**",
+    "/subagents/**",
+    "/wissen/**",
+]
 AUTH_ERROR_MARKERS = (
     "api_key",
     "api key",
@@ -59,6 +75,10 @@ KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
 
 ModelFactory = Callable[[str, str, str | None], BaseChatModel]
 
+logger = logging.getLogger(__name__)
+
+logger = logging.getLogger(__name__)
+
 
 def protected_write_permissions() -> list[FilesystemPermission]:
     """Deny agents and subagents writes to instructions, skills, subagents and knowledge."""
@@ -67,16 +87,13 @@ def protected_write_permissions() -> list[FilesystemPermission]:
     ]
 
 
-def agent_backend(workspace: Path, data_dir: Path, owner: str) -> CompositeBackend:
-    """Route `/wissen/` and `/nutzer/` to shared storage, everything else to the agent."""
-    ensure_knowledge(data_dir, owner)
+def agent_backend(workspace: Path, data_dir: Path) -> CompositeBackend:
+    """Route `/wissen/` to shared storage and everything else to the bot's workspace."""
+    ensure_knowledge(data_dir)
     return CompositeBackend(
         default=FilesystemBackend(root_dir=workspace, virtual_mode=True),
         routes={
             "/wissen/": FilesystemBackend(root_dir=data_dir / "wissen", virtual_mode=True),
-            "/nutzer/": FilesystemBackend(
-                root_dir=data_dir / "users" / owner_slug(owner), virtual_mode=True
-            ),
         },
     )
 
@@ -100,11 +117,32 @@ def plain_model_id(value: object) -> str | None:
     return model_id
 
 
-def resolve_model_id(
-    request_model: str | None, template_model: object, default_model: str
-) -> str:
+def resolve_model_id(request_model: str | None, template_model: object, default_model: str) -> str:
     """Choose the model id: per-agent choice, plain template `model_id`, else default."""
     return plain_model_id(request_model) or plain_model_id(template_model) or default_model
+
+
+def opencode_model(
+    settings: Settings, model_id: str, session_id: str, effort: str | None = None
+) -> BaseChatModel:
+    """Build an OpenCode chat model with the harness headers and optional thinking effort."""
+    if not settings.api_key:
+        msg = "OPENCODE_API_KEY is not set"
+        raise RuntimeError(msg)
+    options: dict[str, Any] = {}
+    if effort:
+        options["reasoning_effort"] = effort
+    return ChatOpenAI(
+        model=model_id,
+        base_url=settings.base_url,
+        api_key=settings.api_key,
+        streaming=True,
+        default_headers={
+            "User-Agent": USER_AGENT,
+            "x-opencode-session": session_id,
+        },
+        **options,
+    )
 
 
 class DeepAgentsEngine:
@@ -133,23 +171,7 @@ class DeepAgentsEngine:
         self, model_id: str, session_id: str, effort: str | None = None
     ) -> BaseChatModel:
         """Build an OpenCode chat model with the harness headers and optional thinking effort."""
-        if not self.settings.api_key:
-            msg = "OPENCODE_API_KEY is not set"
-            raise RuntimeError(msg)
-        options: dict[str, Any] = {}
-        if effort:
-            options["reasoning_effort"] = effort
-        return ChatOpenAI(
-            model=model_id,
-            base_url=self.settings.base_url,
-            api_key=self.settings.api_key,
-            streaming=True,
-            default_headers={
-                "User-Agent": USER_AGENT,
-                "x-opencode-session": session_id,
-            },
-            **options,
-        )
+        return opencode_model(self.settings, model_id, session_id, effort)
 
     def build_model(
         self, model_id: str, session_id: str, effort: str | None = None
@@ -165,15 +187,13 @@ class DeepAgentsEngine:
         )
         model = self.build_model(model_id, request.session_id, request.effort)
         permissions = protected_write_permissions()
-        backend = agent_backend(
-            request.workspace, self.settings.data_dir, request.profile.owner
-        )
+        backend = agent_backend(request.workspace, self.settings.data_dir)
         return create_deep_agent(
             model=model,
             tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
             backend=backend,
-            memory=MEMORY_PATHS,
+            memory=[*MEMORY_PATHS, *goal_paths(request.workspace)],
             permissions=permissions,
             skills=["/skills/"],
             subagents=[
@@ -203,9 +223,7 @@ class DeepAgentsEngine:
         """Describe a subagent; it shares model and effort unless it names another model."""
         override = plain_model_id(info.model)
         sub_model = (
-            self.build_model(
-                override, session_id, effort if override == model_id else None
-            )
+            self.build_model(override, session_id, effort if override == model_id else None)
             if override
             else model
         )
@@ -219,8 +237,33 @@ class DeepAgentsEngine:
         }
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
-        """Run one turn and stream the main agent's text and tool activity."""
+        """Run one turn and stream the main agent's text, tool activity and media."""
         labels = {**ACTIVITY_LABELS, **mcp_labels(request.mcp_servers)}
+        answer: list[str] = []
+        pending: set[asyncio.Task[media.SavedMedia | None]] = set()
+        seen: set[str] = set()
+
+        def schedule(content: object) -> None:
+            """Start saving newly found media without blocking the text stream."""
+            for ref in media.extract_tool_media(content, request.workspace):
+                key = media.media_key(ref)
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                pending.add(asyncio.create_task(media.save_media(ref, request.workspace)))
+
+        def completed_events() -> list[EngineEvent]:
+            """Return events for media saves that finished since the last check."""
+            events: list[EngineEvent] = []
+            for task in list(pending):
+                if not task.done():
+                    continue
+                pending.discard(task)
+                saved = _task_result(task)
+                if saved is not None:
+                    events.append(_media_event(saved))
+            return events
+
         try:
             mcp_tools = await load_mcp_tools(request.mcp_servers)
             agent = self.build_agent(request, mcp_tools)
@@ -230,12 +273,43 @@ class DeepAgentsEngine:
                 stream_mode="messages",
             )
             async for chunk, metadata in stream:
+                if isinstance(chunk, ToolMessage) and "|" not in metadata.get("checkpoint_ns", ""):
+                    schedule(chunk.content)
                 for event in events_from_chunk(chunk, metadata, labels):
+                    if event.kind == "text":
+                        answer.append(event.text)
                     yield event
+                for event in completed_events():
+                    yield event
+            schedule("".join(answer))
+            while pending:
+                done, _ = await asyncio.wait(set(pending), return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    pending.discard(task)
+                    saved = _task_result(task)
+                    if saved is not None:
+                        yield _media_event(saved)
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
             yield EngineEvent("error", describe_error(error))
             return
+        finally:
+            for task in pending:
+                task.cancel()
         yield EngineEvent("done")
+
+
+def _task_result(task: asyncio.Task[media.SavedMedia | None]) -> media.SavedMedia | None:
+    """Return a finished media task's result, logging and ignoring failures."""
+    try:
+        return task.result()
+    except Exception:  # noqa: BLE001 - a failed media save must not break the turn
+        logger.warning("Saving generated media failed", exc_info=True)
+        return None
+
+
+def _media_event(saved: media.SavedMedia) -> EngineEvent:
+    """Build the engine event announcing a saved image or video."""
+    return EngineEvent("media", data={"path": saved.path, "kind": saved.kind, "name": saved.name})
 
 
 async def load_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:

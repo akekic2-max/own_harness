@@ -63,7 +63,7 @@ def test_conversation_streams_and_resumes(client: TestClient, tmp_path: Path) ->
     ]
     assert client.get("/api/agents/kampagnen/chats").json()[0]["title"] == "Plan A"
     workspace = tmp_path / "agents" / "kampagnen"
-    assert (workspace / "AGENTS.md").exists()
+    assert (workspace / "instructions.md").exists()
     assert (workspace / "skills" / "kampagnenplan" / "SKILL.md").exists()
 
 
@@ -126,10 +126,16 @@ def test_upload_lands_in_agent_folder(
 def test_reset_memory_recopies_template(client: TestClient, tmp_path: Path) -> None:
     chat = client.post("/api/agents/kampagnen/chats").json()
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "x"})
-    memory = tmp_path / "agents" / "kampagnen" / "AGENTS.md"
-    memory.write_text("gelernt", encoding="utf-8")
+    workspace = tmp_path / "agents" / "kampagnen"
+    instructions = workspace / "instructions.md"
+    instructions.write_text("geändert", encoding="utf-8")
+    memory = workspace / "memories" / "user" / "AGENTS.md"
+    memory.write_text("# Gedächtnis von Kampagnen-Agent\n\n- alt\n", encoding="utf-8")
     assert client.post("/api/agents/kampagnen/memory/reset").status_code == 204
-    assert not memory.exists()
+    restored = instructions.read_text(encoding="utf-8")
+    assert "Kampagnen-Agent" in restored
+    assert "geändert" not in restored
+    assert memory.read_text(encoding="utf-8") == "# Gedächtnis von Kampagnen-Agent\n"
 
 
 def test_settings_defaults_and_key_repr() -> None:
@@ -224,14 +230,14 @@ def test_skills_list_workspace_skills(client: TestClient) -> None:
 def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
     workspace = tmp_path / "agents" / "visuals"
     original = client.get("/api/agents/visuals/instructions").json()
-    assert original["content"] == (workspace / "AGENTS.md").read_text(encoding="utf-8")
+    assert original["content"] == (workspace / "instructions.md").read_text(encoding="utf-8")
 
     content = "# Anweisungen\n\nImmer auf Deutsch antworten.\n"
     saved = client.put("/api/agents/visuals/instructions", json={"content": content})
     assert saved.status_code == 200
     assert saved.json() == {"content": content}
     assert client.get("/api/agents/visuals/instructions").json() == {"content": content}
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == content
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == content
 
     too_long = client.put("/api/agents/visuals/instructions", json={"content": "x" * 100_001})
     assert too_long.status_code == 422
@@ -239,19 +245,21 @@ def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
 
 
 def test_memory_round_trip_and_clear(client: TestClient, tmp_path: Path) -> None:
-    memory = tmp_path / "users" / "admir" / "user_memory.md"
-    header = "# Gelernt über Admir\n"
+    memory = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "AGENTS.md"
+    header = "# Gedächtnis von Kampagnen-Agent\n"
     assert client.get("/api/agents/kampagnen/memory").json() == {"content": header}
     assert memory.read_text(encoding="utf-8") == header
 
-    content = "# Gelernt über Admir\n\n- Mag kurze Sätze.\n"
+    content = "# Gedächtnis von Kampagnen-Agent\n\n- Mag kurze Sätze.\n"
     saved = client.put("/api/agents/kampagnen/memory", json={"content": content})
     assert saved.status_code == 200
     assert saved.json() == {"content": content}
     assert client.get("/api/agents/kampagnen/memory").json() == {"content": content}
     assert memory.read_text(encoding="utf-8") == content
-    # The memory belongs to the owner, so another agent of the same person sees it too.
-    assert client.get("/api/agents/visuals/memory").json() == {"content": content}
+    # Each bot owns its own memory, so another bot of the same person is untouched.
+    assert client.get("/api/agents/visuals/memory").json() == {
+        "content": "# Gedächtnis von Visuals-Agent\n"
+    }
 
     too_long = client.put("/api/agents/kampagnen/memory", json={"content": "x" * 100_001})
     assert too_long.status_code == 422
@@ -267,70 +275,60 @@ def test_memory_round_trip_and_clear(client: TestClient, tmp_path: Path) -> None
 
 def test_reset_memory_also_resets_learned_memory(client: TestClient, tmp_path: Path) -> None:
     workspace = tmp_path / "agents" / "kampagnen"
-    user_memory = tmp_path / "users" / "admir" / "user_memory.md"
-    header = "# Gelernt über Admir\n"
+    bot_memory = workspace / "memories" / "user" / "AGENTS.md"
+    header = "# Gedächtnis von Kampagnen-Agent\n"
     client.get("/api/agents/kampagnen/instructions")
-    client.put(
-        "/api/agents/kampagnen/memory", json={"content": f"{header}\n- Gelernt.\n"}
-    )
-    assert user_memory.read_text(encoding="utf-8") != header
-    (workspace / "AGENTS.md").write_text("geändert", encoding="utf-8")
+    client.put("/api/agents/kampagnen/memory", json={"content": f"{header}\n- Gelernt.\n"})
+    assert bot_memory.read_text(encoding="utf-8") != header
+    (workspace / "instructions.md").write_text("geändert", encoding="utf-8")
 
     assert client.post("/api/agents/kampagnen/memory/reset").status_code == 204
-    assert not workspace.exists()
     assert client.get("/api/agents/kampagnen/memory").json() == {"content": header}
-    assert user_memory.read_text(encoding="utf-8") == header
+    assert bot_memory.read_text(encoding="utf-8") == header
     instructions = client.get("/api/agents/kampagnen/instructions").json()
     assert "Kampagnen-Agent" in instructions["content"]
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == instructions["content"]
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == instructions["content"]
 
 
-def test_library_lists_files_and_excludes_internals(client: TestClient, tmp_path: Path) -> None:
+def test_library_lists_only_assets(client: TestClient, tmp_path: Path) -> None:
     chat = client.post("/api/agents/kampagnen/chats").json()
     uploaded = client.post(
         f"/api/chats/{chat['id']}/files",
-        json={"name": "brief.txt", "data": base64.b64encode(b"Briefing").decode()},
+        json={"name": "brief.pdf", "data": base64.b64encode(b"%PDF-1.4").decode()},
     ).json()
-    assert uploaded["path"] == "uploads/brief.txt"
+    assert uploaded["path"] == "uploads/brief.pdf"
     workspace = tmp_path / "agents" / "kampagnen"
-    (workspace / "notizen.md").write_text("# Notizen", encoding="utf-8")
     (workspace / "bild.png").write_bytes(PNG)
+    (workspace / "spot.mp4").write_bytes(b"\x00")
+    (workspace / "plan.docx").write_bytes(b"PK")
+    # Working notes and internal files are not assets.
+    (workspace / "notizen.md").write_text("# Notizen", encoding="utf-8")
+    (workspace / "notiz.txt").write_text("x", encoding="utf-8")
+    (workspace / "daten.json").write_text("{}", encoding="utf-8")
     (workspace / "daten.bin").write_bytes(b"\x00\x01")
     (workspace / ".geheim").write_text("x", encoding="utf-8")
-    for folder in ("skills", "subagents", "memories"):
+    for folder in ("skills", "subagents", "memories", "large_tool_results", "conversation_history"):
         (workspace / folder).mkdir(exist_ok=True)
-        (workspace / folder / "extra.md").write_text("x", encoding="utf-8")
+        (workspace / folder / "extra.png").write_bytes(PNG)
     base = 1_700_000_000
-    for offset, name in enumerate(
-        ["notizen.md", "bild.png", "daten.bin", "uploads/brief.txt"]
-    ):
+    for offset, name in enumerate(["plan.docx", "spot.mp4", "bild.png", "uploads/brief.pdf"]):
         stamp = base + offset * 10
         os.utime(workspace / name, (stamp, stamp))
 
     items = client.get("/api/agents/kampagnen/library").json()
     paths = [item["path"] for item in items]
-    assert paths == ["uploads/brief.txt", "daten.bin", "bild.png", "notizen.md"]
+    assert paths == ["uploads/brief.pdf", "bild.png", "spot.mp4", "plan.docx"]
     by_path = {item["path"]: item for item in items}
-    upload = by_path["uploads/brief.txt"]
-    assert upload["name"] == "brief.txt"
+    upload = by_path["uploads/brief.pdf"]
+    assert upload["name"] == "brief.pdf"
     assert upload["size"] == 8
     assert upload["source"] == "upload"
     assert upload["kind"] == "document"
     assert datetime.fromisoformat(upload["modified"]).timestamp() == base + 30
     assert by_path["bild.png"]["source"] == "agent"
     assert by_path["bild.png"]["kind"] == "image"
-    assert by_path["notizen.md"]["kind"] == "document"
-    assert by_path["daten.bin"]["kind"] == "other"
-    for hidden in (
-        "AGENTS.md",
-        "agent.json",
-        ".geheim",
-        "skills/extra.md",
-        "subagents/extra.md",
-        "memories/gelernt.md",
-        "memories/extra.md",
-    ):
-        assert hidden not in paths
+    assert by_path["spot.mp4"]["kind"] == "media"
+    assert by_path["plan.docx"]["kind"] == "document"
 
 
 def test_library_file_download_and_traversal(client: TestClient, tmp_path: Path) -> None:
@@ -359,15 +357,15 @@ def test_library_file_download_and_traversal(client: TestClient, tmp_path: Path)
         "../x",
         "/etc/passwd",
         "\\windows\\win.ini",
-        str(workspace / "AGENTS.md"),
-        (workspace / "AGENTS.md").as_posix(),
-        "AGENTS.md",
+        str(workspace / "instructions.md"),
+        (workspace / "instructions.md").as_posix(),
+        "instructions.md",
         "agent.json",
         "skills/x",
         "subagents/x",
         "memories/x",
         "memories/gelernt.md",
-        "uploads/../AGENTS.md",
+        "uploads/../instructions.md",
         ".hidden",
         "missing.txt",
     ]

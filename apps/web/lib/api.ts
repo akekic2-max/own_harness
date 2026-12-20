@@ -15,8 +15,95 @@ export type Agent = {
   name: string;
   avatar_url: string | null;
   owner: string;
+  custom: boolean;
   template: Template;
   model: ModelChoice;
+};
+
+export type BuilderAnswer = { question: string; answer: string };
+
+export type GoalDraft = {
+  title: string;
+  desired_outcome: string;
+  next_step: string;
+};
+
+export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
+
+export type Goal = {
+  slug: string;
+  title: string;
+  status: GoalStatus;
+  created: string;
+  updated: string;
+  desired_outcome: string;
+  current_state: string;
+  next_step: string;
+};
+
+export type GoalPayload = {
+  title: string;
+  desired_outcome: string;
+  next_step: string;
+  current_state?: string;
+};
+
+export type GoalPatch = Partial<{
+  title: string;
+  status: GoalStatus;
+  desired_outcome: string;
+  current_state: string;
+  next_step: string;
+}>;
+
+export type Routine = {
+  id: string;
+  agent_id: string;
+  name: string;
+  kind: "dreaming" | "custom";
+  prompt: string;
+  time: string;
+  enabled: boolean;
+  chat_id: string | null;
+  last_run_at: string | null;
+  last_status: RoutineStatus | null;
+  last_message: string | null;
+  running: boolean;
+};
+
+export type RoutineStatus = "ok" | "error" | "skipped";
+
+export type RoutinePayload = {
+  name: string;
+  prompt: string;
+  time: string;
+  enabled?: boolean;
+};
+
+export type RoutinePatch = Partial<{
+  name: string;
+  prompt: string;
+  time: string;
+  enabled: boolean;
+}>;
+
+export type AgentDraft = {
+  name: string;
+  tagline: string;
+  color: string;
+  suggestions: string[];
+  instructions: string;
+  goals: GoalDraft[];
+};
+
+export type NewAgentPayload = {
+  name: string;
+  tagline: string;
+  color: string;
+  suggestions: string[];
+  instructions: string;
+  goals: GoalDraft[];
+  model?: ModelChoice;
 };
 
 export type LibraryItem = {
@@ -25,7 +112,7 @@ export type LibraryItem = {
   size: number;
   modified: string;
   source: "upload" | "agent";
-  kind: "image" | "document" | "other";
+  kind: "image" | "document" | "media" | "other";
 };
 
 export type ProviderModel = {
@@ -54,10 +141,17 @@ export type Chat = {
   updated_at: string;
 };
 
+export type MediaItem = {
+  path: string;
+  kind: "image" | "video";
+  name: string;
+};
+
 export type Message = {
   role: "user" | "assistant";
   content: string;
   error: string | null;
+  media?: MediaItem[] | null;
 };
 
 export type CatalogTool = {
@@ -81,9 +175,93 @@ export type KnowledgeDocument = {
   uploaded_by: string | null;
 };
 
+export type KnowledgeOverviewRules = {
+  items: string[];
+  count: number;
+  updated_at: string | null;
+};
+
+export type KnowledgeOverviewDocuments = {
+  count: number;
+  total_size: number;
+  total_pages: number;
+  by_type: Record<"pdf" | "docx" | "txt" | "md", number>;
+  latest: KnowledgeDocument[];
+};
+
+export type KnowledgeOverviewMemory = {
+  owner: string;
+  entries: number;
+  updated_at: string;
+};
+
+export type KnowledgeOverviewAgent = {
+  id: string;
+  name: string;
+  color: string;
+};
+
+export type BrandColor = {
+  hex: string;
+  name: string | null;
+  role: string | null;
+  rgb: string | null;
+  cmyk: string | null;
+  sources: string[];
+};
+
+export type BrandFont = {
+  family: string;
+  role: string | null;
+  weights: string[];
+  sources: string[];
+};
+
+export type BrandToneExample = {
+  bad: string;
+  good: string;
+};
+
+export type BrandTone = {
+  summary: string;
+  traits: string[];
+  do: string[];
+  dont: string[];
+  examples: BrandToneExample[];
+};
+
+export type BrandProfile = {
+  colors: BrandColor[];
+  fonts: BrandFont[];
+  tone: BrandTone | null;
+  brand_name: string | null;
+  description: string | null;
+  brief: string | null;
+  audience: string | null;
+  positioning: string | null;
+  notes: string;
+  updated_at: string | null;
+  generated_by: "ki" | "automatisch" | null;
+};
+
+export type KnowledgeOverviewBrand = {
+  color_count: number;
+  font_count: number;
+  updated_at: string | null;
+};
+
+export type KnowledgeOverview = {
+  rules: KnowledgeOverviewRules;
+  documents: KnowledgeOverviewDocuments;
+  brand: KnowledgeOverviewBrand;
+  memories: KnowledgeOverviewMemory[];
+  agents: KnowledgeOverviewAgent[];
+};
+
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
+  onMedia?: (item: MediaItem) => void;
 };
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -107,6 +285,20 @@ async function errorText(response: Response): Promise<string> {
 
 export const api = {
   agents: () => request<Agent[]>("/api/agents"),
+  agentQuestions: (description: string) =>
+    request<{ questions: string[] }>(
+      "/api/agents/builder/questions",
+      json("POST", { description }),
+    ),
+  draftAgent: (description: string, answers: BuilderAnswer[]) =>
+    request<AgentDraft>(
+      "/api/agents/builder/draft",
+      json("POST", { description, answers }),
+    ),
+  createAgent: (agent: NewAgentPayload) =>
+    request<Agent>("/api/agents", json("POST", agent)),
+  deleteAgent: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}`, { method: "DELETE" }),
   chats: (agentId: string) => request<Chat[]>(`/api/agents/${agentId}/chats`),
   createChat: (agentId: string) =>
     request<Chat>(`/api/agents/${agentId}/chats`, { method: "POST" }),
@@ -145,6 +337,31 @@ export const api = {
     ),
   memory: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/memory`),
+  goals: (agentId: string) => request<Goal[]>(`/api/agents/${agentId}/goals`),
+  addGoal: (agentId: string, payload: GoalPayload) =>
+    request<Goal>(`/api/agents/${agentId}/goals`, json("POST", payload)),
+  updateGoal: (agentId: string, slug: string, patch: GoalPatch) =>
+    request<Goal>(
+      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`,
+      json("PATCH", patch),
+    ),
+  routines: (agentId: string) => request<Routine[]>(`/api/agents/${agentId}/routines`),
+  addRoutine: (agentId: string, payload: RoutinePayload) =>
+    request<Routine>(`/api/agents/${agentId}/routines`, json("POST", payload)),
+  updateRoutine: (agentId: string, routineId: string, patch: RoutinePatch) =>
+    request<Routine>(
+      `/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}`,
+      json("PATCH", patch),
+    ),
+  deleteRoutine: (agentId: string, routineId: string) =>
+    request<void>(`/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}`, {
+      method: "DELETE",
+    }),
+  runRoutine: (agentId: string, routineId: string) =>
+    request<{ status: "started" }>(
+      `/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}/run`,
+      { method: "POST" },
+    ),
   saveMemory: (agentId: string, content: string) =>
     request<{ content: string }>(
       `/api/agents/${agentId}/memory`,
@@ -152,6 +369,10 @@ export const api = {
     ),
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
+  knowledgeOverview: () => request<KnowledgeOverview>("/api/knowledge/overview"),
+  knowledgeBrand: () => request<BrandProfile>("/api/knowledge/brand"),
+  refreshKnowledgeBrand: () =>
+    request<BrandProfile>("/api/knowledge/brand/refresh", { method: "POST" }),
   knowledgeRules: () => request<{ content: string }>("/api/knowledge/rules"),
   saveKnowledgeRules: (content: string) =>
     request<{ content: string }>("/api/knowledge/rules", json("PUT", { content })),
@@ -243,9 +464,20 @@ function handleEvent(block: string, handlers: StreamHandlers): boolean {
   const event = /^event: (.*)$/m.exec(block)?.[1];
   const data = /^data: (.*)$/m.exec(block)?.[1];
   if (!event || data === undefined) return false;
-  const { text } = JSON.parse(data) as { text: string };
+  const parsed = JSON.parse(data) as {
+    text?: string;
+    path?: string;
+    kind?: string;
+    name?: string;
+  };
+  const text = parsed.text ?? "";
   if (event === "text") handlers.onText(text);
   if (event === "activity") handlers.onActivity(text);
+  if (event === "media") {
+    if (parsed.path && parsed.name && (parsed.kind === "image" || parsed.kind === "video")) {
+      handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
+    }
+  }
   if (event === "error") throw new Error(text);
   return event === "done";
 }
