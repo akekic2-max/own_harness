@@ -1,4 +1,4 @@
-"""Draft new custom agents with a chat model: follow-up questions and AGENTS.md text.
+"""Draft new custom agents with a chat model: follow-up questions, instructions and goals.
 
 The builder uses the same OpenCode chat-model construction as the agent engine, with
 model id `settings.builder_model` (`HARNESS_BUILDER_MODEL`, default `deepseek-v4.1-flash`).
@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from harness_api.config import Settings, load_settings
 from harness_api.engine.deep_agents import opencode_model
+from harness_api.goals import GoalInput
+from harness_api.standard_instructions import with_standard_sections
 
 logger = logging.getLogger(__name__)
 
@@ -46,26 +48,34 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 
 QUESTIONS_SYSTEM = """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
 Stelle 2 bis 4 kurze Rückfragen auf Deutsch, die Rolle, Zielgruppe, Tonalität, gewünschte
-Ergebnisse und Grenzen klären. Frage nur, was die Beschreibung noch offen lässt, und
-wiederhole nicht, was dort schon steht. Antworte ausschließlich mit gültigem JSON:
+Ergebnisse und Grenzen klären. Eine der Rückfragen muss immer klären, was der Bot langfristig
+erreichen soll und woran man erkennt, dass es erledigt ist. Frage nur, was die Beschreibung
+noch offen lässt, und wiederhole nicht, was dort schon steht. Antworte ausschließlich mit
+gültigem JSON:
 {"questions": ["Frage 1", "Frage 2"]}"""
 
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
 {"name": "...", "tagline": "...", "color": "#...",
- "suggestions": ["...", "...", "..."], "agents_md": "# ..."}
+ "suggestions": ["...", "...", "..."], "instructions": "# ...",
+ "goals": [{"title": "...", "desired_outcome": "...", "next_step": "..."}]}
 
 Regeln:
 - name: kurzer Name wie "Newsletter-Agent", höchstens 60 Zeichen.
 - tagline: sehr kurze Kurzbeschreibung, höchstens 60 Zeichen.
 - color: genau eine dieser Farben: FARBEN.
 - suggestions: genau 3 kurze Beispielaufträge auf Deutsch.
-- agents_md: vollständige Anweisungen für die Datei AGENTS.md auf Deutsch im Stil der
+- instructions: vollständige Anweisungen für die Datei instructions.md auf Deutsch im Stil der
   vorhandenen Agenten: Überschrift "# <Name>", kurze Rolle ("Du bist ..."), danach die
   Abschnitte "## Aufgaben", "## Arbeitsweise", "## Ausgabeformat" und "## Grenzen" mit
   knappen Aufzählungen. Schreibe auf keinen Fall einen Abschnitt "Gedächtnis" oder
   "Memory" und keine Hinweise zum Merken oder Speichern von Gelerntem; das Gedächtnis
   liegt woanders und die Unternehmensregeln werden separat geladen.
+- goals: 1 bis 3 Objekte mit "title" (höchstens 120 Zeichen), "desired_outcome" (höchstens
+  1000 Zeichen) und "next_step" (höchstens 500 Zeichen), alle nicht leer, abgeleitet aus der
+  Beschreibung und den Antworten. title ist das langfristige Ziel, desired_outcome das
+  gewünschte Endergebnis inklusive klarer, prüfbarer Abschlusskriterien und next_step der erste
+  konkrete Schritt.
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
 
@@ -76,7 +86,8 @@ class AgentDraft(BaseModel):
     tagline: str = Field(min_length=1, max_length=60)
     color: str = Field(min_length=7, max_length=7)
     suggestions: list[str] = Field(min_length=3, max_length=3)
-    agents_md: str = Field(min_length=1, max_length=50_000)
+    instructions: str = Field(min_length=1, max_length=50_000)
+    goals: list[GoalInput] = Field(min_length=1, max_length=3)
 
     @field_validator("name", "tagline")
     @classmethod
@@ -105,12 +116,12 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return cleaned
 
-    @field_validator("agents_md")
+    @field_validator("instructions")
     @classmethod
     def _markdown(cls, value: str) -> str:
         text = value.strip()
         if not text:
-            msg = "agents_md must not be empty"
+            msg = "instructions must not be empty"
             raise ValueError(msg)
         return text
 
@@ -131,7 +142,7 @@ class _QuestionList(BaseModel):
 
 
 class AgentBuilder:
-    """Ask the builder model for follow-up questions and a draft AGENTS.md."""
+    """Ask the builder model for follow-up questions and a draft instructions.md with goals."""
 
     def __init__(self, settings: Settings, model_factory: Models | None = None) -> None:
         """Create the builder.
@@ -188,7 +199,7 @@ class AgentBuilder:
         return result.questions
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
-        """Return a draft name, tagline, colour, suggestions and AGENTS.md text."""
+        """Return a draft name, tagline, colour, suggestions, instructions.md text and goals."""
         text = _clean_description(description)
         rendered = _render_answers(answers)
         system = DRAFT_SYSTEM.replace("FARBEN", ", ".join(PALETTE))
@@ -197,9 +208,10 @@ class AgentBuilder:
             f"<Beschreibung>\n{text}\n</Beschreibung>\n\n"
             f"Antworten auf Rückfragen:\n{rendered}"
         )
-        return self._complete(
+        draft = self._complete(
             [SystemMessage(content=system), HumanMessage(content=prompt)], AgentDraft, DRAFT_ERROR
         )
+        return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
 
 
 def follow_up_questions(description: str, *, builder: AgentBuilder | None = None) -> list[str]:

@@ -1,8 +1,8 @@
 """Custom agents stored under the data directory alongside the team.toml agents.
 
 Each custom agent is one record in `<data_dir>/custom_agents.json`; its workspace
-`<data_dir>/agents/<id>/` is created at creation time with `AGENTS.md`, `agent.json`,
-an empty `skills/` folder and the memory files `prepare_workspace` expects.
+`<data_dir>/agents/<id>/` is created at creation time with `instructions.md`,
+`agent.json`, an empty `skills/` folder, the bot memory and any requested goals.
 """
 
 import json
@@ -10,12 +10,15 @@ import re
 import secrets
 import shutil
 import unicodedata
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from harness_api.goals import GoalInput, write_goal
+from harness_api.knowledge import ensure_bot_memory
 from harness_api.profiles import AgentProfile, Template, default_owner, load_profiles
+from harness_api.standard_instructions import with_standard_sections
 from harness_api.workspace import prepare_workspace
 
 CUSTOM_AGENTS_FILE = "custom_agents.json"
@@ -131,7 +134,8 @@ def add_custom_agent(
     tagline: str,
     color: str,
     suggestions: list[str],
-    agents_md: str,
+    instructions: str,
+    goals: Sequence[GoalInput] = (),
 ) -> AgentProfile:
     """Create a custom agent workspace and record, returning its profile."""
     custom = load_custom_agents(data_dir)
@@ -154,7 +158,9 @@ def add_custom_agent(
     )
     workspace = data_dir / "agents" / agent_id
     workspace.mkdir(parents=True, exist_ok=True)
-    (workspace / "AGENTS.md").write_text(agents_md, encoding="utf-8", newline="\n")
+    (workspace / "instructions.md").write_text(
+        with_standard_sections(instructions), encoding="utf-8", newline="\n"
+    )
     profile = custom_profile(record, data_dir)
     (workspace / "agent.json").write_text(
         json.dumps(profile.template.config, ensure_ascii=False, indent=2) + "\n",
@@ -162,8 +168,12 @@ def add_custom_agent(
         newline="\n",
     )
     (workspace / "skills").mkdir(exist_ok=True)
+    # A new bot starts with an empty memory, never the owner's legacy shared memory.
+    ensure_bot_memory(workspace, name)
     save_custom_agents(data_dir, [*custom, record])
     prepare_workspace(data_dir, profile)
+    for goal in goals:
+        write_goal(workspace, goal.title, goal.desired_outcome, goal.next_step)
     return profile
 
 

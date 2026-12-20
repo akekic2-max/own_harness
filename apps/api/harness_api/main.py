@@ -10,7 +10,7 @@ import re
 import secrets
 import shutil
 from collections.abc import AsyncIterator
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -20,7 +20,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from harness_api import oauth
 from harness_api.agent_builder import AgentBuilder, AgentDraft
@@ -33,6 +33,15 @@ from harness_api.brand import (
 from harness_api.config import Settings, load_settings
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.goals import (
+    Goal,
+    GoalCreate,
+    GoalInput,
+    GoalUpdate,
+    list_goals,
+    update_goal,
+    write_goal,
+)
 from harness_api.knowledge import (
     DEFAULT_AGENT_COLOR,
     KnowledgeError,
@@ -42,15 +51,24 @@ from harness_api.knowledge import (
     document_text,
     knowledge_overview,
     list_documents,
+    read_bot_memory,
     read_rules,
-    read_user_memory,
-    reset_user_memory,
+    reset_bot_memory,
+    write_bot_memory,
     write_rules,
-    write_user_memory,
 )
 from harness_api.profiles import AgentProfile
 from harness_api.providers import PROVIDER_KEY, Providers
-from harness_api.store import Chat, Store
+from harness_api.routines import (
+    CUSTOM_KIND,
+    DREAMING_DELETE_ERROR,
+    DREAMING_KIND,
+    TIME_PATTERN,
+    RoutineRunner,
+    ensure_default_routines,
+    run_scheduler,
+)
+from harness_api.store import Chat, Routine, Store
 from harness_api.tools import (
     app_name_from_url,
     custom_key,
@@ -111,7 +129,7 @@ class AvatarUpload(BaseModel):
 
 
 class Instructions(BaseModel):
-    """The agent's AGENTS.md content."""
+    """The agent's instructions.md content."""
 
     content: str = Field(max_length=100_000)
 
@@ -164,8 +182,47 @@ class NewAgent(BaseModel):
     suggestions: list[Annotated[str, Field(max_length=200)]] = Field(
         default_factory=list, max_length=6
     )
-    agents_md: str = Field(min_length=1, max_length=50_000)
+    instructions: str = Field(min_length=1, max_length=50_000)
+    goals: list[GoalInput] = Field(default_factory=list, max_length=5)
     model: ModelChoice | None = None
+
+
+class RoutineCreate(BaseModel):
+    """A new custom routine created through the API."""
+
+    name: str = Field(min_length=1, max_length=60)
+    prompt: str = Field(min_length=1, max_length=4000)
+    time: str = Field(pattern=TIME_PATTERN)
+    enabled: bool = True
+
+    @field_validator("name", "prompt")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "value must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+
+class RoutineUpdate(BaseModel):
+    """Optional changes to an existing routine through the API."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    prompt: str | None = Field(default=None, min_length=1, max_length=4000)
+    time: str | None = Field(default=None, pattern=TIME_PATTERN)
+    enabled: bool | None = None
+
+    @field_validator("name", "prompt")
+    @classmethod
+    def _not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "value must not be empty"
+            raise ValueError(msg)
+        return cleaned
 
 
 HISTORY_LIMIT = 12_000
@@ -181,7 +238,7 @@ LIBRARY_EXCLUDED_TOP = {
     "large_tool_results",
     "conversation_history",
 }
-LIBRARY_EXCLUDED_FILES = {"AGENTS.md", "agent.json"}
+LIBRARY_EXCLUDED_FILES = {"instructions.md", "agent.json"}
 IMAGE_SUFFIXES = {
     ".png",
     ".jpg",
@@ -392,17 +449,6 @@ def create_app(
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
 
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if injected:
-            holder.update(injected)
-            yield
-            return
-        path = str(settings.data_dir / "checkpoints.sqlite")
-        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
-            holder.update(make_engines(settings, checkpointer))
-            yield
-
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
         if saved and saved[0] == PROVIDER_KEY and saved[0] in holder:
@@ -418,14 +464,6 @@ def create_app(
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
         return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url)
 
-    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[settings.web_origin],
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
             raise HTTPException(404, "Agent nicht gefunden")
@@ -436,6 +474,124 @@ def create_app(
         if chat is None:
             raise HTTPException(404, "Chat nicht gefunden")
         return chat
+
+    def routine_or_404(agent_id: str, routine_id: str) -> Routine:
+        routine = store.get_routine(routine_id)
+        if routine is None or routine.agent_id != agent_id:
+            raise HTTPException(404, "Routine nicht gefunden")
+        return routine
+
+    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
+        servers = {}
+        for key, values in store.connections(agent_id).items():
+            if oauth.expiring(values):
+                try:
+                    values = await oauth.refresh(values)
+                    store.save_connection(agent_id, key, values)
+                except Exception:  # noqa: BLE001 - a broken app must not block the chat
+                    logger.warning("Could not refresh token for %s", key, exc_info=True)
+                    continue
+            servers[key] = McpServer(values.get("name", key), server_config(values))
+        return servers
+
+    async def turn_request(
+        chat: Chat, message: str, history: list[dict[str, Any]]
+    ) -> tuple[str, TurnRequest]:
+        """Build the engine request for one chat turn, including a model-switch reset."""
+        profile = profile_or_404(chat.agent_id)
+        choice = model_choice(profile.id)
+        provider = choice["provider"] or PROVIDER_KEY
+        if chat.started and chat.engine != provider:
+            store.reset_session(chat.id, force=True)
+            chat = chat_or_404(chat.id)
+        if not chat.started:
+            message = with_history(message, history)
+        request = TurnRequest(
+            profile=profile,
+            workspace=prepare_workspace(settings.data_dir, profile),
+            session_id=chat.session_id,
+            resume=chat.started,
+            message=message,
+            mcp_servers=await mcp_servers(profile.id),
+            model=choice["model"] or None,
+            effort=choice["effort"],
+        )
+        return provider, request
+
+    async def run_chat_turn(chat: Chat, message: str) -> tuple[str, str | None]:
+        """Run one turn to completion in a chat and return its stored answer and error."""
+        busy.add(chat.id)
+        try:
+            provider, request = await turn_request(chat, message, [])
+        except BaseException:
+            busy.discard(chat.id)
+            raise
+        try:
+            async for _ in _stream_turn(holder[provider], store, chat.id, provider, request, busy):
+                pass
+        finally:
+            busy.discard(chat.id)
+        messages = store.list_messages(chat.id)
+        if not messages:
+            return "", "Keine Antwort erhalten"
+        last = messages[-1]
+        error = last.get("error")
+        return str(last.get("content") or ""), str(error) if error else None
+
+    async def start_turn(
+        chat: Chat, message: str, history: list[dict[str, Any]]
+    ) -> StreamingResponse:
+        """Build the turn request and stream its events to the browser."""
+        busy.add(chat.id)
+        try:
+            provider, request = await turn_request(chat, message, history)
+        except BaseException:
+            busy.discard(chat.id)
+            raise
+        return StreamingResponse(
+            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    runner = RoutineRunner(
+        store=store,
+        settings=settings,
+        profiles=profiles,
+        busy=busy,
+        execute_turn=run_chat_turn,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        for profile in list(profiles.values()):
+            ensure_default_routines(store, profile.id, settings.dreaming_time)
+        if injected:
+            holder.update(injected)
+            yield
+            return
+        path = str(settings.data_dir / "checkpoints.sqlite")
+        async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
+            holder.update(make_engines(settings, checkpointer))
+            task: asyncio.Task[None] | None = None
+            if settings.routines_enabled:
+                task = asyncio.create_task(run_scheduler(runner, settings.routine_interval))
+            try:
+                yield
+            finally:
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+
+    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.state.routines = runner
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -470,22 +626,22 @@ def create_app(
             tagline=tagline,
             color=body.color.lower(),
             suggestions=suggestions,
-            agents_md=body.agents_md,
+            instructions=body.instructions,
+            goals=body.goals,
         )
         if body.model is not None:
             store.set_agent_model(
                 profile.id, body.model.provider, body.model.model, body.model.effort
             )
         profiles.reload()
+        ensure_default_routines(store, profile.id, settings.dreaming_time)
         return public_agent(profile)
 
     @app.delete("/api/agents/{agent_id}", status_code=204)
     def delete_agent(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
         if not profile.custom:
-            raise HTTPException(
-                403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden."
-            )
+            raise HTTPException(403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden.")
         if any(chat and chat.agent_id == agent_id for chat in map(store.get_chat, busy)):
             raise HTTPException(409, "Der Agent arbeitet gerade")
         if not delete_custom_agent(settings.data_dir, agent_id):
@@ -555,31 +711,164 @@ def create_app(
     @app.get("/api/agents/{agent_id}/instructions")
     def get_instructions(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        path = prepare_workspace(settings.data_dir, profile) / "AGENTS.md"
+        path = prepare_workspace(settings.data_dir, profile) / "instructions.md"
         return {"content": path.read_text(encoding="utf-8") if path.is_file() else ""}
 
     @app.put("/api/agents/{agent_id}/instructions")
     def save_instructions(agent_id: str, body: Instructions) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
-        (workspace / "AGENTS.md").write_text(body.content, encoding="utf-8", newline="\n")
+        (workspace / "instructions.md").write_text(body.content, encoding="utf-8", newline="\n")
         return {"content": body.content}
 
     @app.get("/api/agents/{agent_id}/memory")
     def get_memory(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        return {"content": read_user_memory(settings.data_dir, profile.owner)}
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return {"content": read_bot_memory(workspace, profile.name)}
 
     @app.put("/api/agents/{agent_id}/memory")
     def save_memory(agent_id: str, body: Memory) -> dict[str, str]:
         profile = profile_or_404(agent_id)
-        write_user_memory(settings.data_dir, profile.owner, body.content)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        write_bot_memory(workspace, body.content)
         return {"content": body.content}
 
     @app.delete("/api/agents/{agent_id}/memory", status_code=204)
     def clear_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
-        reset_user_memory(settings.data_dir, profile.owner)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        reset_bot_memory(workspace, profile.name)
+
+    def goal_dict(goal: Goal) -> dict[str, str]:
+        return {
+            "slug": goal.slug,
+            "title": goal.title,
+            "status": goal.status,
+            "created": goal.created,
+            "updated": goal.updated,
+            "desired_outcome": goal.desired_outcome,
+            "current_state": goal.current_state,
+            "next_step": goal.next_step,
+        }
+
+    @app.get("/api/agents/{agent_id}/goals")
+    def get_goals(agent_id: str) -> list[dict[str, str]]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        return [goal_dict(goal) for goal in list_goals(workspace)]
+
+    @app.post("/api/agents/{agent_id}/goals", status_code=201)
+    def create_goal(agent_id: str, body: GoalCreate) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        goal = write_goal(
+            workspace,
+            body.title,
+            body.desired_outcome,
+            body.next_step,
+            body.current_state,
+        )
+        return goal_dict(goal)
+
+    @app.patch("/api/agents/{agent_id}/goals/{slug}")
+    def patch_goal(agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
+        profile = profile_or_404(agent_id)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        try:
+            goal = update_goal(
+                workspace,
+                slug,
+                title=body.title,
+                status=body.status,
+                desired_outcome=body.desired_outcome,
+                current_state=body.current_state,
+                next_step=body.next_step,
+            )
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if goal is None:
+            raise HTTPException(404, "Ziel nicht gefunden")
+        return goal_dict(goal)
+
+    def routine_json(routine: Routine) -> dict[str, object]:
+        return {
+            "id": routine.id,
+            "agent_id": routine.agent_id,
+            "name": routine.name,
+            "kind": routine.kind,
+            "prompt": routine.prompt,
+            "time": routine.time,
+            "enabled": routine.enabled,
+            "chat_id": routine.chat_id,
+            "last_run_at": routine.last_run_at,
+            "last_status": routine.last_status,
+            "last_message": routine.last_message,
+            "running": routine.id in runner.running,
+        }
+
+    def sorted_routines(agent_id: str) -> list[Routine]:
+        routines = store.list_routines(agent_id)
+        routines.sort(
+            key=lambda item: (item.kind != DREAMING_KIND, item.time, item.name.casefold())
+        )
+        return routines
+
+    @app.get("/api/agents/{agent_id}/routines")
+    def get_routines(agent_id: str) -> list[dict[str, object]]:
+        profile_or_404(agent_id)
+        ensure_default_routines(store, agent_id, settings.dreaming_time)
+        return [routine_json(routine) for routine in sorted_routines(agent_id)]
+
+    @app.post("/api/agents/{agent_id}/routines", status_code=201)
+    def create_routine(agent_id: str, body: RoutineCreate) -> dict[str, object]:
+        profile_or_404(agent_id)
+        routine = store.create_routine(
+            agent_id,
+            name=body.name,
+            kind=CUSTOM_KIND,
+            prompt=body.prompt,
+            time=body.time,
+            enabled=body.enabled,
+        )
+        return routine_json(routine)
+
+    @app.patch("/api/agents/{agent_id}/routines/{routine_id}")
+    def patch_routine(agent_id: str, routine_id: str, body: RoutineUpdate) -> dict[str, object]:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.kind == DREAMING_KIND and (body.name is not None or body.prompt is not None):
+            raise HTTPException(
+                422, "Name und Auftrag der Dreaming-Routine können nicht geändert werden."
+            )
+        updated = store.update_routine(
+            routine.id,
+            name=body.name,
+            prompt=body.prompt,
+            time=body.time,
+            enabled=body.enabled,
+        )
+        if updated is None:
+            raise HTTPException(404, "Routine nicht gefunden")
+        return routine_json(updated)
+
+    @app.delete("/api/agents/{agent_id}/routines/{routine_id}", status_code=204)
+    def delete_routine(agent_id: str, routine_id: str) -> None:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.kind == DREAMING_KIND:
+            raise HTTPException(403, DREAMING_DELETE_ERROR)
+        store.delete_routine(routine.id)
+
+    @app.post("/api/agents/{agent_id}/routines/{routine_id}/run", status_code=202)
+    async def run_routine(agent_id: str, routine_id: str) -> dict[str, str]:
+        profile_or_404(agent_id)
+        routine = routine_or_404(agent_id, routine_id)
+        if routine.id in runner.running or (routine.chat_id and routine.chat_id in busy):
+            raise HTTPException(409, "Die Routine läuft gerade")
+        if not runner.start(routine):
+            raise HTTPException(409, "Die Routine läuft gerade")
+        return {"status": "started"}
 
     @app.get("/api/knowledge/overview")
     def get_knowledge_overview() -> dict[str, object]:
@@ -730,11 +1019,7 @@ def create_app(
         if body.provider not in holder:
             raise HTTPException(422, "Unbekannter Anbieter")
         stored = store.agent_model(agent_id)
-        same_choice = (
-            stored is not None
-            and stored[0] == body.provider
-            and stored[1] == body.model
-        )
+        same_choice = stored is not None and stored[0] == body.provider and stored[1] == body.model
         target_model = body.model or settings.agent_model
         explicit_effort = "effort" in body.model_fields_set
         effort: str | None
@@ -748,9 +1033,7 @@ def create_app(
         else:
             effort = stored[2] if stored else None
             if effort is not None and not same_choice:
-                supported = await supported_efforts(
-                    provider_source, body.provider, target_model
-                )
+                supported = await supported_efforts(provider_source, body.provider, target_model)
                 if not effort_allowed(effort, supported):
                     effort = None
         store.set_agent_model(agent_id, body.provider, body.model, effort)
@@ -768,7 +1051,8 @@ def create_app(
             raise HTTPException(409, "Der Agent arbeitet gerade")
         if not profile.custom:
             shutil.rmtree(settings.data_dir / "agents" / agent_id, ignore_errors=True)
-        reset_user_memory(settings.data_dir, profile.owner)
+        workspace = prepare_workspace(settings.data_dir, profile)
+        reset_bot_memory(workspace, profile.name)
 
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(agent_id: str) -> list[dict[str, str]]:
@@ -908,19 +1192,6 @@ def create_app(
         profile_or_404(agent_id)
         store.delete_connection(agent_id, tool_key)
 
-    async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
-        servers = {}
-        for key, values in store.connections(agent_id).items():
-            if oauth.expiring(values):
-                try:
-                    values = await oauth.refresh(values)
-                    store.save_connection(agent_id, key, values)
-                except Exception:  # noqa: BLE001 - a broken app must not block the chat
-                    logger.warning("Could not refresh token for %s", key, exc_info=True)
-                    continue
-            servers[key] = McpServer(values.get("name", key), server_config(values))
-        return servers
-
     @app.get("/api/chats/{chat_id}/messages")
     def list_messages(chat_id: str) -> list[dict[str, Any]]:
         chat_or_404(chat_id)
@@ -955,34 +1226,6 @@ def create_app(
         history = store.list_messages(chat_id)[:-1]
         text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
         return await start_turn(chat, text, history)
-
-    async def start_turn(
-        chat: Chat, message: str, history: list[dict[str, Any]]
-    ) -> StreamingResponse:
-        profile = profile_or_404(chat.agent_id)
-        choice = model_choice(profile.id)
-        provider = choice["provider"] or PROVIDER_KEY
-        if chat.started and chat.engine != provider:
-            store.reset_session(chat.id, force=True)
-            chat = chat_or_404(chat.id)
-        if not chat.started:
-            message = with_history(message, history)
-        busy.add(chat.id)
-        request = TurnRequest(
-            profile=profile,
-            workspace=prepare_workspace(settings.data_dir, profile),
-            session_id=chat.session_id,
-            resume=chat.started,
-            message=message,
-            mcp_servers=await mcp_servers(profile.id),
-            model=choice["model"] or None,
-            effort=choice["effort"],
-        )
-        return StreamingResponse(
-            _stream_turn(holder[provider], store, chat.id, provider, request, busy),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
 
     return app
 

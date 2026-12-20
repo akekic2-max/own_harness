@@ -1,11 +1,12 @@
 """Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
 
-Each agent runs on its own folder: `/AGENTS.md` holds its instructions, `/skills/` holds
-skills and `/subagents/<name>/` defines subagents, exactly like the Deep Agents examples.
-The backend routes `/wissen/` to the shared company knowledge folder and `/nutzer/` to
-the owner's memory file, both read-only except for the owner's memory. The chat model is
-an OpenAI-compatible `ChatOpenAI` pointed at OpenCode; every turn sends the harness' own
-User-Agent and the chat's stable session id in `x-opencode-session`.
+Each agent runs on its own folder: `/instructions.md` holds its fixed role, `/skills/` holds
+skills, `/subagents/<name>/` defines subagents and `/memories/user/` holds the bot's own
+memory and goals. The backend routes `/wissen/` to the shared, read-only company knowledge
+folder and everything else to the bot's workspace, where the role file, skills, subagents and
+knowledge stay read-only. The chat model is an OpenAI-compatible `ChatOpenAI` pointed at
+OpenCode; every turn sends the harness' own User-Agent and the chat's stable session id in
+`x-opencode-session`.
 """
 
 import asyncio
@@ -26,17 +27,24 @@ from langgraph.types import Checkpointer
 from harness_api import media
 from harness_api.config import Settings
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
-from harness_api.knowledge import ensure_knowledge, owner_slug
+from harness_api.goals import goal_paths
+from harness_api.knowledge import ensure_knowledge
 from harness_api.workspace import SubagentInfo, list_subagents
 
 USER_AGENT = "marketing-harness/0.1"
 MEMORY_PATHS = [
-    "/AGENTS.md",
+    "/instructions.md",
     "/wissen/organization_memory.md",
     "/wissen/markenprofil.md",
-    "/nutzer/user_memory.md",
+    "/memories/user/AGENTS.md",
 ]
-PROTECTED_PATHS = ["/AGENTS.md", "/agent.json", "/skills/**", "/subagents/**", "/wissen/**"]
+PROTECTED_PATHS = [
+    "/instructions.md",
+    "/agent.json",
+    "/skills/**",
+    "/subagents/**",
+    "/wissen/**",
+]
 AUTH_ERROR_MARKERS = (
     "api_key",
     "api key",
@@ -79,16 +87,13 @@ def protected_write_permissions() -> list[FilesystemPermission]:
     ]
 
 
-def agent_backend(workspace: Path, data_dir: Path, owner: str) -> CompositeBackend:
-    """Route `/wissen/` and `/nutzer/` to shared storage, everything else to the agent."""
-    ensure_knowledge(data_dir, owner)
+def agent_backend(workspace: Path, data_dir: Path) -> CompositeBackend:
+    """Route `/wissen/` to shared storage and everything else to the bot's workspace."""
+    ensure_knowledge(data_dir)
     return CompositeBackend(
         default=FilesystemBackend(root_dir=workspace, virtual_mode=True),
         routes={
             "/wissen/": FilesystemBackend(root_dir=data_dir / "wissen", virtual_mode=True),
-            "/nutzer/": FilesystemBackend(
-                root_dir=data_dir / "users" / owner_slug(owner), virtual_mode=True
-            ),
         },
     )
 
@@ -112,9 +117,7 @@ def plain_model_id(value: object) -> str | None:
     return model_id
 
 
-def resolve_model_id(
-    request_model: str | None, template_model: object, default_model: str
-) -> str:
+def resolve_model_id(request_model: str | None, template_model: object, default_model: str) -> str:
     """Choose the model id: per-agent choice, plain template `model_id`, else default."""
     return plain_model_id(request_model) or plain_model_id(template_model) or default_model
 
@@ -184,15 +187,13 @@ class DeepAgentsEngine:
         )
         model = self.build_model(model_id, request.session_id, request.effort)
         permissions = protected_write_permissions()
-        backend = agent_backend(
-            request.workspace, self.settings.data_dir, request.profile.owner
-        )
+        backend = agent_backend(request.workspace, self.settings.data_dir)
         return create_deep_agent(
             model=model,
             tools=[*resolve_tools(config.get("tools", [])), *mcp_tools],
             system_prompt=request.profile.system_prompt(),
             backend=backend,
-            memory=MEMORY_PATHS,
+            memory=[*MEMORY_PATHS, *goal_paths(request.workspace)],
             permissions=permissions,
             skills=["/skills/"],
             subagents=[
@@ -222,9 +223,7 @@ class DeepAgentsEngine:
         """Describe a subagent; it shares model and effort unless it names another model."""
         override = plain_model_id(info.model)
         sub_model = (
-            self.build_model(
-                override, session_id, effort if override == model_id else None
-            )
+            self.build_model(override, session_id, effort if override == model_id else None)
             if override
             else model
         )

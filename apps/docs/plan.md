@@ -66,6 +66,24 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
    - Umgesetzt: `knowledge.py` (Regeln, Index, Upload/Extraktion, Nutzer-Gedächtnis), API unter
      `/api/knowledge/*`, Agent-Fenster mit Gedächtnis-Tab und Verweis aufs Wissen-Fenster.
    - Später, falls Hunderte Dokumente: Volltext-/Vektorsuche als Tool.
+4d. **Memory nach PDF „Aufbau eines persistenten Agenten“ + Ziele** (Branch feat/memory-goals)
+   - Ein Bot gehört genau einer Person; Nutzer-Memory und Ziele liegen daher **pro Bot** im
+     Workspace (heute teilen sich alle Bots eines Owners `users/<owner>/user_memory.md`).
+   - Rolle: `AGENTS.md` → `instructions.md` (Hauptagent und Subagenten, Vorlagen und bestehende
+     Workspaces werden umbenannt); weiterhin schreibgeschützt.
+   - Nutzer-Memory: `/memories/user/AGENTS.md` (verdichteter Kern & Index), vom Agent beschreibbar.
+     Migration: Inhalt aus `users/<owner>/user_memory.md` bzw. `memories/gelernt.md` wird beim
+     ersten Start übernommen, Altdatei bleibt liegen.
+   - Ziele: `/memories/user/goals/<slug>.md` mit Status (active, paused, completed, abandoned),
+     Abschlusskriterium, aktuellem Stand, nächstem Schritt; immer im Prompt, Agent aktualisiert sie.
+   - „Neuer Bot“: Rückfragen enthalten immer langfristigen Auftrag + Abschlusskriterium; Entwurf
+     liefert 1–3 bearbeitbare Ziele; Erstellen legt die Zieldateien an. Agent-Fenster zeigt Ziele.
+   - Umgesetzt: Zielformat nach Spezifikation (Frontmatter status/created/updated, Desired outcome,
+     Current state, Next step), Reiter „Ziele“ mit Hinzufügen/Bearbeiten, Standardabschnitte
+     „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill
+     `dreaming` (verdichtet nur in `AGENTS.md`, schreibt keine Ziele), Routinen (täglich zur
+     Uhrzeit, Europe/Berlin, eigener Chat je Routine, Standard-Routine Dreaming 03:00).
+   - Später: weitere Themendateien, Heartbeat für aktive Ziele.
 5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
 6. **Gruppenchats** – eigener Plan (Backend).
 

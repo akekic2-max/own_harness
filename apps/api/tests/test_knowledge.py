@@ -12,7 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.config import Settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.knowledge import write_user_memory
+from harness_api.knowledge import write_bot_memory
 from harness_api.main import create_app
 from tests.conftest import ScriptedModel, scripted
 
@@ -34,9 +34,7 @@ def encoded(data: bytes) -> str:
 
 
 def upload(client: TestClient, name: str, data: bytes):
-    return client.post(
-        "/api/knowledge/documents", json={"name": name, "data": encoded(data)}
-    )
+    return client.post("/api/knowledge/documents", json={"name": name, "data": encoded(data)})
 
 
 def tiny_pdf(text: str) -> bytes:
@@ -79,9 +77,7 @@ def test_knowledge_rules_round_trip(client: TestClient, tmp_path: Path) -> None:
     assert rules_file.read_text(encoding="utf-8") == "# Unternehmensregeln\n"
 
     content = (
-        "# Unternehmensregeln\n\n"
-        "- Immer freundlich bleiben.\n"
-        "- Keine Versprechen ohne Freigabe.\n"
+        "# Unternehmensregeln\n\n- Immer freundlich bleiben.\n- Keine Versprechen ohne Freigabe.\n"
     )
     saved = client.put("/api/knowledge/rules", json={"content": content})
     assert saved.status_code == 200
@@ -142,9 +138,10 @@ def test_knowledge_documents_upload_extract_list_and_download(
     md_entry = upload(client, "notiz.md", md_bytes).json()
     assert md_entry["name"] == "notiz.md"
     assert md_entry["pages"] is None
-    assert "Inhalt aus einer Markdown-Datei." in client.get(
-        f"/api/knowledge/documents/{md_entry['id']}/text"
-    ).json()["content"]
+    assert (
+        "Inhalt aus einer Markdown-Datei."
+        in client.get(f"/api/knowledge/documents/{md_entry['id']}/text").json()["content"]
+    )
 
     pdf_bytes = tiny_pdf("Hallo Wissen")
     pdf = upload(client, "bericht.pdf", pdf_bytes)
@@ -162,9 +159,10 @@ def test_knowledge_documents_upload_extract_list_and_download(
     docx_entry = docx_response.json()
     assert docx_entry["pages"] is None
     assert (folder / docx_entry["original"]).read_bytes() == docx_bytes
-    assert "Word Inhalt für das Team" in client.get(
-        f"/api/knowledge/documents/{docx_entry['id']}/text"
-    ).json()["content"]
+    assert (
+        "Word Inhalt für das Team"
+        in client.get(f"/api/knowledge/documents/{docx_entry['id']}/text").json()["content"]
+    )
 
     documents = client.get("/api/knowledge/documents").json()
     assert [document["id"] for document in documents] == [
@@ -248,9 +246,7 @@ def test_knowledge_overview_empty_state(client: TestClient) -> None:
     ]
 
 
-def test_knowledge_overview_rules_and_two_documents(
-    client: TestClient, tmp_path: Path
-) -> None:
+def test_knowledge_overview_rules_and_two_documents(client: TestClient, tmp_path: Path) -> None:
     content = (
         "# Unternehmensregeln\n\n"
         "- Immer freundlich bleiben.\n"
@@ -306,23 +302,33 @@ def test_knowledge_overview_by_type_counts_and_latest_limit(client: TestClient) 
 
 def test_knowledge_overview_memory_counts(client: TestClient, tmp_path: Path) -> None:
     content = (
-        "# Gelernt über Admir\n\n"
+        "# Gedächtnis von Kampagnen-Agent\n\n"
         "- Mag kurze Mails\n"
         "- Duzt Kunden\n"
         "\n"
         "Nutzt gern Beispiele.\n"
     )
-    assert (
-        client.put("/api/agents/kampagnen/memory", json={"content": content}).status_code
-        == 200
+    assert client.put("/api/agents/kampagnen/memory", json={"content": content}).status_code == 200
+    write_bot_memory(
+        tmp_path / "agents" / "lena-bot", "# Gedächtnis von Lena\n\n- Projektleitung\n"
     )
-    write_user_memory(tmp_path, "Lena", "# Gelernt über Lena\n\n- Projektleitung\n")
-    write_user_memory(tmp_path, "Max", "# Gelernt über Max\n")
+    write_bot_memory(tmp_path / "agents" / "max-bot", "# Gedächtnis von Max\n")
 
     memories = client.get("/api/knowledge/overview").json()["memories"]
-    assert [memory["owner"] for memory in memories] == ["Admir", "Lena", "Max"]
+    assert [memory["owner"] for memory in memories] == ["Kampagnen-Agent", "Lena", "Max"]
     assert [memory["entries"] for memory in memories] == [3, 1, 0]
     assert all(datetime.fromisoformat(memory["updated_at"]) for memory in memories)
+
+
+def test_knowledge_overview_memory_falls_back_to_folder_name(
+    client: TestClient, tmp_path: Path
+) -> None:
+    write_bot_memory(tmp_path / "agents" / "ohne-kopfzeile", "# Eigene Notiz\n\n- Eins\n")
+
+    memories = client.get("/api/knowledge/overview").json()["memories"]
+    assert len(memories) == 1
+    assert memories[0]["owner"] == "ohne-kopfzeile"
+    assert memories[0]["entries"] == 1
 
 
 def test_knowledge_overview_lists_custom_agents(client: TestClient) -> None:
@@ -333,7 +339,7 @@ def test_knowledge_overview_lists_custom_agents(client: TestClient) -> None:
             "tagline": "Schreibt Social-Posts",
             "color": "#0891b2",
             "suggestions": [],
-            "agents_md": "# Social-Bot\n",
+            "instructions": "# Social-Bot\n",
         },
     ).json()
     agents = client.get("/api/knowledge/overview").json()["agents"]

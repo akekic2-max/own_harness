@@ -22,12 +22,78 @@ export type Agent = {
 
 export type BuilderAnswer = { question: string; answer: string };
 
+export type GoalDraft = {
+  title: string;
+  desired_outcome: string;
+  next_step: string;
+};
+
+export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
+
+export type Goal = {
+  slug: string;
+  title: string;
+  status: GoalStatus;
+  created: string;
+  updated: string;
+  desired_outcome: string;
+  current_state: string;
+  next_step: string;
+};
+
+export type GoalPayload = {
+  title: string;
+  desired_outcome: string;
+  next_step: string;
+  current_state?: string;
+};
+
+export type GoalPatch = Partial<{
+  title: string;
+  status: GoalStatus;
+  desired_outcome: string;
+  current_state: string;
+  next_step: string;
+}>;
+
+export type Routine = {
+  id: string;
+  agent_id: string;
+  name: string;
+  kind: "dreaming" | "custom";
+  prompt: string;
+  time: string;
+  enabled: boolean;
+  chat_id: string | null;
+  last_run_at: string | null;
+  last_status: RoutineStatus | null;
+  last_message: string | null;
+  running: boolean;
+};
+
+export type RoutineStatus = "ok" | "error" | "skipped";
+
+export type RoutinePayload = {
+  name: string;
+  prompt: string;
+  time: string;
+  enabled?: boolean;
+};
+
+export type RoutinePatch = Partial<{
+  name: string;
+  prompt: string;
+  time: string;
+  enabled: boolean;
+}>;
+
 export type AgentDraft = {
   name: string;
   tagline: string;
   color: string;
   suggestions: string[];
-  agents_md: string;
+  instructions: string;
+  goals: GoalDraft[];
 };
 
 export type NewAgentPayload = {
@@ -35,7 +101,8 @@ export type NewAgentPayload = {
   tagline: string;
   color: string;
   suggestions: string[];
-  agents_md: string;
+  instructions: string;
+  goals: GoalDraft[];
   model?: ModelChoice;
 };
 
@@ -270,6 +337,31 @@ export const api = {
     ),
   memory: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/memory`),
+  goals: (agentId: string) => request<Goal[]>(`/api/agents/${agentId}/goals`),
+  addGoal: (agentId: string, payload: GoalPayload) =>
+    request<Goal>(`/api/agents/${agentId}/goals`, json("POST", payload)),
+  updateGoal: (agentId: string, slug: string, patch: GoalPatch) =>
+    request<Goal>(
+      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`,
+      json("PATCH", patch),
+    ),
+  routines: (agentId: string) => request<Routine[]>(`/api/agents/${agentId}/routines`),
+  addRoutine: (agentId: string, payload: RoutinePayload) =>
+    request<Routine>(`/api/agents/${agentId}/routines`, json("POST", payload)),
+  updateRoutine: (agentId: string, routineId: string, patch: RoutinePatch) =>
+    request<Routine>(
+      `/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}`,
+      json("PATCH", patch),
+    ),
+  deleteRoutine: (agentId: string, routineId: string) =>
+    request<void>(`/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}`, {
+      method: "DELETE",
+    }),
+  runRoutine: (agentId: string, routineId: string) =>
+    request<{ status: "started" }>(
+      `/api/agents/${agentId}/routines/${encodeURIComponent(routineId)}/run`,
+      { method: "POST" },
+    ),
   saveMemory: (agentId: string, content: string) =>
     request<{ content: string }>(
       `/api/agents/${agentId}/memory`,

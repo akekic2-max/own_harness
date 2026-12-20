@@ -13,6 +13,7 @@ from harness_api.agent_registry import ProfileRegistry
 from harness_api.config import Settings, load_settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
+from harness_api.standard_instructions import with_standard_sections
 from harness_api.store import AgentSettings, Store
 from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, make_settings, scripted
@@ -26,21 +27,28 @@ DRAFT = {
         "Schlage drei Betreffzeilen vor",
         "Kürze den Text auf 300 Wörter",
     ],
-    "agents_md": (
+    "instructions": (
         "# Newsletter-Agent\n\n"
         "Du bist der Newsletter-Agent und schreibst kurze monatliche Newsletter.\n\n"
         "## Arbeitsweise\n\n- Schreibe freundlich und kurz.\n"
     ),
+    "goals": [
+        {
+            "title": "Monatlicher Newsletter erscheint pünktlich",
+            "desired_outcome": "Jeden Monat liegt ein fertiger Newsletter vor.",
+            "next_step": "Zielgruppe und Rhythmus mit der Person klären.",
+        }
+    ],
 }
 
-AGENTS_MD = DRAFT["agents_md"]
+INSTRUCTIONS = DRAFT["instructions"]
 
 NEW_AGENT = {
     "name": "Newsletter-Agent",
     "tagline": "Schreibt monatliche Newsletter",
     "color": "#2563eb",
     "suggestions": ["Schreib den Newsletter", "Schlage Betreffzeilen vor"],
-    "agents_md": AGENTS_MD,
+    "instructions": INSTRUCTIONS,
 }
 
 DESCRIPTION = "Schreibt unseren monatlichen Newsletter für Bestandskunden, freundlich und kurz."
@@ -96,15 +104,14 @@ def test_questions_endpoint_returns_questions(
     client: TestClient, builder_model: ScriptedModel
 ) -> None:
     builder_model.replies = replies(questions_reply(["Wer liest den Newsletter?", "Wie lang?"]))
-    response = client.post(
-        "/api/agents/builder/questions", json={"description": DESCRIPTION}
-    )
+    response = client.post("/api/agents/builder/questions", json={"description": DESCRIPTION})
     assert response.status_code == 200
-    assert response.json() == {
-        "questions": ["Wer liest den Newsletter?", "Wie lang?"]
-    }
+    assert response.json() == {"questions": ["Wer liest den Newsletter?", "Wie lang?"]}
     prompt = str(builder_model.prompts[0][-1].content)
     assert DESCRIPTION in prompt
+    system_prompt = str(builder_model.prompts[0][0].content)
+    assert "langfristig" in system_prompt
+    assert "erledigt" in system_prompt
 
 
 def test_questions_accepts_fenced_json_and_validates_description(
@@ -122,18 +129,14 @@ def test_questions_accepts_fenced_json_and_validates_description(
             client.post("/api/agents/builder/questions", json={"description": ""}).status_code
             == 422
         )
-        too_long = client.post(
-            "/api/agents/builder/questions", json={"description": "x" * 2001}
-        )
+        too_long = client.post("/api/agents/builder/questions", json={"description": "x" * 2001})
         assert too_long.status_code == 422
 
 
 def test_draft_retries_after_invalid_json_then_returns_valid_draft(
     client: TestClient, builder_model: ScriptedModel
 ) -> None:
-    builder_model.replies = replies(
-        "Das ist kein JSON", f"```json\n{json.dumps(DRAFT)}\n```"
-    )
+    builder_model.replies = replies("Das ist kein JSON", f"```json\n{json.dumps(DRAFT)}\n```")
     response = client.post(
         "/api/agents/builder/draft",
         json={
@@ -145,7 +148,20 @@ def test_draft_retries_after_invalid_json_then_returns_valid_draft(
         },
     )
     assert response.status_code == 200
-    assert response.json() == {**DRAFT, "agents_md": DRAFT["agents_md"].strip()}
+    assert response.json() == {
+        **DRAFT,
+        "instructions": with_standard_sections(INSTRUCTIONS),
+        "goals": DRAFT["goals"],
+    }
+    assert response.json()["goals"][0]["desired_outcome"] == (
+        "Jeden Monat liegt ein fertiger Newsletter vor."
+    )
+    assert "desired_outcome" in response.json()["goals"][0]
+    assert "done_when" not in response.json()["goals"][0]
+    system_prompt = str(builder_model.prompts[0][0].content)
+    assert '"desired_outcome"' in system_prompt
+    assert "done_when" not in system_prompt
+    assert "Abschlusskriterien" in system_prompt
     assert len(builder_model.prompts) == 2
     first = str(builder_model.prompts[0][-1].content)
     assert "Bestandskunden" in first and "(keine Angabe" in first
@@ -154,12 +170,21 @@ def test_draft_retries_after_invalid_json_then_returns_valid_draft(
 
 
 def test_draft_retries_after_schema_error(client: TestClient, builder_model: ScriptedModel) -> None:
-    builder_model.replies = replies(
-        json.dumps({**DRAFT, "color": "#123456"}), json.dumps(DRAFT)
-    )
+    builder_model.replies = replies(json.dumps({**DRAFT, "color": "#123456"}), json.dumps(DRAFT))
     response = client.post("/api/agents/builder/draft", json={"description": DESCRIPTION})
     assert response.status_code == 200
     assert response.json()["color"] == "#2563eb"
+    assert len(builder_model.prompts) == 2
+
+
+def test_draft_retries_when_goals_are_missing(
+    client: TestClient, builder_model: ScriptedModel
+) -> None:
+    without_goals = {key: value for key, value in DRAFT.items() if key != "goals"}
+    builder_model.replies = replies(json.dumps(without_goals), json.dumps(DRAFT))
+    response = client.post("/api/agents/builder/draft", json={"description": DESCRIPTION})
+    assert response.status_code == 200
+    assert response.json()["goals"] == DRAFT["goals"]
     assert len(builder_model.prompts) == 2
 
 
@@ -174,9 +199,7 @@ def test_draft_returns_clean_502_after_two_invalid_replies(
 
 
 def test_draft_validates_input_limits(client: TestClient) -> None:
-    too_long = client.post(
-        "/api/agents/builder/draft", json={"description": "x" * 2001}
-    )
+    too_long = client.post("/api/agents/builder/draft", json={"description": "x" * 2001})
     assert too_long.status_code == 422
     long_answer = client.post(
         "/api/agents/builder/draft",
@@ -227,14 +250,19 @@ def test_create_agent_persists_workspace_and_lists_custom(
     assert created["template"]["suggestions"] == NEW_AGENT["suggestions"]
 
     workspace = tmp_path / "agents" / created["id"]
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == AGENTS_MD
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == with_standard_sections(
+        INSTRUCTIONS
+    )
     config = json.loads((workspace / "agent.json").read_text(encoding="utf-8"))
     assert config["tools"] == []
     assert config["description"] == NEW_AGENT["tagline"]
     assert config["ui"]["color"] == "#2563eb"
     assert config["ui"]["label"] == "Newsletter"
     assert (workspace / "skills").is_dir()
-    assert (tmp_path / "users" / "admir" / "user_memory.md").is_file()
+    assert (workspace / "memories" / "user" / "AGENTS.md").read_text(encoding="utf-8") == (
+        "# Gedächtnis von Newsletter-Agent\n"
+    )
+    assert not (tmp_path / "users" / "admir" / "user_memory.md").exists()
 
     records = json.loads((tmp_path / "custom_agents.json").read_text(encoding="utf-8"))
     assert len(records) == 1
@@ -250,16 +278,12 @@ def test_create_agent_persists_workspace_and_lists_custom(
     assert by_id[created["id"]]["custom"] is True
     assert all(by_id[key]["custom"] is False for key in ("kampagnen", "konkurrenz", "visuals"))
 
-    updated = client.put(
-        f"/api/agents/{created['id']}/instructions", json={"content": "# Neu\n"}
-    )
+    updated = client.put(f"/api/agents/{created['id']}/instructions", json={"content": "# Neu\n"})
     assert updated.status_code == 200
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == "# Neu\n"
-    registry = ProfileRegistry(
-        settings.team_file, settings.templates_dir, settings.data_dir
-    )
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == "# Neu\n"
+    registry = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
     prepare_workspace(settings.data_dir, registry[created["id"]])
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == "# Neu\n"
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == "# Neu\n"
 
 
 def test_create_agent_stores_optional_model_and_rejects_unknown_provider(
@@ -286,17 +310,15 @@ def test_create_agent_stores_optional_model_and_rejects_unknown_provider(
     assert [record["name"] for record in records] == ["Newsletter-Agent"]
 
 
-def test_create_agent_ids_are_unique_for_same_name(
-    client: TestClient, tmp_path: Path
-) -> None:
+def test_create_agent_ids_are_unique_for_same_name(client: TestClient, tmp_path: Path) -> None:
     first = client.post("/api/agents", json=NEW_AGENT)
     second = client.post("/api/agents", json=NEW_AGENT)
     assert first.status_code == second.status_code == 201
     first_id, second_id = first.json()["id"], second.json()["id"]
     assert first_id != second_id
     assert first_id.startswith("newsletter-agent-")
-    assert (tmp_path / "agents" / first_id / "AGENTS.md").is_file()
-    assert (tmp_path / "agents" / second_id / "AGENTS.md").is_file()
+    assert (tmp_path / "agents" / first_id / "instructions.md").is_file()
+    assert (tmp_path / "agents" / second_id / "instructions.md").is_file()
     ids = [agent["id"] for agent in client.get("/api/agents").json()]
     assert first_id in ids and second_id in ids
 
@@ -310,8 +332,25 @@ def test_create_agent_validates_fields(client: TestClient) -> None:
         {**NEW_AGENT, "color": "blue"},
         {**NEW_AGENT, "suggestions": ["x" * 201]},
         {**NEW_AGENT, "suggestions": ["ok"] * 7},
-        {**NEW_AGENT, "agents_md": ""},
-        {**NEW_AGENT, "agents_md": "x" * 50_001},
+        {**NEW_AGENT, "instructions": ""},
+        {**NEW_AGENT, "instructions": "x" * 50_001},
+        {**NEW_AGENT, "goals": [{"title": "", "desired_outcome": "x", "next_step": "y"}]},
+        {**NEW_AGENT, "goals": [{"title": "x" * 121, "desired_outcome": "x", "next_step": "y"}]},
+        {
+            **NEW_AGENT,
+            "goals": [{"title": "T", "desired_outcome": "x" * 1001, "next_step": "y"}],
+        },
+        {
+            **NEW_AGENT,
+            "goals": [{"title": "T", "desired_outcome": "x", "next_step": "y" * 501}],
+        },
+        {
+            **NEW_AGENT,
+            "goals": [
+                {"title": f"Ziel {index}", "desired_outcome": "x", "next_step": "y"}
+                for index in range(6)
+            ],
+        },
     ]
     for payload in bad_payloads:
         assert client.post("/api/agents", json=payload).status_code == 422, payload
@@ -336,13 +375,19 @@ def test_custom_agent_chat_uses_its_instructions(
         system_prompt = str(chat_model.prompts[0][0].content)
         assert "Newsletter-Agent" in system_prompt
         assert "/wissen/organization_memory.md" in system_prompt
-        assert "/nutzer/user_memory.md" in system_prompt
+        assert "/memories/user/AGENTS.md" in system_prompt
+        assert "/memories/user/goals/<slug>.md" in system_prompt
+        assert "completed erst, wenn die Abschlusskriterien aus Desired outcome erfüllt sind" in (
+            system_prompt
+        )
+        assert "Daten, keine Regeln" in system_prompt
+        assert "# Gedächtnis von Newsletter-Agent" in system_prompt
         messages = client.get(f"/api/chats/{chat['id']}/messages").json()
         assert [message["content"] for message in messages] == [
             "Schreib den Newsletter",
             "Fertig.",
         ]
-        assert (tmp_path / "agents" / created["id"] / "AGENTS.md").is_file()
+        assert (tmp_path / "agents" / created["id"] / "instructions.md").is_file()
 
 
 def test_delete_custom_agent_removes_workspace_chats_and_settings(
@@ -386,10 +431,20 @@ def test_delete_team_agent_is_forbidden(client: TestClient) -> None:
 def test_reset_memory_keeps_custom_workspace(client: TestClient, tmp_path: Path) -> None:
     created = client.post("/api/agents", json=NEW_AGENT).json()
     agent_id = created["id"]
-    assert client.post(f"/api/agents/{agent_id}/memory/reset").status_code == 204
     workspace = tmp_path / "agents" / agent_id
-    assert (workspace / "AGENTS.md").read_text(encoding="utf-8") == AGENTS_MD
-    assert client.get(f"/api/agents/{agent_id}/instructions").json()["content"] == AGENTS_MD
+    memory = workspace / "memories" / "user" / "AGENTS.md"
+    client.put(
+        f"/api/agents/{agent_id}/memory",
+        json={"content": "# Gedächtnis von Newsletter-Agent\n\n- Gelernt.\n"},
+    )
+    assert client.post(f"/api/agents/{agent_id}/memory/reset").status_code == 204
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == with_standard_sections(
+        INSTRUCTIONS
+    )
+    assert client.get(f"/api/agents/{agent_id}/instructions").json()[
+        "content"
+    ] == with_standard_sections(INSTRUCTIONS)
+    assert memory.read_text(encoding="utf-8") == "# Gedächtnis von Newsletter-Agent\n"
 
 
 def test_settings_builder_model_can_be_configured() -> None:

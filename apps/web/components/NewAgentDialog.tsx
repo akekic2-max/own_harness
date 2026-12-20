@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   api,
   type AgentDraft,
+  type GoalDraft,
   type ModelChoice,
   type NewAgentPayload,
   type Provider,
@@ -61,6 +62,9 @@ const secondaryButton =
 const fieldInput =
   "w-full rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
 
+const MAX_GOALS = 5;
+const emptyGoal = (): GoalDraft => ({ title: "", desired_outcome: "", next_step: "" });
+
 export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [step, setStep] = useState<Step>(1);
   const [description, setDescription] = useState("");
@@ -70,7 +74,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [color, setColor] = useState(PALETTE[0]);
-  const [agentsMd, setAgentsMd] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [goals, setGoals] = useState<GoalDraft[]>([]);
   const [model, setModel] = useState<ModelChoice>(() => ({
     provider: providers[0]?.key ?? "opencode",
     model: "",
@@ -149,7 +154,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       setName(result.name);
       setTagline(result.tagline);
       setColor(result.color);
-      setAgentsMd(result.agents_md);
+      setInstructions(result.instructions);
+      setGoals((result.goals ?? []).slice(0, MAX_GOALS));
       setStep(3);
     } catch (failure) {
       setError((failure as Error).message);
@@ -158,12 +164,37 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
+  function updateGoal(index: number, patch: Partial<GoalDraft>) {
+    setGoals((list) =>
+      list.map((goal, position) => (position === index ? { ...goal, ...patch } : goal)),
+    );
+  }
+
+  function removeGoal(index: number) {
+    setGoals((list) => list.filter((_, position) => position !== index));
+  }
+
+  function addGoal() {
+    setGoals((list) => (list.length >= MAX_GOALS ? list : [...list, emptyGoal()]));
+  }
+
   async function createAgent() {
     if (!draft || busy !== null) return;
     const trimmedName = name.trim();
     const trimmedTagline = tagline.trim();
-    if (!trimmedName || !trimmedTagline || !agentsMd.trim()) {
+    if (!trimmedName || !trimmedTagline || !instructions.trim()) {
       setError("Bitte Name, Kurzbeschreibung und Anweisungen ausfüllen.");
+      return;
+    }
+    const filledGoals = goals
+      .map((goal) => ({
+        title: goal.title.trim(),
+        desired_outcome: goal.desired_outcome.trim(),
+        next_step: goal.next_step.trim(),
+      }))
+      .filter((goal) => goal.title || goal.desired_outcome || goal.next_step);
+    if (filledGoals.some((goal) => !goal.title || !goal.desired_outcome || !goal.next_step)) {
+      setError("Bitte bei jedem Ziel alle drei Felder ausfüllen oder leere Ziele entfernen.");
       return;
     }
     setBusy("create");
@@ -174,7 +205,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
         tagline: trimmedTagline,
         color,
         suggestions: draft.suggestions,
-        agents_md: agentsMd,
+        instructions,
+        goals: filledGoals,
         model,
       });
       onClose();
@@ -393,13 +425,85 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                 </div>
               </Section>
 
-              <Section label="Anweisungen (AGENTS.md)">
+              <Section label="Ziele">
+                <div className="space-y-4">
+                  {goals.length === 0 && (
+                    <p className="text-sm text-fg-muted">
+                      Noch keine Ziele. Du kannst bis zu {MAX_GOALS} Ziele hinzufügen.
+                    </p>
+                  )}
+                  {goals.map((goal, index) => (
+                    <div
+                      key={index}
+                      className="space-y-3 rounded-xl border border-stroke bg-pane px-3 py-3"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium">Ziel {index + 1}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeGoal(index)}
+                          className="text-sm text-fg-muted hover:text-fg"
+                          aria-label={`Ziel ${index + 1} entfernen`}
+                        >
+                          Ziel entfernen
+                        </button>
+                      </div>
+                      <label className="block space-y-1.5">
+                        <span className="block text-sm text-fg-muted">Ziel</span>
+                        <input
+                          value={goal.title}
+                          onChange={(event) => updateGoal(index, { title: event.target.value })}
+                          maxLength={120}
+                          className={fieldInput}
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="block text-sm text-fg-muted">
+                          Gewünschtes Ergebnis (woran erkennt man, dass es erreicht ist?)
+                        </span>
+                        <textarea
+                          value={goal.desired_outcome}
+                          onChange={(event) =>
+                            updateGoal(index, { desired_outcome: event.target.value })
+                          }
+                          rows={2}
+                          maxLength={1000}
+                          className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                        />
+                      </label>
+                      <label className="block space-y-1.5">
+                        <span className="block text-sm text-fg-muted">Nächster Schritt</span>
+                        <textarea
+                          value={goal.next_step}
+                          onChange={(event) =>
+                            updateGoal(index, { next_step: event.target.value })
+                          }
+                          rows={2}
+                          maxLength={500}
+                          className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                        />
+                      </label>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addGoal}
+                    disabled={goals.length >= MAX_GOALS}
+                    className={`${secondaryButton} inline-flex items-center gap-1.5`}
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    Ziel hinzufügen
+                  </button>
+                </div>
+              </Section>
+
+              <Section label="Anweisungen (instructions.md)">
                 <textarea
-                  value={agentsMd}
-                  onChange={(event) => setAgentsMd(event.target.value)}
+                  value={instructions}
+                  onChange={(event) => setInstructions(event.target.value)}
                   rows={18}
                   maxLength={50_000}
-                  aria-label="Anweisungen (AGENTS.md)"
+                  aria-label="Anweisungen (instructions.md)"
                   spellCheck={false}
                   className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
                 />
