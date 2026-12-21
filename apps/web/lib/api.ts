@@ -303,6 +303,70 @@ export type KnowledgeOverview = {
   agents: KnowledgeOverviewAgent[];
 };
 
+export type FlagKind = "fehlt" | "falsch" | "widerspruch";
+
+export type FlagStatus = "offen" | "erledigt" | "verworfen";
+
+export type Flag = {
+  id: number;
+  agent_id: string;
+  agent_name: string;
+  kind: FlagKind;
+  topic: string;
+  description: string;
+  suggestion: string | null;
+  source: string | null;
+  status: FlagStatus;
+  curator_note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+
+export type FachwissenEntry = {
+  path: string;
+  title: string;
+  updated_at: string;
+  size: number;
+};
+
+export type FachwissenFile = { path: string; content: string };
+
+export type CuratorRunStatus = "running" | "ok" | "error";
+
+export type CuratorRun = {
+  id: number;
+  started_at: string;
+  finished_at: string | null;
+  status: CuratorRunStatus;
+  summary: string | null;
+  error: string | null;
+};
+
+export type CuratorStatus = {
+  time: string;
+  enabled: boolean;
+  running: boolean;
+  last_run: CuratorRun | null;
+  open_flags: number;
+};
+
+export type CuratorPatch = Partial<{ time: string; enabled: boolean }>;
+
+export type ChangeAction = "created" | "updated" | "deleted";
+
+export type KnowledgeChange = {
+  id: number;
+  run_id: number | null;
+  path: string;
+  action: ChangeAction;
+  reason: string;
+  source: string;
+  before: string | null;
+  after: string | null;
+  created_at: string;
+  reverted_at: string | null;
+};
+
 export type StreamHandlers = {
   onText: (text: string) => void;
   onActivity: (label: string) => void;
@@ -448,6 +512,22 @@ export const api = {
     ),
   knowledgeDocumentFileUrl: (id: string) =>
     `${API_URL}/api/knowledge/documents/${encodeURIComponent(id)}/file`,
+  knowledgeFlags: (status: FlagStatus = "offen") =>
+    request<Flag[]>(`/api/knowledge/flags?status=${status}`),
+  updateFlag: (id: number, status: "verworfen" | "offen") =>
+    request<Flag>(`/api/knowledge/flags/${id}`, json("PATCH", { status })),
+  fachwissen: () => request<FachwissenEntry[]>("/api/knowledge/fachwissen"),
+  fachwissenFile: (name: string) =>
+    request<FachwissenFile>(`/api/knowledge/fachwissen/${encodeURIComponent(name)}`),
+  curator: () => request<CuratorStatus>("/api/knowledge/curator"),
+  updateCurator: (patch: CuratorPatch) =>
+    request<CuratorStatus>("/api/knowledge/curator", json("PUT", patch)),
+  runCurator: () =>
+    request<{ status: "started" }>("/api/knowledge/curator/run", { method: "POST" }),
+  knowledgeChanges: (limit = 100) =>
+    request<KnowledgeChange[]>(`/api/knowledge/changes?limit=${limit}`),
+  revertChange: (id: number) =>
+    request<KnowledgeChange>(`/api/knowledge/changes/${id}/revert`, { method: "POST" }),
   library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
   libraryFileUrl: (agentId: string, path: string) =>
     `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,

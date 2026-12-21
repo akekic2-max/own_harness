@@ -3,7 +3,10 @@
 import { Fragment } from "react";
 import {
   BotsIcon,
+  CuratorIcon,
   DocumentsIcon,
+  FachwissenIcon,
+  FlagsIcon,
   GuidelinesIcon,
   OverviewIcon,
   PaletteIcon,
@@ -20,6 +23,9 @@ export type SectionKey =
   | "guidelines"
   | "rules"
   | "documents"
+  | "fachwissen"
+  | "meldungen"
+  | "curator"
   | "bots";
 
 type IconProps = { className?: string };
@@ -36,15 +42,20 @@ const ITEMS: {
   { key: "guidelines", label: "Richtlinien", Icon: GuidelinesIcon },
   { key: "rules", label: "Regeln", Icon: RulesIcon },
   { key: "documents", label: "Dokumente", Icon: DocumentsIcon },
+  { key: "fachwissen", label: "Fachwissen", Icon: FachwissenIcon },
+  { key: "meldungen", label: "Meldungen", Icon: FlagsIcon },
+  { key: "curator", label: "Curator", Icon: CuratorIcon },
   { key: "bots", label: "Bots", Icon: BotsIcon },
 ];
 
 export function KnowledgeNav({
   section,
   onSelect,
+  openFlags = 0,
 }: {
   section: SectionKey;
   onSelect: (section: SectionKey) => void;
+  openFlags?: number;
 }) {
   return (
     <nav
@@ -54,6 +65,7 @@ export function KnowledgeNav({
       <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
         {ITEMS.map((item, index) => {
           const active = section === item.key;
+          const badge = item.key === "meldungen" && openFlags > 0 ? openFlags : null;
           return (
             <Fragment key={item.key}>
               {index === 1 && (
@@ -75,6 +87,14 @@ export function KnowledgeNav({
                 >
                   <item.Icon className="h-4 w-4 shrink-0" />
                   <span className="text-left lg:min-w-0 lg:flex-1 lg:truncate">{item.label}</span>
+                  {badge !== null && (
+                    <span
+                      aria-label={`${badge} offene ${badge === 1 ? "Meldung" : "Meldungen"}`}
+                      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-fg"
+                    >
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  )}
                 </button>
               </li>
             </Fragment>

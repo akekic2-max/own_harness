@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
@@ -33,8 +33,16 @@ from harness_api.brand import (
 )
 from harness_api.config import Settings, load_settings
 from harness_api.consult import ConsultBot, ConsultService, consult_message
+from harness_api.curator import (
+    CuratorRunner,
+    RevertError,
+    curator_settings,
+    revert_knowledge_change,
+    save_curator_settings,
+)
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
-from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.engine.deep_agents import DeepAgentsEngine, ModelFactory
+from harness_api.flagging import build_flag_tool
 from harness_api.goals import (
     Goal,
     GoalCreate,
@@ -52,6 +60,8 @@ from harness_api.knowledge import (
     delete_document,
     document_file,
     document_text,
+    fachwissen_overview,
+    fachwissen_text,
     knowledge_overview,
     list_documents,
     read_bot_memory,
@@ -71,7 +81,14 @@ from harness_api.routines import (
     ensure_default_routines,
     run_scheduler,
 )
-from harness_api.store import Chat, Group, Routine, Store
+from harness_api.store import (
+    Chat,
+    Group,
+    KnowledgeChange,
+    KnowledgeFlag,
+    Routine,
+    Store,
+)
 from harness_api.tools import (
     app_name_from_url,
     custom_key,
@@ -246,6 +263,19 @@ class GroupMessage(BaseModel):
     """A message a person sends into a group chat."""
 
     content: str = Field(min_length=1, max_length=20_000)
+
+
+class FlagUpdate(BaseModel):
+    """A manual status change of one knowledge flag."""
+
+    status: Literal["verworfen", "offen"]
+
+
+class CuratorConfig(BaseModel):
+    """Optional changes to the curator's daily schedule."""
+
+    time: str | None = Field(default=None, pattern=TIME_PATTERN)
+    enabled: bool | None = None
 
 
 HISTORY_LIMIT = 12_000
@@ -458,10 +488,12 @@ def create_app(
     providers: Providers | None = None,
     builder: AgentBuilder | None = None,
     brand_builder: BrandProfileBuilder | None = None,
+    curator_model_factory: ModelFactory | None = None,
 ) -> FastAPI:
     """Build the FastAPI app; tests pass their own settings, engines, provider source and builders.
 
-    `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider.
+    `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider and
+    `curator_model_factory` injects the scripted model used by the curator in tests.
     """
     settings = settings or load_settings()
     profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
@@ -494,6 +526,12 @@ def create_app(
         if agent_id not in profiles:
             raise HTTPException(404, "Agent nicht gefunden")
         return profiles[agent_id]
+
+    def agent_display_name(agent_id: str) -> str:
+        profile = profiles.get(agent_id)
+        if profile is None:
+            return agent_id
+        return store.agent_settings(profile.id).name or profile.name
 
     def chat_or_404(chat_id: str) -> Chat:
         chat = store.get_chat(chat_id)
@@ -544,6 +582,7 @@ def create_app(
             effort=choice["effort"],
             consult=consult,
             consulted_by=consulted_by,
+            flags=build_flag_tool(profile.id, store),
         )
         return provider, request
 
@@ -738,6 +777,12 @@ def create_app(
         busy=busy,
         execute_turn=run_chat_turn,
     )
+    curator_runner = CuratorRunner(
+        store=store,
+        settings=settings,
+        agent_name=agent_display_name,
+        model_factory=curator_model_factory,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -752,7 +797,9 @@ def create_app(
             holder.update(make_engines(settings, checkpointer))
             task: asyncio.Task[None] | None = None
             if settings.routines_enabled:
-                task = asyncio.create_task(run_scheduler(runner, settings.routine_interval))
+                task = asyncio.create_task(
+                    run_scheduler(runner, settings.routine_interval, curator=curator_runner)
+                )
             try:
                 yield
             finally:
@@ -769,6 +816,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.state.routines = runner
+    app.state.curator = curator_runner
     app.state.store = store
     app.state.group_busy = group_busy
 
@@ -1128,6 +1176,110 @@ def create_app(
         if text is None:
             raise HTTPException(404, "Dokument nicht gefunden")
         return {"content": text}
+
+    def flag_json(flag: KnowledgeFlag) -> dict[str, object]:
+        return {
+            "id": flag.id,
+            "agent_id": flag.agent_id,
+            "agent_name": agent_display_name(flag.agent_id),
+            "kind": flag.kind,
+            "topic": flag.topic,
+            "description": flag.description,
+            "suggestion": flag.suggestion,
+            "source": flag.source,
+            "status": flag.status,
+            "curator_note": flag.curator_note,
+            "created_at": flag.created_at,
+            "resolved_at": flag.resolved_at,
+        }
+
+    @app.get("/api/knowledge/flags")
+    def list_knowledge_flags(
+        status: str | None = Query(default=None, pattern=r"^(offen|erledigt|verworfen)$"),
+    ) -> list[dict[str, object]]:
+        return [flag_json(flag) for flag in store.list_flags(status)]
+
+    @app.patch("/api/knowledge/flags/{flag_id}")
+    def update_knowledge_flag(flag_id: int, body: FlagUpdate) -> dict[str, object]:
+        flag = store.set_flag_status(flag_id, body.status)
+        if flag is None:
+            raise HTTPException(404, "Meldung nicht gefunden")
+        return flag_json(flag)
+
+    @app.get("/api/knowledge/fachwissen")
+    def list_fachwissen() -> list[dict[str, object]]:
+        return fachwissen_overview(settings.data_dir)
+
+    @app.get("/api/knowledge/fachwissen/{name}")
+    def get_fachwissen(name: str) -> dict[str, str]:
+        content = fachwissen_text(settings.data_dir, name)
+        if content is None:
+            raise HTTPException(404, "Thema nicht gefunden")
+        return {"path": f"fachwissen/{name}.md", "content": content}
+
+    def curator_payload() -> dict[str, object]:
+        current = curator_settings(store, settings.curator_time)
+        last = store.last_curator_run()
+        last_run: dict[str, object] | None = None
+        if last is not None:
+            last_run = {
+                "id": last.id,
+                "started_at": last.started_at,
+                "finished_at": last.finished_at,
+                "status": last.status,
+                "summary": last.summary,
+                "error": last.error,
+            }
+        return {
+            "time": current.time,
+            "enabled": current.enabled,
+            "running": curator_runner.running,
+            "last_run": last_run,
+            "open_flags": store.count_flags("offen"),
+        }
+
+    @app.get("/api/knowledge/curator")
+    def get_curator() -> dict[str, object]:
+        return curator_payload()
+
+    @app.put("/api/knowledge/curator")
+    def update_curator(body: CuratorConfig) -> dict[str, object]:
+        save_curator_settings(store, settings.curator_time, time=body.time, enabled=body.enabled)
+        return curator_payload()
+
+    @app.post("/api/knowledge/curator/run", status_code=202)
+    async def run_curator() -> dict[str, str]:
+        if not curator_runner.start():
+            raise HTTPException(409, "Der Curator läuft gerade.")
+        return {"status": "started"}
+
+    def change_json(change: KnowledgeChange) -> dict[str, object]:
+        return {
+            "id": change.id,
+            "run_id": change.run_id,
+            "path": change.path,
+            "action": change.action,
+            "reason": change.reason,
+            "source": change.source,
+            "before": change.before,
+            "after": change.after,
+            "created_at": change.created_at,
+            "reverted_at": change.reverted_at,
+        }
+
+    @app.get("/api/knowledge/changes")
+    def list_knowledge_changes(
+        limit: int = Query(default=100, ge=1, le=1000),
+    ) -> list[dict[str, object]]:
+        return [change_json(change) for change in store.list_knowledge_changes(limit)]
+
+    @app.post("/api/knowledge/changes/{change_id}/revert")
+    def revert_change(change_id: int) -> dict[str, object]:
+        try:
+            change = revert_knowledge_change(store, settings.data_dir, change_id)
+        except RevertError as error:
+            raise HTTPException(error.status_code, str(error)) from error
+        return change_json(change)
 
     @app.get("/api/agents/{agent_id}/library")
     def list_library(agent_id: str) -> list[dict[str, object]]:

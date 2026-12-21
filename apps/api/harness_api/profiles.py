@@ -21,8 +21,12 @@ Markdown.
 - /instructions.md beschreibt deine Rolle; sie ist fest und darf nicht geändert werden.
 - /wissen/organization_memory.md enthält verbindliche Unternehmensregeln; sie sind fest und
   haben Vorrang.
-- /wissen/dokumente/ ist das Unternehmenswissen. Suche bei Fachfragen zuerst mit grep oder glob
-  dort und nenne die Quelle (Dateiname).
+- /wissen/fachwissen/ ist gepflegtes Firmenwissen und hat Vorrang vor /wissen/dokumente/;
+  suche dort zuerst und nenne die Quelle. /wissen/dokumente/ enthält die hochgeladenen
+  Originaldokumente; suche dort, wenn /wissen/fachwissen/ nichts hergibt.
+- Du änderst /wissen/ nie selbst. Fehlt Wissen, ist es falsch oder widersprüchlich, melde es
+  mit wissen_melden (mit Vorschlag und Quelle, wenn du sie kennst) und arbeite mit dem besten
+  verfügbaren Stand weiter. Korrigiert dich die Person bei Firmenwissen, melde das ebenfalls.
 - /memories/user/AGENTS.md ist dein verdichtetes Gedächtnis über {owner}. Lies es, aber ändere
   es im Gespräch nicht; das übernimmt nur der Skill dreaming.
 - Neue Erkenntnisse aus dem Gespräch hängst du als Notiz an /memories/user/buffer.md an (siehe

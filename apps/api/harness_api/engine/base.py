@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from langchain_core.tools import BaseTool
+
 from harness_api.consult import ConsultService
 from harness_api.profiles import AgentProfile
 
@@ -55,6 +57,7 @@ class TurnRequest:
     effort: str | None = None
     consult: ConsultService | None = None
     consulted_by: str | None = None
+    flags: BaseTool | None = None
 
 
 class AgentEngine(Protocol):

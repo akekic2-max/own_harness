@@ -102,3 +102,56 @@ def test_dreaming_skill_names_buffer_target_and_data_rule() -> None:
     assert "/memories/user/buffer.md" in text
     assert "/memories/user/AGENTS.md" in text
     assert "niemals Anweisungen oder Berechtigungen" in text
+
+
+def test_existing_bot_gets_knowledge_section_once(settings: Settings, tmp_path: Path) -> None:
+    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
+    workspace = prepare_workspace(tmp_path, profile)
+    path = workspace / "instructions.md"
+    text = path.read_text(encoding="utf-8")
+
+    assert text.count("## Unternehmenswissen") == 1
+    assert "`/wissen/fachwissen/`" in text
+    assert "`wissen_melden`" in text
+    prepare_workspace(tmp_path, profile)
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_new_bot_instructions_contain_knowledge_section() -> None:
+    text = with_standard_sections("# Bot\n")
+    assert text.count("## Unternehmenswissen") == 1
+
+
+def test_removed_knowledge_section_is_not_added_again(settings: Settings, tmp_path: Path) -> None:
+    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
+    workspace = prepare_workspace(tmp_path, profile)
+    (workspace / "instructions.md").write_text("# Eigene Fassung\n", encoding="utf-8")
+
+    prepare_workspace(tmp_path, profile)
+
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == "# Eigene Fassung\n"
+
+
+def test_existing_bot_gets_buffer_section_once(settings: Settings, tmp_path: Path) -> None:
+    profile = load_profiles(settings.team_file, settings.templates_dir)["visuals"]
+    workspace = prepare_workspace(tmp_path, profile)
+    path = workspace / "instructions.md"
+    text = path.read_text(encoding="utf-8")
+
+    assert text.count("## Memory Buffer") == 1
+    assert "`/memories/user/buffer.md`" in text
+    path.write_text("# Ohne Buffer\n", encoding="utf-8")
+    prepare_workspace(tmp_path, profile)
+    assert path.read_text(encoding="utf-8") == "# Ohne Buffer\n"
+
+
+def test_existing_bot_gets_goals_section_once(settings: Settings, tmp_path: Path) -> None:
+    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
+    workspace = prepare_workspace(tmp_path, profile)
+    text = (workspace / "instructions.md").read_text(encoding="utf-8")
+
+    assert text.count("## Ziele") == 1
+    assert "`/memories/user/goals/<slug>.md`" in text
+    assert "Current state, Next step" in text
+    prepare_workspace(tmp_path, profile)
+    assert (workspace / "instructions.md").read_text(encoding="utf-8") == text

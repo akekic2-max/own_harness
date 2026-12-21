@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type BrandProfile, type KnowledgeOverview } from "@/lib/api";
 import { CloseIcon } from "./Icons";
 import {
@@ -16,6 +16,9 @@ import {
 } from "./knowledge/BrandDetailPages";
 import { RulesPage } from "./knowledge/RulesPage";
 import { DocumentsPage } from "./knowledge/DocumentsPage";
+import { FachwissenPage } from "./knowledge/FachwissenPage";
+import { FlagsPage } from "./knowledge/FlagsPage";
+import { CuratorPage } from "./knowledge/CuratorPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
@@ -36,6 +39,20 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const [rulesLoading, setRulesLoading] = useState(false);
   const [rulesSaving, setRulesSaving] = useState(false);
   const [rulesHint, setRulesHint] = useState<HintState>(null);
+  const [openFlags, setOpenFlags] = useState(0);
+  const [fachwissenRefresh, setFachwissenRefresh] = useState(0);
+
+  const refreshOpenFlags = useCallback(() => {
+    api
+      .curator()
+      .then((next) => setOpenFlags(next.open_flags))
+      .catch(() => {
+        // Zähler bleibt beim letzten bekannten Stand.
+      });
+  }, []);
+  const refreshKnowledge = useCallback(() => {
+    setFachwissenRefresh((value) => value + 1);
+  }, []);
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -95,6 +112,10 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       active = false;
     };
   }, [profileAttempt]);
+
+  useEffect(() => {
+    refreshOpenFlags();
+  }, [refreshOpenFlags]);
 
   useEffect(() => {
     if (section !== "rules") return;
@@ -208,7 +229,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
           </p>
 
           <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-            <KnowledgeNav section={section} onSelect={selectSection} />
+            <KnowledgeNav section={section} onSelect={selectSection} openFlags={openFlags} />
 
             <div className="min-w-0 flex-1 lg:max-w-[60rem]">
               {section === "overview" && (
@@ -244,6 +265,17 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
               )}
 
               {section === "documents" && <DocumentsPage docs={docs} />}
+
+              {section === "fachwissen" && <FachwissenPage refreshKey={fachwissenRefresh} />}
+
+              {section === "meldungen" && <FlagsPage onChanged={refreshOpenFlags} />}
+
+              {section === "curator" && (
+                <CuratorPage
+                  onOpenFlags={setOpenFlags}
+                  onKnowledgeChanged={refreshKnowledge}
+                />
+              )}
 
               {section === "bots" && (
                 <BotsPage

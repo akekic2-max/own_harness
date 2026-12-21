@@ -67,6 +67,16 @@ export function formatDate(value: string): string {
   });
 }
 
+const DATE_TIME_FORMAT = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+export function formatDateTime(value: string): string {
+  return DATE_TIME_FORMAT.format(new Date(value));
+}
+
 export function formatNumber(value: number): string {
   return value.toLocaleString("de-DE");
 }

@@ -68,6 +68,26 @@ export const DocumentsIcon = (props: IconProps) => (
   </Glyph>
 );
 
+export const FachwissenIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M12 6.5C10.4 5.2 8.3 4.6 4 4.5v12.7c4.3.1 6.4.7 8 2 1.6-1.3 3.7-1.9 8-2V4.5c-4.3.1-6.4.7-8 2z" />
+    <path d="M12 6.5v12.7" />
+  </Glyph>
+);
+
+export const FlagsIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M5 21V4M5 4h11l-2.2 4L16 12H5" />
+  </Glyph>
+);
+
+export const CuratorIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <path d="M11 3.5 12.9 8.1 17.5 10l-4.6 1.9L11 16.5l-1.9-4.6L4.5 10l4.6-1.9z" />
+    <path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z" />
+  </Glyph>
+);
+
 export const BotsIcon = (props: IconProps) => (
   <Glyph {...props}>
     <rect x="4" y="8" width="16" height="11" rx="3" />

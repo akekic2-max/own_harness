@@ -2,6 +2,7 @@
 
 GOALS_HEADING = "## Ziele"
 BUFFER_HEADING = "## Memory Buffer"
+KNOWLEDGE_HEADING = "## Unternehmenswissen"
 
 STANDARD_SECTIONS = (
     (
@@ -24,12 +25,40 @@ STANDARD_SECTIONS = (
     ),
 )
 
+KNOWLEDGE_SECTION = (
+    KNOWLEDGE_HEADING,
+    "Verbindliche Unternehmensregeln stehen in `/wissen/organization_memory.md` und haben "
+    "Vorrang. Gepflegtes Fachwissen steht in `/wissen/fachwissen/`; suche dort zuerst und nenne "
+    "die Quelle. Die hochgeladenen Originaldokumente in `/wissen/dokumente/` durchsuchst du, "
+    "wenn das Fachwissen nichts hergibt; bei Widerspruch gilt das Fachwissen. Du änderst "
+    "`/wissen/` nie selbst: Fehlt Wissen, ist es falsch oder widersprüchlich, meldest du es mit "
+    "`wissen_melden` (mit Vorschlag und Quelle, wenn bekannt). Korrigiert dich die Person beim "
+    "Firmenwissen, meldest du das ebenfalls.",
+)
 
-def with_standard_sections(instructions: str) -> str:
-    """Append every standard section whose heading is not yet in the instructions."""
+STANDARD_SECTIONS = (*STANDARD_SECTIONS, KNOWLEDGE_SECTION)
+
+
+def _append_sections(instructions: str, sections: tuple[tuple[str, str], ...]) -> str:
     text = instructions.rstrip()
     present = {line.strip() for line in text.splitlines()}
-    for heading, body in STANDARD_SECTIONS:
+    for heading, body in sections:
         if heading not in present:
             text = f"{text}\n\n{heading}\n\n{body}" if text else f"{heading}\n\n{body}"
     return text + "\n"
+
+
+def with_standard_sections(instructions: str) -> str:
+    """Append every standard section whose heading is not yet in the instructions."""
+    return _append_sections(instructions, STANDARD_SECTIONS)
+
+
+def with_knowledge_section(instructions: str) -> str:
+    """Append the knowledge section if missing (used to update existing bots)."""
+    return _append_sections(instructions, (KNOWLEDGE_SECTION,))
+
+
+def with_section(instructions: str, heading: str) -> str:
+    """Append the standard section with this heading if it is missing."""
+    section = next(item for item in STANDARD_SECTIONS if item[0] == heading)
+    return _append_sections(instructions, (section,))

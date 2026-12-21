@@ -95,6 +95,45 @@ CREATE TABLE IF NOT EXISTS group_messages (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS group_messages_by_group ON group_messages(group_id, id);
+CREATE TABLE IF NOT EXISTS knowledge_flags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    description TEXT NOT NULL,
+    suggestion TEXT,
+    source TEXT,
+    status TEXT NOT NULL DEFAULT 'offen',
+    curator_note TEXT,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS knowledge_flags_by_status ON knowledge_flags(status, id);
+CREATE TABLE IF NOT EXISTS curator_runs (
+    id TEXT PRIMARY KEY,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL,
+    summary TEXT,
+    error TEXT
+);
+CREATE TABLE IF NOT EXISTS knowledge_changes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    path TEXT NOT NULL,
+    action TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    source TEXT NOT NULL,
+    before TEXT,
+    after TEXT,
+    created_at TEXT NOT NULL,
+    reverted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS knowledge_changes_by_run ON knowledge_changes(run_id, id);
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 NEW_CHAT_TITLE = "Neuer Chat"
@@ -154,6 +193,51 @@ class Group:
     members: list[str]
     created_at: str
     updated_at: str
+
+
+@dataclass(frozen=True)
+class KnowledgeFlag:
+    """A knowledge gap, error or contradiction a bot reported to the curator."""
+
+    id: int
+    agent_id: str
+    kind: str
+    topic: str
+    description: str
+    suggestion: str | None
+    source: str | None
+    status: str
+    curator_note: str | None
+    created_at: str
+    resolved_at: str | None
+
+
+@dataclass(frozen=True)
+class CuratorRun:
+    """One curator run and its outcome."""
+
+    id: str
+    started_at: str
+    finished_at: str | None
+    status: str
+    summary: str | None
+    error: str | None
+
+
+@dataclass(frozen=True)
+class KnowledgeChange:
+    """One knowledge file change made by a curator run, revertable individually."""
+
+    id: int
+    run_id: str
+    path: str
+    action: str
+    reason: str
+    source: str
+    before: str | None
+    after: str | None
+    created_at: str
+    reverted_at: str | None
 
 
 def _now() -> str:
@@ -216,6 +300,12 @@ class Store:
             rows = db.execute(
                 "SELECT * FROM chats WHERE agent_id = ? ORDER BY updated_at DESC", (agent_id,)
             ).fetchall()
+        return [_chat(row) for row in rows]
+
+    def list_all_chats(self) -> list[Chat]:
+        """Return every chat of every agent, most recently active first."""
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC").fetchall()
         return [_chat(row) for row in rows]
 
     def delete_chat(self, chat_id: str) -> None:
@@ -636,6 +726,211 @@ class Store:
             ).fetchall()
         return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
 
+    def create_flag(
+        self,
+        agent_id: str,
+        *,
+        kind: str,
+        topic: str,
+        description: str,
+        suggestion: str | None = None,
+        source: str | None = None,
+    ) -> KnowledgeFlag:
+        """Store a new open knowledge flag reported by a bot and return it."""
+        now = _now()
+        with self._connect() as db:
+            cursor = db.execute(
+                "INSERT INTO knowledge_flags (agent_id, kind, topic, description, suggestion, "
+                "source, status, curator_note, created_at, resolved_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'offen', NULL, ?, NULL)",
+                (agent_id, kind, topic, description, suggestion, source, now),
+            )
+            flag_id = int(cursor.lastrowid or 0)
+        return KnowledgeFlag(
+            id=flag_id,
+            agent_id=agent_id,
+            kind=kind,
+            topic=topic,
+            description=description,
+            suggestion=suggestion,
+            source=source,
+            status="offen",
+            curator_note=None,
+            created_at=now,
+            resolved_at=None,
+        )
+
+    def get_flag(self, flag_id: int) -> KnowledgeFlag | None:
+        """Return one knowledge flag, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM knowledge_flags WHERE id = ?", (flag_id,)).fetchone()
+        return _flag(row) if row else None
+
+    def list_flags(self, status: str | None = None) -> list[KnowledgeFlag]:
+        """Return knowledge flags, optionally filtered by status, newest first."""
+        query = "SELECT * FROM knowledge_flags"
+        params: tuple[str, ...] = ()
+        if status is not None:
+            query += " WHERE status = ?"
+            params = (status,)
+        query += " ORDER BY id DESC"
+        with self._connect() as db:
+            rows = db.execute(query, params).fetchall()
+        return [_flag(row) for row in rows]
+
+    def count_flags(self, status: str | None = None) -> int:
+        """Return the number of knowledge flags, optionally of one status."""
+        query = "SELECT COUNT(*) AS total FROM knowledge_flags"
+        params: tuple[str, ...] = ()
+        if status is not None:
+            query += " WHERE status = ?"
+            params = (status,)
+        with self._connect() as db:
+            row = db.execute(query, params).fetchone()
+        return int(row["total"]) if row else 0
+
+    def set_flag_status(
+        self, flag_id: int, status: str, *, note: str | None = None
+    ) -> KnowledgeFlag | None:
+        """Resolve or reopen a flag; resolving sets resolved_at, reopening clears it."""
+        resolved_at = _now() if status != "offen" else None
+        with self._connect() as db:
+            if note is None:
+                db.execute(
+                    "UPDATE knowledge_flags SET status = ?, resolved_at = ? WHERE id = ?",
+                    (status, resolved_at, flag_id),
+                )
+            else:
+                db.execute(
+                    "UPDATE knowledge_flags SET status = ?, curator_note = ?, resolved_at = ? "
+                    "WHERE id = ?",
+                    (status, note, resolved_at, flag_id),
+                )
+        return self.get_flag(flag_id)
+
+    def create_curator_run(self, run_id: str, *, started_at: str) -> CuratorRun:
+        """Record the start of a curator run."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO curator_runs (id, started_at, finished_at, status, summary, error) "
+                "VALUES (?, ?, NULL, 'running', NULL, NULL)",
+                (run_id, started_at),
+            )
+        return CuratorRun(run_id, started_at, None, "running", None, None)
+
+    def finish_curator_run(
+        self,
+        run_id: str,
+        *,
+        status: str,
+        summary: str | None = None,
+        error: str | None = None,
+        finished_at: str | None = None,
+    ) -> CuratorRun | None:
+        """Store the outcome of a curator run and return the updated run."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE curator_runs SET finished_at = ?, status = ?, summary = ?, error = ? "
+                "WHERE id = ?",
+                (finished_at or _now(), status, summary, error, run_id),
+            )
+        return self.get_curator_run(run_id)
+
+    def get_curator_run(self, run_id: str) -> CuratorRun | None:
+        """Return one curator run, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM curator_runs WHERE id = ?", (run_id,)).fetchone()
+        return _curator_run(row) if row else None
+
+    def last_curator_run(self) -> CuratorRun | None:
+        """Return the most recent curator run of any status, if any."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM curator_runs ORDER BY started_at DESC, rowid DESC LIMIT 1"
+            ).fetchone()
+        return _curator_run(row) if row else None
+
+    def last_successful_curator_run(self) -> CuratorRun | None:
+        """Return the most recent successful curator run, if any."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM curator_runs WHERE status = 'ok' "
+                "ORDER BY started_at DESC, rowid DESC LIMIT 1"
+            ).fetchone()
+        return _curator_run(row) if row else None
+
+    def add_knowledge_change(
+        self,
+        run_id: str,
+        *,
+        path: str,
+        action: str,
+        reason: str,
+        source: str,
+        before: str | None,
+        after: str | None,
+    ) -> KnowledgeChange:
+        """Record one changed knowledge file of a curator run."""
+        now = _now()
+        with self._connect() as db:
+            cursor = db.execute(
+                "INSERT INTO knowledge_changes (run_id, path, action, reason, source, before, "
+                "after, created_at, reverted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                (run_id, path, action, reason, source, before, after, now),
+            )
+            change_id = int(cursor.lastrowid or 0)
+        return KnowledgeChange(
+            id=change_id,
+            run_id=run_id,
+            path=path,
+            action=action,
+            reason=reason,
+            source=source,
+            before=before,
+            after=after,
+            created_at=now,
+            reverted_at=None,
+        )
+
+    def list_knowledge_changes(self, limit: int = 100) -> list[KnowledgeChange]:
+        """Return recorded knowledge changes, newest first."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM knowledge_changes ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [_change(row) for row in rows]
+
+    def get_knowledge_change(self, change_id: int) -> KnowledgeChange | None:
+        """Return one knowledge change, or None if it does not exist."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT * FROM knowledge_changes WHERE id = ?", (change_id,)
+            ).fetchone()
+        return _change(row) if row else None
+
+    def mark_knowledge_change_reverted(self, change_id: int) -> KnowledgeChange | None:
+        """Mark a knowledge change as reverted and return it."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE knowledge_changes SET reverted_at = ? WHERE id = ?", (_now(), change_id)
+            )
+        return self.get_knowledge_change(change_id)
+
+    def get_setting(self, key: str) -> str | None:
+        """Return a stored app setting, or None when it was never set."""
+        with self._connect() as db:
+            row = db.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row else None
+
+    def set_setting(self, key: str, value: str) -> None:
+        """Store an app setting, replacing an earlier value."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO app_settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+
     def list_messages(self, chat_id: str) -> list[dict[str, Any]]:
         """Return a chat's messages in order, including saved media and consults."""
         with self._connect() as db:
@@ -681,6 +976,48 @@ def _routine(row: sqlite3.Row) -> Routine:
         last_status=row["last_status"],
         last_message=row["last_message"],
         created_at=row["created_at"],
+    )
+
+
+def _flag(row: sqlite3.Row) -> KnowledgeFlag:
+    return KnowledgeFlag(
+        id=int(row["id"]),
+        agent_id=row["agent_id"],
+        kind=row["kind"],
+        topic=row["topic"],
+        description=row["description"],
+        suggestion=row["suggestion"],
+        source=row["source"],
+        status=row["status"],
+        curator_note=row["curator_note"],
+        created_at=row["created_at"],
+        resolved_at=row["resolved_at"],
+    )
+
+
+def _curator_run(row: sqlite3.Row) -> CuratorRun:
+    return CuratorRun(
+        id=row["id"],
+        started_at=row["started_at"],
+        finished_at=row["finished_at"],
+        status=row["status"],
+        summary=row["summary"],
+        error=row["error"],
+    )
+
+
+def _change(row: sqlite3.Row) -> KnowledgeChange:
+    return KnowledgeChange(
+        id=int(row["id"]),
+        run_id=row["run_id"],
+        path=row["path"],
+        action=row["action"],
+        reason=row["reason"],
+        source=row["source"],
+        before=row["before"],
+        after=row["after"],
+        created_at=row["created_at"],
+        reverted_at=row["reverted_at"],
     )
 
 

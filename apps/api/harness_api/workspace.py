@@ -9,9 +9,22 @@ import yaml
 from harness_api.goals import migrate_goal_files
 from harness_api.knowledge import ensure_bot_memory, ensure_knowledge, migrate_bot_memory
 from harness_api.profiles import AgentProfile, read_agent_json
+from harness_api.standard_instructions import (
+    BUFFER_HEADING,
+    GOALS_HEADING,
+    KNOWLEDGE_HEADING,
+    with_section,
+)
 
 MEMORY_HEADER = "# Gelernt\n"
 BUFFER_HEADER = "# Memory Buffer\n"
+KNOWLEDGE_SECTION_MARKER = ".knowledge_section_added"
+# Standard sections added once to existing bots, in this order (heading, marker file).
+BACKFILLED_SECTIONS = (
+    (KNOWLEDGE_HEADING, KNOWLEDGE_SECTION_MARKER),
+    (BUFFER_HEADING, ".buffer_section_added"),
+    (GOALS_HEADING, ".goals_section_added"),
+)
 STANDARD_SKILLS_DIR = Path(__file__).parent / "standard_skills"
 LEGACY_MEMORY_HEADING = "## Gedächtnis"
 _LEGACY_INSTRUCTION_PREFIXES = ("Hier hältst du", "Ergänze diesen Abschnitt")
@@ -75,6 +88,7 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     migrate_goal_files(workspace)
     install_standard_skills(workspace)
     ensure_buffer(workspace)
+    ensure_knowledge_section(workspace)
     ensure_knowledge(data_dir)
     return workspace
 
@@ -88,6 +102,29 @@ def install_standard_skills(workspace: Path) -> None:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8", newline="\n")
+
+
+def ensure_knowledge_section(workspace: Path) -> None:
+    """Add the `## Unternehmenswissen` section to a bot's instructions.md exactly once.
+
+    A marker file remembers that it was added, so a person who later removes or rewrites
+    the section keeps their version.
+    """
+    for heading, marker_name in BACKFILLED_SECTIONS:
+        _backfill_section(workspace, heading, marker_name)
+
+
+def _backfill_section(workspace: Path, heading: str, marker_name: str) -> None:
+    """Append one standard section to instructions.md once, remembered by a marker file."""
+    path = workspace / "instructions.md"
+    marker = workspace / marker_name
+    if marker.exists() or not path.is_file():
+        return
+    current = path.read_text(encoding="utf-8")
+    updated = with_section(current, heading)
+    if updated.rstrip() != current.rstrip():
+        path.write_text(updated, encoding="utf-8", newline="\n")
+    marker.write_text("1\n", encoding="utf-8")
 
 
 def buffer_path(workspace: Path) -> Path:

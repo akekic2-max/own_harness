@@ -194,6 +194,49 @@ def documents_dir(data_dir: Path) -> Path:
     return data_dir / "wissen" / "dokumente"
 
 
+def fachwissen_dir(data_dir: Path) -> Path:
+    """Return the folder holding curator-maintained topic files."""
+    return data_dir / "wissen" / "fachwissen"
+
+
+def fachwissen_overview(data_dir: Path) -> list[dict[str, Any]]:
+    """List the curated fachwissen topic files with title, size and modification time."""
+    folder = fachwissen_dir(data_dir)
+    if not folder.is_dir():
+        return []
+    entries: list[dict[str, Any]] = []
+    for path in sorted(folder.glob("*.md")):
+        if not path.is_file():
+            continue
+        try:
+            stat = path.stat()
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        heading = next(
+            (line[2:].strip() for line in text.splitlines() if line.startswith("# ")), ""
+        )
+        entries.append(
+            {
+                "path": f"fachwissen/{path.name}",
+                "title": heading or path.stem,
+                "updated_at": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
+                "size": stat.st_size,
+            }
+        )
+    return entries
+
+
+def fachwissen_text(data_dir: Path, name: str) -> str | None:
+    """Return a fachwissen topic's content for a valid kebab-case name, or None."""
+    if not re.fullmatch(r"[a-z0-9-]+", name):
+        return None
+    path = fachwissen_dir(data_dir) / f"{name}.md"
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8")
+
+
 def index_path(data_dir: Path) -> Path:
     """Return the knowledge document index file."""
     return data_dir / "wissen" / "index.json"

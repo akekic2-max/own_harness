@@ -6,6 +6,7 @@ import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from harness_api.config import Settings
@@ -228,8 +229,18 @@ class RoutineRunner:
         return updated if updated is not None else routine
 
 
-async def run_scheduler(runner: RoutineRunner, interval: float) -> None:
-    """Tick the routine runner immediately and then every `interval` seconds until cancelled."""
+class SchedulerWorker(Protocol):
+    """Anything the scheduler ticks besides routines, e.g. the curator."""
+
+    async def tick(self) -> object:
+        """Run whatever is due now."""
+        ...
+
+
+async def run_scheduler(
+    runner: RoutineRunner, interval: float, curator: SchedulerWorker | None = None
+) -> None:
+    """Tick routines and the curator immediately, then every `interval` seconds until cancelled."""
     while True:
         try:
             await runner.tick()
@@ -237,4 +248,11 @@ async def run_scheduler(runner: RoutineRunner, interval: float) -> None:
             raise
         except Exception:  # noqa: BLE001 - the scheduler loop must keep running
             logger.exception("Routine scheduler tick failed")
+        if curator is not None:
+            try:
+                await curator.tick()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - the scheduler loop must keep running
+                logger.exception("Curator scheduler tick failed")
         await asyncio.sleep(interval)

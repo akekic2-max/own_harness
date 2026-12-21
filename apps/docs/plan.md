@@ -84,6 +84,15 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
      `dreaming` (verdichtet nur in `AGENTS.md`, schreibt keine Ziele), Routinen (täglich zur
      Uhrzeit, Europe/Berlin, eigener Chat je Routine, Standard-Routine Dreaming 03:00).
    - Später: weitere Themendateien, Heartbeat für aktive Ziele.
+4e. **Knowledge Factory: Flagging-Tool + Curator** (Branch feat/knowledge-factory)
+   - Startbasis (Seed): Regeln (`organization_memory.md`) + hochgeladene Dokumente, wie bisher.
+   - Flagging-Tool `wissen_melden` für alle Bots (fehlt/falsch/Widerspruch, Thema, Beschreibung,
+     optional Vorschlag + Quelle); Meldungen im Wissen-Fenster.
+   - Curator = System-Agent ohne Chat, täglich 04:00 (änderbar) + „Jetzt ausführen“. Liest offene
+     Meldungen + alle Chats seit letztem Lauf (Korrekturen/Ergänzungen des Nutzers) + Seed.
+     Pflegt ohne Freigabe `/wissen/fachwissen/<thema>.md` (Vorrang vor Dokumenten) und
+     `organization_memory.md` (hinzufügen, ändern, löschen). Dokumente bleiben Originale.
+   - Absicherung: Änderungsprotokoll pro Datei (Grund, Quelle, vorher/nachher) mit Rückgängig.
 5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
 6. **Gruppenchats** – eigener Plan (Backend).
 

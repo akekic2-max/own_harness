@@ -76,6 +76,7 @@ ACTIVITY_LABELS = {
     "glob": "Durchsucht Dateien",
     "grep": "Durchsucht Dateien",
     "task": "Gibt eine Teilaufgabe ab",
+    "wissen_melden": "Meldet eine Wissenslücke",
 }
 
 # Tools from agent.json that need server-side support; none are offered right now.
@@ -202,6 +203,8 @@ class DeepAgentsEngine:
             ]
         consult = request.consult if request.consulted_by is None else None
         tools: list[Any] = [*resolve_tools(config.get("tools", [])), *mcp_tools]
+        if request.flags is not None:
+            tools.append(request.flags)
         if consult is not None:
             tools.append(consult.tool(request.profile))
         system_prompt = request.profile.system_prompt()

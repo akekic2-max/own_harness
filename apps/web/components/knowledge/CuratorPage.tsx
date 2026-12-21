@@ -1,0 +1,510 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, type CuratorPatch, type CuratorRunStatus, type CuratorStatus, type KnowledgeChange } from "@/lib/api";
+import {
+  SectionBlock,
+  StatusText,
+  formatDateTime,
+  primaryButton,
+  type HintState,
+} from "./shared";
+
+type DiffKind = "same" | "removed" | "added";
+
+type DiffRow = { kind: DiffKind; text: string };
+
+const DIFF_PREFIX: Record<DiffKind, string> = { same: " ", removed: "−", added: "+" };
+
+const DIFF_CLASS: Record<DiffKind, string> = {
+  same: "text-fg-muted",
+  removed: "bg-red-500/10 text-red-700 dark:text-red-400",
+  added: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+};
+
+const RUN_STATUS_LABEL: Record<CuratorRunStatus, string> = {
+  running: "läuft",
+  ok: "erfolgreich",
+  error: "Fehler",
+};
+
+const ACTION_LABEL: Record<KnowledgeChange["action"], string> = {
+  created: "neu",
+  updated: "geändert",
+  deleted: "gelöscht",
+};
+
+const ACTION_BADGE: Record<KnowledgeChange["action"], string> = {
+  created: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  updated: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  deleted: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
+
+const POLL_INTERVAL_MS = 5000;
+const DIFF_CELL_LIMIT = 1_000_000;
+
+function splitLines(value: string | null): string[] {
+  if (!value) return [];
+  const trimmed = value.endsWith("\n") ? value.slice(0, -1) : value;
+  return trimmed === "" ? [] : trimmed.split("\n");
+}
+
+/** Zeilenweiser LCS-Diff für den mittleren, unterschiedlichen Teil. */
+function lcsDiff(a: string[], b: string[]): DiffRow[] {
+  const n = a.length;
+  const m = b.length;
+  const table: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i -= 1) {
+    for (let j = m - 1; j >= 0; j -= 1) {
+      table[i][j] =
+        a[i] === b[j]
+          ? table[i + 1][j + 1] + 1
+          : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  const rows: DiffRow[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      rows.push({ kind: "same", text: a[i] });
+      i += 1;
+      j += 1;
+    } else if (table[i + 1][j] >= table[i][j + 1]) {
+      rows.push({ kind: "removed", text: a[i] });
+      i += 1;
+    } else {
+      rows.push({ kind: "added", text: b[j] });
+      j += 1;
+    }
+  }
+  while (i < n) {
+    rows.push({ kind: "removed", text: a[i] });
+    i += 1;
+  }
+  while (j < m) {
+    rows.push({ kind: "added", text: b[j] });
+    j += 1;
+  }
+  return rows;
+}
+
+/** Einfacher zeilenweiser Diff: gemeinsamer Anfang/Ende bleiben „same“, dazwischen LCS. */
+export function diffLines(before: string | null, after: string | null): DiffRow[] {
+  const a = splitLines(before);
+  const b = splitLines(after);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA -= 1;
+    endB -= 1;
+  }
+  const rows: DiffRow[] = a.slice(0, start).map((text) => ({ kind: "same", text }));
+  const midA = a.slice(start, endA);
+  const midB = b.slice(start, endB);
+  if (midA.length * midB.length > DIFF_CELL_LIMIT) {
+    midA.forEach((text) => rows.push({ kind: "removed", text }));
+    midB.forEach((text) => rows.push({ kind: "added", text }));
+  } else {
+    rows.push(...lcsDiff(midA, midB));
+  }
+  for (let index = endA; index < a.length; index += 1) {
+    rows.push({ kind: "same", text: a[index] });
+  }
+  return rows;
+}
+
+function ChangeRow({
+  change,
+  reverting,
+  error,
+  onRevert,
+}: {
+  change: KnowledgeChange;
+  reverting: boolean;
+  error: string | null;
+  onRevert: (change: KnowledgeChange) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const reverted = change.reverted_at !== null;
+  const lines = useMemo(
+    () => (open ? diffLines(change.before, change.after) : []),
+    [open, change.before, change.after],
+  );
+  const meta = [
+    change.reason,
+    change.source ? `Quelle: ${change.source}` : null,
+    formatDateTime(change.created_at),
+  ].filter(Boolean);
+
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${ACTION_BADGE[change.action]}`}
+        >
+          {ACTION_LABEL[change.action]}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-mono text-sm" title={change.path}>
+          {change.path}
+        </span>
+        {reverted && <span className="shrink-0 text-xs text-fg-muted">rückgängig gemacht</span>}
+      </div>
+
+      <p className="mt-1 text-xs break-words text-fg-muted">{meta.join(" · ")}</p>
+
+      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-sm">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="text-fg-muted hover:text-fg"
+        >
+          {open ? "Vorher/Nachher ausblenden" : "Vorher/Nachher anzeigen"}
+        </button>
+        {!reverted && (
+          <button
+            type="button"
+            onClick={() => onRevert(change)}
+            disabled={reverting}
+            className="text-fg-muted hover:text-fg disabled:opacity-50"
+          >
+            {reverting ? "Wird rückgängig gemacht …" : "Rückgängig"}
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <p className="mt-1.5 text-xs text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+
+      {open && (
+        <div className="mt-2 max-h-80 overflow-auto rounded-lg border border-stroke bg-pane py-2 font-mono text-xs leading-relaxed">
+          {lines.length === 0 ? (
+            <p className="px-3 text-fg-muted">Keine Zeilen.</p>
+          ) : (
+            lines.map((line, index) => (
+              <div
+                key={index}
+                className={`px-3 break-words whitespace-pre-wrap ${DIFF_CLASS[line.kind]}`}
+              >
+                <span className="select-none">{DIFF_PREFIX[line.kind]} </span>
+                {line.text}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function CuratorPage({
+  onOpenFlags,
+  onKnowledgeChanged,
+}: {
+  onOpenFlags: (count: number) => void;
+  onKnowledgeChanged: () => void;
+}) {
+  const [curator, setCurator] = useState<CuratorStatus | null>(null);
+  const [curatorError, setCuratorError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [polling, setPolling] = useState(false);
+
+  const [timeDraft, setTimeDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [settingsHint, setSettingsHint] = useState<HintState>(null);
+  const saveCounter = useRef(0);
+
+  const [starting, setStarting] = useState(false);
+  const [runHint, setRunHint] = useState<HintState>(null);
+
+  const [changes, setChanges] = useState<KnowledgeChange[] | null>(null);
+  const [changesError, setChangesError] = useState<string | null>(null);
+  const [changesAttempt, setChangesAttempt] = useState(0);
+  const [revertingId, setRevertingId] = useState<number | null>(null);
+  const [revertError, setRevertError] = useState<{ id: number; text: string } | null>(null);
+
+  const loadChanges = useCallback(async () => {
+    try {
+      const data = await api.knowledgeChanges(100);
+      setChanges(data);
+      setChangesError(null);
+    } catch (failure: unknown) {
+      setChangesError((failure as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setCuratorError(null);
+    api
+      .curator()
+      .then((data) => {
+        if (!active) return;
+        setCurator(data);
+        onOpenFlags(data.open_flags);
+        if (data.running) setPolling(true);
+      })
+      .catch((failure: unknown) => {
+        if (active) setCuratorError((failure as Error).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt, onOpenFlags]);
+
+  useEffect(() => {
+    void loadChanges();
+  }, [loadChanges, changesAttempt]);
+
+  useEffect(() => {
+    if (!polling) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      api
+        .curator()
+        .then((data) => {
+          if (!active) return;
+          setCurator(data);
+          onOpenFlags(data.open_flags);
+          if (!data.running) {
+            setPolling(false);
+            void loadChanges();
+            onKnowledgeChanged();
+          }
+        })
+        .catch(() => {
+          // Nächster Versuch beim nächsten Intervall.
+        });
+    }, POLL_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [polling, onOpenFlags, onKnowledgeChanged, loadChanges]);
+
+  async function saveSettings(patch: CuratorPatch) {
+    saveCounter.current += 1;
+    const ticket = saveCounter.current;
+    setSaving(true);
+    setSettingsHint(null);
+    try {
+      const next = await api.updateCurator(patch);
+      if (ticket !== saveCounter.current) return;
+      setCurator(next);
+      onOpenFlags(next.open_flags);
+      setTimeDraft(null);
+      setSettingsHint({ text: "Gespeichert.", error: false });
+    } catch (failure: unknown) {
+      if (ticket !== saveCounter.current) return;
+      setTimeDraft(null);
+      setSettingsHint({ text: (failure as Error).message, error: true });
+    } finally {
+      if (ticket === saveCounter.current) setSaving(false);
+    }
+  }
+
+  async function runNow() {
+    setStarting(true);
+    setRunHint(null);
+    try {
+      await api.runCurator();
+      setCurator((current) => (current ? { ...current, running: true } : current));
+      setPolling(true);
+    } catch (failure: unknown) {
+      setRunHint({ text: (failure as Error).message, error: true });
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function revertChange(change: KnowledgeChange) {
+    if (!window.confirm(`Änderung an „${change.path}“ rückgängig machen?`)) return;
+    setRevertingId(change.id);
+    setRevertError(null);
+    try {
+      const updated = await api.revertChange(change.id);
+      setChanges((current) =>
+        current
+          ? current.map((entry) => (entry.id === updated.id ? updated : entry))
+          : current,
+      );
+      onKnowledgeChanged();
+      void loadChanges();
+    } catch (failure: unknown) {
+      setRevertError({ id: change.id, text: (failure as Error).message });
+    } finally {
+      setRevertingId(null);
+    }
+  }
+
+  const lastRun = curator?.last_run ?? null;
+  const timeValue = timeDraft ?? curator?.time ?? "";
+
+  return (
+    <div className="space-y-5">
+      <SectionBlock label="Status">
+        {curatorError && !curator ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+              Der Status konnte nicht geladen werden. {curatorError}
+            </p>
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="text-sm text-fg-muted hover:text-fg"
+            >
+              Erneut versuchen
+            </button>
+          </div>
+        ) : !curator ? (
+          <p className="text-sm text-fg-muted">Lädt …</p>
+        ) : (
+          <div className="space-y-1 text-sm">
+            {curator.running && (
+              <p className="flex items-center gap-2 text-fg-muted" aria-live="polite">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" aria-hidden />
+                Läuft …
+              </p>
+            )}
+            {lastRun ? (
+              <>
+                <p>
+                  Letzter Lauf: {formatDateTime(lastRun.started_at)}
+                  <span
+                    className={
+                      lastRun.status === "error"
+                        ? " text-red-600 dark:text-red-400"
+                        : " text-fg-muted"
+                    }
+                  >
+                    {" "}
+                    · {RUN_STATUS_LABEL[lastRun.status]}
+                  </span>
+                </p>
+                {lastRun.summary && (
+                  <p className="break-words whitespace-pre-wrap text-fg-muted">
+                    {lastRun.summary}
+                  </p>
+                )}
+                {lastRun.status === "error" && lastRun.error && (
+                  <p className="break-words whitespace-pre-wrap text-red-600 dark:text-red-400">
+                    {lastRun.error}
+                  </p>
+                )}
+              </>
+            ) : (
+              !curator.running && <p className="text-fg-muted">Noch kein Lauf.</p>
+            )}
+            {curatorError && (
+              <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+                {curatorError}
+              </p>
+            )}
+          </div>
+        )}
+      </SectionBlock>
+
+      <SectionBlock label="Einstellungen">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor="curator-time" className="text-sm">
+              Täglich um
+            </label>
+            <input
+              id="curator-time"
+              type="time"
+              value={timeValue}
+              onChange={(event) => {
+                const value = event.target.value;
+                setTimeDraft(value);
+                if (value !== "") void saveSettings({ time: value });
+              }}
+              disabled={!curator}
+              className="rounded-lg border border-stroke bg-pane px-2.5 py-1.5 text-sm outline-none focus:border-fg-muted disabled:opacity-50"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm">
+              {curator ? (curator.enabled ? "Aktiv" : "Inaktiv") : ""}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={curator?.enabled ?? false}
+              aria-label={`Curator ${curator?.enabled ? "deaktivieren" : "aktivieren"}`}
+              onClick={() => void saveSettings({ enabled: !curator?.enabled })}
+              disabled={!curator || saving}
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
+                curator?.enabled ? "bg-accent" : "bg-stroke"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full shadow-sm transition-transform ${
+                  curator?.enabled ? "translate-x-4 bg-accent-fg" : "bg-pane ring-1 ring-stroke"
+                }`}
+              />
+            </button>
+          </div>
+
+          <StatusText hint={settingsHint} />
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-stroke pt-3">
+            <button
+              type="button"
+              onClick={() => void runNow()}
+              disabled={!curator || starting || curator.running}
+              className={primaryButton}
+            >
+              {starting ? "Startet …" : "Jetzt ausführen"}
+            </button>
+            <StatusText hint={runHint} />
+          </div>
+        </div>
+      </SectionBlock>
+
+      <SectionBlock label="Änderungsprotokoll">
+        <div>
+          {changesError && (
+            <p
+              className="mb-2 flex flex-wrap items-center gap-2 text-xs text-red-600 dark:text-red-400"
+              role="alert"
+            >
+              Das Änderungsprotokoll konnte nicht geladen werden. {changesError}
+              <button
+                type="button"
+                onClick={() => setChangesAttempt((value) => value + 1)}
+                className="text-fg-muted underline hover:text-fg"
+              >
+                Erneut versuchen
+              </button>
+            </p>
+          )}
+          {changes === null ? (
+            !changesError && <p className="text-sm text-fg-muted">Lädt …</p>
+          ) : changes.length === 0 ? (
+            <p className="text-sm text-fg-muted">Noch keine Änderungen.</p>
+          ) : (
+            <ul className="divide-y divide-stroke">
+              {changes.map((change) => (
+                <ChangeRow
+                  key={change.id}
+                  change={change}
+                  reverting={revertingId === change.id}
+                  error={revertError?.id === change.id ? revertError.text : null}
+                  onRevert={(entry) => void revertChange(entry)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </SectionBlock>
+    </div>
+  );
+}
