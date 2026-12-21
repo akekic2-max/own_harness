@@ -67,7 +67,7 @@ const fieldTextarea =
 
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
-  const { t } = useT();
+  const { t, language } = useT();
   const [tab, setTab] = useState<Tab>("general");
 
   const [nameInput, setNameInput] = useState(agent.name);
@@ -141,7 +141,7 @@ export function AgentWindow(props: Props) {
     return () => {
       active = false;
     };
-  }, [agent.id, tab]);
+  }, [agent.id, tab, language]);
 
   useEffect(() => {
     if (tab !== "memory") return;
@@ -163,7 +163,7 @@ export function AgentWindow(props: Props) {
     return () => {
       active = false;
     };
-  }, [agent.id, tab]);
+  }, [agent.id, tab, language]);
 
   async function saveName(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -538,7 +538,7 @@ export function AgentWindow(props: Props) {
 
 /** Lists the agent's Deep Agents skills (`skills/<name>/SKILL.md`), expandable to the full text. */
 function SkillsTab({ agentId }: { agentId: string }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -554,7 +554,7 @@ function SkillsTab({ agentId }: { agentId: string }) {
     return () => {
       active = false;
     };
-  }, [agentId]);
+  }, [agentId, language]);
 
   return (
     <Section>
@@ -626,7 +626,7 @@ const EMPTY_GOAL_ADD: GoalAddForm = {
 
 /** Goals of the agent. The agent maintains them in its memory; users can add and edit them here. */
 function GoalsTab({ agentId }: { agentId: string }) {
-  const { t, locale } = useT();
+  const { t, locale, language } = useT();
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<HintState>(null);
@@ -670,7 +670,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
     return () => {
       active = false;
     };
-  }, [agentId]);
+  }, [agentId, language]);
 
   function startEdit(goal: Goal) {
     setEditing(goal.slug);
@@ -1182,7 +1182,7 @@ const EMPTY_ROUTINE_FORM: RoutineForm = { name: "", prompt: "", time: "09:00" };
 
 /** Scheduled prompts the agent runs itself at a fixed time (Europe/Berlin). */
 function RoutinesTab({ agentId }: { agentId: string }) {
-  const { t, locale } = useT();
+  const { t, locale, language } = useT();
   const [routines, setRoutines] = useState<Routine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<HintState>(null);
@@ -1231,7 +1231,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     return () => {
       active = false;
     };
-  }, [agentId]);
+  }, [agentId, language]);
 
   // Reload after a manual start (~3 s) and then every 5 s while any routine runs.
   // Leaving the tab unmounts the component and clears the timer.
@@ -1731,7 +1731,7 @@ function truncateRoutineMessage(message: string, max = 160): string {
 
 /** Apps (MCP servers) connected to this agent; their tools are loaded on every turn. */
 function ConnectedApps({ agentId }: { agentId: string }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [apps, setApps] = useState<Connection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1746,7 +1746,7 @@ function ConnectedApps({ agentId }: { agentId: string }) {
     return () => {
       active = false;
     };
-  }, [agentId]);
+  }, [agentId, language]);
 
   if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
   if (!apps) return <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>;

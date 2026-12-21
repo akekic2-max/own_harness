@@ -5,7 +5,8 @@
       "name": "Exa",
       "description": "Im Web suchen und Seiten lesen (Websuche für Agents)",
       "url": "https://mcp.exa.ai/mcp?login",
-      "domain": "exa.ai"
+      "domain": "exa.ai",
+      "description_en": "Search the web and read pages (web search for agents)"
     },
     {
       "key": "magnific",
@@ -13,161 +14,184 @@
       "description": "Bilder, Videos und Grafiken erzeugen, bearbeiten und hochskalieren",
       "url": "https://mcp.magnific.com",
       "domain": "magnific.com",
-      "icon": "https://media.magnific.com/magnific-favicons/apple-touch-icon.png?w=180&v=2"
+      "icon": "https://media.magnific.com/magnific-favicons/apple-touch-icon.png?w=180&v=2",
+      "description_en": "Create, edit and upscale images, videos and graphics"
     },
     {
       "key": "notion",
       "name": "Notion",
       "description": "Seiten und Datenbanken lesen und bearbeiten",
       "url": "https://mcp.notion.com/mcp",
-      "domain": "notion.so"
+      "domain": "notion.so",
+      "description_en": "Read and edit pages and databases"
     },
     {
       "key": "canva",
       "name": "Canva",
       "description": "Designs erstellen, suchen und exportieren",
       "url": "https://mcp.canva.com/mcp",
-      "domain": "canva.com"
+      "domain": "canva.com",
+      "description_en": "Create, search and export designs"
     },
     {
       "key": "figma",
       "name": "Figma",
       "description": "Designs und Komponenten aus Figma lesen",
       "url": "https://mcp.figma.com/mcp",
-      "domain": "figma.com"
+      "domain": "figma.com",
+      "description_en": "Read designs and components from Figma"
     },
     {
       "key": "miro",
       "name": "Miro",
       "description": "Boards lesen und Inhalte anlegen",
       "url": "https://mcp.miro.com/",
-      "domain": "miro.com"
+      "domain": "miro.com",
+      "description_en": "Read boards and add content"
     },
     {
       "key": "airtable",
       "name": "Airtable",
       "description": "Tabellen und Datensätze lesen und schreiben",
       "url": "https://mcp.airtable.com/mcp",
-      "domain": "airtable.com"
+      "domain": "airtable.com",
+      "description_en": "Read and write tables and records"
     },
     {
       "key": "mailchimp",
       "name": "Mailchimp",
       "description": "Zielgruppen, Kampagnen und Berichte",
       "url": "https://mcp.mailchimp.com/mcp",
-      "domain": "mailchimp.com"
+      "domain": "mailchimp.com",
+      "description_en": "Audiences, campaigns and reports"
     },
     {
       "key": "klaviyo",
       "name": "Klaviyo",
       "description": "E-Mail- und SMS-Marketing, Segmente und Kampagnen",
       "url": "https://mcp.klaviyo.com/mcp",
-      "domain": "klaviyo.com"
+      "domain": "klaviyo.com",
+      "description_en": "Email and SMS marketing, segments and campaigns"
     },
     {
       "key": "buffer",
       "name": "Buffer",
       "description": "Social-Media-Beiträge planen",
       "url": "https://mcp.buffer.com/mcp",
-      "domain": "buffer.com"
+      "domain": "buffer.com",
+      "description_en": "Schedule social media posts"
     },
     {
       "key": "hootsuite",
       "name": "Hootsuite",
       "description": "Social-Media-Beiträge planen und auswerten",
       "url": "https://mcp.hootsuite.com/mcp",
-      "domain": "hootsuite.com"
+      "domain": "hootsuite.com",
+      "description_en": "Schedule and analyse social media posts"
     },
     {
       "key": "semrush",
       "name": "Semrush",
       "description": "SEO-, Keyword- und Wettbewerbsdaten",
       "url": "https://mcp.semrush.com/v1/mcp",
-      "domain": "semrush.com"
+      "domain": "semrush.com",
+      "description_en": "SEO, keyword and competitor data"
     },
     {
       "key": "ahrefs",
       "name": "Ahrefs",
       "description": "Backlinks, Keywords und Traffic von Websites",
       "url": "https://api.ahrefs.com/mcp/mcp",
-      "domain": "ahrefs.com"
+      "domain": "ahrefs.com",
+      "description_en": "Backlinks, keywords and traffic for websites"
     },
     {
       "key": "webflow",
       "name": "Webflow",
       "description": "Website-Inhalte und CMS verwalten",
       "url": "https://mcp.webflow.com/mcp",
-      "domain": "webflow.com"
+      "domain": "webflow.com",
+      "description_en": "Manage website content and CMS"
     },
     {
       "key": "wix",
       "name": "Wix",
       "description": "Website, Blog und Shop verwalten",
       "url": "https://mcp.wix.com/mcp",
-      "domain": "wix.com"
+      "domain": "wix.com",
+      "description_en": "Manage website, blog and shop"
     },
     {
       "key": "intercom",
       "name": "Intercom",
       "description": "Kundengespräche und Kontakte durchsuchen",
       "url": "https://mcp.intercom.com/mcp",
-      "domain": "intercom.com"
+      "domain": "intercom.com",
+      "description_en": "Search customer conversations and contacts"
     },
     {
       "key": "monday",
       "name": "monday.com",
       "description": "Boards, Aufgaben und Projekte",
       "url": "https://mcp.monday.com/mcp",
-      "domain": "monday.com"
+      "domain": "monday.com",
+      "description_en": "Boards, tasks and projects"
     },
     {
       "key": "clickup",
       "name": "ClickUp",
       "description": "Aufgaben und Projekte verwalten",
       "url": "https://mcp.clickup.com/mcp",
-      "domain": "clickup.com"
+      "domain": "clickup.com",
+      "description_en": "Manage tasks and projects"
     },
     {
       "key": "atlassian",
       "name": "Jira & Confluence",
       "description": "Tickets und Wiki-Seiten bei Atlassian",
       "url": "https://mcp.atlassian.com/v1/mcp",
-      "domain": "atlassian.com"
+      "domain": "atlassian.com",
+      "description_en": "Tickets and wiki pages in Atlassian"
     },
     {
       "key": "linear",
       "name": "Linear",
       "description": "Issues und Projekte in Linear",
       "url": "https://mcp.linear.app/mcp",
-      "domain": "linear.app"
+      "domain": "linear.app",
+      "description_en": "Issues and projects in Linear"
     },
     {
       "key": "dropbox",
       "name": "Dropbox",
       "description": "Dateien finden und lesen",
       "url": "https://mcp.dropbox.com/mcp",
-      "domain": "dropbox.com"
+      "domain": "dropbox.com",
+      "description_en": "Find and read files"
     },
     {
       "key": "gamma",
       "name": "Gamma",
       "description": "Präsentationen und Dokumente erstellen",
       "url": "https://mcp.gamma.app/mcp",
-      "domain": "gamma.app"
+      "domain": "gamma.app",
+      "description_en": "Create presentations and documents"
     },
     {
       "key": "zapier",
       "name": "Zapier",
       "description": "Tausende weitere Apps über Zapier",
       "url": "https://mcp.zapier.com/api/mcp/mcp",
-      "domain": "zapier.com"
+      "domain": "zapier.com",
+      "description_en": "Thousands of more apps via Zapier"
     },
     {
       "key": "stripe",
       "name": "Stripe",
       "description": "Zahlungen, Kunden und Umsätze",
       "url": "https://mcp.stripe.com",
-      "domain": "stripe.com"
+      "domain": "stripe.com",
+      "description_en": "Payments, customers and revenue"
     }
   ]
 }

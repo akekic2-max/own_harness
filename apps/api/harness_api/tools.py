@@ -14,6 +14,8 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from harness_api.i18n import Language
+
 CUSTOM_PREFIX = "custom_"
 ICON_PATHS = ("/apple-touch-icon.png", "/favicon.ico")
 # Some sites (e.g. behind bot protection) refuse requests without a browser user agent.
@@ -36,13 +38,18 @@ class CatalogApp:
     domain: str
     icon: str | None = None
     """Official icon URL, for sites whose homepage blocks automated requests."""
+    description_en: str = ""
+    """English catalog description; empty falls back to the German one."""
 
-    def public(self) -> dict[str, str]:
-        """Return what the frontend shows."""
+    def public(self, language: Language | str = "de") -> dict[str, str]:
+        """Return what the frontend shows in the requested UI language."""
+        description = (
+            self.description_en if language == "en" and self.description_en else self.description
+        )
         return {
             "key": self.key,
             "name": self.name,
-            "description": self.description,
+            "description": description,
             "domain": self.domain,
             "url": self.url,
         }

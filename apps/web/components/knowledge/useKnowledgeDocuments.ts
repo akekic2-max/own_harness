@@ -23,7 +23,7 @@ export function useKnowledgeDocuments({
   active: boolean;
   onChanged: () => void;
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export function useKnowledgeDocuments({
     } finally {
       setDocumentsLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     if (active) void loadDocuments();

@@ -10,6 +10,16 @@
       "Vergleiche unsere drei wichtigsten Wettbewerber",
       "Was kommuniziert ein Wettbewerber gerade auf seiner Website?",
       "Erstelle eine SWOT-Analyse für unseren Markt"
-    ]
-  }
+    ],
+    "en": {
+      "label": "Competitor analysis",
+      "tagline": "Researches and compares competitors",
+      "suggestions": [
+        "Compare our three most important competitors",
+        "What is a competitor currently communicating on their website?",
+        "Create a SWOT analysis for our market"
+      ]
+    }
+  },
+  "description_en": "Researches competitors, compares them and derives recommendations"
 }

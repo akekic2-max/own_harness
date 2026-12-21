@@ -1,4 +1,5 @@
 {
   "description": "Recherchiert einen einzelnen Wettbewerber oder eine Marktfrage im Web und liefert Fakten mit Quellen",
-  "tools": []
+  "tools": [],
+  "description_en": "Researches a single competitor or market question on the web and delivers facts with sources"
 }

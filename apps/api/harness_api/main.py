@@ -14,21 +14,32 @@ from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from time import monotonic
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field, field_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from harness_api import oauth
 from harness_api.agent_builder import AgentBuilder, AgentDraft, GoalAssist
-from harness_api.agent_registry import ProfileRegistry, add_custom_agent, delete_custom_agent
+from harness_api.agent_registry import (
+    ProfileRegistry,
+    add_custom_agent,
+    delete_custom_agent,
+    load_custom_agents,
+    save_custom_agent_ui_translation,
+)
 from harness_api.brand import (
     BrandProfileBuilder,
     load_brand_profile,
+    localize_brand_profile,
     refresh_brand_profile,
 )
 from harness_api.config import Settings, load_settings
@@ -54,6 +65,7 @@ from harness_api.goals import (
     write_goal,
 )
 from harness_api.group_chat import build_group_prompt, find_mentions, profile_tagline
+from harness_api.i18n import Language, language_from, localize_chat_title, tr
 from harness_api.knowledge import (
     DEFAULT_AGENT_COLOR,
     KnowledgeError,
@@ -71,7 +83,7 @@ from harness_api.knowledge import (
     write_bot_memory,
     write_rules,
 )
-from harness_api.profiles import AgentProfile
+from harness_api.profiles import AgentProfile, localized_ui
 from harness_api.providers import PROVIDER_KEY, Providers
 from harness_api.routines import (
     CUSTOM_KIND,
@@ -219,8 +231,12 @@ class NewAgent(BaseModel):
 
     name: str = Field(min_length=1, max_length=60)
     tagline: str = Field(min_length=1, max_length=120)
+    tagline_en: str | None = Field(default=None, max_length=120)
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
     suggestions: list[Annotated[str, Field(max_length=200)]] = Field(
+        default_factory=list, max_length=6
+    )
+    suggestions_en: list[Annotated[str, Field(max_length=200)]] = Field(
         default_factory=list, max_length=6
     )
     instructions: str = Field(min_length=1, max_length=50_000)
@@ -303,6 +319,7 @@ HISTORY_LIMIT = 12_000
 KNOWN_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 UPLOAD_LIMIT = 10 * 1024 * 1024
 AVATAR_LIMIT = 2 * 1024 * 1024
+TRANSLATION_FAILURE_SECONDS = 600.0
 AVATAR_TYPES = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 # Deep Agents keeps offloaded tool output and summarised history in these folders.
 LIBRARY_EXCLUDED_TOP = {
@@ -444,9 +461,10 @@ def agent_json(
     model: dict[str, str | None],
     name: str | None = None,
     avatar_url: str | None = None,
+    language: Language | str = "de",
 ) -> dict[str, object]:
-    """Return what the frontend shows about an agent."""
-    ui = profile.template.ui
+    """Return what the frontend shows about an agent in the requested UI language."""
+    ui = localized_ui(profile.template, language)
     return {
         "model": model,
         "id": profile.id,
@@ -467,10 +485,10 @@ def agent_json(
 
 logger = logging.getLogger(__name__)
 
-CALLBACK_HTML = """<!doctype html><html lang="de"><meta charset="utf-8">
+CALLBACK_HTML = """<!doctype html><html lang="{lang}"><meta charset="utf-8">
 <title>Marketing Harness</title>
 <body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
-<p>{message}<br><small>Du kannst dieses Fenster schließen.</small></p>
+<p>{message}<br><small>{hint}</small></p>
 <script>
 if (window.opener) {{
   window.opener.postMessage({{type: "app-connected", ok: {ok}}}, {origin});
@@ -479,12 +497,16 @@ if (window.opener) {{
 </script></body></html>"""
 
 
-def callback_page(origin: str, ok: bool, message: str) -> str:
+def callback_page(origin: str, ok: bool, message: str, language: str = "de") -> str:
     """Return the page shown in the login window after the app redirects back."""
     from html import escape
 
     return CALLBACK_HTML.format(
-        message=escape(message), ok=json.dumps(ok), origin=json.dumps(origin)
+        message=escape(tr(message, language)),
+        ok=json.dumps(ok),
+        origin=json.dumps(origin),
+        lang="en" if language == "en" else "de",
+        hint=escape(tr("Du kannst dieses Fenster schließen.", language)),
     )
 
 
@@ -536,6 +558,7 @@ def create_app(
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
     group_busy: set[str] = set()
+    translation_failed_until: dict[str, float] = {}
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
@@ -543,14 +566,51 @@ def create_app(
             return {"provider": PROVIDER_KEY, "model": saved[1], "effort": saved[2]}
         return {"provider": PROVIDER_KEY, "model": "", "effort": None}
 
-    def public_agent(profile: AgentProfile) -> dict[str, object]:
+    def ensure_custom_english(profile: AgentProfile) -> AgentProfile:
+        """Translate a custom bot's UI texts once on first English request and cache them."""
+        english = profile.template.ui.get("en")
+        en = english if isinstance(english, dict) else {}
+        if en.get("tagline") and en.get("suggestions"):
+            return profile
+        record = next(
+            (agent for agent in load_custom_agents(settings.data_dir) if agent.id == profile.id),
+            None,
+        )
+        if record is None:
+            return profile
+        if record.tagline_en and record.suggestions_en:
+            profiles.reload()
+            return profiles[profile.id] if profile.id in profiles else profile
+        if monotonic() < translation_failed_until.get(profile.id, 0.0):
+            return profile
+        try:
+            translated = builder_source.translate_ui(record.tagline, record.suggestions)
+        except Exception:  # noqa: BLE001 - a failed translation must not break the request
+            logger.warning("Agent UI translation failed for %s", profile.id, exc_info=True)
+            translated = None
+        if translated is None:
+            translation_failed_until[profile.id] = monotonic() + TRANSLATION_FAILURE_SECONDS
+            return profile
+        save_custom_agent_ui_translation(
+            settings.data_dir,
+            profile.id,
+            tagline_en=translated.tagline_en,
+            suggestions_en=translated.suggestions_en,
+        )
+        translation_failed_until.pop(profile.id, None)
+        profiles.reload()
+        return profiles[profile.id] if profile.id in profiles else profile
+
+    def public_agent(profile: AgentProfile, language: Language | str = "de") -> dict[str, object]:
+        if language == "en" and profile.custom:
+            profile = ensure_custom_english(profile)
         overrides = store.agent_settings(profile.id)
         avatar_url = None
         if overrides.avatar:
             avatar = settings.data_dir / "avatars" / f"{profile.id}.{overrides.avatar}"
             if avatar.is_file():
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
-        return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url)
+        return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url, language)
 
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
@@ -597,6 +657,7 @@ def create_app(
         allow_consult: bool = True,
         consulted_by: str | None = None,
         heartbeat: bool = False,
+        language: str = "de",
     ) -> tuple[str, TurnRequest]:
         """Build the provider and engine request for one turn of an agent profile."""
         choice = model_choice(profile.id)
@@ -618,6 +679,7 @@ def create_app(
             goal_updates=(
                 build_goal_update_tool(profile.id, store, workspace) if heartbeat else None
             ),
+            language=language,
         )
         return provider, request
 
@@ -672,6 +734,7 @@ def create_app(
         history: list[dict[str, Any]],
         *,
         heartbeat: bool = False,
+        language: str = "de",
     ) -> tuple[str, TurnRequest]:
         """Build the engine request for one chat turn, including a model-switch reset."""
         profile = profile_or_404(chat.agent_id)
@@ -683,14 +746,21 @@ def create_app(
         if not chat.started:
             message = with_history(message, history)
         return await turn_request_for(
-            profile, message, chat.session_id, chat.started, heartbeat=heartbeat
+            profile,
+            message,
+            chat.session_id,
+            chat.started,
+            heartbeat=heartbeat,
+            language=language,
         )
 
-    async def fresh_turn_request(agent_id: str, message: str) -> tuple[str, TurnRequest]:
+    async def fresh_turn_request(
+        agent_id: str, message: str, language: str = "de"
+    ) -> tuple[str, TurnRequest]:
         """Build the engine request for one group answer on a fresh thread."""
         profile = profile_or_404(agent_id)
         return await turn_request_for(
-            profile, message, str(uuid.uuid4()), False, allow_consult=False
+            profile, message, str(uuid.uuid4()), False, allow_consult=False, language=language
         )
 
     async def run_chat_turn(
@@ -716,12 +786,12 @@ def create_app(
         return str(last.get("content") or ""), str(error) if error else None
 
     async def start_turn(
-        chat: Chat, message: str, history: list[dict[str, Any]]
+        chat: Chat, message: str, history: list[dict[str, Any]], language: str = "de"
     ) -> StreamingResponse:
         """Build the turn request and stream its events to the browser."""
         busy.add(chat.id)
         try:
-            provider, request = await turn_request(chat, message, history)
+            provider, request = await turn_request(chat, message, history, language=language)
         except BaseException:
             busy.discard(chat.id)
             raise
@@ -769,7 +839,9 @@ def create_app(
             "last_message": last_message,
         }
 
-    async def stream_group_turn(group: Group, content: str) -> AsyncIterator[str]:
+    async def stream_group_turn(
+        group: Group, content: str, language: str = "de"
+    ) -> AsyncIterator[str]:
         """Run the bot answers for one group message and stream their events."""
         try:
             member_ids = list(group.members)
@@ -794,7 +866,7 @@ def create_app(
                     members=member_profiles,
                     messages=store.list_group_messages(group.id),
                 )
-                provider, request = await fresh_turn_request(agent_id, prompt)
+                provider, request = await fresh_turn_request(agent_id, prompt, language)
                 yield sse("turn", {"agent_id": agent_id, "name": profile.name})
                 state: dict[str, Any] = {}
                 async with aclosing(
@@ -865,13 +937,37 @@ def create_app(
     app.state.store = store
     app.state.group_busy = group_busy
 
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        detail = exc.detail
+        if isinstance(detail, str):
+            detail = tr(detail, language_from(request))
+        return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        language = language_from(request)
+        errors: list[dict[str, Any]] = []
+        for error in exc.errors():
+            item = dict(error)
+            message = item.get("msg")
+            if isinstance(message, str):
+                prefix = "Value error, "
+                if message.startswith(prefix):
+                    item["msg"] = prefix + tr(message[len(prefix) :], language)
+                else:
+                    item["msg"] = tr(message, language)
+            errors.append(item)
+        return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "provider": PROVIDER_KEY, "model": settings.agent_model}
 
     @app.get("/api/agents")
-    def list_agents() -> list[dict[str, object]]:
-        return [public_agent(p) for p in profiles.values()]
+    def list_agents(request: Request) -> list[dict[str, object]]:
+        language = language_from(request)
+        return [public_agent(p, language) for p in profiles.values()]
 
     @app.post("/api/agents/builder/questions")
     def builder_questions(body: DescriptionRequest) -> dict[str, list[str]]:
@@ -883,7 +979,8 @@ def create_app(
         return builder_source.draft_agent(body.description, answers)
 
     @app.post("/api/agents", status_code=201)
-    def create_agent(body: NewAgent) -> dict[str, object]:
+    def create_agent(request: Request, body: NewAgent) -> dict[str, object]:
+        language = language_from(request)
         name = clean_agent_name(body.name)
         tagline = " ".join(body.tagline.split())
         if not tagline:
@@ -891,6 +988,8 @@ def create_app(
         if body.model is not None and body.model.provider not in holder:
             raise HTTPException(422, "Unbekannter Anbieter")
         suggestions = [" ".join(item.split()) for item in body.suggestions if item.strip()]
+        tagline_en = " ".join((body.tagline_en or "").split())
+        suggestions_en = [" ".join(item.split()) for item in body.suggestions_en if item.strip()]
         profile = add_custom_agent(
             settings.data_dir,
             settings.team_file,
@@ -900,6 +999,8 @@ def create_app(
             suggestions=suggestions,
             instructions=body.instructions,
             goals=body.goals,
+            tagline_en=tagline_en,
+            suggestions_en=suggestions_en,
         )
         if body.model is not None:
             store.set_agent_model(
@@ -907,7 +1008,7 @@ def create_app(
             )
         profiles.reload()
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
-        return public_agent(profile)
+        return public_agent(profile, language)
 
     @app.delete("/api/agents/{agent_id}", status_code=204)
     def delete_agent(agent_id: str) -> None:
@@ -928,11 +1029,11 @@ def create_app(
         profiles.reload()
 
     @app.patch("/api/agents/{agent_id}")
-    def update_agent(agent_id: str, body: AgentName) -> dict[str, object]:
+    def update_agent(request: Request, agent_id: str, body: AgentName) -> dict[str, object]:
         profile = profile_or_404(agent_id)
         if body.name is not None:
             store.set_agent_name(agent_id, clean_agent_name(body.name))
-        return public_agent(profile)
+        return public_agent(profile, language_from(request))
 
     @app.get("/api/agents/{agent_id}/avatar")
     def get_avatar(agent_id: str) -> FileResponse:
@@ -944,7 +1045,7 @@ def create_app(
         return FileResponse(path, media_type=AVATAR_TYPES.get(ext or "", "image/png"))
 
     @app.post("/api/agents/{agent_id}/avatar")
-    def upload_avatar(agent_id: str, body: AvatarUpload) -> dict[str, object]:
+    def upload_avatar(request: Request, agent_id: str, body: AvatarUpload) -> dict[str, object]:
         profile = profile_or_404(agent_id)
         try:
             data = base64.b64decode(body.data, validate=True)
@@ -961,7 +1062,7 @@ def create_app(
             old.unlink(missing_ok=True)
         (folder / f"{agent_id}.{ext}").write_bytes(data)
         store.set_agent_avatar(agent_id, ext)
-        return public_agent(profile)
+        return public_agent(profile, language_from(request))
 
     @app.delete("/api/agents/{agent_id}/avatar", status_code=204)
     def delete_avatar(agent_id: str) -> None:
@@ -1016,7 +1117,7 @@ def create_app(
         workspace = prepare_workspace(settings.data_dir, profile)
         reset_bot_memory(workspace, profile.name)
 
-    def goal_dict(goal: Goal) -> dict[str, str]:
+    def goal_dict(goal: Goal, language: Language | str = "de") -> dict[str, str]:
         return {
             "slug": goal.slug,
             "title": goal.title,
@@ -1024,7 +1125,7 @@ def create_app(
             "created": goal.created,
             "updated": goal.updated,
             "desired_outcome": goal.desired_outcome,
-            "current_state": goal.current_state,
+            "current_state": tr(goal.current_state, language),
             "next_step": goal.next_step,
         }
 
@@ -1038,20 +1139,23 @@ def create_app(
             "source": update.source,
         }
 
-    def goal_status_dict(goal: Goal, update: GoalUpdateRecord | None) -> dict[str, object]:
+    def goal_status_dict(
+        goal: Goal, update: GoalUpdateRecord | None, language: Language | str = "de"
+    ) -> dict[str, object]:
         return {
-            **goal_dict(goal),
+            **goal_dict(goal, language),
             "waiting": goal.status == "active" and update is not None and bool(update.needs_user),
             "last_update": goal_update_json(update) if update is not None else None,
         }
 
     @app.get("/api/agents/{agent_id}/goals")
-    def get_goals(agent_id: str) -> list[dict[str, object]]:
+    def get_goals(request: Request, agent_id: str) -> list[dict[str, object]]:
+        language = language_from(request)
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
         latest = store.latest_goal_updates()
         return [
-            goal_status_dict(goal, latest.get((agent_id, goal.slug)))
+            goal_status_dict(goal, latest.get((agent_id, goal.slug)), language)
             for goal in list_goals(workspace)
         ]
 
@@ -1074,7 +1178,7 @@ def create_app(
         )
 
     @app.post("/api/agents/{agent_id}/goals", status_code=201)
-    def create_goal(agent_id: str, body: GoalCreate) -> dict[str, str]:
+    def create_goal(request: Request, agent_id: str, body: GoalCreate) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
         goal = write_goal(
@@ -1084,10 +1188,10 @@ def create_app(
             body.next_step,
             body.current_state,
         )
-        return goal_dict(goal)
+        return goal_dict(goal, language_from(request))
 
     @app.patch("/api/agents/{agent_id}/goals/{slug}")
-    def patch_goal(agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
+    def patch_goal(request: Request, agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
         try:
@@ -1104,7 +1208,7 @@ def create_app(
             raise HTTPException(422, str(error)) from error
         if goal is None:
             raise HTTPException(404, "Ziel nicht gefunden")
-        return goal_dict(goal)
+        return goal_dict(goal, language_from(request))
 
     @app.get("/api/agents/{agent_id}/goals/{slug}/updates")
     def get_goal_updates(agent_id: str, slug: str) -> list[dict[str, object]]:
@@ -1117,14 +1221,15 @@ def create_app(
         return [goal_update_json(item) for item in store.list_goal_updates(agent_id, slug)]
 
     @app.get("/api/goals")
-    def list_all_goals() -> list[dict[str, object]]:
+    def list_all_goals(request: Request) -> list[dict[str, object]]:
+        language = language_from(request)
         latest = store.latest_goal_updates()
         entries: list[dict[str, object]] = []
         for profile in profiles.values():
             workspace = prepare_workspace(settings.data_dir, profile)
             name = agent_display_name(profile.id)
             for goal in list_goals(workspace):
-                entry = goal_status_dict(goal, latest.get((profile.id, goal.slug)))
+                entry = goal_status_dict(goal, latest.get((profile.id, goal.slug)), language)
                 entries.append({"agent_id": profile.id, "agent_name": name, **entry})
         entries.sort(key=lambda item: str(item["updated"]), reverse=True)
         entries.sort(
@@ -1134,7 +1239,10 @@ def create_app(
         )
         return entries
 
-    def routine_json(routine: Routine) -> dict[str, object]:
+    def routine_json(routine: Routine, language: Language | str = "de") -> dict[str, object]:
+        last_message = routine.last_message
+        if isinstance(last_message, str):
+            last_message = tr(last_message, language)
         return {
             "id": routine.id,
             "agent_id": routine.agent_id,
@@ -1146,7 +1254,7 @@ def create_app(
             "chat_id": routine.chat_id,
             "last_run_at": routine.last_run_at,
             "last_status": routine.last_status,
-            "last_message": routine.last_message,
+            "last_message": last_message,
             "running": routine.id in runner.running,
         }
 
@@ -1158,13 +1266,14 @@ def create_app(
         return routines
 
     @app.get("/api/agents/{agent_id}/routines")
-    def get_routines(agent_id: str) -> list[dict[str, object]]:
+    def get_routines(request: Request, agent_id: str) -> list[dict[str, object]]:
+        language = language_from(request)
         profile_or_404(agent_id)
         ensure_default_routines(store, agent_id, settings.dreaming_time, settings.heartbeat_time)
-        return [routine_json(routine) for routine in sorted_routines(agent_id)]
+        return [routine_json(routine, language) for routine in sorted_routines(agent_id)]
 
     @app.post("/api/agents/{agent_id}/routines", status_code=201)
-    def create_routine(agent_id: str, body: RoutineCreate) -> dict[str, object]:
+    def create_routine(request: Request, agent_id: str, body: RoutineCreate) -> dict[str, object]:
         profile_or_404(agent_id)
         routine = store.create_routine(
             agent_id,
@@ -1174,10 +1283,13 @@ def create_app(
             time=body.time,
             enabled=body.enabled,
         )
-        return routine_json(routine)
+        return routine_json(routine, language_from(request))
 
     @app.patch("/api/agents/{agent_id}/routines/{routine_id}")
-    def patch_routine(agent_id: str, routine_id: str, body: RoutineUpdate) -> dict[str, object]:
+    def patch_routine(
+        request: Request, agent_id: str, routine_id: str, body: RoutineUpdate
+    ) -> dict[str, object]:
+        language = language_from(request)
         profile_or_404(agent_id)
         routine = routine_or_404(agent_id, routine_id)
         if routine.kind in (DREAMING_KIND, HEARTBEAT_KIND) and (
@@ -1196,7 +1308,7 @@ def create_app(
         )
         if updated is None:
             raise HTTPException(404, "Routine nicht gefunden")
-        return routine_json(updated)
+        return routine_json(updated, language)
 
     @app.delete("/api/agents/{agent_id}/routines/{routine_id}", status_code=204)
     def delete_routine(agent_id: str, routine_id: str) -> None:
@@ -1231,12 +1343,13 @@ def create_app(
         return knowledge_overview(settings.data_dir, agents)
 
     @app.get("/api/knowledge/brand")
-    def get_brand_profile() -> dict[str, object]:
-        return load_brand_profile(settings.data_dir)
+    def get_brand_profile(request: Request) -> dict[str, object]:
+        return localize_brand_profile(load_brand_profile(settings.data_dir), language_from(request))
 
     @app.post("/api/knowledge/brand/refresh")
-    def refresh_brand() -> dict[str, object]:
-        return refresh_brand_profile(settings.data_dir, brand_source)
+    def refresh_brand(request: Request) -> dict[str, object]:
+        profile = refresh_brand_profile(settings.data_dir, brand_source)
+        return localize_brand_profile(profile, language_from(request))
 
     @app.get("/api/knowledge/rules")
     def get_rules() -> dict[str, str]:
@@ -1334,7 +1447,7 @@ def create_app(
             raise HTTPException(404, "Thema nicht gefunden")
         return {"path": f"fachwissen/{name}.md", "content": content}
 
-    def curator_payload() -> dict[str, object]:
+    def curator_payload(language: Language | str = "de") -> dict[str, object]:
         current = curator_settings(store, settings.curator_time)
         last = store.last_curator_run()
         last_run: dict[str, object] | None = None
@@ -1344,8 +1457,8 @@ def create_app(
                 "started_at": last.started_at,
                 "finished_at": last.finished_at,
                 "status": last.status,
-                "summary": last.summary,
-                "error": last.error,
+                "summary": tr(last.summary, language) if last.summary else last.summary,
+                "error": tr(last.error, language) if last.error else last.error,
             }
         return {
             "time": current.time,
@@ -1356,13 +1469,13 @@ def create_app(
         }
 
     @app.get("/api/knowledge/curator")
-    def get_curator() -> dict[str, object]:
-        return curator_payload()
+    def get_curator(request: Request) -> dict[str, object]:
+        return curator_payload(language_from(request))
 
     @app.put("/api/knowledge/curator")
-    def update_curator(body: CuratorConfig) -> dict[str, object]:
+    def update_curator(request: Request, body: CuratorConfig) -> dict[str, object]:
         save_curator_settings(store, settings.curator_time, time=body.time, enabled=body.enabled)
-        return curator_payload()
+        return curator_payload(language_from(request))
 
     @app.post("/api/knowledge/curator/run", status_code=202)
     async def run_curator() -> dict[str, str]:
@@ -1370,14 +1483,14 @@ def create_app(
             raise HTTPException(409, "Der Curator läuft gerade.")
         return {"status": "started"}
 
-    def change_json(change: KnowledgeChange) -> dict[str, object]:
+    def change_json(change: KnowledgeChange, language: Language | str = "de") -> dict[str, object]:
         return {
             "id": change.id,
             "run_id": change.run_id,
             "path": change.path,
             "action": change.action,
-            "reason": change.reason,
-            "source": change.source,
+            "reason": tr(change.reason, language),
+            "source": tr(change.source, language),
             "before": change.before,
             "after": change.after,
             "created_at": change.created_at,
@@ -1386,17 +1499,19 @@ def create_app(
 
     @app.get("/api/knowledge/changes")
     def list_knowledge_changes(
+        request: Request,
         limit: int = Query(default=100, ge=1, le=1000),
     ) -> list[dict[str, object]]:
-        return [change_json(change) for change in store.list_knowledge_changes(limit)]
+        language = language_from(request)
+        return [change_json(change, language) for change in store.list_knowledge_changes(limit)]
 
     @app.post("/api/knowledge/changes/{change_id}/revert")
-    def revert_change(change_id: int) -> dict[str, object]:
+    def revert_change(request: Request, change_id: int) -> dict[str, object]:
         try:
             change = revert_knowledge_change(store, settings.data_dir, change_id)
         except RevertError as error:
             raise HTTPException(error.status_code, str(error)) from error
-        return change_json(change)
+        return change_json(change, language_from(request))
 
     @app.get("/api/agents/{agent_id}/library")
     def list_library(agent_id: str) -> list[dict[str, object]]:
@@ -1462,8 +1577,9 @@ def create_app(
         )
 
     @app.get("/api/providers")
-    async def list_providers(refresh: bool = False) -> list[dict[str, object]]:
-        return [p.public() for p in await provider_source.check_all(refresh)]
+    async def list_providers(request: Request, refresh: bool = False) -> list[dict[str, object]]:
+        language = language_from(request)
+        return [p.public(language) for p in await provider_source.check_all(refresh)]
 
     @app.put("/api/agents/{agent_id}/model")
     async def set_model(agent_id: str, body: ModelChoice) -> dict[str, str | None]:
@@ -1506,21 +1622,32 @@ def create_app(
         workspace = prepare_workspace(settings.data_dir, profile)
         reset_bot_memory(workspace, profile.name)
 
+    def chat_json(chat: Chat, language: Language | str = "de") -> dict[str, str]:
+        data = chat.public()
+        data["title"] = localize_chat_title(data["title"], language)
+        return data
+
+    def public_message(item: dict[str, Any], language: Language | str = "de") -> dict[str, Any]:
+        if language != "en" or not item.get("error"):
+            return item
+        return {**item, "error": tr(str(item["error"]), language)}
+
     @app.get("/api/agents/{agent_id}/chats")
-    def list_chats(agent_id: str) -> list[dict[str, str]]:
+    def list_chats(request: Request, agent_id: str) -> list[dict[str, str]]:
+        language = language_from(request)
         profile_or_404(agent_id)
-        return [c.public() for c in store.list_chats(agent_id)]
+        return [chat_json(c, language) for c in store.list_chats(agent_id)]
 
     @app.post("/api/agents/{agent_id}/chats", status_code=201)
-    def create_chat(agent_id: str) -> dict[str, str]:
+    def create_chat(request: Request, agent_id: str) -> dict[str, str]:
         profile_or_404(agent_id)
-        return store.create_chat(agent_id).public()
+        return chat_json(store.create_chat(agent_id), language_from(request))
 
     @app.patch("/api/chats/{chat_id}")
-    def rename_chat(chat_id: str, body: RenameChat) -> dict[str, str]:
+    def rename_chat(request: Request, chat_id: str, body: RenameChat) -> dict[str, str]:
         chat_or_404(chat_id)
         store.rename_chat(chat_id, " ".join(body.title.split()))
-        return chat_or_404(chat_id).public()
+        return chat_json(chat_or_404(chat_id), language_from(request))
 
     @app.post("/api/chats/{chat_id}/files", status_code=201)
     def upload_file(chat_id: str, body: Upload) -> dict[str, str]:
@@ -1551,8 +1678,9 @@ def create_app(
     redirect_uri = f"{settings.public_url}/api/oauth/callback"
 
     @app.get("/api/tools")
-    def list_catalog() -> list[dict[str, str]]:
-        return [entry.public() for entry in catalog.values()]
+    def list_catalog(request: Request) -> list[dict[str, str]]:
+        language = language_from(request)
+        return [entry.public(language) for entry in catalog.values()]
 
     @app.get("/api/tools/{key}/icon", response_model=None)
     async def app_icon(key: str) -> FileResponse:
@@ -1621,14 +1749,19 @@ def create_app(
         return client
 
     @app.get("/api/oauth/callback", response_class=HTMLResponse)
-    async def oauth_callback(state: str = "", code: str = "", error: str = "") -> str:
+    async def oauth_callback(
+        request: Request, state: str = "", code: str = "", error: str = ""
+    ) -> str:
+        language = language_from(request)
         login = pending.pop(state, None)
         if login is None or not code:
-            return callback_page(settings.web_origin, False, error or "Anmeldung abgebrochen.")
+            return callback_page(
+                settings.web_origin, False, error or "Anmeldung abgebrochen.", language
+            )
         try:
             tokens = await oauth.exchange_code(login, code, redirect_uri)
         except oauth.OAuthError as failure:
-            return callback_page(settings.web_origin, False, str(failure))
+            return callback_page(settings.web_origin, False, str(failure), language)
         values = {
             "name": login.name,
             "url": login.server_url,
@@ -1637,7 +1770,7 @@ def create_app(
             **oauth.token_values(tokens),
         }
         store.save_connection(login.agent_id, login.key, values)
-        return callback_page(settings.web_origin, True, f"{login.name} ist verbunden.")
+        return callback_page(settings.web_origin, True, f"{login.name} ist verbunden.", language)
 
     @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
     def disconnect_tool(agent_id: str, tool_key: str) -> None:
@@ -1645,12 +1778,13 @@ def create_app(
         store.delete_connection(agent_id, tool_key)
 
     @app.get("/api/chats/{chat_id}/messages")
-    def list_messages(chat_id: str) -> list[dict[str, Any]]:
+    def list_messages(request: Request, chat_id: str) -> list[dict[str, Any]]:
+        language = language_from(request)
         chat_or_404(chat_id)
-        return store.list_messages(chat_id)
+        return [public_message(item, language) for item in store.list_messages(chat_id)]
 
     @app.post("/api/chats/{chat_id}/messages")
-    async def send_message(chat_id: str, body: SendMessage) -> StreamingResponse:
+    async def send_message(request: Request, chat_id: str, body: SendMessage) -> StreamingResponse:
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
@@ -1665,10 +1799,10 @@ def create_app(
             )
         history = store.list_messages(chat_id)
         store.add_message(chat_id, "user", shown)
-        return await start_turn(chat, engine_text, history)
+        return await start_turn(chat, engine_text, history, language_from(request))
 
     @app.post("/api/chats/{chat_id}/regenerate")
-    async def regenerate(chat_id: str) -> StreamingResponse:
+    async def regenerate(request: Request, chat_id: str) -> StreamingResponse:
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
@@ -1677,7 +1811,7 @@ def create_app(
             raise HTTPException(409, "Es gibt keine Antwort zum Neu-Erzeugen")
         history = store.list_messages(chat_id)[:-1]
         text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
-        return await start_turn(chat, text, history)
+        return await start_turn(chat, text, history, language_from(request))
 
     @app.get("/api/groups")
     def list_groups() -> list[dict[str, object]]:
@@ -1706,12 +1840,15 @@ def create_app(
         store.delete_group(group_id)
 
     @app.get("/api/groups/{group_id}/messages")
-    def list_group_messages(group_id: str) -> list[dict[str, Any]]:
+    def list_group_messages(request: Request, group_id: str) -> list[dict[str, Any]]:
+        language = language_from(request)
         group_or_404(group_id)
-        return store.list_group_messages(group_id)
+        return [public_message(item, language) for item in store.list_group_messages(group_id)]
 
     @app.post("/api/groups/{group_id}/messages")
-    async def send_group_message(group_id: str, body: GroupMessage) -> StreamingResponse:
+    async def send_group_message(
+        request: Request, group_id: str, body: GroupMessage
+    ) -> StreamingResponse:
         group = group_or_404(group_id)
         if len(group.members) < 2:
             raise HTTPException(409, "Der Gruppenchat braucht mindestens zwei Bots.")
@@ -1720,7 +1857,7 @@ def create_app(
         store.add_group_message(group_id, "user", body.content)
         group_busy.add(group_id)
         return StreamingResponse(
-            stream_group_turn(group, body.content),
+            stream_group_turn(group, body.content, language_from(request)),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )

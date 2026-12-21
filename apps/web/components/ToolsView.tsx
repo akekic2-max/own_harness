@@ -5,7 +5,7 @@ import { API_URL, api, type Agent, type CatalogTool, type Connection } from "@/l
 import { useT } from "@/lib/i18n";
 
 export function ToolsView({ agent }: { agent: Agent }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [url, setUrl] = useState("");
@@ -14,11 +14,11 @@ export function ToolsView({ agent }: { agent: Agent }) {
 
   const refresh = useCallback(async () => {
     setConnections(await api.connections(agent.id));
-  }, [agent.id]);
+  }, [agent.id, language]);
 
   useEffect(() => {
     api.catalog().then(setCatalog).catch(() => setCatalog([]));
-  }, []);
+  }, [language]);
   useEffect(() => {
     refresh().catch(() => setConnections([]));
   }, [refresh]);

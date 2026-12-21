@@ -10,6 +10,16 @@
       "Erstelle ein Bildbriefing für eine Instagram-Kampagne",
       "Schreib fünf Bild-Prompts im Stil unserer Marke",
       "Entwirf ein Storyboard für ein 15-Sekunden-Video"
-    ]
-  }
+    ],
+    "en": {
+      "label": "Visuals",
+      "tagline": "Develops images and videos with AI",
+      "suggestions": [
+        "Create an image brief for an Instagram campaign",
+        "Write five image prompts in our brand style",
+        "Draft a storyboard for a 15-second video"
+      ]
+    }
+  },
+  "description_en": "Develops image and video ideas and prepares them for AI generators"
 }

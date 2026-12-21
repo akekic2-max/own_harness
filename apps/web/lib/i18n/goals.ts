@@ -1,36 +1,41 @@
 /** Texts of the goals dashboard (all bots), goal detail and goal history. */
 const de = {
-  "window.title": "Ziele im Überblick",
-  "window.subtitle": "Alle Bots · was auf dich wartet und was gerade läuft",
+  "window.title": "Ziele",
 
   "loading": "Ziele werden geladen …",
   "error": "Die Ziele konnten nicht geladen werden. {error}",
   "retry": "Erneut versuchen",
   "empty": "Noch keine Ziele. Lege Ziele im Agent-Fenster unter ‚Ziele‘ an.",
   "emptyFilter": "Keine Ziele für diesen Bot.",
+  "emptyStatus": "Keine Ziele in dieser Ansicht.",
 
   "filter.label": "Nach Bot filtern",
   "filter.all": "Alle Bots",
+  "filter.status": "Nach Status filtern",
 
-  "section.waiting": "Wartet auf dich",
-  "section.active": "Aktiv",
-  "section.paused": "Pausiert",
-  "section.completed": "Erledigt",
-  "section.abandoned": "Aufgegeben",
+  "tile.waiting": "Wartet auf dich",
+  "tile.active": "Aktiv",
+  "tile.paused": "Pausiert",
+  "tile.completed": "Erledigt",
+  "tile.abandoned": "Aufgegeben",
 
-  "field.status": "Status",
-  "field.desiredOutcome": "Gewünschtes Ergebnis",
-  "field.currentState": "Aktueller Stand",
-  "field.nextStep": "Nächster Schritt",
-  "field.created": "Erstellt {date}",
-  "field.updated": "Aktualisiert {date}",
-
-  "waiting": "Braucht von dir: {text}",
-  "lastUpdate": "Letztes Update: {date}",
+  "row.waiting": "Wartet auf dich: {text}",
+  "row.nextStep": "Nächster Schritt: {text}",
   "noUpdate": "Noch kein Update",
 
   "detail.back": "Zurück",
   "detail.toBot": "Zum Bot",
+  "detail.missing": "Dieses Ziel ist nicht mehr verfügbar.",
+
+  "waiting.title": "Wartet auf dich",
+  "waiting.answer": "Im Chat antworten",
+
+  "field.currentState": "Stand",
+  "field.nextStep": "Nächster Schritt",
+  "field.desiredOutcome": "Ziel",
+  "field.created": "Erstellt {date}",
+  "field.updated": "Aktualisiert {date}",
+
   "heartbeat.run": "Heartbeat jetzt ausführen",
   "heartbeat.starting": "Startet …",
   "heartbeat.running": "Heartbeat läuft …",
@@ -40,45 +45,48 @@ const de = {
   "timeline.loading": "Verlauf wird geladen …",
   "timeline.error": "Der Verlauf konnte nicht geladen werden. {error}",
   "timeline.empty": "Noch keine Updates. Der Heartbeat meldet sich täglich.",
-  "timeline.done": "Getan",
-  "timeline.state": "Stand",
   "timeline.needsYou": "Braucht von dir",
   "source.heartbeat": "Heartbeat",
   "source.chat": "Chat",
 };
 
 const en: Record<keyof typeof de, string> = {
-  "window.title": "Goals overview",
-  "window.subtitle": "All bots · what is waiting for you and what is in progress",
+  "window.title": "Goals",
 
   "loading": "Loading goals …",
   "error": "Could not load goals. {error}",
   "retry": "Try again",
   "empty": "No goals yet. Add goals in the agent window under “Goals”.",
   "emptyFilter": "No goals for this bot.",
+  "emptyStatus": "No goals in this view.",
 
   "filter.label": "Filter by bot",
   "filter.all": "All bots",
+  "filter.status": "Filter by status",
 
-  "section.waiting": "Waiting for you",
-  "section.active": "Active",
-  "section.paused": "Paused",
-  "section.completed": "Completed",
-  "section.abandoned": "Abandoned",
+  "tile.waiting": "Waiting for you",
+  "tile.active": "Active",
+  "tile.paused": "Paused",
+  "tile.completed": "Completed",
+  "tile.abandoned": "Abandoned",
 
-  "field.status": "Status",
-  "field.desiredOutcome": "Desired outcome",
-  "field.currentState": "Current state",
-  "field.nextStep": "Next step",
-  "field.created": "Created {date}",
-  "field.updated": "Updated {date}",
-
-  "waiting": "Needs you: {text}",
-  "lastUpdate": "Last update: {date}",
+  "row.waiting": "Waiting for you: {text}",
+  "row.nextStep": "Next step: {text}",
   "noUpdate": "No update yet",
 
   "detail.back": "Back",
   "detail.toBot": "Go to bot",
+  "detail.missing": "This goal is no longer available.",
+
+  "waiting.title": "Waiting for you",
+  "waiting.answer": "Answer in chat",
+
+  "field.currentState": "State",
+  "field.nextStep": "Next step",
+  "field.desiredOutcome": "Goal",
+  "field.created": "Created {date}",
+  "field.updated": "Updated {date}",
+
   "heartbeat.run": "Run heartbeat now",
   "heartbeat.starting": "Starting …",
   "heartbeat.running": "Heartbeat running …",
@@ -88,8 +96,6 @@ const en: Record<keyof typeof de, string> = {
   "timeline.loading": "Loading history …",
   "timeline.error": "Could not load history. {error}",
   "timeline.empty": "No updates yet. The heartbeat checks in daily.",
-  "timeline.done": "Done",
-  "timeline.state": "State",
   "timeline.needsYou": "Needs you",
   "source.heartbeat": "Heartbeat",
   "source.chat": "Chat",

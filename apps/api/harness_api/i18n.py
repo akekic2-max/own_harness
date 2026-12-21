@@ -1,0 +1,235 @@
+"""UI language of the web client: German is the default, English is optional.
+
+The browser sends `X-UI-Language: de|en` with every request. Only interface texts
+produced by the backend are translated here; messages, instructions, memory, goals,
+knowledge, bot names, prompts to models and stored content stay in their own language.
+"""
+
+import re
+from typing import Literal
+
+from fastapi import Request
+
+Language = Literal["de", "en"]
+DEFAULT_LANGUAGE: Language = "de"
+LANGUAGE_HEADER = "X-UI-Language"
+
+# German UI texts and their English translations. Keys containing `{name}` placeholders
+# are matched as templates by tr(); all other keys must match exactly.
+GERMAN_TO_ENGLISH: dict[str, str] = {
+    # Agent and chat lookups
+    "Agent nicht gefunden": "Agent not found",
+    "Chat nicht gefunden": "Chat not found",
+    "Routine nicht gefunden": "Routine not found",
+    "Gruppenchat nicht gefunden": "Group chat not found",
+    "Dokument nicht gefunden": "Document not found",
+    "Meldung nicht gefunden": "Report not found",
+    "Thema nicht gefunden": "Topic not found",
+    "Ziel nicht gefunden": "Goal not found",
+    "Datei nicht gefunden": "File not found",
+    "App nicht im Katalog": "App not in the catalog",
+    "Kein Logo gefunden": "No logo found",
+    "Kein Bild gesetzt": "No image set",
+    "Änderung nicht gefunden": "Change not found",
+    # Agent and group validation
+    "Der Name muss 1 bis 60 Zeichen lang sein": (
+        "The name must be between 1 and 60 characters long"
+    ),
+    "Die Kurzbeschreibung darf nicht leer sein": "The tagline must not be empty",
+    "Unbekannter Anbieter": "Unknown provider",
+    "Unbekannter Bot: {agent_id}": "Unknown bot: {agent_id}",
+    "Der Titel darf nicht leer sein": "The title must not be empty",
+    "Jeder Bot darf nur einmal im Gruppenchat sein.": (
+        "Each bot can only be in the group chat once."
+    ),
+    "Der Gruppenchat braucht mindestens zwei Bots.": "The group chat needs at least two bots.",
+    "Im Gruppenchat antwortet gerade ein Bot.": "A bot is currently replying in the group chat.",
+    "Dieser Agent gehört zum Team und kann nicht gelöscht werden.": (
+        "This agent belongs to the team and cannot be deleted."
+    ),
+    "Der Agent arbeitet gerade": "The agent is currently working",
+    "Der Agent antwortet in diesem Chat noch": "The agent is still replying in this chat",
+    "Es gibt keine Antwort zum Neu-Erzeugen": "There is no answer to regenerate",
+    "Denkaufwand wird von diesem Modell nicht unterstützt": (
+        "Reasoning effort is not supported by this model"
+    ),
+    # Files and uploads
+    "Datei konnte nicht gelesen werden": "The file could not be read",
+    "Das Bild ist größer als 2 MB": "The image is larger than 2 MB",
+    "Nur PNG, JPEG oder WebP werden unterstützt": "Only PNG, JPEG or WebP are supported",
+    "Die Datei ist größer als 10 MB": "The file is larger than 10 MB",
+    # Routines
+    "Die Routine läuft gerade": "The routine is currently running",
+    "Die Dreaming-Routine kann nur deaktiviert werden.": (
+        "The Dreaming routine can only be disabled."
+    ),
+    "Die Heartbeat-Routine kann nur deaktiviert werden.": (
+        "The Heartbeat routine can only be disabled."
+    ),
+    "Name und Auftrag der {label}-Routine können nicht geändert werden.": (
+        "The name and task of the {label} routine cannot be changed."
+    ),
+    "Buffer leer – nichts zu verdichten.": "Buffer empty – nothing to condense.",
+    "Keine aktiven Ziele.": "No active goals.",
+    # Curator
+    "Der Curator läuft gerade.": "The curator is currently running.",
+    "Nichts Neues – kein Lauf nötig.": "Nothing new – no run needed.",
+    "ohne Angabe": "not specified",
+    "Die Datei wurde seitdem geändert.": "The file has changed since then.",
+    "Die Änderung wurde bereits rückgängig gemacht.": "The change has already been reverted.",
+    # Article / MCP connection
+    "Unter dieser Adresse antwortet kein MCP-Server.": ("No MCP server responds at this address."),
+    "{name} ist gerade nicht erreichbar.": "{name} is currently unreachable.",
+    "Bitte einen Namen für die App angeben": "Please enter a name for the app",
+    # OAuth
+    "Diese App bietet keine Anmeldung per MCP an.": "This app does not offer sign-in via MCP.",
+    "Diese App erlaubt keine automatische Anmeldung neuer Programme.": (
+        "This app does not allow automatic registration of new clients."
+    ),
+    "Registrierung bei der App fehlgeschlagen ({status_code}).": (
+        "Registration with the app failed ({status_code})."
+    ),
+    "Anmeldung bei der App fehlgeschlagen ({status_code}).": (
+        "Sign-in with the app failed ({status_code})."
+    ),
+    "Anmeldung abgebrochen.": "Sign-in cancelled.",
+    "{name} ist verbunden.": "{name} is connected.",
+    # Knowledge documents
+    "Die Datei ist kein gültiges PDF.": "The file is not a valid PDF.",
+    "Die PDF-Datei konnte nicht gelesen werden.": "The PDF file could not be read.",
+    "Kein Text gefunden – gescannte PDFs werden noch nicht unterstützt.": (
+        "No text found – scanned PDFs are not supported yet."
+    ),
+    "Die Datei ist kein gültiges Word-Dokument.": "The file is not a valid Word document.",
+    "Die Word-Datei konnte nicht gelesen werden.": "The Word file could not be read.",
+    "Kein Text gefunden – die Datei enthält keinen lesbaren Text.": (
+        "No text found – the file contains no readable text."
+    ),
+    "Kein Text gefunden – die Datei ist leer.": "No text found – the file is empty.",
+    "Die Datei hat keinen Namen.": "The file has no name.",
+    "Nur PDF, DOCX, TXT oder MD werden unterstützt.": ("Only PDF, DOCX, TXT or MD are supported."),
+    "Die Datei ist größer als 20 MB.": "The file is larger than 20 MB.",
+    # Agent builder
+    "Der Entwurf konnte nicht erstellt werden. Bitte erneut versuchen.": (
+        "The draft could not be created. Please try again."
+    ),
+    "Die Rückfragen konnten nicht erstellt werden. Bitte erneut versuchen.": (
+        "The follow-up questions could not be created. Please try again."
+    ),
+    "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut versuchen.": (
+        "The goal draft could not be created. Please try again."
+    ),
+    "Markenprofil muss ein JSON-Objekt sein": "Brand profile must be a JSON object",
+    "colors und fonts müssen Listen sein": "colors and fonts must be lists",
+    "Bitte beschreibe, was der Agent tun soll.": "Please describe what the agent should do.",
+    "Die Beschreibung darf höchstens 2000 Zeichen lang sein.": (
+        "The description can be at most 2000 characters long."
+    ),
+    "Eine Antwort darf höchstens 1000 Zeichen lang sein.": (
+        "An answer can be at most 1000 characters long."
+    ),
+    # Providers
+    "Modelle über die OpenCode-API mit deinem API-Schlüssel": (
+        "Models via the OpenCode API with your API key"
+    ),
+    "OPENCODE_API_KEY in apps/api/.env eintragen.": "Enter OPENCODE_API_KEY in apps/api/.env.",
+    "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen.": (
+        "The model list could not be loaded. Please try again later."
+    ),
+    "OPENCODE_API_KEY in apps/api/.env eintragen. Die Modellliste konnte nicht geladen "
+    "werden. Bitte später erneut prüfen.": (
+        "Enter OPENCODE_API_KEY in apps/api/.env. The model list could not be loaded. "
+        "Please try again later."
+    ),
+    # Agent engine errors and status lines
+    "Kein gültiger API-Schlüssel. Bitte OPENCODE_API_KEY in apps/api/.env setzen.": (
+        "No valid API key. Please set OPENCODE_API_KEY in apps/api/.env."
+    ),
+    "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern.": (
+        "Your OpenCode key does not have an active Go subscription. Check the subscription "
+        "or change OPENCODE_BASE_URL."
+    ),
+    "Der Agent ist auf einen Fehler gestoßen: {text}": "The agent ran into an error: {text}",
+    "Keine Antwort erhalten": "No answer received",
+    "Keine Antwort erhalten.": "No answer received.",
+    "Abgebrochen": "Cancelled",
+    "Plant die nächsten Schritte": "Plans the next steps",
+    "Liest eine Datei": "Reads a file",
+    "Schreibt eine Datei": "Writes a file",
+    "Aktualisiert eine Datei": "Updates a file",
+    "Durchsucht Dateien": "Searches files",
+    "Gibt eine Teilaufgabe ab": "Assigns a subtask",
+    "Meldet eine Wissenslücke": "Reports a knowledge gap",
+    "Meldet Fortschritt zu einem Ziel": "Reports progress on a goal",
+    "Arbeitet": "Working",
+    "Nutzt {name}": "Uses {name}",
+    # Chat titles and status
+    "Neuer Chat": "New chat",
+    "Du kannst dieses Fenster schließen.": "You can close this window.",
+    "Noch nicht begonnen.": "Not started yet.",
+    # Brand profile role labels
+    "Primärfarbe": "Primary color",
+    "Sekundärfarbe": "Secondary color",
+    "Akzent": "Accent",
+    "Hintergrund": "Background",
+    "Text": "Text",
+    "Verlauf": "Gradient",
+    "Headlines": "Headlines",
+    "Fließtext": "Body text",
+}
+
+_PLACEHOLDER_RE = re.compile(r"(\{[A-Za-z_][A-Za-z0-9_]*\})")
+
+
+def normalize_language(value: str | None) -> Language:
+    """Return `en` only for a case-insensitive `en` header value, else `de`."""
+    return "en" if isinstance(value, str) and value.strip().lower() == "en" else "de"
+
+
+def language_from(request: Request) -> Language:
+    """Read the UI language from the request's `X-UI-Language` header."""
+    return normalize_language(request.headers.get(LANGUAGE_HEADER))
+
+
+def _template_pattern(template: str) -> re.Pattern[str]:
+    """Compile a German template with `{placeholder}` groups into an anchored regex."""
+    parts = _PLACEHOLDER_RE.split(template)
+    pattern = "".join(
+        f"(?P<{part[1:-1]}>.+?)" if _PLACEHOLDER_RE.fullmatch(part) else re.escape(part)
+        for part in parts
+    )
+    return re.compile(f"^{pattern}$", re.DOTALL)
+
+
+_TEMPLATES: list[tuple[re.Pattern[str], str]] = [
+    (_template_pattern(source), target)
+    for source, target in GERMAN_TO_ENGLISH.items()
+    if _PLACEHOLDER_RE.search(source)
+]
+
+
+def tr(text: str, language: str | None = DEFAULT_LANGUAGE) -> str:
+    """Translate a known German interface text into `language`; unknown texts stay as they are."""
+    if language != "en" or not text:
+        return text
+    exact = GERMAN_TO_ENGLISH.get(text)
+    if exact is not None:
+        return exact
+    for pattern, target in _TEMPLATES:
+        match = pattern.match(text)
+        if match is not None:
+            return target.format(**match.groupdict())
+    return text
+
+
+def localize_chat_title(title: str, language: str | None = DEFAULT_LANGUAGE) -> str:
+    """Translate backend-generated chat titles while leaving user-written titles untouched."""
+    if language != "en":
+        return title
+    if title == "Neuer Chat":
+        return tr(title, language)
+    prefix = "Routine: "
+    if title.startswith(prefix):
+        # "Routine" is the same word in English; the routine name stays unchanged.
+        return prefix + title[len(prefix) :]
+    return title

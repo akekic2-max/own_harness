@@ -422,8 +422,15 @@ export type StreamHandlers = {
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Attach the current UI language so backend texts come back in the right language. */
+function withLanguage(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers);
+  headers.set("X-UI-Language", loadPreferences().language);
+  return { ...init, headers };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, init);
+  const response = await fetch(`${API_URL}${path}`, withLanguage(init));
   if (!response.ok) {
     throw new Error(await errorText(response));
   }
@@ -758,7 +765,7 @@ async function streamEvents(
   init: RequestInit,
   onEvent: (event: string, parsed: ParsedEvent) => boolean | void,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}${path}`, init);
+  const response = await fetch(`${API_URL}${path}`, withLanguage(init));
   if (!response.ok || !response.body) {
     throw new Error(await errorText(response));
   }

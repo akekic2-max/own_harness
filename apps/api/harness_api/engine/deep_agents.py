@@ -36,6 +36,7 @@ from harness_api.consult import (
 )
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.goals import goal_paths
+from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
 from harness_api.workspace import SubagentInfo, list_subagents
 
@@ -79,6 +80,24 @@ ACTIVITY_LABELS = {
     "wissen_melden": "Meldet eine Wissenslücke",
     "ziel_update": "Meldet Fortschritt zu einem Ziel",
 }
+ACTIVITY_LABELS_EN = {
+    "write_todos": "Plans the next steps",
+    "read_file": "Reads a file",
+    "write_file": "Writes a file",
+    "edit_file": "Updates a file",
+    "ls": "Searches files",
+    "glob": "Searches files",
+    "grep": "Searches files",
+    "task": "Assigns a subtask",
+    "wissen_melden": "Reports a knowledge gap",
+    "ziel_update": "Reports progress on a goal",
+}
+
+
+def activity_labels(language: str | None = "de") -> dict[str, str]:
+    """Return the activity labels in the requested UI language."""
+    return ACTIVITY_LABELS_EN if normalize_language(language) == "en" else ACTIVITY_LABELS
+
 
 # Tools from agent.json that need server-side support; none are offered right now.
 KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
@@ -264,7 +283,8 @@ class DeepAgentsEngine:
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
         """Run one turn and stream the main agent's text, tool activity and media."""
-        labels = {**ACTIVITY_LABELS, **mcp_labels(request.mcp_servers)}
+        language = normalize_language(request.language)
+        labels = {**activity_labels(language), **mcp_labels(request.mcp_servers, language)}
         consult = request.consult if request.consulted_by is None else None
         tracker = ConsultTracker(consult)
         answer: list[str] = []
@@ -305,7 +325,7 @@ class DeepAgentsEngine:
                     schedule(chunk.content)
                 for event in tracker.events(chunk, metadata):
                     yield event
-                for event in events_from_chunk(chunk, metadata, labels):
+                for event in events_from_chunk(chunk, metadata, labels, language):
                     if event.kind == "text":
                         answer.append(event.text)
                     yield event
@@ -320,7 +340,7 @@ class DeepAgentsEngine:
                     if saved is not None:
                         yield _media_event(saved)
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
-            yield EngineEvent("error", describe_error(error))
+            yield EngineEvent("error", describe_error(error, language))
             return
         finally:
             for task in pending:
@@ -358,28 +378,32 @@ def adapter_connection(config: dict[str, Any]) -> dict[str, Any]:
     return {"transport": "stdio", **config}
 
 
-def mcp_labels(servers: dict[str, McpServer]) -> dict[str, str]:
-    """Map server-key prefixes to activity labels such as "Nutzt Notion"."""
-    return {f"{key}_": f"Nutzt {server.name}" for key, server in servers.items()}
+def mcp_labels(servers: dict[str, McpServer], language: str | None = "de") -> dict[str, str]:
+    """Map server-key prefixes to activity labels such as "Nutzt Notion" or "Uses Notion"."""
+    return {f"{key}_": tr(f"Nutzt {server.name}", language) for key, server in servers.items()}
 
 
-def label_for(tool: str, labels: dict[str, str]) -> str:
+def label_for(tool: str, labels: dict[str, str], language: str | None = "de") -> str:
     """Return the activity label for a tool name, matching MCP prefixes too."""
     if tool in labels:
         return labels[tool]
     prefix = next((p for p in labels if p.endswith("_") and tool.startswith(p)), None)
-    return labels[prefix] if prefix else "Arbeitet"
+    return labels[prefix] if prefix else tr("Arbeitet", language)
 
 
 def events_from_chunk(
-    chunk: object, metadata: dict[str, Any], labels: dict[str, str] = ACTIVITY_LABELS
+    chunk: object,
+    metadata: dict[str, Any],
+    labels: dict[str, str] | None = None,
+    language: str | None = "de",
 ) -> list[EngineEvent]:
     """Turn one streamed message chunk into events, ignoring subagents' inner messages."""
     if not isinstance(chunk, AIMessage) or "|" in metadata.get("checkpoint_ns", ""):
         return []
+    active_labels = labels if labels is not None else activity_labels(language)
     calls = chunk.tool_call_chunks if isinstance(chunk, AIMessageChunk) else chunk.tool_calls
     events = [
-        EngineEvent("activity", label_for(call["name"] or "", labels))
+        EngineEvent("activity", label_for(call["name"] or "", active_labels, language))
         for call in calls
         if call.get("name") and call["name"] != CONSULT_TOOL_NAME
     ]
@@ -505,11 +529,11 @@ class ConsultTracker:
         return events
 
 
-def describe_error(error: Exception) -> str:
-    """Return a short German error message for the chat; never includes credentials."""
+def describe_error(error: Exception, language: str | None = "de") -> str:
+    """Return a short error message for the chat in the UI language; never includes credentials."""
     text = str(error)
     if "entitlementerror" in text.lower() or "subscription required" in text.lower():
-        return NO_SUBSCRIPTION_HINT
+        return tr(NO_SUBSCRIPTION_HINT, language)
     if any(marker in text.lower() for marker in AUTH_ERROR_MARKERS):
-        return API_KEY_HINT
-    return f"Der Agent ist auf einen Fehler gestoßen: {text}"
+        return tr(API_KEY_HINT, language)
+    return tr(f"Der Agent ist auf einen Fehler gestoßen: {text}", language)

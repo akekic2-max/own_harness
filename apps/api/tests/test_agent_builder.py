@@ -21,11 +21,17 @@ from tests.conftest import ScriptedModel, make_settings, scripted
 DRAFT = {
     "name": "Newsletter-Agent",
     "tagline": "Schreibt monatliche Newsletter für Bestandskunden",
+    "tagline_en": "Writes monthly newsletters for existing customers",
     "color": "#2563eb",
     "suggestions": [
         "Schreib unseren Monatsnewsletter",
         "Schlage drei Betreffzeilen vor",
         "Kürze den Text auf 300 Wörter",
+    ],
+    "suggestions_en": [
+        "Write our monthly newsletter",
+        "Suggest three subject lines",
+        "Shorten the text to 300 words",
     ],
     "instructions": (
         "# Newsletter-Agent\n\n"

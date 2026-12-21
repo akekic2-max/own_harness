@@ -59,6 +59,7 @@ class TurnRequest:
     consulted_by: str | None = None
     flags: BaseTool | None = None
     goal_updates: BaseTool | None = None
+    language: str = "de"
 
 
 class AgentEngine(Protocol):

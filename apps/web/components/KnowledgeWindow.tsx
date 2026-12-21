@@ -25,7 +25,7 @@ import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [section, setSection] = useState<SectionKey>("overview");
   const [overviewRefresh, setOverviewRefresh] = useState(0);
   const [overviewAttempt, setOverviewAttempt] = useState(0);
@@ -51,7 +51,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       .catch(() => {
         // Zähler bleibt beim letzten bekannten Stand.
       });
-  }, []);
+  }, [language]);
   const refreshKnowledge = useCallback(() => {
     setFachwissenRefresh((value) => value + 1);
   }, []);
@@ -97,7 +97,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
     };
-  }, [overviewRefresh, overviewAttempt]);
+  }, [overviewRefresh, overviewAttempt, language]);
 
   useEffect(() => {
     let active = true;
@@ -113,7 +113,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
     };
-  }, [profileAttempt]);
+  }, [profileAttempt, language]);
 
   useEffect(() => {
     refreshOpenFlags();
@@ -139,7 +139,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
     };
-  }, [section]);
+  }, [section, language]);
 
   async function refreshBrand() {
     setRefreshing(true);

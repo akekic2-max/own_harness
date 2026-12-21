@@ -216,7 +216,7 @@ export function CuratorPage({
   onOpenFlags: (count: number) => void;
   onKnowledgeChanged: () => void;
 }) {
-  const { t, locale } = useT();
+  const { t, locale, language } = useT();
   const [curator, setCurator] = useState<CuratorStatus | null>(null);
   const [curatorError, setCuratorError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -244,7 +244,7 @@ export function CuratorPage({
     } catch (failure: unknown) {
       setChangesError((failure as Error).message);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -263,7 +263,7 @@ export function CuratorPage({
     return () => {
       active = false;
     };
-  }, [attempt, onOpenFlags]);
+  }, [attempt, onOpenFlags, language]);
 
   useEffect(() => {
     void loadChanges();

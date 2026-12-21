@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, field
 import httpx
 
 from harness_api.config import Settings
+from harness_api.i18n import Language, tr
 
 PROVIDER_KEY = "opencode"
 USER_AGENT = "marketing-harness/0.1"
@@ -40,9 +41,12 @@ class ProviderInfo:
     hint: str = ""
     models: list[Model] = field(default_factory=list)
 
-    def public(self) -> dict[str, object]:
-        """Return the JSON shape for the frontend."""
-        return asdict(self)
+    def public(self, language: Language | str = "de") -> dict[str, object]:
+        """Return the JSON shape for the frontend in the requested UI language."""
+        data = asdict(self)
+        data["description"] = tr(self.description, language)
+        data["hint"] = tr(self.hint, language)
+        return data
 
 
 class Providers:
@@ -146,9 +150,7 @@ def reasoning_options(capabilities: object) -> tuple[list[str], str | None]:
         return [], None
     raw = reasoning.get("effort")
     efforts = (
-        [item for item in raw if isinstance(item, str) and item]
-        if isinstance(raw, list)
-        else []
+        [item for item in raw if isinstance(item, str) and item] if isinstance(raw, list) else []
     )
     default = reasoning.get("default")
     default_effort = None

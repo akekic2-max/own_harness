@@ -41,7 +41,7 @@ function KindBadge({ kind }: { kind: FlagKind }) {
 }
 
 export function FlagsPage({ onChanged }: { onChanged: () => void }) {
-  const { t, locale } = useT();
+  const { t, locale, language } = useT();
   const [status, setStatus] = useState<FlagStatus>("offen");
   const [flags, setFlags] = useState<Flag[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
     return () => {
       active = false;
     };
-  }, [status, attempt]);
+  }, [status, attempt, language]);
 
   async function changeStatus(flag: Flag, next: "verworfen" | "offen") {
     setPendingId(flag.id);

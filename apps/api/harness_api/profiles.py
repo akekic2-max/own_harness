@@ -66,6 +66,39 @@ class Template:
         return self.config.get("ui", {})
 
 
+def localized_ui(template: Template, language: str = "de") -> dict[str, Any]:
+    """Return the template's UI texts in the requested language, falling back to German.
+
+    English texts live in `ui.en` (`label`, `tagline`, `suggestions`); `description_en`
+    is the optional English description used when no English tagline is set.
+    """
+    ui = template.ui
+    if language != "en":
+        return ui
+    english = ui.get("en")
+    en = english if isinstance(english, dict) else {}
+
+    def pick(key: str) -> object | None:
+        value = en.get(key)
+        return value if value not in (None, "", []) else None
+
+    localized = dict(ui)
+    label = pick("label")
+    if isinstance(label, str):
+        localized["label"] = label
+    tagline = pick("tagline")
+    if isinstance(tagline, str):
+        localized["tagline"] = tagline
+    elif ui.get("tagline") in (None, ""):
+        description_en = template.config.get("description_en")
+        if isinstance(description_en, str) and description_en.strip():
+            localized["tagline"] = description_en
+    suggestions = pick("suggestions")
+    if isinstance(suggestions, list) and suggestions:
+        localized["suggestions"] = suggestions
+    return localized
+
+
 @dataclass(frozen=True)
 class AgentProfile:
     """One team member's agent."""

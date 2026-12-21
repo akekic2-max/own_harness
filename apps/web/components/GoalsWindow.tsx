@@ -4,27 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Agent, type DashboardGoal } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { ChevronIcon, CloseIcon } from "./Icons";
-import { GoalCard } from "./goals/GoalCard";
 import { GoalDetail } from "./goals/GoalDetail";
+import { GoalRow } from "./goals/GoalRow";
 import { StatusLine } from "./goals/StatusLine";
 
-type SectionKey = "waiting" | "active" | "paused" | "completed" | "abandoned";
+type StatusFilter = "waiting" | "active" | "paused" | "completed" | "abandoned";
 
-const SECTION_KEYS: SectionKey[] = ["waiting", "active", "paused", "completed", "abandoned"];
-const SECTION_LABEL_KEY: Record<SectionKey, MessageKey> = {
-  waiting: "goals.section.waiting",
-  active: "goals.section.active",
-  paused: "goals.section.paused",
-  completed: "goals.section.completed",
-  abandoned: "goals.section.abandoned",
+const TILE_ORDER: StatusFilter[] = ["waiting", "active", "paused", "completed", "abandoned"];
+const TILE_LABEL_KEY: Record<StatusFilter, MessageKey> = {
+  waiting: "goals.tile.waiting",
+  active: "goals.tile.active",
+  paused: "goals.tile.paused",
+  completed: "goals.tile.completed",
+  abandoned: "goals.tile.abandoned",
 };
-const COLLAPSIBLE: SectionKey[] = ["completed", "abandoned"];
 
-const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
-
-function sectionOf(goal: DashboardGoal): SectionKey {
-  return goal.waiting ? "waiting" : goal.status;
+/** "Waiting" is a subset of active goals, so an active goal that waits counts in both tiles. */
+function matches(goal: DashboardGoal, filter: StatusFilter): boolean {
+  return filter === "waiting" ? goal.waiting : goal.status === filter;
 }
 
 /** Goals dashboard across all bots, with a detail view for one goal. */
@@ -39,16 +36,13 @@ export function GoalsWindow({
   onOpenBot: (agentId: string) => void;
   onWaitingCount: (count: number) => void;
 }) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [goals, setGoals] = useState<DashboardGoal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [agentFilter, setAgentFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter | null>(null);
   const [selected, setSelected] = useState<{ agentId: string; slug: string } | null>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-    completed: true,
-    abandoned: true,
-  });
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -62,7 +56,7 @@ export function GoalsWindow({
     } catch (failure) {
       setError((failure as Error).message);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     void loadAll();
@@ -97,22 +91,35 @@ export function GoalsWindow({
 
   const activeFilter = agentFilter && bots.some((bot) => bot.id === agentFilter) ? agentFilter : null;
 
-  const visible = useMemo(
+  // Goals of the selected bot (or all bots); the tiles count within this scope.
+  const scoped = useMemo(
     () => (goals ?? []).filter((goal) => !activeFilter || goal.agent_id === activeFilter),
     [goals, activeFilter],
   );
 
-  const grouped = useMemo(() => {
-    const groups: Record<SectionKey, DashboardGoal[]> = {
-      waiting: [],
-      active: [],
-      paused: [],
-      completed: [],
-      abandoned: [],
+  const counts = useMemo(() => {
+    const next: Record<StatusFilter, number> = {
+      waiting: 0,
+      active: 0,
+      paused: 0,
+      completed: 0,
+      abandoned: 0,
     };
-    for (const goal of visible) groups[sectionOf(goal)].push(goal);
-    return groups;
-  }, [visible]);
+    for (const goal of scoped) {
+      for (const key of TILE_ORDER) if (matches(goal, key)) next[key] += 1;
+    }
+    return next;
+  }, [scoped]);
+
+  const visible = useMemo(() => {
+    const filtered = scoped.filter((goal) =>
+      statusFilter === null
+        ? goal.status !== "completed" && goal.status !== "abandoned"
+        : matches(goal, statusFilter),
+    );
+    // Waiting goals first, otherwise keep the API order (newest update first).
+    return [...filtered].sort((a, b) => Number(b.waiting) - Number(a.waiting));
+  }, [scoped, statusFilter]);
 
   const selectedGoal = selected
     ? goals?.find((goal) => goal.agent_id === selected.agentId && goal.slug === selected.slug)
@@ -120,6 +127,8 @@ export function GoalsWindow({
   const selectedAgent = selectedGoal
     ? agents.find((agent) => agent.id === selectedGoal.agent_id)
     : undefined;
+
+  const tiles = TILE_ORDER.filter((key) => key !== "abandoned" || counts.abandoned > 0);
 
   const bannerGradient =
     "linear-gradient(120deg, color-mix(in srgb, var(--accent) 28%, black) 0%, color-mix(in srgb, var(--accent) 12%, black) 60%, color-mix(in srgb, var(--accent) 22%, black) 100%)";
@@ -145,10 +154,7 @@ export function GoalsWindow({
       </div>
 
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[64rem] px-6 pb-16">
-          <h1 className="mt-3 text-2xl font-semibold">{t("goals.window.title")}</h1>
-          <p className="mt-1 text-sm text-fg-muted">{t("goals.window.subtitle")}</p>
-
+        <div className="mx-auto w-full max-w-[68.75rem] px-6 pb-16">
           {selected ? (
             selectedGoal ? (
               <GoalDetail
@@ -160,117 +166,113 @@ export function GoalsWindow({
                 onRefreshAll={loadAll}
               />
             ) : (
-              <div className="mt-6 space-y-3">
+              <div className="mt-4 space-y-3">
+                {goals && (
+                  <>
+                    <p className="text-sm text-fg-muted">{t("goals.detail.missing")}</p>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(null)}
+                      className="inline-flex items-center gap-1 rounded-lg text-sm text-fg-muted hover:text-fg"
+                    >
+                      <ChevronIcon className="h-4 w-4 rotate-90" />
+                      {t("goals.detail.back")}
+                    </button>
+                  </>
+                )}
                 {!goals && !error && <StatusLine text={t("goals.loading")} />}
                 {error && (
                   <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                     {t("goals.error", { error })}
                   </p>
                 )}
-                {goals && (
-                  <>
-                    <p className="text-sm text-fg-muted">{t("goals.emptyFilter")}</p>
-                    <button type="button" onClick={() => setSelected(null)} className={secondaryButton}>
-                      {t("goals.detail.back")}
-                    </button>
-                  </>
-                )}
               </div>
             )
           ) : (
-            <div className="mt-6 space-y-6">
-              {error && (
-                <div className="space-y-1">
-                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                    {t("goals.error", { error })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setAttempt((value) => value + 1)}
-                    className="text-sm text-fg-muted hover:text-fg"
-                  >
-                    {t("goals.retry")}
-                  </button>
-                </div>
-              )}
-              {!goals && !error && <StatusLine text={t("goals.loading")} />}
-              {goals && goals.length === 0 && (
-                <p className="text-sm text-fg-muted">{t("goals.empty")}</p>
-              )}
-              {goals && goals.length > 0 && (
-                <>
-                  <div
-                    role="group"
-                    aria-label={t("goals.filter.label")}
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    <FilterPill active={!activeFilter} onClick={() => setAgentFilter(null)}>
-                      {t("goals.filter.all")}
-                    </FilterPill>
-                    {bots.map((bot) => (
-                      <FilterPill
-                        key={bot.id}
-                        active={activeFilter === bot.id}
-                        onClick={() => setAgentFilter(bot.id)}
-                      >
-                        {bot.name}
-                      </FilterPill>
-                    ))}
+            <>
+              <h1 className="mt-3 text-2xl font-semibold">{t("goals.window.title")}</h1>
+
+              <div className="mt-5">
+                {error && (
+                  <div className="space-y-1">
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                      {t("goals.error", { error })}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAttempt((value) => value + 1)}
+                      className="text-sm text-fg-muted hover:text-fg"
+                    >
+                      {t("goals.retry")}
+                    </button>
                   </div>
-                  {visible.length === 0 ? (
-                    <p className="text-sm text-fg-muted">{t("goals.emptyFilter")}</p>
-                  ) : (
-                    SECTION_KEYS.map((key) => {
-                      const items = grouped[key];
-                      if (items.length === 0) return null;
-                      const collapsible = COLLAPSIBLE.includes(key);
-                      const isCollapsed = collapsible && Boolean(collapsed[key]);
-                      return (
-                        <section key={key}>
-                          {collapsible ? (
-                            <button
-                              type="button"
-                              aria-expanded={!isCollapsed}
-                              onClick={() =>
-                                setCollapsed((state) => ({ ...state, [key]: !state[key] }))
-                              }
-                              className="flex items-center gap-1.5 rounded-lg text-sm text-fg-muted hover:text-fg"
-                            >
-                              <ChevronIcon
-                                className={`h-4 w-4 transition-transform ${
-                                  isCollapsed ? "-rotate-90" : ""
-                                }`}
-                              />
-                              <span>{t(SECTION_LABEL_KEY[key])}</span>
-                              <span className="text-xs">{items.length}</span>
-                            </button>
-                          ) : (
-                            <h2 className="flex items-center gap-1.5 text-sm text-fg-muted">
-                              <span>{t(SECTION_LABEL_KEY[key])}</span>
-                              <span className="text-xs">{items.length}</span>
-                            </h2>
-                          )}
-                          {!isCollapsed && (
-                            <ul className="mt-2 space-y-3">
-                              {items.map((goal) => (
-                                <GoalCard
-                                  key={`${goal.agent_id}:${goal.slug}`}
-                                  goal={goal}
-                                  agent={agents.find((agent) => agent.id === goal.agent_id)}
-                                  onOpen={() =>
-                                    setSelected({ agentId: goal.agent_id, slug: goal.slug })
-                                  }
-                                />
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-                      );
-                    })
-                  )}
-                </>
-              )}
-            </div>
+                )}
+                {!goals && !error && <StatusLine text={t("goals.loading")} />}
+                {goals && goals.length === 0 && (
+                  <p className="text-sm text-fg-muted">{t("goals.empty")}</p>
+                )}
+
+                {goals && goals.length > 0 && (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        role="group"
+                        aria-label={t("goals.filter.status")}
+                        className="flex flex-wrap items-stretch gap-2"
+                      >
+                        {tiles.map((key) => (
+                          <FilterTile
+                            key={key}
+                            label={t(TILE_LABEL_KEY[key])}
+                            count={counts[key]}
+                            active={statusFilter === key}
+                            highlight={key === "waiting" && counts.waiting > 0}
+                            onClick={() =>
+                              setStatusFilter((current) => (current === key ? null : key))
+                            }
+                          />
+                        ))}
+                      </div>
+                      {bots.length > 1 && (
+                        <select
+                          value={activeFilter ?? ""}
+                          onChange={(event) => setAgentFilter(event.target.value || null)}
+                          aria-label={t("goals.filter.label")}
+                          className="ml-auto min-w-32 max-w-64 shrink-0 rounded-lg border border-stroke bg-chrome px-2.5 py-1.5 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                          <option value="">{t("goals.filter.all")}</option>
+                          {bots.map((bot) => (
+                            <option key={bot.id} value={bot.id}>
+                              {bot.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+
+                    {visible.length === 0 ? (
+                      <p className="text-sm text-fg-muted">
+                        {scoped.length === 0 ? t("goals.emptyFilter") : t("goals.emptyStatus")}
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-stroke border-y border-stroke">
+                        {visible.map((goal) => (
+                          <GoalRow
+                            key={`${goal.agent_id}:${goal.slug}`}
+                            goal={goal}
+                            agent={agents.find((agent) => agent.id === goal.agent_id)}
+                            showBotName={!activeFilter}
+                            onOpen={() =>
+                              setSelected({ agentId: goal.agent_id, slug: goal.slug })
+                            }
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -278,25 +280,49 @@ export function GoalsWindow({
   );
 }
 
-function FilterPill({
+function FilterTile({
+  label,
+  count,
   active,
+  highlight = false,
   onClick,
-  children,
 }: {
+  label: string;
+  count: number;
   active: boolean;
+  highlight?: boolean;
   onClick: () => void;
-  children: React.ReactNode;
 }) {
+  const tone = active
+    ? "border-accent bg-accent/10"
+    : highlight
+      ? "border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15"
+      : "border-stroke bg-card hover:bg-hover";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full px-2.5 py-1 text-xs ${
-        active ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
-      }`}
+      className={`flex min-w-[6.5rem] flex-1 flex-col items-start rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-none ${tone}`}
     >
-      {children}
+      <span
+        className={`text-2xl font-semibold tabular-nums ${
+          highlight
+            ? "text-amber-700 dark:text-amber-400"
+            : count === 0 && !active
+              ? "text-fg-muted"
+              : "text-fg"
+        }`}
+      >
+        {count}
+      </span>
+      <span
+        className={`mt-0.5 text-xs ${
+          highlight ? "text-amber-800 dark:text-amber-300" : "text-fg-muted"
+        }`}
+      >
+        {label}
+      </span>
     </button>
   );
 }

@@ -30,6 +30,7 @@ from pypdf import PdfReader
 from harness_api.agent_builder import parse_json
 from harness_api.config import Settings
 from harness_api.engine.deep_agents import opencode_model
+from harness_api.i18n import tr
 from harness_api.knowledge import document_file, document_text, list_documents
 
 logger = logging.getLogger(__name__)
@@ -547,9 +548,7 @@ def clean_tone(raw: object) -> dict[str, Any] | None:
     return tone
 
 
-def _fallback_parts(
-    colors: list[dict[str, Any]], fonts: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _fallback_parts(colors: list[dict[str, Any]], fonts: list[dict[str, Any]]) -> dict[str, Any]:
     """Build the deterministic profile without a model: candidates sorted by count."""
     ordered_colors = sorted(colors, key=lambda item: (-int(item["count"]), str(item["hex"])))
     ordered_fonts = sorted(
@@ -680,9 +679,7 @@ def validate_model_output(
             sources = list(candidate.get("sources", []))
         else:
             output_family = family
-            sources = [
-                name for name, text in doc_texts if key in text.casefold()
-            ]
+            sources = [name for name, text in doc_texts if key in text.casefold()]
         result_fonts.append(
             {
                 "family": output_family,
@@ -915,6 +912,30 @@ def load_brand_profile(data_dir: Path) -> dict[str, Any]:
         "notes": notes if isinstance(notes, str) else "",
         "updated_at": updated_at if isinstance(updated_at, str) else None,
         "generated_by": generated_by if generated_by in _GENERATED_BY else None,
+    }
+
+
+def localize_brand_profile(profile: dict[str, Any], language: str = "de") -> dict[str, Any]:
+    """Return the profile for the API with known German role labels translated for the UI."""
+    if language != "en":
+        return profile
+
+    def roles(items: object) -> list[dict[str, Any]]:
+        localized: list[dict[str, Any]] = []
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            entry = dict(item)
+            role = entry.get("role")
+            if isinstance(role, str):
+                entry["role"] = tr(role, language)
+            localized.append(entry)
+        return localized
+
+    return {
+        **profile,
+        "colors": roles(profile.get("colors")),
+        "fonts": roles(profile.get("fonts")),
     }
 
 

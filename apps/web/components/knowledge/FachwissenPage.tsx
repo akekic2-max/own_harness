@@ -19,7 +19,7 @@ function topicTitle(entry: FachwissenEntry): string {
 }
 
 export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
-  const { t, locale } = useT();
+  const { t, locale, language } = useT();
   const [entries, setEntries] = useState<FachwissenEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -47,7 +47,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
     return () => {
       active = false;
     };
-  }, [attempt, refreshKey]);
+  }, [attempt, refreshKey, language]);
 
   const selectedEntry = entries?.find((entry) => entry.path === selected) ?? null;
 

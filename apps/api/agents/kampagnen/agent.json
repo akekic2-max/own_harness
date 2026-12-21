@@ -10,6 +10,16 @@
       "Plane eine Kampagne für unseren neuen Produktlaunch",
       "Schreib drei Varianten für einen LinkedIn-Post",
       "Erstelle einen Redaktionsplan für die nächsten vier Wochen"
-    ]
-  }
+    ],
+    "en": {
+      "label": "Campaigns",
+      "tagline": "Plans and creates marketing campaigns",
+      "suggestions": [
+        "Plan a campaign for our new product launch",
+        "Write three variants for a LinkedIn post",
+        "Create an editorial calendar for the next four weeks"
+      ]
+    }
+  },
+  "description_en": "Plans and creates marketing campaigns from objective to finished copy"
 }

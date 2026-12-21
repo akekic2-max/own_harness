@@ -20,7 +20,7 @@ const LAST_AGENT = "lastAgent";
 
 /** All state of the main screen: agents, the selected agent's chats and the open chat. */
 export function useWorkspace() {
-  const { t } = useT();
+  const { t, language } = useT();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -38,10 +38,14 @@ export function useWorkspace() {
       .then((list) => {
         setAgents(list);
         const saved = localStorage.getItem(LAST_AGENT);
-        setAgentId(list.find((a) => a.id === saved)?.id ?? list[0]?.id ?? null);
+        setAgentId((current) =>
+          list.some((a) => a.id === current)
+            ? current
+            : (list.find((a) => a.id === saved)?.id ?? list[0]?.id ?? null),
+        );
       })
       .catch(() => setLoadError("common.error.serverConnection"));
-  }, []);
+  }, [language]);
 
   const refreshChats = useCallback(async (id: string) => setChats(await api.chats(id)), []);
 

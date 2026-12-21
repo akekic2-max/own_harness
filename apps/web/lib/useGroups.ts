@@ -39,7 +39,7 @@ function toView(message: GroupMessage, agents: Agent[]): GroupViewMessage {
 
 /** Group chats: list, open group, messages and streaming of several bot turns. */
 export function useGroups(agents: Agent[]) {
-  const { t } = useT();
+  const { t, language } = useT();
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [messages, setMessages] = useState<GroupViewMessage[]>([]);
@@ -64,7 +64,7 @@ export function useGroups(agents: Agent[]) {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, language]);
 
   const select = useCallback((id: string | null) => {
     groupIdRef.current = id;

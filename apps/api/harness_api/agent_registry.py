@@ -11,7 +11,7 @@ import secrets
 import shutil
 import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -38,6 +38,8 @@ class CustomAgent:
     color: str
     suggestions: list[str]
     created_at: str
+    tagline_en: str = ""
+    suggestions_en: list[str] = field(default_factory=list)
 
 
 def _slug(value: str, fallback: str) -> str:
@@ -80,6 +82,9 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
         suggestions = [
             str(value) for value in item.get("suggestions", []) if isinstance(value, str)
         ]
+        suggestions_en = [
+            str(value) for value in item.get("suggestions_en", []) if isinstance(value, str)
+        ]
         agents.append(
             CustomAgent(
                 id=agent_id,
@@ -90,6 +95,8 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
                 color=color,
                 suggestions=suggestions,
                 created_at=created_at,
+                tagline_en=str(item.get("tagline_en") or ""),
+                suggestions_en=suggestions_en,
             )
         )
     return agents
@@ -109,16 +116,23 @@ def save_custom_agents(data_dir: Path, agents: list[CustomAgent]) -> None:
 def custom_profile(agent: CustomAgent, data_dir: Path) -> AgentProfile:
     """Build the profile of a custom agent from its stored record."""
     workspace = data_dir / "agents" / agent.id
+    ui: dict[str, object] = {
+        "label": agent.label,
+        "tagline": agent.tagline,
+        "color": agent.color,
+        "suggestions": agent.suggestions,
+    }
+    if agent.tagline_en or agent.suggestions_en:
+        ui["en"] = {
+            "label": agent.label,
+            "tagline": agent.tagline_en,
+            "suggestions": agent.suggestions_en,
+        }
     config: dict[str, object] = {
         "name": agent.name,
         "description": agent.tagline,
         "tools": [],
-        "ui": {
-            "label": agent.label,
-            "tagline": agent.tagline,
-            "color": agent.color,
-            "suggestions": agent.suggestions,
-        },
+        "ui": ui,
     }
     template = Template(key=CUSTOM_TEMPLATE_KEY, path=workspace, config=config)
     return AgentProfile(
@@ -136,6 +150,8 @@ def add_custom_agent(
     suggestions: list[str],
     instructions: str,
     goals: Sequence[GoalInput] = (),
+    tagline_en: str = "",
+    suggestions_en: Sequence[str] = (),
 ) -> AgentProfile:
     """Create a custom agent workspace and record, returning its profile."""
     custom = load_custom_agents(data_dir)
@@ -155,6 +171,8 @@ def add_custom_agent(
         color=color,
         suggestions=list(suggestions),
         created_at=datetime.now(UTC).isoformat(),
+        tagline_en=tagline_en,
+        suggestions_en=list(suggestions_en),
     )
     workspace = data_dir / "agents" / agent_id
     workspace.mkdir(parents=True, exist_ok=True)
@@ -185,6 +203,31 @@ def delete_custom_agent(data_dir: Path, agent_id: str) -> bool:
         return False
     save_custom_agents(data_dir, remaining)
     shutil.rmtree(data_dir / "agents" / agent_id, ignore_errors=True)
+    return True
+
+
+def save_custom_agent_ui_translation(
+    data_dir: Path, agent_id: str, *, tagline_en: str, suggestions_en: Sequence[str]
+) -> bool:
+    """Store one custom agent's English UI texts; return False when the agent is unknown."""
+    custom = load_custom_agents(data_dir)
+    updated: list[CustomAgent] = []
+    found = False
+    for agent in custom:
+        if agent.id == agent_id:
+            updated.append(
+                replace(
+                    agent,
+                    tagline_en=tagline_en,
+                    suggestions_en=list(suggestions_en),
+                )
+            )
+            found = True
+        else:
+            updated.append(agent)
+    if not found:
+        return False
+    save_custom_agents(data_dir, updated)
     return True
 
 

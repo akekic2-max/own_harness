@@ -38,7 +38,7 @@ export default function Home() {
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
-  const { t } = useT();
+  const { t, language } = useT();
   const panelOpen = prefs.panelOpen;
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
@@ -53,7 +53,7 @@ export default function Home() {
       .catch(() => {
         // Keep the last known count when the request fails.
       });
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
