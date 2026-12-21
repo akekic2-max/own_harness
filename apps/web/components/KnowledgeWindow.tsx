@@ -201,18 +201,16 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       aria-label={t("knowledge.window.title")}
       className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
-      <div className={`relative ${windowBannerHeight} w-full shrink-0`} style={{ backgroundImage: bannerGradient }}>
-        <button
-          ref={closeButton}
-          type="button"
-          onClick={onClose}
-          aria-label={t("knowledge.window.close")}
-          title={t("knowledge.window.close")}
-          className={windowCloseButton}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+      <button
+        ref={closeButton}
+        type="button"
+        onClick={onClose}
+        aria-label={t("knowledge.window.close")}
+        title={t("knowledge.window.close")}
+        className={`${windowCloseButton} z-20`}
+      >
+        <CloseIcon />
+      </button>
 
       <input
         ref={docs.filePicker}
@@ -224,6 +222,11 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       />
 
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
+        <div
+          aria-hidden
+          className={`${windowBannerHeight} w-full`}
+          style={{ backgroundImage: bannerGradient }}
+        />
         <div className="mx-auto w-full max-w-[80rem] px-6 pb-16">
           <h1 className="mt-3 text-2xl font-semibold">{t("knowledge.window.title")}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>

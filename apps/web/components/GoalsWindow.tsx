@@ -140,20 +140,23 @@ export function GoalsWindow({
       aria-label={t("goals.window.title")}
       className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
-      <div className={`relative ${windowBannerHeight} w-full shrink-0`} style={{ backgroundImage: bannerGradient }}>
-        <button
-          ref={closeButton}
-          type="button"
-          onClick={onClose}
-          aria-label={t("common.close")}
-          title={t("common.close")}
-          className={windowCloseButton}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+      <button
+        ref={closeButton}
+        type="button"
+        onClick={onClose}
+        aria-label={t("common.close")}
+        title={t("common.close")}
+        className={`${windowCloseButton} z-20`}
+      >
+        <CloseIcon />
+      </button>
 
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
+        <div
+          aria-hidden
+          className={`${windowBannerHeight} w-full`}
+          style={{ backgroundImage: bannerGradient }}
+        />
         <div className="mx-auto w-full max-w-[68.75rem] px-6 pb-16">
           {selected ? (
             selectedGoal ? (

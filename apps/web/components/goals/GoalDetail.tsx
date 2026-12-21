@@ -116,141 +116,150 @@ export function GoalDetail({
   const waitingText = goal.waiting ? (goal.last_update?.needs_user?.trim() ?? "") : "";
 
   return (
-    <div className="mt-4 pb-4">
+    <div className="mx-auto max-w-[46rem] pt-5 pb-4">
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-1 rounded-lg text-sm text-fg-muted hover:text-fg"
+        className="-ml-2 inline-flex h-8 items-center gap-1 rounded-lg pr-3 pl-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
       >
         <ChevronIcon className="h-4 w-4 rotate-90" />
         {t("goals.detail.back")}
       </button>
 
-      <header className="mt-4 flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-        <div className="min-w-0 flex-1 basis-72">
-          <div className="flex items-center gap-2 text-xs text-fg-muted">
-            <GoalAgentAvatar agent={agent} name={goal.agent_name} />
-            <span className="truncate">{goal.agent_name}</span>
-          </div>
-          <h1 className="mt-1.5 line-clamp-2 text-xl leading-snug font-semibold">{goal.title}</h1>
-          <div className="mt-2">
-            <GoalStatusBadge status={goal.status} />
-          </div>
+      <header className="mt-5">
+        <div className="flex items-center gap-2 text-sm text-fg-muted">
+          <GoalAgentAvatar agent={agent} name={goal.agent_name} />
+          <span className="truncate">{goal.agent_name}</span>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button type="button" onClick={() => onOpenBot(goal.agent_id)} className={secondaryButton}>
-            {t("goals.detail.toBot")}
-          </button>
-          <button
-            type="button"
-            onClick={() => void startHeartbeat()}
-            disabled={heartbeatStarting || heartbeat !== null}
-            className={`${secondaryButton} inline-flex items-center gap-1.5`}
-          >
-            <RefreshIcon
-              className={`h-4 w-4 ${heartbeatStarting || heartbeat ? "animate-spin" : ""}`}
-            />
-            {heartbeatStarting ? t("goals.heartbeat.starting") : t("goals.heartbeat.run")}
-          </button>
+        <h1 className="mt-2.5 text-2xl leading-tight font-semibold">{goal.title}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
+          <GoalStatusBadge status={goal.status} />
+          <span>{t("goals.field.created", { date: formatGoalDay(goal.created, locale) })}</span>
+          <span>{t("goals.field.updated", { date: formatGoalDay(goal.updated, locale) })}</span>
         </div>
       </header>
 
-      {heartbeat && (
-        <div className="mt-3">
-          <StatusLine text={t("goals.heartbeat.running")} />
-        </div>
+      {waitingText && (
+        <section className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-warning">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
+            {t("goals.waiting.title")}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-fg">{waitingText}</p>
+          <button
+            type="button"
+            onClick={() => onOpenBot(goal.agent_id)}
+            className="btn-primary mt-3.5"
+          >
+            {t("goals.waiting.answer")}
+          </button>
+        </section>
       )}
+
+      <div className="mt-6 space-y-3">
+        <Step number={1} label={t("goals.field.desiredOutcome")}>
+          <ExpandableText
+            text={goal.desired_outcome}
+            emptyText="–"
+            className="text-sm leading-relaxed whitespace-pre-wrap"
+            clampClass="line-clamp-4"
+          />
+        </Step>
+        <Step number={2} label={t("goals.field.currentState")}>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">
+            {goal.current_state.trim() || "–"}
+          </p>
+        </Step>
+        <Step number={3} label={t("goals.field.nextStep")}>
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">
+            {goal.next_step.trim() || "–"}
+          </p>
+        </Step>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {!waitingText && (
+          <button type="button" onClick={() => onOpenBot(goal.agent_id)} className={secondaryButton}>
+            {t("goals.detail.toBot")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void startHeartbeat()}
+          disabled={heartbeatStarting || heartbeat !== null}
+          title={t("goals.heartbeat.hint")}
+          className={`${secondaryButton} inline-flex items-center gap-1.5`}
+        >
+          <RefreshIcon
+            className={`h-4 w-4 ${heartbeatStarting || heartbeat ? "animate-spin" : ""}`}
+          />
+          {heartbeatStarting ? t("goals.heartbeat.starting") : t("goals.heartbeat.run")}
+        </button>
+        {heartbeat && <StatusLine text={t("goals.heartbeat.running")} />}
+      </div>
       {heartbeatError && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {heartbeatError}
         </p>
       )}
 
-      {waitingText && (
-        <section className="mt-5 rounded-r-lg border-l-[3px] border-warning bg-warning/10 py-3 pr-4 pl-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 basis-64">
-              <p className="text-xs font-medium text-warning">
-                {t("goals.waiting.title")}
+      <section className="mt-10 border-t border-stroke pt-6">
+        <h2 className="text-base font-semibold">{t("goals.timeline.title")}</h2>
+        <div className="mt-4">
+          {updatesError && (
+            <div className="space-y-1">
+              <p role="alert" className="text-sm text-danger">
+                {t("goals.timeline.error", { error: updatesError })}
               </p>
-              <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-fg">
-                {waitingText}
-              </p>
+              <button
+                type="button"
+                onClick={() => setReloadTick((tick) => tick + 1)}
+                className="text-sm text-fg-muted hover:text-fg"
+              >
+                {t("goals.retry")}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenBot(goal.agent_id)}
-              className={secondaryButton}
-            >
-              {t("goals.waiting.answer")}
-            </button>
-          </div>
-        </section>
-      )}
-
-      <div className="mt-7 grid gap-x-10 gap-y-8 min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="min-w-0 space-y-5">
-          <section>
-            <h2 className="text-xs font-medium text-fg-muted">{t("goals.field.currentState")}</h2>
-            <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">
-              {goal.current_state.trim() || "–"}
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xs font-medium text-fg-muted">{t("goals.field.nextStep")}</h2>
-            <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">
-              {goal.next_step.trim() || "–"}
-            </p>
-          </section>
-          <section>
-            <h2 className="text-xs font-medium text-fg-muted">{t("goals.field.desiredOutcome")}</h2>
-            <div className="mt-1">
-              <ExpandableText
-                text={goal.desired_outcome}
-                emptyText="–"
-                className="text-sm leading-relaxed whitespace-pre-wrap"
-                clampClass="line-clamp-3"
-              />
-            </div>
-          </section>
-          <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
-            <span>{t("goals.field.created", { date: formatGoalDay(goal.created, locale) })}</span>
-            <span>{t("goals.field.updated", { date: formatGoalDay(goal.updated, locale) })}</span>
-          </p>
+          )}
+          {!updates && !updatesError && <StatusLine text={t("goals.timeline.loading")} />}
+          {updates && updates.length === 0 && (
+            <p className="text-sm text-fg-muted">{t("goals.timeline.empty")}</p>
+          )}
+          {updates && updates.length > 0 && (
+            <ol className="ml-1.5 space-y-6 border-l border-stroke-strong pl-5">
+              {updates.map((update) => (
+                <TimelineEntry key={update.id} update={update} locale={locale} />
+              ))}
+            </ol>
+          )}
         </div>
-
-        <section className="min-w-0">
-          <h2 className="text-xs font-medium text-fg-muted">{t("goals.timeline.title")}</h2>
-          <div className="mt-3">
-            {updatesError && (
-              <div className="space-y-1">
-                <p role="alert" className="text-sm text-danger">
-                  {t("goals.timeline.error", { error: updatesError })}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setReloadTick((tick) => tick + 1)}
-                  className="text-sm text-fg-muted hover:text-fg"
-                >
-                  {t("goals.retry")}
-                </button>
-              </div>
-            )}
-            {!updates && !updatesError && <StatusLine text={t("goals.timeline.loading")} />}
-            {updates && updates.length === 0 && (
-              <p className="text-sm text-fg-muted">{t("goals.timeline.empty")}</p>
-            )}
-            {updates && updates.length > 0 && (
-              <ol className="ml-1.5 space-y-5 border-l-2 border-stroke pl-4">
-                {updates.map((update) => (
-                  <TimelineEntry key={update.id} update={update} locale={locale} />
-                ))}
-              </ol>
-            )}
-          </div>
-        </section>
-      </div>
+      </section>
     </div>
+  );
+}
+
+/** One numbered card of the goal: what is wanted, where it stands, what happens next. */
+function Step({
+  number,
+  label,
+  children,
+}: {
+  number: number;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex gap-3.5 rounded-2xl border border-stroke bg-card p-4">
+      <span
+        aria-hidden
+        className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-active text-xs font-semibold text-fg-muted tabular-nums"
+      >
+        {number}
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm leading-6 font-semibold">{label}</h2>
+        <div className="mt-1 text-fg-muted [&_p]:text-fg">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -284,7 +293,7 @@ function TimelineEntry({ update, locale }: { update: GoalUpdate; locale: string 
     <li className="relative">
       <span
         aria-hidden
-        className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full bg-fg-muted ring-4 ring-chrome"
+        className="absolute top-1.5 -left-[24.5px] h-2 w-2 rounded-full bg-fg-subtle ring-4 ring-chrome"
       />
       <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         <span title={formatGoalTimestamp(update.created_at, locale)}>

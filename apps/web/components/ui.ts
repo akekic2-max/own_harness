@@ -22,6 +22,6 @@ export function windowBanner(color: string): string {
 /** Height of the banner band. */
 export const windowBannerHeight = "h-[124px]";
 
-/** Round close button that floats on a window banner (the banner is dark in both themes). */
+/** Round close button of a window; it stays in the corner while the banner scrolls away. */
 export const windowCloseButton =
-  "absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/85 backdrop-blur hover:bg-black/65 hover:text-white";
+  "fixed top-4 right-5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/45 text-white/85 backdrop-blur hover:bg-black/65 hover:text-white";
