@@ -19,8 +19,8 @@ const DIFF_PREFIX: Record<DiffKind, string> = { same: " ", removed: "−", added
 
 const DIFF_CLASS: Record<DiffKind, string> = {
   same: "text-fg-muted",
-  removed: "bg-red-500/10 text-red-700 dark:text-red-400",
-  added: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  removed: "bg-danger/10 text-danger",
+  added: "bg-success/10 text-success",
 };
 
 const RUN_STATUS_KEY: Record<CuratorRunStatus, MessageKey> = {
@@ -36,9 +36,9 @@ const ACTION_KEY: Record<KnowledgeChange["action"], MessageKey> = {
 };
 
 const ACTION_BADGE: Record<KnowledgeChange["action"], string> = {
-  created: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  updated: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  deleted: "bg-red-500/15 text-red-600 dark:text-red-400",
+  created: "bg-success/15 text-success",
+  updated: "bg-warning/15 text-warning",
+  deleted: "bg-danger/15 text-danger",
 };
 
 const POLL_INTERVAL_MS = 5000;
@@ -145,7 +145,7 @@ function ChangeRow({
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${ACTION_BADGE[change.action]}`}
+          className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wide uppercase ${ACTION_BADGE[change.action]}`}
         >
           {t(ACTION_KEY[change.action])}
         </span>
@@ -183,7 +183,7 @@ function ChangeRow({
       </div>
 
       {error && (
-        <p className="mt-1.5 text-xs text-red-600 dark:text-red-400" role="alert">
+        <p className="mt-1.5 text-xs text-danger" role="alert">
           {error}
         </p>
       )}
@@ -358,7 +358,7 @@ export function CuratorPage({
       <SectionBlock label={t("knowledge.curator.status")}>
         {curatorError && !curator ? (
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {t("knowledge.curator.statusError", { error: curatorError })}
             </p>
             <button
@@ -375,7 +375,7 @@ export function CuratorPage({
           <div className="space-y-1 text-sm">
             {curator.running && (
               <p className="flex items-center gap-2 text-fg-muted" aria-live="polite">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" aria-hidden />
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
                 {t("knowledge.curator.running")}
               </p>
             )}
@@ -388,7 +388,7 @@ export function CuratorPage({
                   <span
                     className={
                       lastRun.status === "error"
-                        ? " text-red-600 dark:text-red-400"
+                        ? " text-danger"
                         : " text-fg-muted"
                     }
                   >
@@ -402,7 +402,7 @@ export function CuratorPage({
                   </p>
                 )}
                 {lastRun.status === "error" && lastRun.error && (
-                  <p className="break-words whitespace-pre-wrap text-red-600 dark:text-red-400">
+                  <p className="break-words whitespace-pre-wrap text-danger">
                     {lastRun.error}
                   </p>
                 )}
@@ -413,7 +413,7 @@ export function CuratorPage({
               )
             )}
             {curatorError && (
-              <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+              <p className="text-xs text-danger" role="alert">
                 {curatorError}
               </p>
             )}
@@ -437,7 +437,7 @@ export function CuratorPage({
                 if (value !== "") void saveSettings({ time: value });
               }}
               disabled={!curator}
-              className="rounded-lg border border-stroke bg-pane px-2.5 py-1.5 text-sm outline-none focus:border-fg-muted disabled:opacity-50"
+              className="rounded-lg border border-stroke bg-field px-2.5 py-1.5 text-sm focus-field disabled:opacity-50"
             />
           </div>
 
@@ -461,7 +461,7 @@ export function CuratorPage({
               onClick={() => void saveSettings({ enabled: !curator?.enabled })}
               disabled={!curator || saving}
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-                curator?.enabled ? "bg-accent" : "bg-stroke"
+                curator?.enabled ? "bg-accent" : "bg-stroke-strong"
               }`}
             >
               <span
@@ -492,7 +492,7 @@ export function CuratorPage({
         <div>
           {changesError && (
             <p
-              className="mb-2 flex flex-wrap items-center gap-2 text-xs text-red-600 dark:text-red-400"
+              className="mb-2 flex flex-wrap items-center gap-2 text-xs text-danger"
               role="alert"
             >
               {t("knowledge.curator.changesError", { error: changesError })}

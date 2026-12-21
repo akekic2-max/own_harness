@@ -103,6 +103,14 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
      ein Update (getan, Stand, braucht dich) über Tool `ziel_update`.
    - Dashboard „Ziele“ in der Sidebar: alle Ziele aller Bots nach Status (wartet auf dich, aktiv,
      pausiert, erledigt), Detail mit Verlauf der Updates. Kein Prozentwert.
+4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
+   - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
+     Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.
+   - Schrift Inter + JetBrains Mono, lokal eingebettet (`@fontsource-variable/*`).
+   - Primäraktionen monochrom (`btn-primary`), Blau nur für Links, Badges und Fokus.
+   - Gemeinsame Klassen `btn-primary/-secondary/-danger`, `focus-field`, `scrim`; Fenster-Banner
+     und Schließen-Knopf in `components/ui.ts`.
+   - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).
 5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
 6. **Gruppenchats** – eigener Plan (Backend).
 

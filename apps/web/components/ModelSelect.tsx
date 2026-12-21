@@ -186,8 +186,8 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
 
   const trigger =
     variant === "pill"
-      ? "rounded-full py-1.5 pr-1.5 pl-3 text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
-      : "rounded-lg border border-stroke bg-card px-2.5 py-1.5 hover:bg-hover";
+      ? "rounded-full py-1.5 pr-2 pl-3 font-medium text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
+      : "rounded-lg border border-stroke-strong bg-card px-3 py-[0.3125rem] font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative min-w-0">
@@ -204,7 +204,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
         className={`flex max-w-full cursor-pointer items-center gap-1 text-sm ${trigger}`}
       >
         <span className="truncate">{currentLabel}</span>
-        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 opacity-60 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && position && (
         <ul
@@ -212,11 +212,11 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
           role="listbox"
           aria-label={label}
           style={position}
-          className="fixed z-50 w-72 overflow-y-auto rounded-2xl border border-stroke bg-pane p-1.5 shadow-xl shadow-black/20 [scrollbar-color:var(--stroke)_transparent] [scrollbar-width:thin]"
+          className="fixed z-50 w-72 overflow-y-auto rounded-xl border border-stroke bg-raised p-1 shadow-pop animate-pop"
         >
           {groups.map((group) => (
             <li key={group.key} role="presentation">
-              <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-fg-muted">{group.label}</div>
+              <div className="px-2.5 pt-2 pb-1 text-xs font-medium text-fg-subtle">{group.label}</div>
               <ul role="group" aria-label={group.label}>
                 {group.options.map((option) => {
                   const selected = option.value === current;
@@ -229,7 +229,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
                       aria-disabled={option.disabled || undefined}
                       onPointerEnter={() => !option.disabled && setActive(option.value)}
                       onClick={() => choose(option)}
-                      className={`flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-sm ${
+                      className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm ${
                         option.disabled ? "cursor-not-allowed text-fg-muted opacity-50" : "cursor-pointer"
                       } ${active === option.value ? "bg-hover" : ""}`}
                     >

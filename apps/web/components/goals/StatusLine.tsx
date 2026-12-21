@@ -8,7 +8,7 @@ export function StatusLine({ text, className = "text-sm" }: { text: string; clas
       aria-live="polite"
       className={`flex items-center gap-2 text-fg-muted ${className}`}
     >
-      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-fg-muted" aria-hidden />
+      <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent" aria-hidden />
       {text}
     </p>
   );

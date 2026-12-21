@@ -29,7 +29,7 @@ export function ChatView(props: Props) {
     return <EmptyState agent={agent} onSuggestion={onSuggestion} />;
   }
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) space-y-10 px-4 py-8">
+    <div className="mx-auto w-full max-w-(--chat-width) space-y-9 px-5 py-8">
       {messages.map((message, index) => (
         <MessageBubble
           key={index}
@@ -62,7 +62,7 @@ function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleP
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-2xl bg-card px-4 py-2.5 leading-relaxed">
+        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-[1.25rem] bg-active px-4 py-2.5 text-[0.9375rem] leading-relaxed">
           {message.content}
         </div>
       </div>
@@ -87,12 +87,12 @@ function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleP
         <MessageMedia agentId={agent.id} items={message.media ?? []} />
         {status && <Status text={status} />}
         {message.error && (
-          <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
             {message.error}
           </p>
         )}
         {!status && (message.content || onRegenerate) && (
-          <div className="mt-2 flex gap-1 text-fg-muted">
+          <div className="mt-2.5 -ml-1.5 flex gap-0.5 text-fg-subtle">
             {message.content && <CopyButton text={message.content} />}
             {onRegenerate && (
               <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
@@ -126,7 +126,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
               type="button"
               onClick={() => setOpen(item)}
               aria-label={t("chat.media.zoom", { name: item.name })}
-              className="block w-full overflow-hidden rounded-xl border border-stroke"
+              className="block w-full overflow-hidden rounded-xl border border-stroke hover:border-stroke-strong"
             >
               <img
                 src={api.libraryFileUrl(agentId, item.path)}
@@ -178,27 +178,27 @@ function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
-      className="fixed inset-0 bg-black/80 z-50 flex flex-col items-center justify-center gap-4 p-4"
+      className="fixed inset-0 z-50 flex animate-fade flex-col items-center justify-center gap-4 bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <img
         src={src}
         alt={item.name}
-        className="max-h-[80vh] max-w-full rounded-xl object-contain"
+        className="max-h-[80vh] max-w-full animate-rise rounded-xl object-contain shadow-dialog"
         onClick={(event) => event.stopPropagation()}
       />
       <div className="flex gap-2" onClick={(event) => event.stopPropagation()}>
         <a
           href={src}
           download={item.name}
-          className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
+          className="rounded-lg bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-white/20"
         >
           {t("chat.media.download")}
         </a>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
+          className="rounded-lg bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-white/20"
         >
           {t("chat.close")}
         </button>
@@ -240,18 +240,18 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 
 function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion">) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-(--chat-width) flex-col items-center justify-center gap-6 px-4 text-center">
-      <Avatar agent={agent} size="lg" />
+    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
+      <Avatar agent={agent} size="xl" />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{agent.name}</h1>
-        <p className="mt-1 text-fg-muted">{agent.template.tagline}</p>
+        <h1 className="text-3xl font-semibold">{agent.name}</h1>
+        <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
       </div>
-      <div className="grid w-full gap-2 sm:grid-cols-3">
+      <div className="grid w-full gap-2.5 sm:grid-cols-3">
         {agent.template.suggestions.map((text) => (
           <button
             key={text}
             onClick={() => onSuggestion(text)}
-            className="rounded-xl border border-stroke p-3 text-left text-sm text-fg hover:bg-hover"
+            className="flex h-full flex-col justify-start rounded-xl border border-stroke bg-card p-3.5 text-left text-sm leading-snug text-fg-muted hover:border-stroke-strong hover:bg-hover hover:text-fg"
           >
             {text}
           </button>
@@ -272,18 +272,18 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
         {running ? (
           <>
             <span>{t("chat.consult.asking", { name: consult.name })}</span>
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg-muted" aria-hidden />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
           </>
         ) : (
           <>
-            <span className={failed ? "text-red-600 dark:text-red-400" : undefined}>
+            <span className={failed ? "text-danger" : undefined}>
               {t("chat.consult.asked", { name: consult.name })}
             </span>
             <ChevronIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
           </>
         )}
       </summary>
-      <div className="mt-1.5 ml-1.5 space-y-2 border-l-2 border-stroke pb-0.5 pl-3">
+      <div className="mt-1.5 ml-2 space-y-2 border-l border-stroke-strong pb-0.5 pl-3.5">
         <div>
           <p className="text-xs font-medium text-fg-muted">{t("chat.consult.question")}</p>
           <p className="mt-0.5 whitespace-pre-wrap text-fg">{consult.question}</p>
@@ -292,7 +292,7 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
           <div>
             <p className="text-xs font-medium text-fg-muted">{t("chat.consult.answer")}</p>
             {failed ? (
-              <p className="mt-0.5 whitespace-pre-wrap text-red-600 dark:text-red-400">
+              <p className="mt-0.5 whitespace-pre-wrap text-danger">
                 {consult.answer}
               </p>
             ) : (
@@ -312,7 +312,7 @@ function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
   return (
     <span
       aria-hidden
-      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-active text-[10px] font-semibold text-fg-muted"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-active text-2xs font-semibold text-fg-muted"
     >
       {name.charAt(0).toUpperCase()}
     </span>
@@ -322,7 +322,7 @@ function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
 function Status({ text }: { text: string }) {
   return (
     <p className="mt-1 flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">
-      <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" />
+      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
       {text} …
     </p>
   );

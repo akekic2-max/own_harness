@@ -9,9 +9,9 @@ export type DocumentKind = "pdf" | "docx" | "txt" | "md";
 export type HintState = { text: string; error: boolean } | null;
 
 export const primaryButton =
-  "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
+  "btn-primary";
 export const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+  "btn-secondary";
 
 const TYPE_LABELS: Record<DocumentKind, string> = {
   pdf: "PDF",
@@ -21,9 +21,9 @@ const TYPE_LABELS: Record<DocumentKind, string> = {
 };
 
 const TYPE_BADGE: Record<DocumentKind, string> = {
-  pdf: "bg-red-500/15 text-red-600 dark:text-red-400",
+  pdf: "bg-danger/15 text-danger",
   docx: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  txt: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  txt: "bg-success/15 text-success",
   md: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
 };
 
@@ -39,14 +39,14 @@ export function TypeBadge({ kind }: { kind: DocumentKind | null }) {
   const { t } = useT();
   if (!kind) {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-full bg-hover px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+      <span className="inline-flex shrink-0 items-center rounded-full bg-hover px-1.5 py-0.5 text-2xs font-semibold tracking-wide text-fg-muted uppercase">
         {t("knowledge.shared.type.file")}
       </span>
     );
   }
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${TYPE_BADGE[kind]}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wide uppercase ${TYPE_BADGE[kind]}`}
     >
       {TYPE_LABELS[kind]}
     </span>
@@ -151,7 +151,7 @@ export function ErrorCard({
   const { t } = useT();
   return (
     <div className="rounded-2xl border border-stroke bg-card p-5" role="alert">
-      <p className="text-sm text-red-600 dark:text-red-400">{children}</p>
+      <p className="text-sm text-danger">{children}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className={`${secondaryButton} mt-3`}>
           {t("knowledge.shared.retry")}
@@ -198,7 +198,7 @@ export function RefreshError({ error }: { error: string | null }) {
   const { t } = useT();
   if (!error) return null;
   return (
-    <p className="mt-2 text-xs text-red-600 dark:text-red-400" role="alert">
+    <p className="mt-2 text-xs text-danger" role="alert">
       {t("knowledge.shared.refreshError", { error })}
     </p>
   );
@@ -209,7 +209,7 @@ export function StatusText({ hint }: { hint: HintState }) {
   return (
     <p
       role="status"
-      className={`text-xs ${hint.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"}`}
+      className={`text-xs ${hint.error ? "text-danger" : "text-fg-muted"}`}
     >
       {hint.text}
     </p>

@@ -12,7 +12,7 @@ import { StatusLine } from "./StatusLine";
 import { formatGoalDay, formatGoalRelative, formatGoalTimestamp } from "./format";
 
 const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+  "btn-secondary";
 
 const SOURCE_KEY: Record<GoalUpdate["source"], MessageKey> = {
   heartbeat: "goals.source.heartbeat",
@@ -161,16 +161,16 @@ export function GoalDetail({
         </div>
       )}
       {heartbeatError && (
-        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {heartbeatError}
         </p>
       )}
 
       {waitingText && (
-        <section className="mt-5 rounded-r-lg border-l-[3px] border-amber-500 bg-amber-500/10 py-3 pr-4 pl-4">
+        <section className="mt-5 rounded-r-lg border-l-[3px] border-warning bg-warning/10 py-3 pr-4 pl-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1 basis-64">
-              <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+              <p className="text-xs font-medium text-warning">
                 {t("goals.waiting.title")}
               </p>
               <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-fg">
@@ -224,7 +224,7 @@ export function GoalDetail({
           <div className="mt-3">
             {updatesError && (
               <div className="space-y-1">
-                <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                <p role="alert" className="text-sm text-danger">
                   {t("goals.timeline.error", { error: updatesError })}
                 </p>
                 <button
@@ -291,7 +291,7 @@ function TimelineEntry({ update, locale }: { update: GoalUpdate; locale: string 
           {formatGoalRelative(update.created_at, locale)}
         </span>
         <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+          className={`rounded-full px-2 py-0.5 text-2xs font-medium ${
             update.source === "heartbeat"
               ? "bg-accent/10 text-accent"
               : "bg-active text-fg-muted"
@@ -318,7 +318,7 @@ function TimelineEntry({ update, locale }: { update: GoalUpdate; locale: string 
           )}
           {needsUser && (
             <div>
-              <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              <p className="text-xs font-medium text-warning">
                 {t("goals.timeline.needsYou")}
               </p>
               <div className={`mt-0.5 ${MARKDOWN_BODY}`}>

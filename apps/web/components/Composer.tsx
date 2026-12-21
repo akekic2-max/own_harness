@@ -89,9 +89,9 @@ export function Composer(props: Props) {
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
+    <div className="mx-auto w-full max-w-(--chat-width) px-5 pb-3">
       <div
-        className="rounded-3xl border border-stroke bg-card p-2 shadow-sm focus-within:border-fg-muted"
+        className="rounded-3xl border border-stroke bg-raised p-2 shadow-composer focus-within:border-stroke-strong"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -103,7 +103,7 @@ export function Composer(props: Props) {
             {files.map((file) => (
               <li
                 key={file.path}
-                className="flex items-center gap-1 rounded-lg bg-active py-1 pr-1 pl-2 text-xs"
+                className="flex items-center gap-1.5 rounded-lg border border-stroke bg-card py-1 pr-1 pl-2 text-xs font-medium"
               >
                 <PaperclipIcon className="h-3 w-3" />
                 <span className="max-w-48 truncate">{file.name}</span>
@@ -129,9 +129,9 @@ export function Composer(props: Props) {
           rows={1}
           placeholder={t("chat.placeholderTo", { name: agentName })}
           aria-label={t("chat.placeholderTo", { name: agentName })}
-          className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
+          className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-fg-subtle"
         />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <input
             ref={picker}
             type="file"
@@ -143,11 +143,11 @@ export function Composer(props: Props) {
             onClick={() => picker.current?.click()}
             aria-label={t("chat.attachFile")}
             title={t("chat.attachFile")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg"
           >
             <PaperclipIcon />
           </button>
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-2">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
             <div className="flex min-w-0 items-center gap-0.5">
               <ModelSelect
                 value={props.model}
@@ -175,7 +175,7 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-fg-muted">{uploadError ?? hint}</p>
+      <p className="mt-2 text-center text-2xs text-fg-subtle">{uploadError ?? hint}</p>
     </div>
   );
 }
@@ -192,7 +192,7 @@ function RoundButton(props: {
       disabled={props.disabled}
       aria-label={props.label}
       title={props.label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg disabled:opacity-40"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle"
     >
       {props.children}
     </button>

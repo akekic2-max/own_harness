@@ -13,6 +13,7 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { windowBanner, windowCloseButton } from "./ui";
 
 type Props = {
   providers: Provider[];
@@ -57,11 +58,11 @@ const STEPS: { step: Step; labelKey: MessageKey }[] = [
 ];
 
 const primaryButton =
-  "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
+  "btn-primary";
 const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+  "btn-secondary";
 const fieldInput =
-  "w-full rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
+  "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 
 const MAX_GOALS = 5;
 const emptyGoal = (): GoalDraft => ({ title: "", desired_outcome: "", next_step: "" });
@@ -219,7 +220,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   }
 
   const bannerColor = draft ? color : "var(--accent)";
-  const bannerGradient = `linear-gradient(120deg, color-mix(in srgb, ${bannerColor} 55%, black) 0%, color-mix(in srgb, ${bannerColor} 25%, black) 60%, color-mix(in srgb, ${bannerColor} 40%, black) 100%)`;
+  const bannerGradient = windowBanner(bannerColor);
 
   return (
     <div
@@ -227,7 +228,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.new.title")}
-      className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
+      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
         <button
@@ -236,14 +237,14 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
           onClick={onClose}
           aria-label={t("agent.common.close")}
           title={t("agent.common.close")}
-          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
+          className={windowCloseButton}
         >
           <CloseIcon />
         </button>
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <h1 className="mt-3 text-2xl font-semibold">{t("agent.new.title")}</h1>
+        <h1 className="mt-2 text-2xl font-semibold">{t("agent.new.title")}</h1>
         <p className="mt-1 text-sm text-fg-muted" aria-label={t("agent.new.progress")}>
           {STEPS.map((entry, index) => (
             <span key={entry.step}>
@@ -259,7 +260,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
           {step === 1 && (
             <Section label={t("agent.new.description")}>
               <div className="space-y-3">
-                <h2 className="text-base font-medium">{t("agent.new.heading")}</h2>
+                <h2 className="text-base font-semibold">{t("agent.new.heading")}</h2>
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
@@ -267,7 +268,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   maxLength={2000}
                   placeholder={t("agent.new.example.newsletter.text")}
                   aria-label={t("agent.new.heading")}
-                  className="min-h-[140px] w-full resize-y rounded-xl border border-stroke bg-pane p-3 text-sm leading-relaxed outline-none focus:border-fg-muted"
+                  className="min-h-[140px] w-full resize-y rounded-xl border border-stroke bg-field p-3 text-sm leading-relaxed focus-field"
                 />
                 <div className="flex flex-wrap gap-2">
                   {EXAMPLES.map((example) => (
@@ -276,7 +277,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       type="button"
                       onClick={() => setDescription(t(example.textKey))}
                       title={t(example.textKey)}
-                      className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs text-fg-muted hover:bg-hover hover:text-fg"
+                      className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs font-medium text-fg-muted hover:border-stroke-strong hover:text-fg"
                     >
                       {t(example.labelKey)}
                     </button>
@@ -316,7 +317,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       rows={2}
                       maxLength={1000}
                       placeholder={t("agent.new.answerPlaceholder")}
-                      className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                      className="w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
                     />
                   </label>
                 ))}
@@ -352,7 +353,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
               <Section label={t("agent.new.draft")}>
                 <div className="space-y-4">
                   <label className="block space-y-1.5">
-                    <span className="block text-sm text-fg-muted">{t("agent.common.name")}</span>
+                    <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.name")}</span>
                     <input
                       value={name}
                       onChange={(event) => setName(event.target.value)}
@@ -361,7 +362,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="block text-sm text-fg-muted">{t("agent.new.tagline")}</span>
+                    <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.new.tagline")}</span>
                     <input
                       value={tagline}
                       onChange={(event) => setTagline(event.target.value)}
@@ -370,7 +371,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     />
                   </label>
                   <div className="space-y-1.5">
-                    <span className="block text-sm text-fg-muted">{t("agent.new.color")}</span>
+                    <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.new.color")}</span>
                     <div className="flex flex-wrap gap-2">
                       {PALETTE.map((swatch) => (
                         <button
@@ -388,7 +389,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <span className="block text-sm text-fg-muted">{t("agent.common.model")}</span>
+                    <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.model")}</span>
                     <div className="flex flex-wrap items-center gap-2">
                       <ModelSelect
                         value={model}
@@ -409,7 +410,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   </div>
                   {draft && draft.suggestions.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.new.suggestions")}
                       </span>
                       <ul className="flex flex-wrap gap-2">
@@ -437,7 +438,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   {goals.map((goal, index) => (
                     <div
                       key={index}
-                      className="space-y-3 rounded-xl border border-stroke bg-pane px-3 py-3"
+                      className="space-y-3 rounded-xl border border-stroke bg-pane p-3.5"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium">
@@ -453,7 +454,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                         </button>
                       </div>
                       <label className="block space-y-1.5">
-                        <span className="block text-sm text-fg-muted">{t("agent.new.goal")}</span>
+                        <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.new.goal")}</span>
                         <input
                           value={goal.title}
                           onChange={(event) => updateGoal(index, { title: event.target.value })}
@@ -462,7 +463,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                         />
                       </label>
                       <label className="block space-y-1.5">
-                        <span className="block text-sm text-fg-muted">
+                        <span className="block text-[0.8125rem] font-medium text-fg-muted">
                           {t("agent.new.desiredOutcome")}
                         </span>
                         <textarea
@@ -472,11 +473,11 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                           }
                           rows={2}
                           maxLength={1000}
-                          className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                          className="w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
                         />
                       </label>
                       <label className="block space-y-1.5">
-                        <span className="block text-sm text-fg-muted">
+                        <span className="block text-[0.8125rem] font-medium text-fg-muted">
                           {t("agent.goals.nextStep")}
                         </span>
                         <textarea
@@ -486,7 +487,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                           }
                           rows={2}
                           maxLength={500}
-                          className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                          className="w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
                         />
                       </label>
                     </div>
@@ -511,7 +512,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   maxLength={50_000}
                   aria-label={t("agent.new.instructions")}
                   spellCheck={false}
-                  className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                  className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
                 />
               </Section>
 
@@ -557,9 +558,9 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm text-fg-muted">{label}</h2>
+        <h2 className="text-sm font-medium text-fg-muted">{label}</h2>
       </div>
-      <div className="rounded-2xl border border-stroke bg-card px-4 py-3.5">{children}</div>
+      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
     </section>
   );
 }
@@ -567,7 +568,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+    <p role="alert" className="text-sm text-danger">
       {error}
     </p>
   );

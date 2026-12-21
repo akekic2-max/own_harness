@@ -155,11 +155,11 @@ export default function Home() {
         />
         <button
           aria-label={t("common.menu.close")}
-          className="flex-1 bg-black/30 md:hidden"
+          className="flex-1 scrim md:hidden"
           onClick={() => setMenuOpen(false)}
         />
       </div>
-      <main className="relative flex min-w-0 flex-1 flex-col bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl md:shadow-pane">
         {activeGroup ? (
           <GroupChatView
             group={activeGroup}
@@ -196,7 +196,7 @@ export default function Home() {
                 aria-label={t("common.agent.toggleDetails")}
                 aria-pressed={panelOpen}
                 onClick={() => update({ panelOpen: !panelOpen })}
-                className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
+                className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong"
               >
                 <Avatar agent={agent} size="sm" />
                 <span className="truncate">{agent.name}</span>
@@ -208,12 +208,12 @@ export default function Home() {
                 aria-label={t("common.agent.toggleDetails")}
                 aria-pressed={panelOpen}
                 onClick={() => update({ panelOpen: !panelOpen })}
-                className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+                className="pointer-events-auto absolute right-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg"
               >
                 <PanelIcon />
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto md:pt-12">
+            <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
               {toolsOpen ? (
                 <ToolsView agent={agent} />
               ) : (
@@ -260,7 +260,7 @@ export default function Home() {
             type="button"
             aria-label={t("common.panel.close")}
             onClick={() => setGroupPanelOpen(false)}
-            className="fixed inset-0 z-20 bg-black/30 md:hidden"
+            className="fixed inset-0 z-20 scrim md:hidden"
           />
           <GroupMembersPanel
             group={activeGroup}
@@ -356,8 +356,8 @@ export default function Home() {
 
 function Notice({ text, hint }: { text: string; hint?: string }) {
   return (
-    <div className="flex h-dvh flex-col items-center justify-center gap-1 text-center">
-      <p className="font-medium">{text}</p>
+    <div className="flex h-dvh animate-fade flex-col items-center justify-center gap-1.5 px-6 text-center">
+      <p className="text-base font-semibold">{text}</p>
       {hint && <p className="text-sm text-fg-muted">{hint}</p>}
     </div>
   );

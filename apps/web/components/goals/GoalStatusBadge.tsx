@@ -11,8 +11,8 @@ export const GOAL_STATUS_LABELS: Record<GoalStatus, MessageKey> = {
 };
 
 const GOAL_STATUS_STYLES: Record<GoalStatus, string> = {
-  active: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  paused: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  active: "bg-success/12 text-success",
+  paused: "bg-warning/12 text-warning",
   completed: "bg-accent/10 text-accent",
   abandoned: "bg-active text-fg-muted",
 };

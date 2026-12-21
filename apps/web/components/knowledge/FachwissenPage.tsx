@@ -132,7 +132,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
                     <Markdown text={fileState.content} />
                   )
                 ) : fileState?.error ? (
-                  <p className="text-sm text-red-600 dark:text-red-400">{fileState.error}</p>
+                  <p className="text-sm text-danger">{fileState.error}</p>
                 ) : (
                   <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
                 )

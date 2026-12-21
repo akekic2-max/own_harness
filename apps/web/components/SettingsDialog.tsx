@@ -46,7 +46,7 @@ export function SettingsDialog(props: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4">
       <button aria-label={t("common.settings.close")} className="absolute inset-0" onClick={props.onClose} />
       <div
         ref={dialog}
@@ -54,26 +54,26 @@ export function SettingsDialog(props: Props) {
         aria-modal="true"
         aria-label={t("common.settings.title")}
         tabIndex={-1}
-        className="relative flex h-[min(640px,90dvh)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-pane shadow-xl outline-none sm:flex-row"
+        className="relative flex h-[min(640px,90dvh)] w-full max-w-3xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none sm:flex-row"
       >
-        <aside className="flex gap-1 border-b border-stroke p-3 sm:w-48 sm:flex-col sm:border-r sm:border-b-0">
-          <h2 className="hidden px-2 pb-2 text-sm font-semibold sm:block">{t("common.settings.title")}</h2>
+        <aside className="flex gap-0.5 border-b border-stroke bg-card p-2.5 sm:w-52 sm:flex-col sm:border-r sm:border-b-0">
+          <h2 className="hidden px-2.5 pt-1.5 pb-2.5 text-xs font-medium text-fg-subtle sm:block">{t("common.settings.title")}</h2>
           {tabs.map((tab) => (
             <button
               key={tab.key}
               onClick={() => props.onTab(tab.key)}
               aria-current={props.tab === tab.key ? "page" : undefined}
-              className="rounded-lg px-3 py-2 text-left text-sm hover:bg-hover aria-[current=page]:bg-active aria-[current=page]:font-medium"
+              className="flex h-9 items-center rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
             >
               {tab.label}
             </button>
           ))}
         </aside>
-        <section className="min-h-0 flex-1 overflow-y-auto p-6">
+        <section className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
           <button
             onClick={props.onClose}
             aria-label={t("common.close")}
-            className="absolute top-3 right-3 rounded-full p-2 text-fg-muted hover:bg-hover"
+            className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
           </button>
@@ -89,11 +89,11 @@ export function SettingsDialog(props: Props) {
 const STATUS: Record<Provider["status"], { key: MessageKey; className: string }> = {
   ready: {
     key: "common.settings.providers.ready",
-    className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    className: "bg-success/12 text-success",
   },
   login: {
     key: "common.settings.providers.login",
-    className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    className: "bg-warning/12 text-warning",
   },
   missing: { key: "common.settings.providers.missing", className: "bg-active text-fg-muted" },
 };
@@ -108,7 +108,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
           <button
             onClick={onRefreshProviders}
             disabled={checking}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-fg-muted hover:bg-hover disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
           >
             <RefreshIcon className={`h-4 w-4 ${checking ? "animate-spin" : ""}`} />
             {checking ? t("common.settings.providers.checking") : t("common.settings.providers.refresh")}
@@ -119,10 +119,10 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
         </p>
         <ul className="mt-4 space-y-2">
           {providers.map((provider) => (
-            <li key={provider.key} className="rounded-xl border border-stroke p-4">
+            <li key={provider.key} className="rounded-xl border border-stroke bg-card p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium">{provider.label}</p>
+                  <p className="text-sm font-semibold">{provider.label}</p>
                   <p className="text-sm text-fg-muted">{provider.description}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[provider.status].className}`}>
@@ -146,7 +146,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
         <p className="mt-1 text-sm text-fg-muted">{t("common.settings.models.description")}</p>
         <ul className="mt-4 space-y-2">
           {agents.map((agent) => (
-            <li key={agent.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-stroke p-3">
+            <li key={agent.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-stroke bg-card py-2.5 pr-2.5 pl-3">
               <Avatar agent={agent} />
               <span className="min-w-0 flex-1 text-sm font-medium">{agent.name}</span>
               <ModelSelect
@@ -177,7 +177,7 @@ function CodeSpans({ text }: { text: string }) {
     <>
       {parts.map((part, i) =>
         i % 2 ? (
-          <code key={i} className="rounded bg-active px-1 py-0.5 text-xs">
+          <code key={i} className="rounded-sm bg-active px-1.5 py-0.5 text-xs">
             {part}
           </code>
         ) : (
@@ -267,13 +267,13 @@ function Choice<V extends ChoiceValue>(props: {
   return (
     <fieldset>
       <legend className="text-sm font-medium">{props.label}</legend>
-      <div className="mt-2 inline-flex rounded-xl bg-active p-1">
+      <div className="mt-2 inline-flex rounded-xl border border-stroke bg-card p-0.5">
         {props.options.map(([value, text]) => (
           <button
             key={value}
             onClick={() => props.onChange(value)}
             aria-pressed={props.value === value}
-            className="rounded-lg px-3 py-1.5 text-sm text-fg-muted aria-pressed:bg-pane aria-pressed:font-medium aria-pressed:text-fg aria-pressed:shadow-sm"
+            className="rounded-[0.6875rem] px-3.5 py-1.5 text-sm font-medium text-fg-muted hover:text-fg aria-pressed:bg-active aria-pressed:text-fg aria-pressed:shadow-control"
           >
             {text}
           </button>
@@ -293,7 +293,7 @@ function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
         <p className="mt-1 text-sm text-fg-muted">{t("common.settings.data.description")}</p>
       </div>
       {agents.map((agent) => (
-        <div key={agent.id} className="rounded-xl border border-stroke p-4">
+        <div key={agent.id} className="rounded-xl border border-stroke bg-card p-4">
           <div className="flex items-center gap-3">
             <Avatar agent={agent} />
             <span className="text-sm font-medium">{agent.name}</span>
@@ -334,7 +334,7 @@ function ConfirmButton({ label, onConfirm }: { label: string; onConfirm: () => P
         );
       }}
       onBlur={() => state === "ask" && setState("idle")}
-      className="rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover data-[state=ask]:border-red-300 data-[state=ask]:text-red-700 dark:data-[state=ask]:text-red-400"
+      className="btn-secondary data-[state=ask]:border-danger/50 data-[state=ask]:text-danger"
       data-state={state}
     >
       {text}

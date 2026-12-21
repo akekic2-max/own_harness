@@ -114,8 +114,8 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
 
   const trigger =
     variant === "pill"
-      ? "rounded-lg bg-hover/60 px-2 py-1 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
-      : "rounded-lg border border-stroke bg-card px-2.5 py-1.5 text-sm hover:bg-hover";
+      ? "rounded-full bg-hover px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-active hover:text-fg aria-expanded:bg-active aria-expanded:text-fg"
+      : "rounded-lg border border-stroke-strong bg-card px-3 py-[0.3125rem] text-sm font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative shrink-0">
@@ -132,14 +132,14 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
         className={`flex cursor-pointer items-center gap-1 ${trigger}`}
       >
         {chip}
-        <ChevronIcon className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronIcon className={`h-3 w-3 shrink-0 opacity-60 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && position && (
         <div
           style={position}
-          className="fixed z-50 w-56 overflow-y-auto rounded-2xl border border-stroke bg-pane p-1.5 shadow-xl shadow-black/20"
+          className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-stroke bg-raised p-1 shadow-pop animate-pop"
         >
-          <div className="border-b border-stroke px-2.5 pt-1 pb-2 text-xs font-medium text-fg-muted">
+          <div className="border-b border-stroke px-2.5 pt-1.5 pb-2 text-xs font-medium text-fg-subtle">
             Effort · {model.label}
           </div>
           <ul id={listId} role="listbox" aria-label="Effort" className="pt-1">
@@ -153,7 +153,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
                   aria-selected={selected}
                   onPointerEnter={() => setActive(index)}
                   onClick={() => choose(effort)}
-                  className={`flex cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-sm ${
+                  className={`flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm ${
                     active === index ? "bg-hover" : ""
                   }`}
                 >

@@ -33,7 +33,7 @@ export function RulesPage({
             disabled={loading}
             aria-label={t("knowledge.rules.title")}
             spellCheck={false}
-            className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+            className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
           />
           <div className="flex items-center gap-3">
             <button

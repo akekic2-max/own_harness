@@ -7,6 +7,7 @@ import { ChevronIcon, CloseIcon } from "./Icons";
 import { GoalDetail } from "./goals/GoalDetail";
 import { GoalRow } from "./goals/GoalRow";
 import { StatusLine } from "./goals/StatusLine";
+import { windowBanner, windowCloseButton } from "./ui";
 
 type StatusFilter = "waiting" | "active" | "paused" | "completed" | "abandoned";
 
@@ -130,15 +131,14 @@ export function GoalsWindow({
 
   const tiles = TILE_ORDER.filter((key) => key !== "abandoned" || counts.abandoned > 0);
 
-  const bannerGradient =
-    "linear-gradient(120deg, color-mix(in srgb, var(--accent) 28%, black) 0%, color-mix(in srgb, var(--accent) 12%, black) 60%, color-mix(in srgb, var(--accent) 22%, black) 100%)";
+  const bannerGradient = windowBanner("var(--accent)");
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("goals.window.title")}
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-chrome text-fg"
+      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full shrink-0" style={{ backgroundImage: bannerGradient }}>
         <button
@@ -147,7 +147,7 @@ export function GoalsWindow({
           onClick={onClose}
           aria-label={t("common.close")}
           title={t("common.close")}
-          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
+          className={windowCloseButton}
         >
           <CloseIcon />
         </button>
@@ -182,7 +182,7 @@ export function GoalsWindow({
                 )}
                 {!goals && !error && <StatusLine text={t("goals.loading")} />}
                 {error && (
-                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                  <p role="alert" className="text-sm text-danger">
                     {t("goals.error", { error })}
                   </p>
                 )}
@@ -190,12 +190,12 @@ export function GoalsWindow({
             )
           ) : (
             <>
-              <h1 className="mt-3 text-2xl font-semibold">{t("goals.window.title")}</h1>
+              <h1 className="mt-2 text-2xl font-semibold">{t("goals.window.title")}</h1>
 
               <div className="mt-5">
                 {error && (
                   <div className="space-y-1">
-                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                    <p role="alert" className="text-sm text-danger">
                       {t("goals.error", { error })}
                     </p>
                     <button
@@ -296,7 +296,7 @@ function FilterTile({
   const tone = active
     ? "border-accent bg-accent/10"
     : highlight
-      ? "border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15"
+      ? "border-warning/40 bg-warning/10 hover:bg-warning/15"
       : "border-stroke bg-card hover:bg-hover";
   return (
     <button
@@ -308,7 +308,7 @@ function FilterTile({
       <span
         className={`text-2xl font-semibold tabular-nums ${
           highlight
-            ? "text-amber-700 dark:text-amber-400"
+            ? "text-warning"
             : count === 0 && !active
               ? "text-fg-muted"
               : "text-fg"
@@ -318,7 +318,7 @@ function FilterTile({
       </span>
       <span
         className={`mt-0.5 text-xs ${
-          highlight ? "text-amber-800 dark:text-amber-300" : "text-fg-muted"
+          highlight ? "text-warning" : "text-fg-muted"
         }`}
       >
         {label}

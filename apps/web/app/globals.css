@@ -4,35 +4,119 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Smallest step of the type scale (badges, keyboard hints, meta lines). */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Larger sizes tighten up so headings read as one shape. */
+  --text-lg--letter-spacing: -0.014em;
+  --text-xl--letter-spacing: -0.018em;
+  --text-2xl--letter-spacing: -0.022em;
+  --text-3xl--letter-spacing: -0.026em;
+
+  /* One radius scale: controls (lg), cards (xl), panes and dialogs (2xl), the composer (3xl). */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-fade: fade-in 160ms var(--ease-out-soft) both;
+  --animate-pop: pop-in 140ms var(--ease-out-soft) both;
+  --animate-rise: rise-in 220ms var(--ease-out-soft) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+  }
 }
 
 /* Expose the design tokens below as Tailwind colours (bg-chrome, text-fg, border-stroke, ...). */
 @theme inline {
   --color-chrome: var(--chrome);
   --color-pane: var(--pane);
+  --color-raised: var(--raised);
+  --color-field: var(--field);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
   --color-stroke: var(--stroke);
+  --color-stroke-strong: var(--stroke-strong);
   --color-hover: var(--hover);
   --color-active: var(--active);
   --color-card: var(--card);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --shadow-pane: var(--elev-pane);
+  --shadow-pop: var(--elev-pop);
+  --shadow-dialog: var(--elev-dialog);
+  --shadow-control: var(--elev-control);
+  --shadow-composer: var(--elev-composer);
 }
 
 :root {
   color-scheme: light;
-  --chrome: #f4f4f5;
+
+  /* Surfaces, from the app background up to floating layers. */
+  --chrome: #f4f4f2;
   --pane: #ffffff;
-  --fg: #141414;
-  --fg-muted: color-mix(in srgb, #141414 60%, transparent);
-  --stroke: color-mix(in srgb, #141414 12%, transparent);
-  --hover: #1414140d;
-  --active: #14141414;
-  --card: #1414140a;
-  --accent: #2f6fd6;
+  --raised: #ffffff;
+  --field: #ffffff;
+
+  /* Text. */
+  --fg: #18181a;
+  --fg-muted: color-mix(in srgb, #18181a 62%, transparent);
+  --fg-subtle: color-mix(in srgb, #18181a 44%, transparent);
+
+  /* Lines and translucent fills that work on every surface. */
+  --stroke: color-mix(in srgb, #18181a 10%, transparent);
+  --stroke-strong: color-mix(in srgb, #18181a 20%, transparent);
+  --hover: color-mix(in srgb, #18181a 5%, transparent);
+  --active: color-mix(in srgb, #18181a 8%, transparent);
+  --card: color-mix(in srgb, #18181a 3.5%, transparent);
+
+  /* Primary actions are monochrome; the accent stays for links, badges and focus. */
+  --primary: #18181a;
+  --primary-fg: #ffffff;
+  --accent: #2b68d9;
   --accent-fg: #ffffff;
+  --ring: color-mix(in srgb, #2b68d9 45%, transparent);
+
+  --danger: #c93a32;
+  --success: #1d8a52;
+  --warning: #a8610b;
+
+  --elev-pane: 0 0 0 1px rgb(24 24 26 / 0.06), 0 1px 2px rgb(24 24 26 / 0.04), 0 8px 24px -12px rgb(24 24 26 / 0.08);
+  --elev-pop: 0 0 0 1px rgb(24 24 26 / 0.05), 0 2px 6px rgb(24 24 26 / 0.06), 0 12px 32px -6px rgb(24 24 26 / 0.16);
+  --elev-dialog: 0 0 0 1px rgb(24 24 26 / 0.05), 0 8px 20px rgb(24 24 26 / 0.08), 0 32px 72px -16px rgb(24 24 26 / 0.28);
+  --elev-control: 0 1px 2px rgb(24 24 26 / 0.06);
+  --elev-composer: 0 1px 2px rgb(24 24 26 / 0.04), 0 10px 28px -14px rgb(24 24 26 / 0.14);
+  --scrim: rgb(24 24 26 / 0.32);
 
   --sidebar-width: 280px;
   --panel-width: 320px;
@@ -42,16 +126,38 @@
 
 .dark {
   color-scheme: dark;
-  --chrome: #141414;
-  --pane: #191919;
-  --fg: #f5f5f5;
-  --fg-muted: color-mix(in srgb, #f5f5f5 62%, transparent);
-  --stroke: color-mix(in srgb, #f5f5f5 12%, transparent);
-  --hover: #f5f5f50f;
-  --active: #f5f5f514;
-  --card: #f5f5f50f;
-  --accent: #71aeff;
-  --accent-fg: #141414;
+
+  --chrome: #0e0e0f;
+  --pane: #161617;
+  --raised: #1d1d1f;
+  --field: #0f0f10;
+
+  --fg: #ededee;
+  --fg-muted: color-mix(in srgb, #ededee 62%, transparent);
+  --fg-subtle: color-mix(in srgb, #ededee 42%, transparent);
+
+  --stroke: color-mix(in srgb, #ededee 9%, transparent);
+  --stroke-strong: color-mix(in srgb, #ededee 18%, transparent);
+  --hover: color-mix(in srgb, #ededee 6%, transparent);
+  --active: color-mix(in srgb, #ededee 10%, transparent);
+  --card: color-mix(in srgb, #ededee 4%, transparent);
+
+  --primary: #ededee;
+  --primary-fg: #111112;
+  --accent: #7ab0ff;
+  --accent-fg: #0b1220;
+  --ring: color-mix(in srgb, #7ab0ff 50%, transparent);
+
+  --danger: #ff7f76;
+  --success: #57c98f;
+  --warning: #efb458;
+
+  --elev-pane: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --elev-pop: 0 0 0 1px rgb(0 0 0 / 0.5), 0 4px 10px rgb(0 0 0 / 0.3), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --elev-dialog: 0 0 0 1px rgb(0 0 0 / 0.5), 0 12px 28px rgb(0 0 0 / 0.4), 0 40px 88px -16px rgb(0 0 0 / 0.75);
+  --elev-control: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-composer: 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --scrim: rgb(0 0 0 / 0.56);
 }
 
 html,
@@ -61,6 +167,8 @@ body {
 
 html {
   --chat-width: 48rem;
+  font-feature-settings: "cv11", "ss03", "calt";
+  text-rendering: optimizeLegibility;
 }
 html[data-width="wide"] {
   --chat-width: 64rem;
@@ -74,12 +182,180 @@ html[data-font="large"] {
 
 body {
   @apply bg-chrome text-fg antialiased;
+  letter-spacing: -0.011em;
 }
 
-/* Thin themed scrollbars everywhere; Chrome on Windows ignores color-scheme for them. */
-* {
-  scrollbar-color: var(--stroke) transparent;
-  scrollbar-width: thin;
+@layer base {
+  /* Slim themed scrollbars without arrow buttons; Firefox gets the standard properties. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-color: var(--stroke-strong);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--fg-subtle);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: var(--stroke-strong) transparent;
+      scrollbar-width: thin;
+    }
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  summary,
+  [role="option"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Every interactive element changes state with the same short, soft transition. */
+  button,
+  a,
+  input,
+  textarea,
+  summary,
+  [role="option"] {
+    transition-property: background-color, border-color, color, opacity, box-shadow, transform;
+    transition-duration: 140ms;
+    transition-timing-function: var(--ease-out-soft);
+  }
+
+  /* One focus ring for keyboard users; text fields show focus on their border instead. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+    letter-spacing: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Shared controls. Buttons keep their display so callers can still lay them out. */
+@utility btn-primary {
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--primary);
+  padding: 0.375rem 0.875rem;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  font-weight: 550;
+  color: var(--primary-fg);
+  box-shadow: var(--elev-control);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--primary) 86%, var(--pane));
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+}
+
+@utility btn-secondary {
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--stroke-strong);
+  background-color: var(--card);
+  padding: 0.3125rem 0.8125rem;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--fg);
+  &:hover:not(:disabled) {
+    background-color: var(--active);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+@utility btn-danger {
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  padding: 0.3125rem 0.8125rem;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--danger);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
+/* Text fields: an inset well whose border and soft ring show focus. */
+@utility focus-field {
+  outline: none;
+  &::placeholder {
+    color: var(--fg-subtle);
+  }
+  &:hover:not(:focus):not(:disabled) {
+    border-color: var(--stroke-strong);
+  }
+  &:focus {
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+
+/* The page dims behind dialogs and menus float above it. */
+@utility scrim {
+  background-color: var(--scrim);
+  backdrop-filter: blur(3px);
 }
 
 /* Markdown answers take their colours from the design tokens. */
@@ -89,16 +365,105 @@ body {
   --tw-prose-lead: var(--fg-muted);
   --tw-prose-links: var(--accent);
   --tw-prose-bold: var(--fg);
-  --tw-prose-counters: var(--fg-muted);
-  --tw-prose-bullets: var(--fg-muted);
+  --tw-prose-counters: var(--fg-subtle);
+  --tw-prose-bullets: var(--fg-subtle);
   --tw-prose-hr: var(--stroke);
-  --tw-prose-quotes: var(--fg);
-  --tw-prose-quote-borders: var(--stroke);
+  --tw-prose-quotes: var(--fg-muted);
+  --tw-prose-quote-borders: var(--stroke-strong);
   --tw-prose-captions: var(--fg-muted);
   --tw-prose-kbd: var(--fg);
   --tw-prose-code: var(--fg);
   --tw-prose-pre-code: var(--fg);
   --tw-prose-pre-bg: var(--card);
-  --tw-prose-th-borders: var(--stroke);
+  --tw-prose-th-borders: var(--stroke-strong);
   --tw-prose-td-borders: var(--stroke);
+
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :last-child {
+  margin-bottom: 0;
+}
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+.prose h1 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+  margin: 1.6em 0 0.6em;
+}
+.prose h2 {
+  font-size: 1.1875rem;
+  line-height: 1.35;
+  margin: 1.6em 0 0.5em;
+}
+.prose h3 {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  margin: 1.4em 0 0.4em;
+}
+.prose strong {
+  font-weight: 600;
+}
+.prose a {
+  font-weight: 500;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.prose a:hover {
+  text-decoration-color: var(--accent);
+}
+.prose li {
+  margin-top: 0.3em;
+  margin-bottom: 0.3em;
+}
+/* Inline code is a quiet chip, not text wrapped in backticks. */
+.prose :not(pre) > code {
+  border-radius: 0.375rem;
+  background-color: var(--active);
+  padding: 0.125em 0.375em;
+  font-size: 0.85em;
+  font-weight: 450;
+}
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after {
+  content: none;
+}
+.prose pre {
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-xl);
+  padding: 0.875rem 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+.prose blockquote {
+  font-style: normal;
+  font-weight: 400;
+}
+.prose blockquote p::before,
+.prose blockquote p::after {
+  content: none;
+}
+.prose table {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.prose thead th {
+  font-weight: 600;
+  padding-top: 0.5em;
+  padding-bottom: 0.5em;
+}
+.prose tbody td {
+  padding-top: 0.5em;
+  padding-bottom: 0.5em;
+}
+.prose hr {
+  margin: 1.75em 0;
 }

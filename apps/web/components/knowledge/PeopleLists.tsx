@@ -30,7 +30,7 @@ export function BotList({ agents }: { agents: KnowledgeOverviewAgent[] }) {
             </span>
           </span>
           <CheckIcon
-            className="h-4 w-4 shrink-0 text-emerald-500"
+            className="h-4 w-4 shrink-0 text-success"
             aria-label={t("knowledge.info.hasAccess")}
           />
         </li>

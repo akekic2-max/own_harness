@@ -24,6 +24,7 @@ import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { windowBanner, windowCloseButton } from "./ui";
 import { GOAL_STATUS_LABELS, GOAL_STATUS_ORDER, GoalStatusBadge } from "./goals/GoalStatusBadge";
 import { StatusLine } from "./goals/StatusLine";
 import { formatGoalDay, formatGoalTimestamp } from "./goals/format";
@@ -55,15 +56,15 @@ const TABS: { key: Tab; labelKey: MessageKey }[] = [
 ];
 
 const primaryButton =
-  "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
+  "btn-primary";
 const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+  "btn-secondary";
 const dangerButton =
-  "shrink-0 rounded-lg border border-red-600/40 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-600/10 disabled:opacity-50 dark:text-red-400";
+  "btn-danger";
 const fieldInput =
-  "w-full rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
+  "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 const fieldTextarea =
-  "w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
+  "w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
@@ -268,14 +269,14 @@ export function AgentWindow(props: Props) {
     }
   }
 
-  const bannerGradient = `linear-gradient(120deg, color-mix(in srgb, ${agent.template.color} 55%, black) 0%, color-mix(in srgb, ${agent.template.color} 25%, black) 60%, color-mix(in srgb, ${agent.template.color} 40%, black) 100%)`;
+  const bannerGradient = windowBanner(agent.template.color);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.window.editLabel")}
-      className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
+      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
         <button
@@ -284,31 +285,31 @@ export function AgentWindow(props: Props) {
           onClick={onClose}
           aria-label={t("agent.common.close")}
           title={t("agent.common.close")}
-          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
+          className={windowCloseButton}
         >
           <CloseIcon />
         </button>
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <div className="-mt-8 w-fit rounded-full ring-4 ring-chrome">
+        <div className="-mt-9 w-fit rounded-full shadow-pop ring-4 ring-chrome">
           <Avatar agent={agent} size="xl" />
         </div>
-        <h1 className="mt-3 text-2xl font-semibold">{agent.name}</h1>
+        <h1 className="mt-4 text-2xl font-semibold">{agent.name}</h1>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-fg-muted">
           <LockIcon className="h-3.5 w-3.5" />
           {t("agent.window.private")}
         </p>
 
-        <div className="mt-6 flex items-center gap-1">
+        <div className="mt-6 flex flex-wrap items-center gap-1">
           {TABS.map((entry) => (
             <button
               key={entry.key}
               type="button"
               onClick={() => setTab(entry.key)}
               aria-pressed={tab === entry.key}
-              className={`rounded-full px-3 py-1 text-sm ${
-                tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
+                tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
               }`}
             >
               {t(entry.labelKey)}
@@ -327,7 +328,7 @@ export function AgentWindow(props: Props) {
                       onChange={(event) => setNameInput(event.target.value)}
                       maxLength={60}
                       aria-label={t("agent.common.name")}
-                      className="min-w-0 flex-1 rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
+                      className="min-w-0 flex-1 rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
                     />
                     <button type="submit" disabled={nameSaving} className={primaryButton}>
                       {nameSaving ? t("agent.common.saving") : t("agent.common.save")}
@@ -403,7 +404,7 @@ export function AgentWindow(props: Props) {
                       props.onOpenTools();
                       onClose();
                     }}
-                    className="text-sm text-fg-muted hover:text-fg"
+                    className="text-sm font-medium text-accent hover:underline"
                   >
                     {t("agent.general.connectApps")}
                   </button>
@@ -476,7 +477,7 @@ export function AgentWindow(props: Props) {
                   disabled={instructionsLoading}
                   aria-label={t("agent.instructions.aria")}
                   spellCheck={false}
-                  className="min-h-[50vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                  className="min-h-[50vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
                 />
                 <div className="flex items-center gap-3">
                   <button
@@ -505,7 +506,7 @@ export function AgentWindow(props: Props) {
                     disabled={memoryLoading}
                     aria-label={t("agent.memory.aria", { owner: agent.owner })}
                     spellCheck={false}
-                    className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
+                    className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
                   />
                   <div className="flex items-center gap-3">
                     <button
@@ -560,7 +561,7 @@ function SkillsTab({ agentId }: { agentId: string }) {
     <Section>
       <div className="space-y-3">
         <p className="text-sm text-fg-muted">{t("agent.skills.note")}</p>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
         {!skills && !error && <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>}
         {skills?.length === 0 && (
           <p className="text-sm text-fg-muted">{t("agent.skills.empty")}</p>
@@ -579,7 +580,7 @@ function SkillsTab({ agentId }: { agentId: string }) {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium">{skill.name}</span>
-                      <span className="block text-sm text-fg-muted">{skill.description}</span>
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">{skill.description}</span>
                     </span>
                     <ChevronIcon
                       className={`mt-1 h-4 w-4 shrink-0 text-fg-muted transition-transform ${
@@ -828,7 +829,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
     );
   }
 
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
+  if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!goals) return <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>;
 
   return (
@@ -839,13 +840,13 @@ function GoalsTab({ agentId }: { agentId: string }) {
           {goals.map((goal) => {
             if (editing === goal.slug && editForm) {
               return (
-                <li key={goal.slug} className="rounded-xl border border-stroke bg-pane p-3">
+                <li key={goal.slug} className="rounded-xl border border-stroke bg-pane p-3.5">
                   <form
                     onSubmit={(event) => void saveGoal(event, goal)}
                     className="space-y-3"
                   >
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.common.title")}
                       </span>
                       <input
@@ -859,7 +860,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.common.status")}
                       </span>
                       <select
@@ -881,7 +882,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                       </select>
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.goals.desiredOutcome")}
                       </span>
                       <textarea
@@ -896,7 +897,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.goals.currentState")}
                       </span>
                       <textarea
@@ -911,7 +912,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">
+                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
                         {t("agent.goals.nextStep")}
                       </span>
                       <textarea
@@ -944,7 +945,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
               );
             }
             return (
-              <li key={goal.slug} className="rounded-xl border border-stroke bg-pane p-3">
+              <li key={goal.slug} className="rounded-xl border border-stroke bg-pane p-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-medium">{goal.title}</p>
                   <div className="flex shrink-0 items-center gap-2">
@@ -1001,11 +1002,11 @@ function GoalsTab({ agentId }: { agentId: string }) {
       {adding ? (
         <form
           onSubmit={(event) => void addGoal(event)}
-          className="space-y-3 rounded-xl border border-stroke bg-pane p-3"
+          className="space-y-3 rounded-xl border border-stroke bg-pane p-3.5"
         >
           <p className="text-sm font-medium">{t("agent.goals.new")}</p>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">{t("agent.common.title")}</span>
+            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.title")}</span>
             <input
               value={addForm.title}
               onChange={(event) => setAddForm({ ...addForm, title: event.target.value })}
@@ -1037,7 +1038,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                 <p className="text-sm font-medium">{t("agent.goals.assistQuestions")}</p>
                 {assistQuestions.map((question, index) => (
                   <label key={`${index}-${question}`} className="block space-y-1.5">
-                    <span className="block text-sm text-fg-muted">{question}</span>
+                    <span className="block text-[0.8125rem] font-medium text-fg-muted">{question}</span>
                     <textarea
                       value={assistAnswers[index] ?? ""}
                       onChange={(event) =>
@@ -1078,13 +1079,13 @@ function GoalsTab({ agentId }: { agentId: string }) {
               </div>
             )}
             {assistError && (
-              <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+              <p role="alert" className="text-xs text-danger">
                 {assistError}
               </p>
             )}
           </div>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">{t("agent.goals.desiredOutcome")}</span>
+            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.goals.desiredOutcome")}</span>
             <textarea
               value={addForm.desired_outcome}
               onChange={(event) =>
@@ -1097,7 +1098,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">{t("agent.goals.currentState")}</span>
+            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.goals.currentState")}</span>
             <textarea
               value={addForm.current_state}
               onChange={(event) => setAddForm({ ...addForm, current_state: event.target.value })}
@@ -1109,7 +1110,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">{t("agent.goals.nextStep")}</span>
+            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.goals.nextStep")}</span>
             <textarea
               value={addForm.next_step}
               onChange={(event) => setAddForm({ ...addForm, next_step: event.target.value })}
@@ -1409,7 +1410,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">{t("agent.routines.note")}</p>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       {!routines && !error && <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>}
       {routines && (
         <>
@@ -1423,7 +1424,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                   return (
                     <li
                       key={routine.id}
-                      className="rounded-xl border border-stroke bg-pane p-3"
+                      className="rounded-xl border border-stroke bg-pane p-3.5"
                     >
                       <form
                         onSubmit={(event) => void saveRoutineEdit(event, routine)}
@@ -1432,7 +1433,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                         {routine.kind === "custom" ? (
                           <>
                             <label className="block space-y-1.5">
-                              <span className="block text-sm text-fg-muted">
+                              <span className="block text-[0.8125rem] font-medium text-fg-muted">
                                 {t("agent.common.name")}
                               </span>
                               <input
@@ -1446,7 +1447,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                               />
                             </label>
                             <label className="block space-y-1.5">
-                              <span className="block text-sm text-fg-muted">
+                              <span className="block text-[0.8125rem] font-medium text-fg-muted">
                                 {t("agent.routines.prompt")}
                               </span>
                               <textarea
@@ -1473,7 +1474,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                           </div>
                         )}
                         <label className="block space-y-1.5">
-                          <span className="block text-sm text-fg-muted">
+                          <span className="block text-[0.8125rem] font-medium text-fg-muted">
                             {t("agent.routines.time")}
                           </span>
                           <input
@@ -1511,7 +1512,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                 return (
                   <li
                     key={routine.id}
-                    className="rounded-xl border border-stroke bg-pane p-3"
+                    className="rounded-xl border border-stroke bg-pane p-3.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -1546,7 +1547,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                           onClick={() => void toggleRoutine(routine)}
                           disabled={toggling === routine.id}
                           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-                            routine.enabled ? "bg-accent" : "bg-stroke"
+                            routine.enabled ? "bg-accent" : "bg-stroke-strong"
                           }`}
                         >
                           <span
@@ -1581,7 +1582,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                               <span
                                 className={
                                   routine.last_status === "error"
-                                    ? "text-red-600 dark:text-red-400"
+                                    ? "text-danger"
                                     : undefined
                                 }
                               >
@@ -1595,7 +1596,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                               title={routine.last_message}
                               className={`break-words ${
                                 routine.last_status === "error"
-                                  ? "text-red-600 dark:text-red-400"
+                                  ? "text-danger"
                                   : ""
                               }`}
                             >
@@ -1648,11 +1649,11 @@ function RoutinesTab({ agentId }: { agentId: string }) {
           {adding ? (
             <form
               onSubmit={(event) => void addRoutine(event)}
-              className="space-y-3 rounded-xl border border-stroke bg-pane p-3"
+              className="space-y-3 rounded-xl border border-stroke bg-pane p-3.5"
             >
               <p className="text-sm font-medium">{t("agent.routines.new")}</p>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">{t("agent.common.name")}</span>
+                <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.name")}</span>
                 <input
                   value={addForm.name}
                   onChange={(event) => setAddForm({ ...addForm, name: event.target.value })}
@@ -1662,7 +1663,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">{t("agent.routines.prompt")}</span>
+                <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.routines.prompt")}</span>
                 <textarea
                   value={addForm.prompt}
                   onChange={(event) =>
@@ -1675,7 +1676,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">{t("agent.routines.time")}</span>
+                <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.routines.time")}</span>
                 <input
                   type="time"
                   value={addForm.time}
@@ -1748,7 +1749,7 @@ function ConnectedApps({ agentId }: { agentId: string }) {
     };
   }, [agentId, language]);
 
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
+  if (error) return <p className="text-sm text-danger">{error}</p>;
   if (!apps) return <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>;
   if (apps.length === 0) {
     return (
@@ -1763,14 +1764,14 @@ function ConnectedApps({ agentId }: { agentId: string }) {
       {apps.map((app) => (
         <li
           key={app.key}
-          className="flex items-center gap-2 rounded-full border border-stroke bg-pane py-1 pr-3 pl-1 text-sm"
+          className="flex items-center gap-2 rounded-full border border-stroke bg-pane py-1 pr-3 pl-1 text-sm font-medium"
         >
           <span className="[&_img]:h-6 [&_img]:w-6 [&_img]:rounded-full [&_img]:p-0.5 [&>span]:h-6 [&>span]:w-6 [&>span]:rounded-full [&>span]:text-xs">
             <AppIcon name={app.name} src={`${API_URL}/api/tools/${app.key}/icon`} />
           </span>
           {app.name}
           <span
-            className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+            className="h-1.5 w-1.5 rounded-full bg-success"
             aria-label={t("agent.apps.connected")}
           />
         </li>
@@ -1792,11 +1793,11 @@ function Section({
     <section>
       {(label || action) && (
         <div className="mb-2 flex items-center justify-between gap-3">
-          {label && <h2 className="text-sm text-fg-muted">{label}</h2>}
+          {label && <h2 className="text-sm font-medium text-fg-muted">{label}</h2>}
           {action}
         </div>
       )}
-      <div className="rounded-2xl border border-stroke bg-card px-4 py-3.5">{children}</div>
+      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
     </section>
   );
 }
@@ -1806,7 +1807,7 @@ function StatusText({ hint }: { hint: HintState }) {
   return (
     <p
       role="status"
-      className={`text-xs ${hint.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"}`}
+      className={`text-xs ${hint.error ? "text-danger" : "text-fg-muted"}`}
     >
       {hint.text}
     </p>

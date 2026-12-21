@@ -120,29 +120,29 @@ export function AgentPanel(props: Props) {
       className="relative hidden h-full shrink-0 flex-col bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
         <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={onClose}
             aria-label={t("agent.panel.close")}
             title={t("agent.panel.close")}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
           </button>
         </div>
-        <div className="flex flex-col items-center gap-1 pb-4 text-center">
+        <div className="flex flex-col items-center gap-1 pb-5 text-center">
           <Avatar agent={agent} size="xl" />
-          <h2 className="mt-2 text-lg font-semibold">{agent.name}</h2>
+          <h2 className="mt-3 text-lg font-semibold">{agent.name}</h2>
           <p className="text-sm text-fg-muted">{agent.template.label}</p>
         </div>
 
-        <div className="mb-4 flex justify-center gap-2">
+        <div className="mx-auto mb-5 flex w-fit justify-center gap-0.5 rounded-full border border-stroke bg-card p-0.5">
           <button
             type="button"
             aria-pressed="true"
-            className="inline-flex items-center gap-1.5 rounded-full bg-active px-3 py-1.5 text-sm font-medium"
+            className="inline-flex items-center gap-1.5 rounded-full bg-active px-3 py-1 text-sm font-medium shadow-control"
           >
             <FileIcon className="h-3.5 w-3.5" />
             {t("agent.panel.library")}
@@ -150,7 +150,7 @@ export function AgentPanel(props: Props) {
           <button
             type="button"
             onClick={props.onOpenWindow}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-fg-muted hover:bg-hover hover:text-fg"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-fg-muted hover:text-fg"
           >
             <PencilIcon className="h-3.5 w-3.5" />
             {t("agent.common.edit")}
@@ -159,7 +159,7 @@ export function AgentPanel(props: Props) {
 
         <section aria-label={t("agent.panel.library")}>
           {libraryError && (
-            <p className="mb-2 text-sm text-red-600 dark:text-red-400">{libraryError}</p>
+            <p className="mb-2 text-sm text-danger">{libraryError}</p>
           )}
           {libraryLoading && library.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
@@ -186,7 +186,7 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
   const meta = `${formatSize(item.size, locale)} · ${relativeDate(item.modified, t, locale)}`;
   const badge = item.source === "upload" ? t("agent.panel.uploaded") : t("agent.panel.fromAgent");
   const badgeClass =
-    "w-fit rounded-full bg-active px-1.5 py-0.5 text-[10px] leading-none text-fg-muted";
+    "w-fit rounded-full bg-active px-1.5 py-0.5 text-2xs leading-none text-fg-muted";
   if (item.kind === "image") {
     return (
       <a
@@ -194,17 +194,17 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
         target="_blank"
         rel="noreferrer"
         title={item.name}
-        className="flex flex-col overflow-hidden rounded-xl border border-stroke bg-card hover:border-fg-muted"
+        className="flex flex-col overflow-hidden rounded-xl border border-stroke bg-card hover:border-stroke-strong hover:bg-hover"
       >
         <img
           src={href}
           alt={item.name}
           loading="lazy"
-          className="aspect-square w-full rounded-xl object-cover"
+          className="aspect-square w-full object-cover"
         />
         <span className="flex min-w-0 flex-col gap-1 p-2">
           <span className="truncate text-xs font-medium">{item.name}</span>
-          <span className="truncate text-[11px] text-fg-muted">{meta}</span>
+          <span className="truncate text-2xs text-fg-subtle">{meta}</span>
           <span className={badgeClass}>{badge}</span>
         </span>
       </a>
@@ -216,14 +216,14 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
       target="_blank"
       rel="noreferrer"
       title={item.name}
-      className="flex flex-col gap-2 rounded-xl border border-stroke bg-card p-3 hover:border-fg-muted"
+      className="flex flex-col gap-2 rounded-xl border border-stroke bg-card p-3 hover:border-stroke-strong hover:bg-hover"
     >
       <span className="flex h-16 items-center justify-center rounded-lg bg-active text-fg-muted">
         <FileIcon className="h-7 w-7" />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-xs font-medium">{item.name}</span>
-        <span className="truncate text-[11px] text-fg-muted">{meta}</span>
+        <span className="truncate text-2xs text-fg-subtle">{meta}</span>
         <span className={badgeClass}>{badge}</span>
       </span>
     </a>

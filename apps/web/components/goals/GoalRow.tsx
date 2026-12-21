@@ -42,7 +42,7 @@ export function GoalRow({
             {needsUser ? (
               <>
                 <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
                   aria-hidden
                 />
                 <span className="truncate">{t("goals.row.waiting", { text: needsUser })}</span>

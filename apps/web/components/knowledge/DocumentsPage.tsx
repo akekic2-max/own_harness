@@ -69,7 +69,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                 <span className="min-w-0 truncate">{task.name}</span>
                 <span
                   className={
-                    task.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"
+                    task.error ? "text-danger" : "text-fg-muted"
                   }
                 >
                   {task.error
@@ -90,7 +90,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                 onChange={(event) => setDocQuery(event.target.value)}
                 placeholder={t("knowledge.documents.search")}
                 aria-label={t("knowledge.documents.search")}
-                className="w-full rounded-lg border border-stroke bg-pane py-1.5 pr-3 pl-8 text-sm outline-none focus:border-fg-muted"
+                className="w-full rounded-lg border border-stroke bg-field py-1.5 pr-3 pl-8 text-sm focus-field"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1">
@@ -124,7 +124,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
         </div>
 
         {documentsError && (
-          <p className="text-sm text-red-600 dark:text-red-400">{documentsError}</p>
+          <p className="text-sm text-danger">{documentsError}</p>
         )}
         {documentsLoading && !documents && (
           <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
@@ -180,7 +180,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                         type="button"
                         onClick={() => void removeDocument(doc)}
                         aria-label={t("knowledge.documents.deleteAria", { name: doc.name })}
-                        className="text-fg-muted hover:text-red-600 dark:hover:text-red-400"
+                        className="text-fg-muted hover:text-danger"
                       >
                         {t("knowledge.documents.delete")}
                       </button>
@@ -193,7 +193,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                           {textState.content}
                         </pre>
                       ) : textState?.error ? (
-                        <p className="text-sm text-red-600 dark:text-red-400">
+                        <p className="text-sm text-danger">
                           {textState.error}
                         </p>
                       ) : (

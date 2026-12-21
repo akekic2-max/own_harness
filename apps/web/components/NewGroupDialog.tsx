@@ -13,11 +13,11 @@ type Props = {
 };
 
 const primaryButton =
-  "shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-50";
+  "btn-primary";
 const secondaryButton =
-  "shrink-0 rounded-lg border border-stroke px-3 py-1.5 text-sm hover:bg-hover disabled:opacity-50";
+  "btn-secondary";
 const fieldInput =
-  "w-full rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
+  "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 
 const MAX_BOTS = 8;
 const MIN_BOTS = 2;
@@ -81,7 +81,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4">
       <button
         type="button"
         aria-label={t("chat.newGroup.closeDialog")}
@@ -94,7 +94,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
         aria-modal="true"
         aria-label={t("chat.newGroup.title")}
         tabIndex={-1}
-        className="relative flex max-h-[min(640px,90dvh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-pane shadow-xl outline-none"
+        className="relative flex max-h-[min(640px,90dvh)] w-full max-w-lg animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
           <h2 className="text-base font-semibold">{t("chat.newGroup.title")}</h2>
@@ -103,7 +103,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
             onClick={onClose}
             aria-label={t("chat.close")}
             title={t("chat.close")}
-            className="rounded-full p-2 text-fg-muted hover:bg-hover"
+            className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
           </button>
@@ -111,7 +111,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">{t("chat.newGroup.titleLabel")}</span>
+            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("chat.newGroup.titleLabel")}</span>
             <input
               value={title}
               onChange={(event) => {
@@ -133,8 +133,8 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-fg-muted">{t("chat.newGroup.selectBots")}</span>
-              <span className="text-xs text-fg-muted">
+              <span className="text-[0.8125rem] font-medium text-fg-muted">{t("chat.newGroup.selectBots")}</span>
+              <span className="text-xs text-fg-subtle tabular-nums">
                 {t("chat.newGroup.selectedCount", {
                   count: selected.length,
                   min: MIN_BOTS,
@@ -155,13 +155,13 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
             {t("chat.newGroup.usageHint")}
           </p>
           {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="text-sm text-danger">
               {error}
             </p>
           )}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-stroke px-5 py-3">
+        <footer className="flex items-center justify-end gap-2 border-t border-stroke bg-card px-5 py-3">
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>
             {t("chat.cancel")}
           </button>

@@ -152,14 +152,14 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
+    <div className="mx-auto w-full max-w-(--chat-width) px-5 pb-3">
       <div className="relative">
         {open && (
           <div
             aria-label={t("chat.mention.list")}
-            className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-stroke bg-pane py-1 shadow-xl"
+            className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-stroke bg-raised py-1 shadow-pop animate-pop"
           >
-            <p className="px-3 pt-1 pb-1 text-[11px] font-medium text-fg-muted">
+            <p className="px-3 pt-1 pb-1 text-2xs font-medium text-fg-muted">
               {t("chat.mention.title")}
             </p>
             <ul>
@@ -193,7 +193,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
             </ul>
           </div>
         )}
-        <div className="rounded-3xl border border-stroke bg-card p-2 shadow-sm focus-within:border-fg-muted">
+        <div className="rounded-3xl border border-stroke bg-raised p-2 shadow-composer focus-within:border-stroke-strong">
           <textarea
             ref={input}
             value={text}
@@ -207,10 +207,10 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
             rows={1}
             placeholder={t("chat.placeholderTo", { name: groupTitle })}
             aria-label={t("chat.placeholderTo", { name: groupTitle })}
-            className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
+            className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-fg-subtle"
           />
           <div className="flex items-center gap-2">
-            <span className="hidden px-2 text-xs text-fg-muted sm:block">
+            <span className="hidden px-2.5 text-xs text-fg-subtle sm:block">
               {t("chat.mention.hint")}
             </span>
             <div className="ml-auto flex items-center gap-2">
@@ -227,7 +227,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
           </div>
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-fg-muted">{hint}</p>
+      <p className="mt-2 text-center text-2xs text-fg-subtle">{hint}</p>
     </div>
   );
 }
@@ -245,7 +245,7 @@ function RoundButton(props: {
       disabled={props.disabled}
       aria-label={props.label}
       title={props.label}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg disabled:opacity-40"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle"
     >
       {props.children}
     </button>

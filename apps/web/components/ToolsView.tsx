@@ -66,13 +66,13 @@ export function ToolsView({ agent }: { agent: Agent }) {
   const custom = connections.filter((c) => !catalogKeys.has(c.key));
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="mx-auto w-full max-w-4xl animate-fade px-6 py-8">
+      <h1 className="text-2xl font-semibold">
         {t("common.tools.title", { name: agent.name })}
       </h1>
       <p className="mt-1 text-fg-muted">{t("common.tools.description")}</p>
       <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {custom.map((c) => (
           <AppCard
@@ -133,7 +133,7 @@ function UrlForm(props: {
         aria-label={t("common.tools.urlAria")}
         value={props.url}
         onChange={(e) => props.onChange(e.target.value)}
-        className="min-w-0 flex-1 rounded-xl border border-stroke bg-transparent px-4 py-2 outline-none focus:border-fg-muted"
+        className="focus-field min-w-0 flex-1 rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm"
       />
       <Button type="submit">
         {props.busy ? t("common.tools.connecting") : t("common.tools.connect")}
@@ -151,12 +151,12 @@ function AppCard(props: {
 }) {
   const { t } = useT();
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-stroke p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-stroke bg-card p-4 transition-colors hover:border-stroke-strong">
       <div className="flex items-center gap-3">
         <AppIcon name={props.name} src={props.icon} />
-        <span className="flex-1 font-medium">{props.name}</span>
+        <span className="flex-1 text-sm font-semibold">{props.name}</span>
         {props.connected && (
-          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-950 dark:text-green-300">
+          <span className="rounded-full bg-success/12 px-2 py-0.5 text-xs font-medium text-success">
             {t("common.tools.connected")}
           </span>
         )}
@@ -175,14 +175,14 @@ export function AppIcon({ name, src }: { name: string; src?: string }) {
         src={src}
         alt=""
         onError={() => setFailed(true)}
-        className="h-9 w-9 rounded-lg border border-stroke bg-pane object-contain p-1"
+        className="h-9 w-9 rounded-lg border border-stroke bg-white object-contain p-1"
       />
     );
   }
   return (
     <span
       aria-hidden
-      className="flex h-9 w-9 items-center justify-center rounded-lg bg-fg-muted text-sm font-semibold text-chrome"
+      className="flex h-9 w-9 items-center justify-center rounded-lg bg-active text-sm font-semibold text-fg-muted"
     >
       {name.charAt(0)}
     </span>
@@ -197,13 +197,13 @@ function Button(props: {
 }) {
   const style =
     props.variant === "ghost"
-      ? "text-fg-muted hover:bg-hover"
-      : "bg-accent text-accent-fg hover:opacity-90";
+      ? "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+      : "btn-primary";
   return (
     <button
       type={props.type ?? "button"}
       onClick={props.onClick}
-      className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${style}`}
+      className={`whitespace-nowrap ${style}`}
     >
       {props.children}
     </button>

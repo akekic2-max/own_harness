@@ -6,11 +6,11 @@ import { API_URL, type Agent } from "@/lib/api";
 type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
 const SIZES: Record<Size, string> = {
-  xs: "h-5 w-5 text-[10px]",
+  xs: "h-5 w-5 text-2xs",
   sm: "h-7 w-7 text-xs",
   md: "h-8 w-8 text-sm",
   lg: "h-12 w-12 text-lg",
-  xl: "h-16 w-16 text-2xl",
+  xl: "h-16 w-16 text-2xl tracking-normal",
 };
 
 export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
@@ -24,15 +24,18 @@ export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
         alt=""
         aria-hidden
         onError={() => setFailed(true)}
-        className={`${box} shrink-0 rounded-full object-cover`}
+        className={`${box} shrink-0 rounded-full object-cover shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]`}
       />
     );
   }
   return (
     <span
       aria-hidden
-      className={`${box} inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white`}
-      style={{ backgroundColor: agent.template.color }}
+      className={`${box} inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)]`}
+      style={{
+        backgroundColor: agent.template.color,
+        backgroundImage: "linear-gradient(140deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 55%, rgb(0 0 0 / 0.14))",
+      }}
     >
       {agent.name.charAt(0).toUpperCase()}
     </span>
@@ -56,9 +59,9 @@ export function AvatarStack({
   const extra = agents.length - shown.length;
   const bubble =
     size === "xs"
-      ? "h-5 w-5 text-[10px]"
+      ? "h-5 w-5 text-2xs"
       : size === "sm"
-        ? "h-7 w-7 text-[11px]"
+        ? "h-7 w-7 text-2xs"
         : "h-8 w-8 text-xs";
   return (
     <span className="flex shrink-0 items-center">

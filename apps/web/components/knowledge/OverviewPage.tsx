@@ -471,7 +471,7 @@ function InfoCard({
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{title}</h3>
         {badge && (
-          <span className="text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+          <span className="text-2xs font-semibold tracking-wide text-fg-muted uppercase">
             {badge}
           </span>
         )}

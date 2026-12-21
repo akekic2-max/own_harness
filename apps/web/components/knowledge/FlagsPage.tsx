@@ -18,8 +18,8 @@ const KIND_LABEL_KEY: Record<FlagKind, MessageKey> = {
 };
 
 const KIND_BADGE: Record<FlagKind, string> = {
-  fehlt: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  falsch: "bg-red-500/15 text-red-600 dark:text-red-400",
+  fehlt: "bg-warning/15 text-warning",
+  falsch: "bg-danger/15 text-danger",
   widerspruch: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
 };
 
@@ -33,7 +33,7 @@ function KindBadge({ kind }: { kind: FlagKind }) {
   const { t } = useT();
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${KIND_BADGE[kind]}`}
+      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wide uppercase ${KIND_BADGE[kind]}`}
     >
       {t(KIND_LABEL_KEY[kind])}
     </span>
@@ -173,7 +173,7 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                         type="button"
                         onClick={() => void changeStatus(flag, "verworfen")}
                         disabled={pendingId === flag.id}
-                        className="text-sm text-fg-muted hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+                        className="text-sm text-fg-muted hover:text-danger disabled:opacity-50"
                       >
                         {pendingId === flag.id
                           ? t("knowledge.flags.dismissing")
@@ -193,7 +193,7 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                       </button>
                     )}
                     {actionError?.id === flag.id && (
-                      <span className="text-xs text-red-600 dark:text-red-400" role="alert">
+                      <span className="text-xs text-danger" role="alert">
                         {actionError.text}
                       </span>
                     )}

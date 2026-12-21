@@ -42,7 +42,7 @@ export function HeaderCard({
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-stroke px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
+            <span className="rounded-full border border-stroke px-2.5 py-0.5 text-2xs font-semibold tracking-wide text-fg-muted uppercase">
               {t("knowledge.brand.badge")}
             </span>
             <span className="rounded-full border border-stroke px-2.5 py-0.5 text-xs text-fg-muted">
@@ -110,7 +110,7 @@ export function SwatchCard({ color }: { color: BrandColor }) {
       onClick={() => void copy()}
       title={colorTooltip(color)}
       aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
-      className="w-36 shrink-0 rounded-xl border border-stroke bg-card p-2 text-left transition-colors hover:border-fg-muted"
+      className="w-36 shrink-0 rounded-xl border border-stroke bg-card p-2 text-left hover:border-stroke-strong hover:bg-hover"
     >
       <span
         className="block h-24 rounded-xl border border-stroke"
@@ -120,11 +120,11 @@ export function SwatchCard({ color }: { color: BrandColor }) {
         {name}
       </span>
       {color.role && (
-        <span className="mt-0.5 block truncate text-[11px] text-fg-muted">{color.role}</span>
+        <span className="mt-0.5 block truncate text-2xs text-fg-muted">{color.role}</span>
       )}
       <span className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs text-fg-muted">
         <span>{color.hex}</span>
-        {copied && <span className="font-sans text-[10px] text-fg">{t("knowledge.brand.copied")}</span>}
+        {copied && <span className="font-sans text-2xs text-fg">{t("knowledge.brand.copied")}</span>}
       </span>
     </button>
   );
@@ -141,7 +141,7 @@ export function SwatchDetailCard({ color }: { color: BrandColor }) {
       onClick={() => void copy()}
       title={colorTooltip(color)}
       aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
-      className="flex h-full w-full flex-col justify-start rounded-2xl border border-stroke bg-card p-3 text-left transition-colors hover:border-fg-muted"
+      className="flex h-full w-full flex-col justify-start rounded-2xl border border-stroke bg-card p-3 text-left hover:border-stroke-strong hover:bg-hover"
     >
       <span
         className="block h-28 w-full shrink-0 rounded-xl border border-stroke"
@@ -157,13 +157,13 @@ export function SwatchDetailCard({ color }: { color: BrandColor }) {
         <span className="shrink-0 font-mono text-xs text-fg-muted">{color.hex}</span>
       </span>
       {(color.rgb || color.cmyk) && (
-        <span className="mt-2 block font-mono text-[11px] text-fg-muted">
+        <span className="mt-2 block font-mono text-2xs text-fg-muted">
           {[color.rgb ? `RGB ${color.rgb}` : null, color.cmyk ? `CMYK ${color.cmyk}` : null]
             .filter(Boolean)
             .join(" · ")}
         </span>
       )}
-      <span className="mt-2 flex items-center justify-end gap-2 text-[10px] font-medium text-fg-muted">
+      <span className="mt-2 flex items-center justify-end gap-2 text-2xs font-medium text-fg-muted">
         {copied ? t("knowledge.brand.copied") : t("knowledge.brand.copy")}
       </span>
     </button>
@@ -229,14 +229,14 @@ export function FontCard({ font }: { font: BrandFont }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {font.role && (
-          <span className="rounded-full bg-hover px-2 py-0.5 text-[11px] text-fg-muted">
+          <span className="rounded-full bg-hover px-2 py-0.5 text-2xs text-fg-muted">
             {font.role}
           </span>
         )}
         {font.weights.map((weight) => (
           <span
             key={weight}
-            className="rounded-full border border-stroke px-2 py-0.5 text-[11px] text-fg-muted"
+            className="rounded-full border border-stroke px-2 py-0.5 text-2xs text-fg-muted"
           >
             {weight}
           </span>
@@ -369,10 +369,10 @@ export function GuidelineCard({
     <div className="rounded-2xl border border-stroke bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className={`h-5 w-5 shrink-0 ${isDo ? "text-emerald-500" : "text-red-500"}`} />
+          <Icon className={`h-5 w-5 shrink-0 ${isDo ? "text-success" : "text-danger"}`} />
           <h3 className="text-sm font-medium">{title}</h3>
         </div>
-        <span className="rounded-full bg-hover px-2 py-0.5 text-[11px] tabular-nums text-fg-muted">
+        <span className="rounded-full bg-hover px-2 py-0.5 text-2xs tabular-nums text-fg-muted">
           {items.length}
         </span>
       </div>
@@ -386,7 +386,7 @@ export function GuidelineCard({
                 <span
                   aria-hidden
                   className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    isDo ? "bg-emerald-500" : "bg-red-500"
+                    isDo ? "bg-success" : "bg-danger"
                   }`}
                 />
                 <span className="min-w-0">{item}</span>

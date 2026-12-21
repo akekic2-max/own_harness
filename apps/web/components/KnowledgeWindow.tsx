@@ -23,6 +23,7 @@ import { CuratorPage } from "./knowledge/CuratorPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
+import { windowBanner, windowCloseButton } from "./ui";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
@@ -191,15 +192,14 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     onRetry: () => setProfileAttempt((value) => value + 1),
   };
 
-  const bannerGradient =
-    "linear-gradient(120deg, color-mix(in srgb, var(--accent) 28%, black) 0%, color-mix(in srgb, var(--accent) 12%, black) 60%, color-mix(in srgb, var(--accent) 22%, black) 100%)";
+  const bannerGradient = windowBanner("var(--accent)");
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("knowledge.window.title")}
-      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-chrome text-fg"
+      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full shrink-0" style={{ backgroundImage: bannerGradient }}>
         <button
@@ -208,7 +208,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
           onClick={onClose}
           aria-label={t("knowledge.window.close")}
           title={t("knowledge.window.close")}
-          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
+          className={windowCloseButton}
         >
           <CloseIcon />
         </button>
