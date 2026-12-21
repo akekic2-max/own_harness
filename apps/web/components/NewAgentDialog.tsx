@@ -13,7 +13,7 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowCloseButton } from "./ui";
+import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
 type Props = {
   providers: Provider[];
@@ -230,7 +230,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       aria-label={t("agent.new.title")}
       className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
     >
-      <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
+      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
         <button
           ref={closeButton}
           type="button"

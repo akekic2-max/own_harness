@@ -24,7 +24,7 @@ import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowCloseButton } from "./ui";
+import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 import { GOAL_STATUS_LABELS, GOAL_STATUS_ORDER, GoalStatusBadge } from "./goals/GoalStatusBadge";
 import { StatusLine } from "./goals/StatusLine";
 import { formatGoalDay, formatGoalTimestamp } from "./goals/format";
@@ -278,7 +278,7 @@ export function AgentWindow(props: Props) {
       aria-label={t("agent.window.editLabel")}
       className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
     >
-      <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
+      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
         <button
           ref={closeButton}
           type="button"

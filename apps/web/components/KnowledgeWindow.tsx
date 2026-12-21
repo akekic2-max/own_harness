@@ -23,7 +23,7 @@ import { CuratorPage } from "./knowledge/CuratorPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
-import { windowBanner, windowCloseButton } from "./ui";
+import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
@@ -201,7 +201,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       aria-label={t("knowledge.window.title")}
       className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
-      <div className="relative h-[104px] w-full shrink-0" style={{ backgroundImage: bannerGradient }}>
+      <div className={`relative ${windowBannerHeight} w-full shrink-0`} style={{ backgroundImage: bannerGradient }}>
         <button
           ref={closeButton}
           type="button"

@@ -7,7 +7,7 @@ import { ChevronIcon, CloseIcon } from "./Icons";
 import { GoalDetail } from "./goals/GoalDetail";
 import { GoalRow } from "./goals/GoalRow";
 import { StatusLine } from "./goals/StatusLine";
-import { windowBanner, windowCloseButton } from "./ui";
+import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
 type StatusFilter = "waiting" | "active" | "paused" | "completed" | "abandoned";
 
@@ -140,7 +140,7 @@ export function GoalsWindow({
       aria-label={t("goals.window.title")}
       className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
     >
-      <div className="relative h-[104px] w-full shrink-0" style={{ backgroundImage: bannerGradient }}>
+      <div className={`relative ${windowBannerHeight} w-full shrink-0`} style={{ backgroundImage: bannerGradient }}>
         <button
           ref={closeButton}
           type="button"
