@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, type Agent, type Consult, type MediaItem, type Message } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -18,6 +19,7 @@ type Props = {
 
 export function ChatView(props: Props) {
   const { agent, messages, activity, streaming, onSuggestion } = props;
+  const { t } = useT();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -34,7 +36,9 @@ export function ChatView(props: Props) {
           agent={agent}
           agents={props.agents ?? []}
           message={message}
-          status={streaming && index === messages.length - 1 ? (activity ?? "Denkt nach") : null}
+          status={
+            streaming && index === messages.length - 1 ? (activity ?? t("chat.thinking")) : null
+          }
           onRegenerate={
             !streaming && index === messages.length - 1 ? props.onRegenerate : undefined
           }
@@ -54,6 +58,7 @@ type BubbleProps = {
 };
 
 function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleProps) {
+  const { t } = useT();
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -90,7 +95,7 @@ function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleP
           <div className="mt-2 flex gap-1 text-fg-muted">
             {message.content && <CopyButton text={message.content} />}
             {onRegenerate && (
-              <ActionButton label="Neu erzeugen" onClick={onRegenerate}>
+              <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
                 <RefreshIcon />
               </ActionButton>
             )}
@@ -102,6 +107,7 @@ function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleP
 }
 
 export function MessageMedia({ agentId, items }: { agentId: string; items: MediaItem[] }) {
+  const { t } = useT();
   const [open, setOpen] = useState<MediaItem | null>(null);
   if (items.length === 0) return null;
   const images = items.filter((item) => item.kind === "image");
@@ -119,7 +125,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
               key={item.path}
               type="button"
               onClick={() => setOpen(item)}
-              aria-label={`${item.name} vergrößern`}
+              aria-label={t("chat.media.zoom", { name: item.name })}
               className="block w-full overflow-hidden rounded-xl border border-stroke"
             >
               <img
@@ -159,6 +165,7 @@ function Lightbox({
   onClose: () => void;
 }) {
   const src = api.libraryFileUrl(agentId, item.path);
+  const { t } = useT();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -186,14 +193,14 @@ function Lightbox({
           download={item.name}
           className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
         >
-          Herunterladen
+          {t("chat.media.download")}
         </a>
         <button
           type="button"
           onClick={onClose}
           className="rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm text-fg hover:bg-hover"
         >
-          Schließen
+          {t("chat.close")}
         </button>
       </div>
     </div>
@@ -201,10 +208,11 @@ function Lightbox({
 }
 
 function CopyButton({ text }: { text: string }) {
+  const { t } = useT();
   const [copied, setCopied] = useState(false);
   return (
     <ActionButton
-      label={copied ? "Kopiert" : "Kopieren"}
+      label={copied ? t("chat.copied") : t("chat.copy")}
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
           setCopied(true);
@@ -254,6 +262,7 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
 }
 
 function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
+  const { t } = useT();
   const running = consult.status === "running";
   const failed = consult.status === "error";
   return (
@@ -262,13 +271,13 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
         <ConsultAvatar agent={agent} name={consult.name} />
         {running ? (
           <>
-            <span>Fragt {consult.name} …</span>
+            <span>{t("chat.consult.asking", { name: consult.name })}</span>
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fg-muted" aria-hidden />
           </>
         ) : (
           <>
             <span className={failed ? "text-red-600 dark:text-red-400" : undefined}>
-              Hat {consult.name} gefragt
+              {t("chat.consult.asked", { name: consult.name })}
             </span>
             <ChevronIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
           </>
@@ -276,12 +285,12 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
       </summary>
       <div className="mt-1.5 ml-1.5 space-y-2 border-l-2 border-stroke pb-0.5 pl-3">
         <div>
-          <p className="text-xs font-medium text-fg-muted">Frage</p>
+          <p className="text-xs font-medium text-fg-muted">{t("chat.consult.question")}</p>
           <p className="mt-0.5 whitespace-pre-wrap text-fg">{consult.question}</p>
         </div>
         {consult.answer !== undefined && (
           <div>
-            <p className="text-xs font-medium text-fg-muted">Antwort</p>
+            <p className="text-xs font-medium text-fg-muted">{t("chat.consult.answer")}</p>
             {failed ? (
               <p className="mt-0.5 whitespace-pre-wrap text-red-600 dark:text-red-400">
                 {consult.answer}

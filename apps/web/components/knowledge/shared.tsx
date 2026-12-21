@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n";
 import { RefreshIcon } from "../Icons";
 
 export type DocumentKind = "pdf" | "docx" | "txt" | "md";
@@ -35,10 +36,11 @@ export function documentKind(name: string): DocumentKind | null {
 }
 
 export function TypeBadge({ kind }: { kind: DocumentKind | null }) {
+  const { t } = useT();
   if (!kind) {
     return (
       <span className="inline-flex shrink-0 items-center rounded-full bg-hover px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
-        Datei
+        {t("knowledge.shared.type.file")}
       </span>
     );
   }
@@ -51,34 +53,39 @@ export function TypeBadge({ kind }: { kind: DocumentKind | null }) {
   );
 }
 
-export function formatSize(bytes: number): string {
+export function formatSize(bytes: number, locale: string): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} KB`;
+    return `${(bytes / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} KB`;
   }
-  return `${(bytes / (1024 * 1024)).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
+  return `${(bytes / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
 }
 
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("de-DE", {
+export function formatDate(value: string, locale: string): string {
+  return new Date(value).toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
 }
 
-const DATE_TIME_FORMAT = new Intl.DateTimeFormat("de-DE", {
-  timeZone: "Europe/Berlin",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+const DATE_TIME_FORMATS = new Map<string, Intl.DateTimeFormat>();
 
-export function formatDateTime(value: string): string {
-  return DATE_TIME_FORMAT.format(new Date(value));
+export function formatDateTime(value: string, locale: string): string {
+  let format = DATE_TIME_FORMATS.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, {
+      timeZone: "Europe/Berlin",
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    DATE_TIME_FORMATS.set(locale, format);
+  }
+  return format.format(new Date(value));
 }
 
-export function formatNumber(value: number): string {
-  return value.toLocaleString("de-DE");
+export function formatNumber(value: number, locale: string): string {
+  return value.toLocaleString(locale);
 }
 
 export function ExpandableText({
@@ -92,6 +99,7 @@ export function ExpandableText({
   className?: string;
   clampClass?: string;
 }) {
+  const { t } = useT();
   const value = text && text.trim() !== "" ? text : emptyText;
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -126,7 +134,7 @@ export function ExpandableText({
           aria-expanded={expanded}
           className="mt-1.5 text-xs font-medium text-fg-muted hover:text-fg"
         >
-          {expanded ? "Weniger anzeigen" : "Mehr anzeigen"}
+          {expanded ? t("knowledge.shared.showLess") : t("knowledge.shared.showMore")}
         </button>
       )}
     </div>
@@ -140,12 +148,13 @@ export function ErrorCard({
   children: React.ReactNode;
   onRetry?: () => void;
 }) {
+  const { t } = useT();
   return (
     <div className="rounded-2xl border border-stroke bg-card p-5" role="alert">
       <p className="text-sm text-red-600 dark:text-red-400">{children}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className={`${secondaryButton} mt-3`}>
-          Erneut versuchen
+          {t("knowledge.shared.retry")}
         </button>
       )}
     </div>
@@ -176,19 +185,21 @@ export function RefreshButton({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const { t } = useT();
   return (
     <button type="button" onClick={onRefresh} disabled={refreshing} className={secondaryButton}>
       <RefreshIcon className={`mr-1.5 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-      {refreshing ? "Lese aus …" : "Neu auslesen"}
+      {refreshing ? t("knowledge.shared.refreshing") : t("knowledge.shared.refresh")}
     </button>
   );
 }
 
 export function RefreshError({ error }: { error: string | null }) {
+  const { t } = useT();
   if (!error) return null;
   return (
     <p className="mt-2 text-xs text-red-600 dark:text-red-400" role="alert">
-      Markenprofil konnte nicht neu ausgelesen werden. {error}
+      {t("knowledge.shared.refreshError", { error })}
     </p>
   );
 }

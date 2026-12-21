@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { SectionBlock, StatusText, primaryButton, type HintState } from "./shared";
 
 export type RulesPageProps = {
@@ -19,20 +20,18 @@ export function RulesPage({
   onRulesChange,
   onSave,
 }: RulesPageProps) {
+  const { t } = useT();
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-      <SectionBlock label="Unternehmensregeln">
+      <SectionBlock label={t("knowledge.rules.title")}>
         <div className="space-y-3">
-          <p className="text-sm text-fg-muted">
-            Feste Regeln, die jeder Agent bei jedem Gespräch beachtet, z. B. Tonalität, No-Gos,
-            Freigaben. Agents können sie nicht ändern.
-          </p>
+          <p className="text-sm text-fg-muted">{t("knowledge.rules.description")}</p>
           <textarea
             value={rules}
             onChange={(event) => onRulesChange(event.target.value)}
             rows={14}
             disabled={loading}
-            aria-label="Unternehmensregeln"
+            aria-label={t("knowledge.rules.title")}
             spellCheck={false}
             className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
           />
@@ -43,7 +42,7 @@ export function RulesPage({
               disabled={saving || loading}
               className={primaryButton}
             >
-              {saving ? "Speichert …" : "Speichern"}
+              {saving ? t("knowledge.rules.saving") : t("knowledge.shared.save")}
             </button>
             <StatusText hint={hint} />
           </div>
@@ -51,11 +50,11 @@ export function RulesPage({
       </SectionBlock>
 
       <aside className="h-fit rounded-2xl border border-stroke bg-card p-4 lg:mt-7">
-        <h2 className="text-sm font-medium">So schreibst du gute Regeln</h2>
+        <h2 className="text-sm font-medium">{t("knowledge.rules.tipsTitle")}</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-fg-muted">
-          <li>Kurze Stichpunkte</li>
-          <li>Eine Regel pro Zeile</li>
-          <li>Konkret statt allgemein</li>
+          <li>{t("knowledge.rules.tipBullets")}</li>
+          <li>{t("knowledge.rules.tipPerLine")}</li>
+          <li>{t("knowledge.rules.tipConcrete")}</li>
         </ul>
       </aside>
     </div>

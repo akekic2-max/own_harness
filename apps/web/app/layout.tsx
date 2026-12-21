@@ -16,6 +16,7 @@ try {
   root.classList.toggle("dark", dark);
   root.dataset.font = p.fontSize || "normal";
   root.dataset.width = p.width || "normal";
+  root.lang = p.language === "en" ? "en" : "de";
 } catch {}
 `;
 

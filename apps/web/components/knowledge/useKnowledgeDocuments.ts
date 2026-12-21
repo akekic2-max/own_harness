@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type KnowledgeDocument } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { documentKind } from "./shared";
 
 export type UploadTask = { key: number; name: string; error: string | null };
@@ -22,6 +23,7 @@ export function useKnowledgeDocuments({
   active: boolean;
   onChanged: () => void;
 }) {
+  const { t } = useT();
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
@@ -99,7 +101,7 @@ export function useKnowledgeDocuments({
   }
 
   async function removeDocument(doc: KnowledgeDocument) {
-    if (!window.confirm(`Dokument „${doc.name}“ löschen?`)) return;
+    if (!window.confirm(t("knowledge.documents.deleteConfirm", { name: doc.name }))) return;
     setDocumentsError(null);
     try {
       await api.deleteKnowledgeDocument(doc.id);

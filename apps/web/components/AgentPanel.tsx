@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { CloseIcon, FileIcon, PencilIcon } from "./Icons";
+
+type TFn = ReturnType<typeof useT>["t"];
 
 type Props = {
   agent: Agent;
@@ -24,6 +27,7 @@ const clampWidth = (value: number) =>
 
 /** Drag handle on the panel's left edge; also works with arrow keys and resets on double click. */
 export function ResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
+  const { t } = useT();
   const [dragging, setDragging] = useState(false);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -49,12 +53,12 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (wi
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Panelbreite ändern"
+      aria-label={t("agent.panel.resizeAria")}
       aria-valuemin={PANEL_MIN_WIDTH}
       aria-valuemax={PANEL_MAX_WIDTH}
       aria-valuenow={width}
       tabIndex={0}
-      title="Ziehen zum Ändern der Breite, Doppelklick setzt zurück"
+      title={t("agent.panel.resizeTitle")}
       onPointerDown={onPointerDown}
       onDoubleClick={() => onResize(PANEL_DEFAULT_WIDTH)}
       onKeyDown={(event) => {
@@ -76,6 +80,7 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (wi
 
 export function AgentPanel(props: Props) {
   const { agent, streaming, uploadTick, onClose } = props;
+  const { t } = useT();
 
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [libraryError, setLibraryError] = useState<string | null>(null);
@@ -120,8 +125,8 @@ export function AgentPanel(props: Props) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Panel schließen"
-            title="Panel schließen"
+            aria-label={t("agent.panel.close")}
+            title={t("agent.panel.close")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <CloseIcon />
@@ -140,7 +145,7 @@ export function AgentPanel(props: Props) {
             className="inline-flex items-center gap-1.5 rounded-full bg-active px-3 py-1.5 text-sm font-medium"
           >
             <FileIcon className="h-3.5 w-3.5" />
-            Bibliothek
+            {t("agent.panel.library")}
           </button>
           <button
             type="button"
@@ -148,18 +153,18 @@ export function AgentPanel(props: Props) {
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-fg-muted hover:bg-hover hover:text-fg"
           >
             <PencilIcon className="h-3.5 w-3.5" />
-            Bearbeiten
+            {t("agent.common.edit")}
           </button>
         </div>
 
-        <section aria-label="Bibliothek">
+        <section aria-label={t("agent.panel.library")}>
           {libraryError && (
             <p className="mb-2 text-sm text-red-600 dark:text-red-400">{libraryError}</p>
           )}
           {libraryLoading && library.length === 0 ? (
-            <p className="text-sm text-fg-muted">Lädt …</p>
+            <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
           ) : library.length === 0 ? (
-            <p className="text-sm text-fg-muted">Noch nichts verfügbar.</p>
+            <p className="text-sm text-fg-muted">{t("agent.panel.empty")}</p>
           ) : (
             <ul className="grid grid-cols-2 gap-2">
               {library.map((item) => (
@@ -176,9 +181,10 @@ export function AgentPanel(props: Props) {
 }
 
 function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) {
+  const { t, locale } = useT();
   const href = api.libraryFileUrl(agentId, item.path);
-  const meta = `${formatSize(item.size)} · ${relativeDate(item.modified)}`;
-  const badge = item.source === "upload" ? "Hochgeladen" : "Vom Agent";
+  const meta = `${formatSize(item.size, locale)} · ${relativeDate(item.modified, t, locale)}`;
+  const badge = item.source === "upload" ? t("agent.panel.uploaded") : t("agent.panel.fromAgent");
   const badgeClass =
     "w-fit rounded-full bg-active px-1.5 py-0.5 text-[10px] leading-none text-fg-muted";
   if (item.kind === "image") {
@@ -224,22 +230,25 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
   );
 }
 
-function formatSize(bytes: number): string {
+function formatSize(bytes: number, locale: string): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(".", ",")} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  if (bytes < 1024 * 1024) return `${number.format(bytes / 1024)} KB`;
+  return `${number.format(bytes / (1024 * 1024))} MB`;
 }
 
-function relativeDate(iso: string): string {
+function relativeDate(iso: string, t: TFn, locale: string): string {
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return "";
   const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
-  if (seconds < 60) return "gerade eben";
+  if (seconds < 60) return t("agent.panel.justNow");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `vor ${minutes} Min.`;
+  if (minutes < 60) return t("agent.panel.minutesAgo", { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `vor ${hours} Std.`;
+  if (hours < 24) return t("agent.panel.hoursAgo", { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `vor ${days} ${days === 1 ? "Tag" : "Tagen"}`;
-  return new Date(time).toLocaleDateString("de-DE");
+  if (days < 7) {
+    return days === 1 ? t("agent.panel.oneDayAgo") : t("agent.panel.daysAgo", { n: days });
+  }
+  return new Date(time).toLocaleDateString(locale);
 }

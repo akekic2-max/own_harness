@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { ModelChoice, Provider } from "@/lib/api";
+import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { CheckIcon, ChevronIcon } from "./Icons";
 
 type Option = {
@@ -57,16 +58,20 @@ function withSupportedEffort(providers: Provider[], choice: ModelChoice, effort?
   return { ...choice, effort: effort && supported.includes(effort) ? effort : null };
 }
 
-function buildGroups(providers: Provider[]): Group[] {
+type Translate = (key: MessageKey, vars?: Vars) => string;
+
+function buildGroups(providers: Provider[], t: Translate): Group[] {
   return providers.map((provider) => {
     const disabled = provider.status !== "ready";
     return {
       key: provider.key,
-      label: `${provider.label}${disabled ? " (nicht verbunden)" : ""}`,
+      label: disabled
+        ? t("common.models.providerDisconnected", { name: provider.label })
+        : provider.label,
       options: [
         {
           value: `${provider.key}|`,
-          label: "Standardmodell",
+          label: t("common.models.default"),
           disabled,
           efforts: [],
           defaultEffort: null,
@@ -85,6 +90,7 @@ function buildGroups(providers: Provider[]): Group[] {
 
 /** Model picker styled like the rest of the UI (the native select list cannot be themed). */
 export function ModelSelect({ value, providers, onChange, label, variant = "field", placement = "down" }: Props) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [position, setPosition] = useState<MenuPosition | null>(null);
@@ -92,12 +98,12 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
 
-  const groups = buildGroups(providers);
+  const groups = buildGroups(providers, t);
   const enabled = groups.flatMap((g) => g.options).filter((o) => !o.disabled);
   const current = encode(value);
   const modelLabel =
     groups.flatMap((g) => g.options).find((o) => o.value === current)?.label ??
-    (value.model || "Standardmodell");
+    (value.model || t("common.models.default"));
   const currentLabel = modelLabel;
 
   useEffect(() => {

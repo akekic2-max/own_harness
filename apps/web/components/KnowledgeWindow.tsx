@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type BrandProfile, type KnowledgeOverview } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
 import {
   KnowledgeNav,
@@ -24,6 +25,7 @@ import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
+  const { t } = useT();
   const [section, setSection] = useState<SectionKey>("overview");
   const [overviewRefresh, setOverviewRefresh] = useState(0);
   const [overviewAttempt, setOverviewAttempt] = useState(0);
@@ -158,7 +160,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     setRulesHint(null);
     try {
       await api.saveKnowledgeRules(rules);
-      setRulesHint({ text: "Gespeichert.", error: false });
+      setRulesHint({ text: t("knowledge.shared.saved"), error: false });
       setOverviewRefresh((value) => value + 1);
     } catch (error) {
       setRulesHint({ text: (error as Error).message, error: true });
@@ -196,7 +198,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Wissen & Marke"
+      aria-label={t("knowledge.window.title")}
       className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full shrink-0" style={{ backgroundImage: bannerGradient }}>
@@ -204,8 +206,8 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
           ref={closeButton}
           type="button"
           onClick={onClose}
-          aria-label="Schließen"
-          title="Schließen"
+          aria-label={t("knowledge.window.close")}
+          title={t("knowledge.window.close")}
           className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
         >
           <CloseIcon />
@@ -223,10 +225,8 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
 
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[80rem] px-6 pb-16">
-          <h1 className="mt-3 text-2xl font-semibold">Wissen & Marke</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Gilt für alle Bots · vom Team gepflegt
-          </p>
+          <h1 className="mt-3 text-2xl font-semibold">{t("knowledge.window.title")}</h1>
+          <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>
 
           <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
             <KnowledgeNav section={section} onSelect={selectSection} openFlags={openFlags} />

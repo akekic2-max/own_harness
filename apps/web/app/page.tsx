@@ -16,6 +16,7 @@ import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
@@ -34,6 +35,7 @@ export default function Home() {
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
+  const { t } = useT();
   const panelOpen = prefs.panelOpen;
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
@@ -45,8 +47,8 @@ export default function Home() {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
 
-  if (ws.loadError) return <Notice text={ws.loadError} hint="Läuft das Backend (apps/api)?" />;
-  if (!ws.agent) return <Notice text="Lädt …" />;
+  if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
+  if (!ws.agent) return <Notice text={t("common.loading")} />;
   const agent = ws.agent;
   const activeGroup = toolsOpen ? null : groups.group;
 
@@ -75,7 +77,7 @@ export default function Home() {
             close(ws.newChat)(undefined);
           }}
           onDeleteChat={(id) => {
-            if (window.confirm("Diesen Chat löschen?")) void ws.deleteChat(id);
+            if (window.confirm(t("common.chat.deleteConfirm"))) void ws.deleteChat(id);
           }}
           onRenameChat={(id, title) => void ws.renameChat(id, title)}
           onSelectGroup={(id) => {
@@ -93,7 +95,7 @@ export default function Home() {
             });
           }}
           onDeleteGroup={(id) => {
-            if (window.confirm("Diesen Gruppenchat löschen?")) {
+            if (window.confirm(t("common.group.deleteConfirm"))) {
               void groups.remove(id).catch((error: unknown) => {
                 window.alert((error as Error).message);
               });
@@ -127,7 +129,7 @@ export default function Home() {
           }}
         />
         <button
-          aria-label="Menü schließen"
+          aria-label={t("common.menu.close")}
           className="flex-1 bg-black/30 md:hidden"
           onClick={() => setMenuOpen(false)}
         />
@@ -151,12 +153,12 @@ export default function Home() {
         ) : (
           <>
             <header className="flex items-center gap-2 px-4 py-3 md:hidden">
-              <button aria-label="Menü öffnen" onClick={() => setMenuOpen(true)}>
+              <button aria-label={t("common.menu.open")} onClick={() => setMenuOpen(true)}>
                 <MenuIcon className="h-5 w-5" />
               </button>
               <button
                 type="button"
-                aria-label="Agent bearbeiten"
+                aria-label={t("common.agent.edit")}
                 onClick={() => setAgentWindowOpen(true)}
                 className="text-sm font-medium"
               >
@@ -166,7 +168,7 @@ export default function Home() {
             <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
               <button
                 type="button"
-                aria-label="Agent-Details ein-/ausblenden"
+                aria-label={t("common.agent.toggleDetails")}
                 aria-pressed={panelOpen}
                 onClick={() => update({ panelOpen: !panelOpen })}
                 className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-card/85 py-1 pr-2.5 pl-1 text-sm font-semibold shadow-lg shadow-black/20 backdrop-blur hover:bg-hover"
@@ -178,7 +180,7 @@ export default function Home() {
                 />
               </button>
               <button
-                aria-label="Agent-Details ein-/ausblenden"
+                aria-label={t("common.agent.toggleDetails")}
                 aria-pressed={panelOpen}
                 onClick={() => update({ panelOpen: !panelOpen })}
                 className="pointer-events-auto absolute right-4 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
@@ -231,7 +233,7 @@ export default function Home() {
         <>
           <button
             type="button"
-            aria-label="Panel schließen"
+            aria-label={t("common.panel.close")}
             onClick={() => setGroupPanelOpen(false)}
             className="fixed inset-0 z-20 bg-black/30 md:hidden"
           />

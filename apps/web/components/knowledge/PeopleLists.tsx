@@ -1,11 +1,13 @@
 "use client";
 
 import type { KnowledgeOverviewAgent } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { CheckIcon } from "../Icons";
 
 export function BotList({ agents }: { agents: KnowledgeOverviewAgent[] }) {
+  const { t } = useT();
   if (agents.length === 0) {
-    return <p className="text-sm text-fg-muted">Noch keine Bots.</p>;
+    return <p className="text-sm text-fg-muted">{t("knowledge.info.noBots")}</p>;
   }
   return (
     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -24,10 +26,13 @@ export function BotList({ agents }: { agents: KnowledgeOverviewAgent[] }) {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{agent.name}</span>
             <span className="block truncate text-xs text-fg-muted">
-              Regeln · Marke · Dokumente
+              {t("knowledge.info.botAccess")}
             </span>
           </span>
-          <CheckIcon className="h-4 w-4 shrink-0 text-emerald-500" aria-label="hat Zugriff" />
+          <CheckIcon
+            className="h-4 w-4 shrink-0 text-emerald-500"
+            aria-label={t("knowledge.info.hasAccess")}
+          />
         </li>
       ))}
     </ul>

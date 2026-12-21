@@ -14,11 +14,13 @@ import {
   type TurnInput,
   type Upload,
 } from "./api";
+import { useT, type MessageKey } from "./i18n";
 
 const LAST_AGENT = "lastAgent";
 
 /** All state of the main screen: agents, the selected agent's chats and the open chat. */
 export function useWorkspace() {
+  const { t } = useT();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -27,7 +29,7 @@ export function useWorkspace() {
   const [activity, setActivity] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [uploadTick, setUploadTick] = useState(0);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<MessageKey | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function useWorkspace() {
         const saved = localStorage.getItem(LAST_AGENT);
         setAgentId(list.find((a) => a.id === saved)?.id ?? list[0]?.id ?? null);
       })
-      .catch(() => setLoadError("Die Verbindung zum Server ist fehlgeschlagen."));
+      .catch(() => setLoadError("common.error.serverConnection"));
   }, []);
 
   const refreshChats = useCallback(async (id: string) => setChats(await api.chats(id)), []);
@@ -73,18 +75,18 @@ export function useWorkspace() {
 
   const ensureChat = useCallback(async () => {
     if (chatId) return chatId;
-    if (!agentId) throw new Error("Kein Agent gewählt");
+    if (!agentId) throw new Error(t("common.error.noAgent"));
     const id = (await api.createChat(agentId)).id;
     setChatId(id);
     return id;
-  }, [agentId, chatId]);
+  }, [agentId, chatId, t]);
 
   const send = useCallback(
     async (text: string, files: Upload[] = []) => {
       if (!agentId || streaming) return;
       const id = await ensureChat();
       const shown = files.length
-        ? `${text}\n\nAnhang: ${files.map((f) => f.name).join(", ")}`
+        ? `${text}\n\n${t("common.chat.attachments", { files: files.map((f) => f.name).join(", ") })}`
         : text;
       setMessages((list) => [
         ...list,
@@ -94,14 +96,14 @@ export function useWorkspace() {
       await runTurn(id, { content: text, files: files.map((f) => f.path) });
       await refreshChats(agentId);
     },
-    [agentId, streaming, ensureChat, refreshChats],
+    [agentId, streaming, ensureChat, refreshChats, t],
   );
 
   const regenerate = useCallback(async () => {
     if (!chatId || streaming) return;
     setMessages((list) => withLast(list, () => ({ role: "assistant", content: "", error: null })));
     await runTurn(chatId, { regenerate: true });
-  }, [chatId, streaming]);
+  }, [chatId, streaming, t]);
 
   const attach = useCallback(
     async (file: File) => {
@@ -186,7 +188,7 @@ export function useWorkspace() {
       await streamMessage(id, input, handlers(), controller.signal);
     } catch (error) {
       const aborted = controller.signal.aborted;
-      updateLast({ error: aborted ? "Abgebrochen" : (error as Error).message });
+      updateLast({ error: aborted ? t("common.chat.aborted") : (error as Error).message });
     } finally {
       setStreaming(false);
       setActivity(null);

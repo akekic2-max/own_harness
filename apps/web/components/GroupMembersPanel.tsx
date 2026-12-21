@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { mentionHandle, type Agent, type Group } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, ResizeHandle } from "./AgentPanel";
 import { Avatar } from "./Avatar";
 import { BotCheckList } from "./GroupBots";
@@ -34,6 +35,7 @@ export function GroupMembersPanel({
   onUpdateMembers,
   className = "",
 }: Props) {
+  const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string[]>(group.members);
   const [saving, setSaving] = useState(false);
@@ -61,7 +63,7 @@ export function GroupMembersPanel({
 
   async function save() {
     if (selected.length < 2 || selected.length > 8) {
-      setError("Bitte zwischen 2 und 8 Bots wählen.");
+      setError(t("chat.members.countError"));
       return;
     }
     setSaving(true);
@@ -80,19 +82,19 @@ export function GroupMembersPanel({
 
   return (
     <aside
-      aria-label="Bots in diesem Gruppenchat"
+      aria-label={t("chat.members.title")}
       style={{ width: clamped }}
       className={`relative flex h-full shrink-0 flex-col bg-chrome shadow-2xl md:shadow-none ${className}`}
     >
       <ResizeHandle width={clamped} onResize={onResize} />
       <div className="flex min-h-0 flex-1 flex-col p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="px-1 text-sm font-semibold">Bots in diesem Gruppenchat</h2>
+          <h2 className="px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Panel schließen"
-            title="Panel schließen"
+            aria-label={t("chat.members.close")}
+            title={t("chat.members.close")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <CloseIcon />
@@ -109,7 +111,7 @@ export function GroupMembersPanel({
                 min={2}
                 max={8}
               />
-              <p className="px-2 text-xs text-fg-muted">Mindestens 2, höchstens 8 Bots.</p>
+              <p className="px-2 text-xs text-fg-muted">{t("chat.members.rangeHint")}</p>
               {error && (
                 <p role="alert" className="px-2 text-sm text-red-600 dark:text-red-400">
                   {error}
@@ -122,7 +124,7 @@ export function GroupMembersPanel({
                   disabled={saving || selected.length < 2 || selected.length > 8}
                   className={primaryButton}
                 >
-                  {saving ? "Speichert …" : "Speichern"}
+                  {saving ? t("chat.saving") : t("chat.save")}
                 </button>
                 <button
                   type="button"
@@ -134,14 +136,14 @@ export function GroupMembersPanel({
                   disabled={saving}
                   className={secondaryButton}
                 >
-                  Abbrechen
+                  {t("chat.cancel")}
                 </button>
               </div>
             </div>
           ) : (
             <>
               {members.length === 0 ? (
-                <p className="px-2 text-sm text-fg-muted">Keine Bots in diesem Gruppenchat.</p>
+                <p className="px-2 text-sm text-fg-muted">{t("chat.members.empty")}</p>
               ) : (
                 <ul className="space-y-1">
                   {members.map((agent) => (
@@ -167,7 +169,7 @@ export function GroupMembersPanel({
                 className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-stroke px-3 py-2 text-sm hover:bg-hover"
               >
                 <PencilIcon className="h-3.5 w-3.5" />
-                Bots bearbeiten
+                {t("chat.members.edit")}
               </button>
             </>
           )}

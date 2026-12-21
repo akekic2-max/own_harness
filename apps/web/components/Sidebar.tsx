@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
+import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
@@ -39,7 +40,10 @@ type Props = {
   onNewAgent: () => void;
 };
 
+type Translate = (key: MessageKey, vars?: Vars) => string;
+
 export function Sidebar(props: Props) {
+  const { t } = useT();
   return (
     <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-6 bg-chrome p-3">
       <div className="space-y-0.5 pt-1">
@@ -49,7 +53,7 @@ export function Sidebar(props: Props) {
           className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-hover"
         >
           <PlusIcon />
-          Neuer Bot
+          {t("common.sidebar.newBot")}
         </button>
         <button
           type="button"
@@ -58,7 +62,7 @@ export function Sidebar(props: Props) {
           className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-hover aria-[current=page]:bg-active"
         >
           <BookIcon />
-          Wissen
+          {t("common.sidebar.knowledge")}
         </button>
       </div>
       <AgentList {...props} />
@@ -70,23 +74,24 @@ export function Sidebar(props: Props) {
 }
 
 function GroupList(props: Props) {
+  const { t } = useT();
   const { agents, groups, groupId, onNewGroup } = props;
   return (
     <section>
       <div className="flex items-center justify-between gap-2 px-2 pb-1">
-        <h2 className="text-xs font-medium text-fg-muted">Gruppenchats</h2>
+        <h2 className="text-xs font-medium text-fg-muted">{t("common.group.title")}</h2>
         <button
           type="button"
           onClick={onNewGroup}
-          aria-label="Neuer Gruppenchat"
-          title="Neuer Gruppenchat"
+          aria-label={t("common.group.new")}
+          title={t("common.group.new")}
           className="rounded p-0.5 text-fg-muted hover:bg-hover hover:text-fg"
         >
           <PlusIcon className="h-3.5 w-3.5" />
         </button>
       </div>
       {groups.length === 0 ? (
-        <p className="px-2 text-xs text-fg-muted">Noch keine Gruppenchats</p>
+        <p className="px-2 text-xs text-fg-muted">{t("common.group.empty")}</p>
       ) : (
         <ul className="max-h-60 space-y-0.5 overflow-y-auto">
           {groups.map((group) => (
@@ -114,6 +119,7 @@ function GroupItem(props: {
   onRename: (title: string) => void;
   onDelete: () => void;
 }) {
+  const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(props.group.title);
 
@@ -141,7 +147,7 @@ function GroupItem(props: {
             if (event.key === "Enter") finish(true);
             if (event.key === "Escape") finish(false);
           }}
-          aria-label="Neuer Name für den Gruppenchat"
+          aria-label={t("common.group.renameInput")}
           className="w-full rounded-lg border border-stroke bg-card px-2 py-1 text-sm outline-none"
         />
       </li>
@@ -151,7 +157,8 @@ function GroupItem(props: {
   const members = props.group.members
     .map((id) => props.agents.find((agent) => agent.id === id))
     .filter((agent): agent is Agent => Boolean(agent));
-  const preview = groupPreview(props.group, props.agents);
+  const preview = groupPreview(props.group, props.agents, t);
+  const count = props.group.members.length;
 
   return (
     <li className="group flex items-center">
@@ -166,7 +173,8 @@ function GroupItem(props: {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{props.group.title}</span>
           <span className="block truncate text-xs text-fg-muted">
-            {preview || `${props.group.members.length} Bots`}
+            {preview ||
+              t(count === 1 ? "common.group.members.one" : "common.group.members.other", { count })}
           </span>
         </span>
       </button>
@@ -177,8 +185,8 @@ function GroupItem(props: {
             setTitle(props.group.title);
             setEditing(true);
           }}
-          aria-label={`Gruppenchat „${props.group.title}“ umbenennen`}
-          title="Umbenennen"
+          aria-label={t("common.group.renameAria", { title: props.group.title })}
+          title={t("common.rename")}
           className="rounded p-1 text-fg-muted hover:text-fg"
         >
           <PencilIcon />
@@ -186,8 +194,8 @@ function GroupItem(props: {
         <button
           type="button"
           onClick={props.onDelete}
-          aria-label={`Gruppenchat „${props.group.title}“ löschen`}
-          title="Löschen"
+          aria-label={t("common.group.deleteAria", { title: props.group.title })}
+          title={t("common.delete")}
           className="rounded p-1 text-fg-muted hover:text-red-600"
         >
           <TrashIcon />
@@ -197,20 +205,21 @@ function GroupItem(props: {
   );
 }
 
-function groupPreview(group: Group, agents: Agent[]): string {
+function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   const last = group.last_message;
   if (!last) return "";
   const content = last.content.replace(/\s+/g, " ").trim();
   if (!content) return "";
-  if (last.role === "user") return `Du: ${content}`;
-  const name = agents.find((agent) => agent.id === last.agent_id)?.name ?? "Bot";
+  if (last.role === "user") return t("common.group.you", { content });
+  const name = agents.find((agent) => agent.id === last.agent_id)?.name ?? t("common.group.botName");
   return `${name}: ${content}`;
 }
 
 function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: Props) {
+  const { t } = useT();
   return (
     <section>
-      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Deine Agents</h2>
+      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">{t("common.sidebar.yourAgents")}</h2>
       <ul className="space-y-0.5">
         {agents.map((agent) => (
           <li key={agent.id} className="group flex items-center">
@@ -231,8 +240,8 @@ function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: P
               <button
                 type="button"
                 onClick={() => onEditAgent(agent.id)}
-                aria-label={`Agent ${agent.name} bearbeiten`}
-                title="Bearbeiten"
+                aria-label={t("common.agent.editAria", { name: agent.name })}
+                title={t("common.edit")}
                 className="rounded p-1 text-fg-muted hover:bg-hover hover:text-fg"
               >
                 <PencilIcon />
@@ -249,6 +258,7 @@ const actionButton =
   "flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-hover aria-[current=page]:bg-active";
 
 function ChatList(props: Props) {
+  const { t } = useT();
   const { agentId, chats, chatId, onSelectChat, onNewChat } = props;
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -270,7 +280,7 @@ function ChatList(props: Props) {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <button onClick={onNewChat} className={`${actionButton} mb-1`}>
-        <PlusIcon /> Neuer Chat
+        <PlusIcon /> {t("common.chat.new")}
       </button>
       <label className="mb-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-fg-muted focus-within:bg-hover hover:bg-hover">
         <SearchIcon />
@@ -279,19 +289,19 @@ function ChatList(props: Props) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => event.key === "Escape" && setQuery("")}
-          placeholder="Chats durchsuchen"
-          aria-label="Chats durchsuchen"
+          placeholder={t("common.chat.search")}
+          aria-label={t("common.chat.search")}
           className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
         />
         <kbd className="hidden rounded border border-stroke px-1 text-[10px] text-fg-muted md:inline">
-          Strg K
+          {t("common.chat.searchShortcut")}
         </kbd>
       </label>
-      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">Verlauf</h2>
+      <h2 className="px-2 pb-1 text-xs font-medium text-fg-muted">{t("common.chat.history")}</h2>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {visible.length === 0 && (
           <p className="px-2 text-xs text-fg-muted">
-            {needle ? "Keine Treffer" : "Noch keine Chats"}
+            {needle ? t("common.chat.noResults") : t("common.chat.empty")}
           </p>
         )}
         <ul className="space-y-0.5">
@@ -318,6 +328,7 @@ function ChatItem(props: {
   onRename: (title: string) => void;
   onDelete: () => void;
 }) {
+  const { t } = useT();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(props.chat.title);
 
@@ -340,7 +351,7 @@ function ChatItem(props: {
             if (event.key === "Enter") finish(true);
             if (event.key === "Escape") finish(false);
           }}
-          aria-label="Neuer Name für den Chat"
+          aria-label={t("common.chat.renameInput")}
           className="w-full rounded-lg border border-stroke bg-card px-2 py-1 text-sm outline-none"
         />
       </li>
@@ -362,16 +373,16 @@ function ChatItem(props: {
             setTitle(props.chat.title);
             setEditing(true);
           }}
-          aria-label={`Chat „${props.chat.title}“ umbenennen`}
-          title="Umbenennen"
+          aria-label={t("common.chat.renameAria", { title: props.chat.title })}
+          title={t("common.rename")}
           className="rounded p-1 text-fg-muted hover:text-fg"
         >
           <PencilIcon />
         </button>
         <button
           onClick={props.onDelete}
-          aria-label={`Chat „${props.chat.title}“ löschen`}
-          title="Löschen"
+          aria-label={t("common.chat.deleteAria", { title: props.chat.title })}
+          title={t("common.delete")}
           className="rounded p-1 text-fg-muted hover:text-red-600"
         >
           <TrashIcon />
@@ -382,13 +393,14 @@ function ChatItem(props: {
 }
 
 function ProfileBar({ agents, agentId, toolsOpen, onOpenTools, onOpenSettings }: Props) {
+  const { t } = useT();
   const owner = agents.find((a) => a.id === agentId)?.owner ?? "";
   return (
     <div className="mt-auto flex items-center gap-2 px-1">
       <button
         onClick={onOpenSettings}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-2 text-left hover:bg-hover"
-        aria-label={`${owner}: Einstellungen öffnen`}
+        aria-label={t("common.sidebar.openSettingsAria", { owner })}
       >
         <span
           aria-hidden
@@ -398,10 +410,10 @@ function ProfileBar({ agents, agentId, toolsOpen, onOpenTools, onOpenSettings }:
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{owner}</span>
       </button>
-      <IconButton label="Einstellungen" onClick={onOpenSettings}>
+      <IconButton label={t("common.settings.title")} onClick={onOpenSettings}>
         <SettingsIcon />
       </IconButton>
-      <IconButton label="Apps verbinden" onClick={onOpenTools} active={toolsOpen}>
+      <IconButton label={t("common.sidebar.connectApps")} onClick={onOpenTools} active={toolsOpen}>
         <AppsIcon />
       </IconButton>
     </div>

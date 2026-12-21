@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
+import { useT, type MessageKey } from "@/lib/i18n";
 import {
   BotsIcon,
   CuratorIcon,
@@ -32,20 +33,20 @@ type IconProps = { className?: string };
 
 const ITEMS: {
   key: SectionKey;
-  label: string;
+  labelKey: MessageKey;
   Icon: React.ComponentType<IconProps>;
 }[] = [
-  { key: "overview", label: "Übersicht", Icon: OverviewIcon },
-  { key: "colors", label: "Farben", Icon: PaletteIcon },
-  { key: "fonts", label: "Schriften", Icon: TypeIcon },
-  { key: "tone", label: "Tonalität", Icon: ToneIcon },
-  { key: "guidelines", label: "Richtlinien", Icon: GuidelinesIcon },
-  { key: "rules", label: "Regeln", Icon: RulesIcon },
-  { key: "documents", label: "Dokumente", Icon: DocumentsIcon },
-  { key: "fachwissen", label: "Fachwissen", Icon: FachwissenIcon },
-  { key: "meldungen", label: "Meldungen", Icon: FlagsIcon },
-  { key: "curator", label: "Curator", Icon: CuratorIcon },
-  { key: "bots", label: "Bots", Icon: BotsIcon },
+  { key: "overview", labelKey: "knowledge.nav.overview", Icon: OverviewIcon },
+  { key: "colors", labelKey: "knowledge.nav.colors", Icon: PaletteIcon },
+  { key: "fonts", labelKey: "knowledge.nav.fonts", Icon: TypeIcon },
+  { key: "tone", labelKey: "knowledge.nav.tone", Icon: ToneIcon },
+  { key: "guidelines", labelKey: "knowledge.nav.guidelines", Icon: GuidelinesIcon },
+  { key: "rules", labelKey: "knowledge.nav.rules", Icon: RulesIcon },
+  { key: "documents", labelKey: "knowledge.nav.documents", Icon: DocumentsIcon },
+  { key: "fachwissen", labelKey: "knowledge.nav.fachwissen", Icon: FachwissenIcon },
+  { key: "meldungen", labelKey: "knowledge.nav.meldungen", Icon: FlagsIcon },
+  { key: "curator", labelKey: "knowledge.nav.curator", Icon: CuratorIcon },
+  { key: "bots", labelKey: "knowledge.nav.bots", Icon: BotsIcon },
 ];
 
 export function KnowledgeNav({
@@ -57,9 +58,10 @@ export function KnowledgeNav({
   onSelect: (section: SectionKey) => void;
   openFlags?: number;
 }) {
+  const { t } = useT();
   return (
     <nav
-      aria-label="Wissen & Marke"
+      aria-label={t("knowledge.window.title")}
       className="min-w-0 lg:sticky lg:top-4 lg:w-52 lg:shrink-0 lg:self-start lg:rounded-xl lg:border lg:border-stroke lg:bg-card lg:p-2"
     >
       <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
@@ -86,10 +88,17 @@ export function KnowledgeNav({
                   }`}
                 >
                   <item.Icon className="h-4 w-4 shrink-0" />
-                  <span className="text-left lg:min-w-0 lg:flex-1 lg:truncate">{item.label}</span>
+                  <span className="text-left lg:min-w-0 lg:flex-1 lg:truncate">
+                    {t(item.labelKey)}
+                  </span>
                   {badge !== null && (
                     <span
-                      aria-label={`${badge} offene ${badge === 1 ? "Meldung" : "Meldungen"}`}
+                      aria-label={t(
+                        badge === 1
+                          ? "knowledge.nav.openFlags.one"
+                          : "knowledge.nav.openFlags.other",
+                        { count: badge },
+                      )}
                       className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-fg"
                     >
                       {badge > 99 ? "99+" : badge}

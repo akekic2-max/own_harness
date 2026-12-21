@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type FachwissenEntry } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Markdown } from "../Markdown";
 import { ErrorCard, formatDateTime } from "./shared";
 
@@ -18,6 +19,7 @@ function topicTitle(entry: FachwissenEntry): string {
 }
 
 export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
+  const { t, locale } = useT();
   const [entries, setEntries] = useState<FachwissenEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -76,7 +78,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
   if (error) {
     return (
       <ErrorCard onRetry={() => setAttempt((value) => value + 1)}>
-        Das Fachwissen konnte nicht geladen werden. {error}
+        {t("knowledge.fachwissen.loadError", { error })}
       </ErrorCard>
     );
   }
@@ -85,18 +87,13 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
 
   return (
     <div>
-      <p className="text-sm text-fg-muted">
-        Vom Curator gepflegtes Firmenwissen. Hat Vorrang vor den Dokumenten.
-      </p>
+      <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.description")}</p>
 
       <div className="mt-4">
         {entries === null ? (
-          <p className="text-sm text-fg-muted">Lädt …</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
         ) : entries.length === 0 ? (
-          <p className="text-sm text-fg-muted">
-            Noch kein Fachwissen – der Curator legt es aus Meldungen und deinen Korrekturen im
-            Chat an.
-          </p>
+          <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.empty")}</p>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
             <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke bg-card lg:max-h-[70vh] lg:overflow-y-auto">
@@ -116,7 +113,9 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
                         {topicTitle(entry)}
                       </span>
                       <span className="mt-0.5 block text-xs text-fg-muted">
-                        aktualisiert {formatDateTime(entry.updated_at)}
+                        {t("knowledge.fachwissen.updated", {
+                          date: formatDateTime(entry.updated_at, locale),
+                        })}
                       </span>
                     </button>
                   </li>
@@ -128,17 +127,17 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
               {selectedEntry ? (
                 fileState?.content !== undefined ? (
                   fileState.content.trim() === "" ? (
-                    <p className="text-sm text-fg-muted">Diese Seite ist noch leer.</p>
+                    <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.emptyPage")}</p>
                   ) : (
                     <Markdown text={fileState.content} />
                   )
                 ) : fileState?.error ? (
                   <p className="text-sm text-red-600 dark:text-red-400">{fileState.error}</p>
                 ) : (
-                  <p className="text-sm text-fg-muted">Lädt …</p>
+                  <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
                 )
               ) : (
-                <p className="text-sm text-fg-muted">Wähle ein Thema aus.</p>
+                <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.selectTopic")}</p>
               )}
             </article>
           </div>

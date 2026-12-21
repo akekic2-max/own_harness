@@ -9,6 +9,7 @@ import {
   type GroupMessage,
   type MediaItem,
 } from "./api";
+import { useT } from "./i18n";
 
 export type GroupViewMessage = {
   key: string;
@@ -38,6 +39,7 @@ function toView(message: GroupMessage, agents: Agent[]): GroupViewMessage {
 
 /** Group chats: list, open group, messages and streaming of several bot turns. */
 export function useGroups(agents: Agent[]) {
+  const { t } = useT();
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [messages, setMessages] = useState<GroupViewMessage[]>([]);
@@ -225,7 +227,7 @@ export function useGroups(agents: Agent[]) {
           if (controller.signal.aborted) {
             setMessages((list) =>
               list.map((message) =>
-                message.pending ? { ...message, pending: false, error: "Abgebrochen" } : message,
+                message.pending ? { ...message, pending: false, error: t("common.chat.aborted") } : message,
               ),
             );
           } else {
@@ -253,7 +255,7 @@ export function useGroups(agents: Agent[]) {
         void refresh();
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   const stop = useCallback(() => abort.current?.abort(), []);

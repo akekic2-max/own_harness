@@ -9,6 +9,7 @@ export type Preferences = {
   sendKey: "enter" | "ctrl-enter";
   panelOpen: boolean;
   panelWidth: number;
+  language: "de" | "en";
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -18,6 +19,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sendKey: "enter",
   panelOpen: true,
   panelWidth: 320,
+  language: "de",
 };
 
 const KEY = "preferences";
@@ -40,6 +42,7 @@ export function applyPreferences(prefs: Preferences) {
   root.classList.toggle("dark", dark);
   root.dataset.font = prefs.fontSize;
   root.dataset.width = prefs.width;
+  root.lang = prefs.language;
 }
 
 /** Display preferences kept in this browser, shared by all components through an event. */

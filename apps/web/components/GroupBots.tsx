@@ -1,6 +1,7 @@
 "use client";
 
 import type { Agent } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 
 type Props = {
@@ -13,8 +14,9 @@ type Props = {
 
 /** Checkbox list of bots with avatar and tagline; keeps `min` bots selected and blocks more than `max`. */
 export function BotCheckList({ agents, selected, onToggle, min = 0, max = 8 }: Props) {
+  const { t } = useT();
   if (agents.length === 0) {
-    return <p className="px-2 py-3 text-sm text-fg-muted">Noch keine Bots vorhanden.</p>;
+    return <p className="px-2 py-3 text-sm text-fg-muted">{t("chat.bots.empty")}</p>;
   }
   return (
     <ul className="space-y-0.5">

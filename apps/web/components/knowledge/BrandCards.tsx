@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BrandColor, BrandFont, BrandProfile } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import {
   ExpandableText,
   RefreshButton,
@@ -24,14 +25,17 @@ export function HeaderCard({
   refreshError: string | null;
   onRefresh: () => void;
 }) {
+  const { t, locale } = useT();
   return (
     <div className="rounded-2xl border border-stroke bg-card p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-3xl font-semibold">{profile.brand_name || "Markenprofil"}</h2>
+          <h2 className="text-3xl font-semibold">
+            {profile.brand_name || t("knowledge.brand.profile")}
+          </h2>
           <ExpandableText
             text={profile.description}
-            emptyText="Noch keine Beschreibung erkannt."
+            emptyText={t("knowledge.brand.noDescription")}
             className="mt-2 text-sm leading-relaxed text-fg-muted"
             clampClass="line-clamp-2"
           />
@@ -39,12 +43,16 @@ export function HeaderCard({
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full border border-stroke px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-fg-muted uppercase">
-              MARKENPROFIL
+              {t("knowledge.brand.badge")}
             </span>
             <span className="rounded-full border border-stroke px-2.5 py-0.5 text-xs text-fg-muted">
-              aus {formatNumber(documentCount)}{" "}
-              {documentCount === 1 ? "Dokument" : "Dokumenten"}
-              {profile.updated_at ? ` · ${formatDate(profile.updated_at)}` : ""}
+              {t(
+                documentCount === 1
+                  ? "knowledge.brand.fromDocuments.one"
+                  : "knowledge.brand.fromDocuments.other",
+                { count: formatNumber(documentCount, locale) },
+              )}
+              {profile.updated_at ? ` · ${formatDate(profile.updated_at, locale)}` : ""}
             </span>
           </div>
           <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />
@@ -92,46 +100,47 @@ function colorTooltip(color: BrandColor): string {
 }
 
 export function SwatchCard({ color }: { color: BrandColor }) {
+  const { t } = useT();
   const { copied, copy } = useHexCopy(color.hex);
+  const name = color.name || color.hex;
 
   return (
     <button
       type="button"
       onClick={() => void copy()}
       title={colorTooltip(color)}
-      aria-label={`${color.name || color.hex} (${color.hex}) kopieren`}
+      aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
       className="w-36 shrink-0 rounded-xl border border-stroke bg-card p-2 text-left transition-colors hover:border-fg-muted"
     >
       <span
         className="block h-24 rounded-xl border border-stroke"
         style={{ backgroundColor: color.hex }}
       />
-      <span
-        className="mt-2 block truncate text-sm font-medium"
-        title={color.name || color.hex}
-      >
-        {color.name || color.hex}
+      <span className="mt-2 block truncate text-sm font-medium" title={name}>
+        {name}
       </span>
       {color.role && (
         <span className="mt-0.5 block truncate text-[11px] text-fg-muted">{color.role}</span>
       )}
       <span className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs text-fg-muted">
         <span>{color.hex}</span>
-        {copied && <span className="font-sans text-[10px] text-fg">Kopiert</span>}
+        {copied && <span className="font-sans text-[10px] text-fg">{t("knowledge.brand.copied")}</span>}
       </span>
     </button>
   );
 }
 
 export function SwatchDetailCard({ color }: { color: BrandColor }) {
+  const { t } = useT();
   const { copied, copy } = useHexCopy(color.hex);
+  const name = color.name || color.hex;
 
   return (
     <button
       type="button"
       onClick={() => void copy()}
       title={colorTooltip(color)}
-      aria-label={`${color.name || color.hex} (${color.hex}) kopieren`}
+      aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
       className="flex h-full w-full flex-col justify-start rounded-2xl border border-stroke bg-card p-3 text-left transition-colors hover:border-fg-muted"
     >
       <span
@@ -140,8 +149,8 @@ export function SwatchDetailCard({ color }: { color: BrandColor }) {
       />
       <span className="mt-3 flex items-start justify-between gap-2">
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium" title={color.name || color.hex}>
-            {color.name || color.hex}
+          <span className="block truncate text-sm font-medium" title={name}>
+            {name}
           </span>
           {color.role && <span className="mt-0.5 block truncate text-xs text-fg-muted">{color.role}</span>}
         </span>
@@ -155,7 +164,7 @@ export function SwatchDetailCard({ color }: { color: BrandColor }) {
         </span>
       )}
       <span className="mt-2 flex items-center justify-end gap-2 text-[10px] font-medium text-fg-muted">
-        {copied ? "Kopiert" : "Kopieren"}
+        {copied ? t("knowledge.brand.copied") : t("knowledge.brand.copy")}
       </span>
     </button>
   );
@@ -175,7 +184,7 @@ function fontLikelyInstalled(family: string): boolean {
   }
   const context = document.createElement("canvas").getContext("2d");
   if (!context) return true;
-  const sample = "Die schnelle Marke springt über den faulen Hund";
+  const sample = "The quick brown fox jumps over the lazy dog";
   context.font = "16px monospace";
   const fallbackWidth = context.measureText(sample).width;
   context.font = `16px "${family}", monospace`;
@@ -183,6 +192,7 @@ function fontLikelyInstalled(family: string): boolean {
 }
 
 export function FontCard({ font }: { font: BrandFont }) {
+  const { t } = useT();
   const family = font.family.replace(/["\\]/g, "");
   const [installed, setInstalled] = useState(true);
 
@@ -200,7 +210,7 @@ export function FontCard({ font }: { font: BrandFont }) {
             {font.family}
           </p>
           <p className="mt-2 text-sm leading-snug" style={{ fontFamily: stack }}>
-            Die schnelle Marke springt über den faulen Hund
+            {t("knowledge.brand.fontSample")}
           </p>
           <p
             className="mt-1 text-xs tracking-wide text-fg-muted"
@@ -233,9 +243,7 @@ export function FontCard({ font }: { font: BrandFont }) {
         ))}
       </div>
       {!installed && (
-        <p className="mt-3 text-xs text-fg-muted">
-          Vorschau mit Ersatzschrift – Schrift ist auf diesem Gerät nicht installiert.
-        </p>
+        <p className="mt-3 text-xs text-fg-muted">{t("knowledge.brand.fontFallback")}</p>
       )}
     </div>
   );
@@ -277,13 +285,14 @@ export function ToneCards({
   profile: BrandProfile;
   layout: "row" | "grid";
 }) {
+  const { t } = useT();
   const tone = profile.tone;
   const wide = layout === "grid";
   const cards: React.ReactNode[] = [];
 
   if (tone && tone.summary.trim() !== "") {
     cards.push(
-      <ToneCard key="summary" title="Zusammenfassung" wide={wide}>
+      <ToneCard key="summary" title={t("knowledge.tone.summary")} wide={wide}>
         <ExpandableText
           text={tone.summary}
           className="text-sm leading-relaxed"
@@ -294,7 +303,7 @@ export function ToneCards({
   }
   if (tone && tone.traits.length > 0) {
     cards.push(
-      <ToneCard key="traits" title="Merkmale" wide={wide}>
+      <ToneCard key="traits" title={t("knowledge.tone.traits")} wide={wide}>
         <div className="flex flex-wrap gap-1.5">
           {tone.traits.map((trait) => (
             <span
@@ -310,7 +319,7 @@ export function ToneCards({
   }
   if (profile.audience) {
     cards.push(
-      <ToneCard key="audience" title="Zielgruppe" wide={wide}>
+      <ToneCard key="audience" title={t("knowledge.tone.audience")} wide={wide}>
         <ExpandableText
           text={profile.audience}
           className="text-sm leading-relaxed"
@@ -321,7 +330,7 @@ export function ToneCards({
   }
   if (profile.positioning) {
     cards.push(
-      <ToneCard key="positioning" title="Positionierung" wide={wide}>
+      <ToneCard key="positioning" title={t("knowledge.tone.positioning")} wide={wide}>
         <ExpandableText
           text={profile.positioning}
           className="text-sm leading-relaxed"
@@ -350,6 +359,7 @@ export function GuidelineCard({
   kind: "do" | "dont";
   max?: number;
 }) {
+  const { t } = useT();
   const isDo = kind === "do";
   const Icon = isDo ? CircleCheckIcon : BanIcon;
   const shown = max === undefined ? items : items.slice(0, max);
@@ -367,7 +377,7 @@ export function GuidelineCard({
         </span>
       </div>
       {items.length === 0 ? (
-        <p className="mt-3 text-sm text-fg-muted">Keine Angaben.</p>
+        <p className="mt-3 text-sm text-fg-muted">{t("knowledge.brand.noEntries")}</p>
       ) : (
         <>
           <ul className="mt-3 space-y-2">
@@ -383,7 +393,14 @@ export function GuidelineCard({
               </li>
             ))}
           </ul>
-          {hidden > 0 && <p className="mt-3 text-xs text-fg-muted">+{hidden} weitere</p>}
+          {hidden > 0 && (
+            <p className="mt-3 text-xs text-fg-muted">
+              {t(
+                hidden === 1 ? "knowledge.shared.more.one" : "knowledge.shared.more.other",
+                { count: hidden },
+              )}
+            </p>
+          )}
         </>
       )}
     </div>

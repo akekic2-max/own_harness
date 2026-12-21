@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 export function ToolsView({ agent }: { agent: Agent }) {
+  const { t } = useT();
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [url, setUrl] = useState("");
@@ -65,18 +67,22 @@ export function ToolsView({ agent }: { agent: Agent }) {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Apps für {agent.name}</h1>
-      <p className="mt-1 text-fg-muted">
-        Apps werden per MCP angebunden und gelten nur für diesen Agent. Nach dem Verbinden meldest
-        du dich direkt bei der App an.
-      </p>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {t("common.tools.title", { name: agent.name })}
+      </h1>
+      <p className="mt-1 text-fg-muted">{t("common.tools.description")}</p>
       <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {custom.map((c) => (
-          <AppCard key={c.key} name={c.name} description="Eigene MCP-Adresse" connected>
+          <AppCard
+            key={c.key}
+            name={c.name}
+            description={t("common.tools.customAddress")}
+            connected
+          >
             <Button variant="ghost" onClick={() => disconnect(c.key)}>
-              Trennen
+              {t("common.tools.disconnect")}
             </Button>
           </AppCard>
         ))}
@@ -90,11 +96,11 @@ export function ToolsView({ agent }: { agent: Agent }) {
           >
             {connected.has(tool.key) ? (
               <Button variant="ghost" onClick={() => disconnect(tool.key)}>
-                Trennen
+                {t("common.tools.disconnect")}
               </Button>
             ) : (
               <Button onClick={() => connect(tool.url)}>
-                {busy === tool.url ? "Anmeldung läuft …" : "Verbinden"}
+                {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
               </Button>
             )}
           </AppCard>
@@ -110,6 +116,7 @@ function UrlForm(props: {
   onChange: (value: string) => void;
   onSubmit: () => void;
 }) {
+  const { t } = useT();
   return (
     <form
       onSubmit={(event) => {
@@ -122,13 +129,15 @@ function UrlForm(props: {
         type="url"
         required
         pattern="https://.*"
-        placeholder="MCP-Adresse, z. B. https://mcp.notion.com/mcp"
-        aria-label="MCP-Adresse der App"
+        placeholder={t("common.tools.urlPlaceholder")}
+        aria-label={t("common.tools.urlAria")}
         value={props.url}
         onChange={(e) => props.onChange(e.target.value)}
         className="min-w-0 flex-1 rounded-xl border border-stroke bg-transparent px-4 py-2 outline-none focus:border-fg-muted"
       />
-      <Button type="submit">{props.busy ? "Anmeldung läuft …" : "Verbinden"}</Button>
+      <Button type="submit">
+        {props.busy ? t("common.tools.connecting") : t("common.tools.connect")}
+      </Button>
     </form>
   );
 }
@@ -140,6 +149,7 @@ function AppCard(props: {
   connected: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useT();
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-stroke p-4">
       <div className="flex items-center gap-3">
@@ -147,7 +157,7 @@ function AppCard(props: {
         <span className="flex-1 font-medium">{props.name}</span>
         {props.connected && (
           <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-950 dark:text-green-300">
-            Verbunden
+            {t("common.tools.connected")}
           </span>
         )}
       </div>

@@ -2,18 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { api, type Flag, type FlagKind, type FlagStatus } from "@/lib/api";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { ErrorCard, formatDateTime } from "./shared";
 
-const FILTERS: { key: FlagStatus; label: string }[] = [
-  { key: "offen", label: "Offen" },
-  { key: "erledigt", label: "Erledigt" },
-  { key: "verworfen", label: "Verworfen" },
+const FILTERS: { key: FlagStatus; labelKey: MessageKey }[] = [
+  { key: "offen", labelKey: "knowledge.flags.filter.open" },
+  { key: "erledigt", labelKey: "knowledge.flags.filter.done" },
+  { key: "verworfen", labelKey: "knowledge.flags.filter.discarded" },
 ];
 
-const KIND_LABEL: Record<FlagKind, string> = {
-  fehlt: "Fehlt",
-  falsch: "Falsch",
-  widerspruch: "Widerspruch",
+const KIND_LABEL_KEY: Record<FlagKind, MessageKey> = {
+  fehlt: "knowledge.flags.kind.missing",
+  falsch: "knowledge.flags.kind.wrong",
+  widerspruch: "knowledge.flags.kind.contradiction",
 };
 
 const KIND_BADGE: Record<FlagKind, string> = {
@@ -22,23 +23,25 @@ const KIND_BADGE: Record<FlagKind, string> = {
   widerspruch: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
 };
 
-const EMPTY_TEXT: Record<FlagStatus, string> = {
-  offen: "Keine offenen Meldungen.",
-  erledigt: "Keine erledigten Meldungen.",
-  verworfen: "Keine verworfenen Meldungen.",
+const EMPTY_TEXT_KEY: Record<FlagStatus, MessageKey> = {
+  offen: "knowledge.flags.empty.open",
+  erledigt: "knowledge.flags.empty.done",
+  verworfen: "knowledge.flags.empty.discarded",
 };
 
 function KindBadge({ kind }: { kind: FlagKind }) {
+  const { t } = useT();
   return (
     <span
       className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${KIND_BADGE[kind]}`}
     >
-      {KIND_LABEL[kind]}
+      {t(KIND_LABEL_KEY[kind])}
     </span>
   );
 }
 
 export function FlagsPage({ onChanged }: { onChanged: () => void }) {
+  const { t, locale } = useT();
   const [status, setStatus] = useState<FlagStatus>("offen");
   const [flags, setFlags] = useState<Flag[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,13 +99,16 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                   : "text-fg-muted hover:bg-hover hover:text-fg"
               }`}
             >
-              {entry.label}
+              {t(entry.labelKey)}
             </button>
           ))}
         </div>
         {flags && (
           <p className="text-xs text-fg-muted">
-            {flags.length} {flags.length === 1 ? "Meldung" : "Meldungen"}
+            {t(
+              flags.length === 1 ? "knowledge.flags.count.one" : "knowledge.flags.count.other",
+              { count: flags.length },
+            )}
           </p>
         )}
       </div>
@@ -110,12 +116,12 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
       <div className="mt-3">
         {error ? (
           <ErrorCard onRetry={() => setAttempt((value) => value + 1)}>
-            Die Meldungen konnten nicht geladen werden. {error}
+            {t("knowledge.flags.loadError", { error })}
           </ErrorCard>
         ) : flags === null ? (
-          <p className="text-sm text-fg-muted">Lädt …</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
         ) : flags.length === 0 ? (
-          <p className="text-sm text-fg-muted">{EMPTY_TEXT[status]}</p>
+          <p className="text-sm text-fg-muted">{t(EMPTY_TEXT_KEY[status])}</p>
         ) : (
           <ul className="divide-y divide-stroke overflow-hidden rounded-2xl border border-stroke bg-card">
             {flags.map((flag) => (
@@ -124,7 +130,7 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                   <KindBadge kind={flag.kind} />
                   <p className="min-w-0 flex-1 truncate text-sm font-medium">{flag.topic}</p>
                   <span className="shrink-0 text-xs text-fg-muted">
-                    {flag.agent_name} · {formatDateTime(flag.created_at)}
+                    {flag.agent_name} · {formatDateTime(flag.created_at, locale)}
                   </span>
                 </div>
 
@@ -134,7 +140,9 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
 
                 {flag.suggestion && (
                   <div className="mt-2.5">
-                    <p className="text-xs font-medium text-fg-muted">Vorschlag</p>
+                    <p className="text-xs font-medium text-fg-muted">
+                      {t("knowledge.flags.suggestion")}
+                    </p>
                     <p className="mt-0.5 text-sm break-words whitespace-pre-wrap">
                       {flag.suggestion}
                     </p>
@@ -142,12 +150,16 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                 )}
 
                 {flag.source && (
-                  <p className="mt-2 text-xs break-words text-fg-muted">Quelle: {flag.source}</p>
+                  <p className="mt-2 text-xs break-words text-fg-muted">
+                    {t("knowledge.shared.source", { source: flag.source })}
+                  </p>
                 )}
 
                 {flag.status !== "offen" && flag.curator_note && (
                   <div className="mt-2.5 border-l-2 border-stroke pl-3">
-                    <p className="text-xs font-medium text-fg-muted">Notiz des Curators</p>
+                    <p className="text-xs font-medium text-fg-muted">
+                      {t("knowledge.flags.curatorNote")}
+                    </p>
                     <p className="mt-0.5 text-sm break-words whitespace-pre-wrap">
                       {flag.curator_note}
                     </p>
@@ -163,7 +175,9 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                         disabled={pendingId === flag.id}
                         className="text-sm text-fg-muted hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
                       >
-                        {pendingId === flag.id ? "Wird verworfen …" : "Verwerfen"}
+                        {pendingId === flag.id
+                          ? t("knowledge.flags.dismissing")
+                          : t("knowledge.flags.dismiss")}
                       </button>
                     )}
                     {flag.status === "verworfen" && (
@@ -173,7 +187,9 @@ export function FlagsPage({ onChanged }: { onChanged: () => void }) {
                         disabled={pendingId === flag.id}
                         className="text-sm text-fg-muted hover:text-fg disabled:opacity-50"
                       >
-                        {pendingId === flag.id ? "Wird geöffnet …" : "Wieder öffnen"}
+                        {pendingId === flag.id
+                          ? t("knowledge.flags.reopening")
+                          : t("knowledge.flags.reopen")}
                       </button>
                     )}
                     {actionError?.id === flag.id && (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mentionHandle, type Agent } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
 import { SendIcon, StopIcon } from "./Icons";
@@ -21,6 +22,7 @@ const MENTION_TOKEN = /(?:^|[\s(])@([^\s@]*)$/;
 
 export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }: Props) {
   const { prefs } = usePreferences();
+  const { t } = useT();
   const [text, setText] = useState("");
   const [mention, setMention] = useState<Mention | null>(null);
   const [active, setActive] = useState(0);
@@ -146,18 +148,20 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
 
   const hint =
     prefs.sendKey === "enter"
-      ? "Enter zum Senden, Umschalt + Enter für eine neue Zeile"
-      : "Strg + Enter zum Senden, Enter für eine neue Zeile";
+      ? t("chat.hint.sendEnter")
+      : t("chat.hint.sendCtrlEnter");
 
   return (
     <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
       <div className="relative">
         {open && (
           <div
-            aria-label="Bots erwähnen"
+            aria-label={t("chat.mention.list")}
             className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-stroke bg-pane py-1 shadow-xl"
           >
-            <p className="px-3 pt-1 pb-1 text-[11px] font-medium text-fg-muted">Bot erwähnen</p>
+            <p className="px-3 pt-1 pb-1 text-[11px] font-medium text-fg-muted">
+              {t("chat.mention.title")}
+            </p>
             <ul>
               {matches.map((agent, index) => (
                 <li key={agent.id}>
@@ -201,21 +205,21 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
             onKeyDown={onKeyDown}
             onSelect={(event) => detect(event.currentTarget)}
             rows={1}
-            placeholder={`Nachricht an ${groupTitle}`}
-            aria-label={`Nachricht an ${groupTitle}`}
+            placeholder={t("chat.placeholderTo", { name: groupTitle })}
+            aria-label={t("chat.placeholderTo", { name: groupTitle })}
             className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
           />
           <div className="flex items-center gap-2">
             <span className="hidden px-2 text-xs text-fg-muted sm:block">
-              @ erwähnt einen Bot
+              {t("chat.mention.hint")}
             </span>
             <div className="ml-auto flex items-center gap-2">
               {streaming ? (
-                <RoundButton label="Antwort stoppen" onClick={onStop}>
+                <RoundButton label={t("chat.stop")} onClick={onStop}>
                   <StopIcon />
                 </RoundButton>
               ) : (
-                <RoundButton label="Senden" onClick={submit} disabled={!text.trim()}>
+                <RoundButton label={t("chat.send")} onClick={submit} disabled={!text.trim()}>
                   <SendIcon />
                 </RoundButton>
               )}

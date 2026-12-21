@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type CuratorPatch, type CuratorRunStatus, type CuratorStatus, type KnowledgeChange } from "@/lib/api";
+import { useT, type MessageKey } from "@/lib/i18n";
 import {
   SectionBlock,
   StatusText,
@@ -22,16 +23,16 @@ const DIFF_CLASS: Record<DiffKind, string> = {
   added: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
 };
 
-const RUN_STATUS_LABEL: Record<CuratorRunStatus, string> = {
-  running: "läuft",
-  ok: "erfolgreich",
-  error: "Fehler",
+const RUN_STATUS_KEY: Record<CuratorRunStatus, MessageKey> = {
+  running: "knowledge.curator.run.running",
+  ok: "knowledge.curator.run.ok",
+  error: "knowledge.curator.run.error",
 };
 
-const ACTION_LABEL: Record<KnowledgeChange["action"], string> = {
-  created: "neu",
-  updated: "geändert",
-  deleted: "gelöscht",
+const ACTION_KEY: Record<KnowledgeChange["action"], MessageKey> = {
+  created: "knowledge.curator.action.created",
+  updated: "knowledge.curator.action.updated",
+  deleted: "knowledge.curator.action.deleted",
 };
 
 const ACTION_BADGE: Record<KnowledgeChange["action"], string> = {
@@ -127,6 +128,7 @@ function ChangeRow({
   error: string | null;
   onRevert: (change: KnowledgeChange) => void;
 }) {
+  const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   const reverted = change.reverted_at !== null;
   const lines = useMemo(
@@ -135,8 +137,8 @@ function ChangeRow({
   );
   const meta = [
     change.reason,
-    change.source ? `Quelle: ${change.source}` : null,
-    formatDateTime(change.created_at),
+    change.source ? t("knowledge.shared.source", { source: change.source }) : null,
+    formatDateTime(change.created_at, locale),
   ].filter(Boolean);
 
   return (
@@ -145,12 +147,16 @@ function ChangeRow({
         <span
           className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${ACTION_BADGE[change.action]}`}
         >
-          {ACTION_LABEL[change.action]}
+          {t(ACTION_KEY[change.action])}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-sm" title={change.path}>
           {change.path}
         </span>
-        {reverted && <span className="shrink-0 text-xs text-fg-muted">rückgängig gemacht</span>}
+        {reverted && (
+          <span className="shrink-0 text-xs text-fg-muted">
+            {t("knowledge.curator.reverted")}
+          </span>
+        )}
       </div>
 
       <p className="mt-1 text-xs break-words text-fg-muted">{meta.join(" · ")}</p>
@@ -162,7 +168,7 @@ function ChangeRow({
           aria-expanded={open}
           className="text-fg-muted hover:text-fg"
         >
-          {open ? "Vorher/Nachher ausblenden" : "Vorher/Nachher anzeigen"}
+          {open ? t("knowledge.curator.hideDiff") : t("knowledge.curator.showDiff")}
         </button>
         {!reverted && (
           <button
@@ -171,7 +177,7 @@ function ChangeRow({
             disabled={reverting}
             className="text-fg-muted hover:text-fg disabled:opacity-50"
           >
-            {reverting ? "Wird rückgängig gemacht …" : "Rückgängig"}
+            {reverting ? t("knowledge.curator.reverting") : t("knowledge.curator.revert")}
           </button>
         )}
       </div>
@@ -185,7 +191,7 @@ function ChangeRow({
       {open && (
         <div className="mt-2 max-h-80 overflow-auto rounded-lg border border-stroke bg-pane py-2 font-mono text-xs leading-relaxed">
           {lines.length === 0 ? (
-            <p className="px-3 text-fg-muted">Keine Zeilen.</p>
+            <p className="px-3 text-fg-muted">{t("knowledge.curator.noLines")}</p>
           ) : (
             lines.map((line, index) => (
               <div
@@ -210,6 +216,7 @@ export function CuratorPage({
   onOpenFlags: (count: number) => void;
   onKnowledgeChanged: () => void;
 }) {
+  const { t, locale } = useT();
   const [curator, setCurator] = useState<CuratorStatus | null>(null);
   const [curatorError, setCuratorError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -299,7 +306,7 @@ export function CuratorPage({
       setCurator(next);
       onOpenFlags(next.open_flags);
       setTimeDraft(null);
-      setSettingsHint({ text: "Gespeichert.", error: false });
+      setSettingsHint({ text: t("knowledge.shared.saved"), error: false });
     } catch (failure: unknown) {
       if (ticket !== saveCounter.current) return;
       setTimeDraft(null);
@@ -324,7 +331,7 @@ export function CuratorPage({
   }
 
   async function revertChange(change: KnowledgeChange) {
-    if (!window.confirm(`Änderung an „${change.path}“ rückgängig machen?`)) return;
+    if (!window.confirm(t("knowledge.curator.revertConfirm", { path: change.path }))) return;
     setRevertingId(change.id);
     setRevertError(null);
     try {
@@ -348,34 +355,36 @@ export function CuratorPage({
 
   return (
     <div className="space-y-5">
-      <SectionBlock label="Status">
+      <SectionBlock label={t("knowledge.curator.status")}>
         {curatorError && !curator ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-              Der Status konnte nicht geladen werden. {curatorError}
+              {t("knowledge.curator.statusError", { error: curatorError })}
             </p>
             <button
               type="button"
               onClick={() => setAttempt((value) => value + 1)}
               className="text-sm text-fg-muted hover:text-fg"
             >
-              Erneut versuchen
+              {t("knowledge.shared.retry")}
             </button>
           </div>
         ) : !curator ? (
-          <p className="text-sm text-fg-muted">Lädt …</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
         ) : (
           <div className="space-y-1 text-sm">
             {curator.running && (
               <p className="flex items-center gap-2 text-fg-muted" aria-live="polite">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-fg-muted" aria-hidden />
-                Läuft …
+                {t("knowledge.curator.running")}
               </p>
             )}
             {lastRun ? (
               <>
                 <p>
-                  Letzter Lauf: {formatDateTime(lastRun.started_at)}
+                  {t("knowledge.curator.lastRun", {
+                    date: formatDateTime(lastRun.started_at, locale),
+                  })}
                   <span
                     className={
                       lastRun.status === "error"
@@ -384,7 +393,7 @@ export function CuratorPage({
                     }
                   >
                     {" "}
-                    · {RUN_STATUS_LABEL[lastRun.status]}
+                    · {t(RUN_STATUS_KEY[lastRun.status])}
                   </span>
                 </p>
                 {lastRun.summary && (
@@ -399,7 +408,9 @@ export function CuratorPage({
                 )}
               </>
             ) : (
-              !curator.running && <p className="text-fg-muted">Noch kein Lauf.</p>
+              !curator.running && (
+                <p className="text-fg-muted">{t("knowledge.curator.noRun")}</p>
+              )
             )}
             {curatorError && (
               <p className="text-xs text-red-600 dark:text-red-400" role="alert">
@@ -410,11 +421,11 @@ export function CuratorPage({
         )}
       </SectionBlock>
 
-      <SectionBlock label="Einstellungen">
+      <SectionBlock label={t("knowledge.curator.settings")}>
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label htmlFor="curator-time" className="text-sm">
-              Täglich um
+              {t("knowledge.curator.dailyAt")}
             </label>
             <input
               id="curator-time"
@@ -432,13 +443,21 @@ export function CuratorPage({
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm">
-              {curator ? (curator.enabled ? "Aktiv" : "Inaktiv") : ""}
+              {curator
+                ? curator.enabled
+                  ? t("knowledge.curator.active")
+                  : t("knowledge.curator.inactive")
+                : ""}
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={curator?.enabled ?? false}
-              aria-label={`Curator ${curator?.enabled ? "deaktivieren" : "aktivieren"}`}
+              aria-label={
+                curator?.enabled
+                  ? t("knowledge.curator.disable")
+                  : t("knowledge.curator.enable")
+              }
               onClick={() => void saveSettings({ enabled: !curator?.enabled })}
               disabled={!curator || saving}
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
@@ -462,34 +481,36 @@ export function CuratorPage({
               disabled={!curator || starting || curator.running}
               className={primaryButton}
             >
-              {starting ? "Startet …" : "Jetzt ausführen"}
+              {starting ? t("knowledge.curator.starting") : t("knowledge.curator.runNow")}
             </button>
             <StatusText hint={runHint} />
           </div>
         </div>
       </SectionBlock>
 
-      <SectionBlock label="Änderungsprotokoll">
+      <SectionBlock label={t("knowledge.curator.changes")}>
         <div>
           {changesError && (
             <p
               className="mb-2 flex flex-wrap items-center gap-2 text-xs text-red-600 dark:text-red-400"
               role="alert"
             >
-              Das Änderungsprotokoll konnte nicht geladen werden. {changesError}
+              {t("knowledge.curator.changesError", { error: changesError })}
               <button
                 type="button"
                 onClick={() => setChangesAttempt((value) => value + 1)}
                 className="text-fg-muted underline hover:text-fg"
               >
-                Erneut versuchen
+                {t("knowledge.shared.retry")}
               </button>
             </p>
           )}
           {changes === null ? (
-            !changesError && <p className="text-sm text-fg-muted">Lädt …</p>
+            !changesError && (
+              <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
+            )
           ) : changes.length === 0 ? (
-            <p className="text-sm text-fg-muted">Noch keine Änderungen.</p>
+            <p className="text-sm text-fg-muted">{t("knowledge.curator.noChanges")}</p>
           ) : (
             <ul className="divide-y divide-stroke">
               {changes.map((change) => (

@@ -1,3 +1,6 @@
+import { translate } from "./i18n";
+import { loadPreferences } from "./preferences";
+
 export type Template = {
   key: string;
   label: string;
@@ -385,11 +388,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function errorText(response: Response): Promise<string> {
+  const fallback = () =>
+    translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
     const body: { detail?: string } = await response.json();
-    return body.detail ?? `Fehler ${response.status}`;
+    return body.detail ?? fallback();
   } catch {
-    return `Fehler ${response.status}`;
+    return fallback();
   }
 }
 
@@ -683,7 +688,10 @@ export async function sendGroupMessage(
         return true;
       }
       if (event === "error") {
-        const text = typeof parsed.text === "string" ? parsed.text : "Fehler";
+        const text =
+          typeof parsed.text === "string"
+            ? parsed.text
+            : translate(loadPreferences().language, "common.api.errorGeneric");
         onEvent({ event: "error", text });
         throw new Error(text);
       }

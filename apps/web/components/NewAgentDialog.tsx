@@ -9,6 +9,7 @@ import {
   type NewAgentPayload,
   type Provider,
 } from "@/lib/api";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
@@ -34,25 +35,25 @@ const PALETTE = [
   "#db2777",
 ];
 
-const EXAMPLES: { label: string; text: string }[] = [
+const EXAMPLES: { labelKey: MessageKey; textKey: MessageKey }[] = [
   {
-    label: "Newsletter schreiben",
-    text: "Schreibt unseren monatlichen Newsletter für Bestandskunden, freundlich und kurz, und schlägt Betreffzeilen vor.",
+    labelKey: "agent.new.example.newsletter.label",
+    textKey: "agent.new.example.newsletter.text",
   },
   {
-    label: "Kundenanfragen beantworten",
-    text: "Beantwortet Kundenanfragen zu unseren Produkten freundlich und verweist bei Problemen an den Support.",
+    labelKey: "agent.new.example.support.label",
+    textKey: "agent.new.example.support.text",
   },
   {
-    label: "LinkedIn-Posts planen",
-    text: "Plant unsere LinkedIn-Posts für die nächsten zwei Wochen und schreibt gleich die Texte.",
+    labelKey: "agent.new.example.linkedin.label",
+    textKey: "agent.new.example.linkedin.text",
   },
 ];
 
-const STEPS: { step: Step; label: string }[] = [
-  { step: 1, label: "1 Beschreiben" },
-  { step: 2, label: "2 Rückfragen" },
-  { step: 3, label: "3 Prüfen" },
+const STEPS: { step: Step; labelKey: MessageKey }[] = [
+  { step: 1, labelKey: "agent.new.step.describe" },
+  { step: 2, labelKey: "agent.new.step.questions" },
+  { step: 3, labelKey: "agent.new.step.review" },
 ];
 
 const primaryButton =
@@ -66,6 +67,7 @@ const MAX_GOALS = 5;
 const emptyGoal = (): GoalDraft => ({ title: "", desired_outcome: "", next_step: "" });
 
 export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
+  const { t } = useT();
   const [step, setStep] = useState<Step>(1);
   const [description, setDescription] = useState("");
   const [questions, setQuestions] = useState<string[]>([]);
@@ -183,7 +185,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     const trimmedName = name.trim();
     const trimmedTagline = tagline.trim();
     if (!trimmedName || !trimmedTagline || !instructions.trim()) {
-      setError("Bitte Name, Kurzbeschreibung und Anweisungen ausfüllen.");
+      setError(t("agent.new.required"));
       return;
     }
     const filledGoals = goals
@@ -194,7 +196,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       }))
       .filter((goal) => goal.title || goal.desired_outcome || goal.next_step);
     if (filledGoals.some((goal) => !goal.title || !goal.desired_outcome || !goal.next_step)) {
-      setError("Bitte bei jedem Ziel alle drei Felder ausfüllen oder leere Ziele entfernen.");
+      setError(t("agent.new.goalsRequired"));
       return;
     }
     setBusy("create");
@@ -224,7 +226,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       ref={dialog}
       role="dialog"
       aria-modal="true"
-      aria-label="Neuer Bot"
+      aria-label={t("agent.new.title")}
       className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
@@ -232,8 +234,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
           ref={closeButton}
           type="button"
           onClick={onClose}
-          aria-label="Schließen"
-          title="Schließen"
+          aria-label={t("agent.common.close")}
+          title={t("agent.common.close")}
           className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
         >
           <CloseIcon />
@@ -241,13 +243,13 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <h1 className="mt-3 text-2xl font-semibold">Neuer Bot</h1>
-        <p className="mt-1 text-sm text-fg-muted" aria-label="Fortschritt">
+        <h1 className="mt-3 text-2xl font-semibold">{t("agent.new.title")}</h1>
+        <p className="mt-1 text-sm text-fg-muted" aria-label={t("agent.new.progress")}>
           {STEPS.map((entry, index) => (
             <span key={entry.step}>
               {index > 0 && " · "}
               <span className={entry.step === step ? "font-medium text-fg" : undefined}>
-                {entry.label}
+                {t(entry.labelKey)}
               </span>
             </span>
           ))}
@@ -255,28 +257,28 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
 
         <div className="mt-6 space-y-6">
           {step === 1 && (
-            <Section label="Beschreibung">
+            <Section label={t("agent.new.description")}>
               <div className="space-y-3">
-                <h2 className="text-base font-medium">Was soll der Bot für dich tun?</h2>
+                <h2 className="text-base font-medium">{t("agent.new.heading")}</h2>
                 <textarea
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   rows={5}
                   maxLength={2000}
-                  placeholder="Schreibt unseren monatlichen Newsletter für Bestandskunden, freundlich und kurz, und schlägt Betreffzeilen vor."
-                  aria-label="Was soll der Bot für dich tun?"
+                  placeholder={t("agent.new.example.newsletter.text")}
+                  aria-label={t("agent.new.heading")}
                   className="min-h-[140px] w-full resize-y rounded-xl border border-stroke bg-pane p-3 text-sm leading-relaxed outline-none focus:border-fg-muted"
                 />
                 <div className="flex flex-wrap gap-2">
                   {EXAMPLES.map((example) => (
                     <button
-                      key={example.label}
+                      key={example.labelKey}
                       type="button"
-                      onClick={() => setDescription(example.text)}
-                      title={example.text}
+                      onClick={() => setDescription(t(example.textKey))}
+                      title={t(example.textKey)}
                       className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs text-fg-muted hover:bg-hover hover:text-fg"
                     >
-                      {example.label}
+                      {t(example.labelKey)}
                     </button>
                   ))}
                 </div>
@@ -288,16 +290,16 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     disabled={description.trim().length < 20 || busy !== null}
                     className={primaryButton}
                   >
-                    {busy === "questions" ? "Ich überlege Rückfragen …" : "Weiter"}
+                    {busy === "questions" ? t("agent.new.thinking") : t("agent.new.continue")}
                   </button>
-                  <span className="text-xs text-fg-muted">Mindestens 20 Zeichen.</span>
+                  <span className="text-xs text-fg-muted">{t("agent.new.minChars")}</span>
                 </div>
               </div>
             </Section>
           )}
 
           {step === 2 && (
-            <Section label="Rückfragen">
+            <Section label={t("agent.new.questions")}>
               <div className="space-y-4">
                 {questions.map((question, index) => (
                   <label key={`${index}-${question}`} className="block space-y-1.5">
@@ -313,14 +315,12 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       }
                       rows={2}
                       maxLength={1000}
-                      placeholder="Antwort (optional)"
+                      placeholder={t("agent.new.answerPlaceholder")}
                       className="w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
                     />
                   </label>
                 ))}
-                <p className="text-xs text-fg-muted">
-                  Unklar? Lass Felder leer – die KI trifft dann sinnvolle Annahmen.
-                </p>
+                <p className="text-xs text-fg-muted">{t("agent.new.questionsHint")}</p>
                 <ErrorText error={error} />
                 <div className="flex flex-wrap items-center gap-3">
                   <button
@@ -332,7 +332,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     disabled={busy !== null}
                     className={secondaryButton}
                   >
-                    Zurück
+                    {t("agent.new.back")}
                   </button>
                   <button
                     type="button"
@@ -340,7 +340,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     disabled={busy !== null}
                     className={primaryButton}
                   >
-                    {busy === "draft" ? "Ich schreibe die Anweisungen …" : "Entwurf erstellen"}
+                    {busy === "draft" ? t("agent.new.drafting") : t("agent.new.createDraft")}
                   </button>
                 </div>
               </div>
@@ -349,10 +349,10 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
 
           {step === 3 && (
             <>
-              <Section label="Entwurf">
+              <Section label={t("agent.new.draft")}>
                 <div className="space-y-4">
                   <label className="block space-y-1.5">
-                    <span className="block text-sm text-fg-muted">Name</span>
+                    <span className="block text-sm text-fg-muted">{t("agent.common.name")}</span>
                     <input
                       value={name}
                       onChange={(event) => setName(event.target.value)}
@@ -361,7 +361,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="block text-sm text-fg-muted">Kurzbeschreibung</span>
+                    <span className="block text-sm text-fg-muted">{t("agent.new.tagline")}</span>
                     <input
                       value={tagline}
                       onChange={(event) => setTagline(event.target.value)}
@@ -370,14 +370,14 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     />
                   </label>
                   <div className="space-y-1.5">
-                    <span className="block text-sm text-fg-muted">Farbe</span>
+                    <span className="block text-sm text-fg-muted">{t("agent.new.color")}</span>
                     <div className="flex flex-wrap gap-2">
                       {PALETTE.map((swatch) => (
                         <button
                           key={swatch}
                           type="button"
                           onClick={() => setColor(swatch)}
-                          aria-label={`Farbe ${swatch}`}
+                          aria-label={t("agent.new.colorAria", { color: swatch })}
                           aria-pressed={color === swatch}
                           className={`h-8 w-8 rounded-full border-2 ${
                             color === swatch ? "border-fg" : "border-transparent"
@@ -388,13 +388,13 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <span className="block text-sm text-fg-muted">Modell</span>
+                    <span className="block text-sm text-fg-muted">{t("agent.common.model")}</span>
                     <div className="flex flex-wrap items-center gap-2">
                       <ModelSelect
                         value={model}
                         providers={providers}
                         onChange={setModel}
-                        label="Modell"
+                        label={t("agent.common.model")}
                         variant="field"
                         placement="down"
                       />
@@ -409,7 +409,9 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   </div>
                   {draft && draft.suggestions.length > 0 && (
                     <div className="space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Beispielaufträge</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.new.suggestions")}
+                      </span>
                       <ul className="flex flex-wrap gap-2">
                         {draft.suggestions.map((suggestion) => (
                           <li
@@ -425,11 +427,11 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                 </div>
               </Section>
 
-              <Section label="Ziele">
+              <Section label={t("agent.new.goals")}>
                 <div className="space-y-4">
                   {goals.length === 0 && (
                     <p className="text-sm text-fg-muted">
-                      Noch keine Ziele. Du kannst bis zu {MAX_GOALS} Ziele hinzufügen.
+                      {t("agent.new.goalsEmpty", { max: MAX_GOALS })}
                     </p>
                   )}
                   {goals.map((goal, index) => (
@@ -438,18 +440,20 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       className="space-y-3 rounded-xl border border-stroke bg-pane px-3 py-3"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium">Ziel {index + 1}</span>
+                        <span className="text-sm font-medium">
+                          {t("agent.new.goalNumber", { n: index + 1 })}
+                        </span>
                         <button
                           type="button"
                           onClick={() => removeGoal(index)}
                           className="text-sm text-fg-muted hover:text-fg"
-                          aria-label={`Ziel ${index + 1} entfernen`}
+                          aria-label={t("agent.new.removeGoalAria", { n: index + 1 })}
                         >
-                          Ziel entfernen
+                          {t("agent.new.removeGoal")}
                         </button>
                       </div>
                       <label className="block space-y-1.5">
-                        <span className="block text-sm text-fg-muted">Ziel</span>
+                        <span className="block text-sm text-fg-muted">{t("agent.new.goal")}</span>
                         <input
                           value={goal.title}
                           onChange={(event) => updateGoal(index, { title: event.target.value })}
@@ -459,7 +463,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       </label>
                       <label className="block space-y-1.5">
                         <span className="block text-sm text-fg-muted">
-                          Gewünschtes Ergebnis (woran erkennt man, dass es erreicht ist?)
+                          {t("agent.new.desiredOutcome")}
                         </span>
                         <textarea
                           value={goal.desired_outcome}
@@ -472,7 +476,9 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                         />
                       </label>
                       <label className="block space-y-1.5">
-                        <span className="block text-sm text-fg-muted">Nächster Schritt</span>
+                        <span className="block text-sm text-fg-muted">
+                          {t("agent.goals.nextStep")}
+                        </span>
                         <textarea
                           value={goal.next_step}
                           onChange={(event) =>
@@ -492,18 +498,18 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                     className={`${secondaryButton} inline-flex items-center gap-1.5`}
                   >
                     <PlusIcon className="h-4 w-4" />
-                    Ziel hinzufügen
+                    {t("agent.goals.add")}
                   </button>
                 </div>
               </Section>
 
-              <Section label="Anweisungen (instructions.md)">
+              <Section label={t("agent.new.instructions")}>
                 <textarea
                   value={instructions}
                   onChange={(event) => setInstructions(event.target.value)}
                   rows={18}
                   maxLength={50_000}
-                  aria-label="Anweisungen (instructions.md)"
+                  aria-label={t("agent.new.instructions")}
                   spellCheck={false}
                   className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
                 />
@@ -520,7 +526,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   disabled={busy !== null}
                   className={secondaryButton}
                 >
-                  Zurück
+                  {t("agent.new.back")}
                 </button>
                 <button
                   type="button"
@@ -528,7 +534,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   disabled={busy !== null}
                   className={secondaryButton}
                 >
-                  {busy === "draft" ? "Ich schreibe die Anweisungen …" : "Neu entwerfen"}
+                  {busy === "draft" ? t("agent.new.drafting") : t("agent.new.redraft")}
                 </button>
                 <button
                   type="button"
@@ -536,7 +542,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   disabled={busy !== null}
                   className={primaryButton}
                 >
-                  {busy === "create" ? "Erstellt …" : "Bot erstellen"}
+                  {busy === "create" ? t("agent.new.creating") : t("agent.new.create")}
                 </button>
               </div>
             </>

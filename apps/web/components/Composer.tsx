@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
@@ -23,6 +24,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 export function Composer(props: Props) {
   const { agentName, streaming, onSend, onStop } = props;
   const { prefs } = usePreferences();
+  const { t } = useT();
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Upload[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -65,7 +67,7 @@ export function Composer(props: Props) {
     setUploadError(null);
     for (const file of Array.from(list ?? [])) {
       if (file.size > MAX_BYTES) {
-        setUploadError(`${file.name} ist größer als 10 MB.`);
+        setUploadError(t("chat.upload.tooLarge", { name: file.name }));
         continue;
       }
       setUploading((n) => n + 1);
@@ -83,8 +85,8 @@ export function Composer(props: Props) {
 
   const hint =
     prefs.sendKey === "enter"
-      ? "Enter zum Senden, Umschalt + Enter für eine neue Zeile"
-      : "Strg + Enter zum Senden, Enter für eine neue Zeile";
+      ? t("chat.hint.sendEnter")
+      : t("chat.hint.sendCtrlEnter");
 
   return (
     <div className="mx-auto w-full max-w-(--chat-width) px-4 pb-4">
@@ -107,14 +109,16 @@ export function Composer(props: Props) {
                 <span className="max-w-48 truncate">{file.name}</span>
                 <button
                   onClick={() => setFiles((current) => current.filter((f) => f.path !== file.path))}
-                  aria-label={`${file.name} entfernen`}
+                  aria-label={t("chat.upload.remove", { name: file.name })}
                   className="rounded p-0.5 hover:bg-hover"
                 >
                   <CloseIcon className="h-3 w-3" />
                 </button>
               </li>
             ))}
-            {uploading > 0 && <li className="py-1 text-xs text-fg-muted">Lädt hoch …</li>}
+            {uploading > 0 && (
+              <li className="py-1 text-xs text-fg-muted">{t("chat.upload.uploading")}</li>
+            )}
           </ul>
         )}
         <textarea
@@ -123,8 +127,8 @@ export function Composer(props: Props) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder={`Nachricht an ${agentName}`}
-          aria-label={`Nachricht an ${agentName}`}
+          placeholder={t("chat.placeholderTo", { name: agentName })}
+          aria-label={t("chat.placeholderTo", { name: agentName })}
           className="max-h-60 w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-fg-muted"
         />
         <div className="flex items-center gap-2">
@@ -137,8 +141,8 @@ export function Composer(props: Props) {
           />
           <button
             onClick={() => picker.current?.click()}
-            aria-label="Datei anhängen"
-            title="Datei anhängen"
+            aria-label={t("chat.attachFile")}
+            title={t("chat.attachFile")}
             className="flex h-9 w-9 items-center justify-center rounded-full text-fg-muted hover:bg-hover"
           >
             <PaperclipIcon />
@@ -149,7 +153,7 @@ export function Composer(props: Props) {
                 value={props.model}
                 providers={props.providers}
                 onChange={props.onModelChange}
-                label="Modell wählen"
+                label={t("chat.chooseModel")}
                 variant="pill"
                 placement="up"
               />
@@ -157,11 +161,15 @@ export function Composer(props: Props) {
             </div>
           </div>
           {streaming ? (
-            <RoundButton label="Antwort stoppen" onClick={onStop}>
+            <RoundButton label={t("chat.stop")} onClick={onStop}>
               <StopIcon />
             </RoundButton>
           ) : (
-            <RoundButton label="Senden" onClick={submit} disabled={!text.trim() || uploading > 0}>
+            <RoundButton
+              label={t("chat.send")}
+              onClick={submit}
+              disabled={!text.trim() || uploading > 0}
+            >
               <SendIcon />
             </RoundButton>
           )}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { BrandProfile, KnowledgeOverview } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import {
   ErrorCard,
   ExpandableText,
@@ -59,10 +60,11 @@ export function OverviewPage({
   onUploadDocument,
   onNavigate,
 }: Props) {
+  const { t, locale } = useT();
   if (overviewError) {
     return (
       <ErrorCard onRetry={onRetryOverview}>
-        Die Übersicht konnte nicht geladen werden. {overviewError}
+        {t("knowledge.info.overviewError", { error: overviewError })}
       </ErrorCard>
     );
   }
@@ -74,29 +76,43 @@ export function OverviewPage({
   const brandUpdated = profile?.updated_at ?? overview.brand.updated_at;
   const stats = [
     {
-      label: "Regeln",
-      value: formatNumber(rules.count),
-      sub: rules.updated_at ? `zuletzt geändert ${formatDate(rules.updated_at)}` : "noch keine",
+      label: t("knowledge.nav.rules"),
+      value: formatNumber(rules.count, locale),
+      sub: rules.updated_at
+        ? t("knowledge.overview.stat.rulesUpdated", {
+            date: formatDate(rules.updated_at, locale),
+          })
+        : t("knowledge.shared.noneYet"),
     },
     {
-      label: "Dokumente",
-      value: formatNumber(documents.count),
+      label: t("knowledge.nav.documents"),
+      value: formatNumber(documents.count, locale),
       sub:
         documents.total_pages > 0
-          ? `${formatSize(documents.total_size)} · ${formatNumber(
-              documents.total_pages,
-            )} ${documents.total_pages === 1 ? "Seite" : "Seiten"}`
-          : formatSize(documents.total_size),
+          ? `${formatSize(documents.total_size, locale)} · ${t(
+              documents.total_pages === 1
+                ? "knowledge.shared.pages.one"
+                : "knowledge.shared.pages.other",
+              { count: formatNumber(documents.total_pages, locale) },
+            )}`
+          : formatSize(documents.total_size, locale),
     },
     {
-      label: "Markenfarben",
-      value: formatNumber(colorCount),
-      sub: brandUpdated ? `zuletzt ${formatDate(brandUpdated)}` : "noch keine",
+      label: t("knowledge.overview.stat.colors"),
+      value: formatNumber(colorCount, locale),
+      sub: brandUpdated
+        ? t("knowledge.overview.stat.lastUpdated", {
+            date: formatDate(brandUpdated, locale),
+          })
+        : t("knowledge.shared.noneYet"),
     },
     {
-      label: "Schriften",
-      value: formatNumber(fontCount),
-      sub: fontCount > 0 ? "aus Dokumenten" : "noch keine",
+      label: t("knowledge.nav.fonts"),
+      value: formatNumber(fontCount, locale),
+      sub:
+        fontCount > 0
+          ? t("knowledge.overview.stat.fromDocuments")
+          : t("knowledge.shared.noneYet"),
     },
   ];
   const doRules = profile?.tone?.do ?? [];
@@ -141,7 +157,7 @@ export function OverviewPage({
         />
       ) : (
         <ErrorCard onRetry={onRetryProfile}>
-          Das Markenprofil konnte nicht geladen werden. {profileError}
+          {t("knowledge.brand.loadError", { error: profileError ?? "" })}
         </ErrorCard>
       )}
 
@@ -157,12 +173,9 @@ export function OverviewPage({
 
       {profile && !hasBrandContent && (
         <div className="rounded-2xl border border-stroke bg-card p-4">
-          <p className="text-sm text-fg-muted">
-            Noch kein Markenprofil. Lade z. B. euer Corporate-Design-Handbuch als PDF hoch –
-            Farben, Schriften und Tonalität werden automatisch erkannt.
-          </p>
+          <p className="text-sm text-fg-muted">{t("knowledge.overview.noBrand")}</p>
           <button type="button" onClick={onUploadDocument} className={`${primaryButton} mt-3`}>
-            Dokument hochladen
+            {t("knowledge.shared.uploadDocument")}
           </button>
         </div>
       )}
@@ -171,21 +184,24 @@ export function OverviewPage({
         <>
           <OverviewSection
             icon={<OverviewIcon className="h-4 w-4" />}
-            title="Über die Marke"
+            title={t("knowledge.overview.aboutBrand")}
           >
             <div className="grid gap-4 md:grid-cols-2">
-              <InfoCard title="Beschreibung">
+              <InfoCard title={t("knowledge.overview.description")}>
                 <ExpandableText
                   text={profile.description}
-                  emptyText="Noch keine Beschreibung erkannt."
+                  emptyText={t("knowledge.brand.noDescription")}
                   className="text-sm leading-relaxed text-fg-muted"
                   clampClass="line-clamp-4"
                 />
               </InfoCard>
-              <InfoCard title="Marken-Briefing" badge="KI-ERSTELLT">
+              <InfoCard
+                title={t("knowledge.overview.briefing")}
+                badge={t("knowledge.overview.aiGenerated")}
+              >
                 <ExpandableText
                   text={profile.brief}
-                  emptyText="Noch kein Briefing erkannt."
+                  emptyText={t("knowledge.overview.noBriefing")}
                   className="text-sm leading-relaxed text-fg-muted"
                   clampClass="line-clamp-4"
                 />
@@ -195,33 +211,46 @@ export function OverviewPage({
 
           <OverviewSection
             icon={<GuidelinesIcon className="h-4 w-4" />}
-            title="Richtlinien"
+            title={t("knowledge.nav.guidelines")}
             action={
-              <SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("guidelines")} />
+              <SectionLink
+                label={t("knowledge.shared.showAll")}
+                onClick={() => onNavigate("guidelines")}
+              />
             }
           >
             {guidelineCount === 0 ? (
-              <p className="text-sm text-fg-muted">Noch keine Richtlinien erkannt.</p>
+              <p className="text-sm text-fg-muted">{t("knowledge.brand.noGuidelines")}</p>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 <GuidelineCard
-                  title="So machen wir es"
+                  title={t("knowledge.brand.do")}
                   items={doRules}
                   kind="do"
                   max={3}
                 />
-                <GuidelineCard title="Vermeiden" items={dontRules} kind="dont" max={3} />
+                <GuidelineCard
+                  title={t("knowledge.brand.dont")}
+                  items={dontRules}
+                  kind="dont"
+                  max={3}
+                />
               </div>
             )}
           </OverviewSection>
 
           <OverviewSection
             icon={<PaletteIcon className="h-4 w-4" />}
-            title="Farben"
-            action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("colors")} />}
+            title={t("knowledge.nav.colors")}
+            action={
+              <SectionLink
+                label={t("knowledge.shared.showAll")}
+                onClick={() => onNavigate("colors")}
+              />
+            }
           >
             {profile.colors.length === 0 ? (
-              <p className="text-sm text-fg-muted">Noch keine Farben erkannt.</p>
+              <p className="text-sm text-fg-muted">{t("knowledge.brand.noColors")}</p>
             ) : (
               <div className="flex items-center gap-3 overflow-x-auto pb-2">
                 {shownColors.map((color) => (
@@ -229,7 +258,12 @@ export function OverviewPage({
                 ))}
                 {hiddenColors > 0 && (
                   <span className="shrink-0 text-xs text-fg-muted">
-                    +{hiddenColors} weitere
+                    {t(
+                      hiddenColors === 1
+                        ? "knowledge.shared.more.one"
+                        : "knowledge.shared.more.other",
+                      { count: hiddenColors },
+                    )}
                   </span>
                 )}
               </div>
@@ -238,11 +272,16 @@ export function OverviewPage({
 
           <OverviewSection
             icon={<TypeIcon className="h-4 w-4" />}
-            title="Schriften"
-            action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("fonts")} />}
+            title={t("knowledge.nav.fonts")}
+            action={
+              <SectionLink
+                label={t("knowledge.shared.showAll")}
+                onClick={() => onNavigate("fonts")}
+              />
+            }
           >
             {profile.fonts.length === 0 ? (
-              <p className="text-sm text-fg-muted">Noch keine Schriften erkannt.</p>
+              <p className="text-sm text-fg-muted">{t("knowledge.brand.noFonts")}</p>
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {profile.fonts.map((font) => (
@@ -254,13 +293,17 @@ export function OverviewPage({
 
           <OverviewSection
             icon={<ToneIcon className="h-4 w-4" />}
-            title="Tonalität"
-            action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("tone")} />}
+            title={t("knowledge.nav.tone")}
+            action={
+              <SectionLink
+                label={t("knowledge.shared.showAll")}
+                onClick={() => onNavigate("tone")}
+              />
+            }
           >
             {!hasToneContent(profile) ? (
               <p className="rounded-xl border border-dashed border-stroke bg-card px-4 py-4 text-sm text-fg-muted">
-                Noch keine Tonalität erkannt. Lade eure Tone-of-Voice-Richtlinie hoch und klicke
-                auf „Neu auslesen“.
+                {t("knowledge.brand.noTone")}
               </p>
             ) : (
               <ToneCards profile={profile} layout="row" />
@@ -271,22 +314,24 @@ export function OverviewPage({
 
       <OverviewSection
         icon={<RulesIcon className="h-4 w-4" />}
-        title="Regeln"
-        action={<SectionLink label="Bearbeiten" onClick={() => onNavigate("rules")} />}
+        title={t("knowledge.nav.rules")}
+        action={
+          <SectionLink
+            label={t("knowledge.shared.edit")}
+            onClick={() => onNavigate("rules")}
+          />
+        }
       >
         <div className="rounded-2xl border border-stroke bg-card p-4">
           {rules.count === 0 ? (
             <div className="space-y-3">
-              <p className="text-sm text-fg-muted">
-                Noch keine Regeln. Lege fest, was für alle Bots gilt – z. B. Anrede, Tonalität,
-                No-Gos.
-              </p>
+              <p className="text-sm text-fg-muted">{t("knowledge.overview.noRules")}</p>
               <button
                 type="button"
                 onClick={() => onNavigate("rules")}
                 className={primaryButton}
               >
-                Regeln anlegen
+                {t("knowledge.overview.createRules")}
               </button>
             </div>
           ) : (
@@ -303,7 +348,14 @@ export function OverviewPage({
                 ))}
               </ul>
               {remainingRules > 0 && (
-                <p className="mt-2 text-xs text-fg-muted">+{remainingRules} weitere</p>
+                <p className="mt-2 text-xs text-fg-muted">
+                  {t(
+                    remainingRules === 1
+                      ? "knowledge.shared.more.one"
+                      : "knowledge.shared.more.other",
+                    { count: remainingRules },
+                  )}
+                </p>
               )}
             </div>
           )}
@@ -312,16 +364,19 @@ export function OverviewPage({
 
       <OverviewSection
         icon={<DocumentsIcon className="h-4 w-4" />}
-        title="Dokumente"
+        title={t("knowledge.nav.documents")}
         action={
-          <SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("documents")} />
+          <SectionLink
+            label={t("knowledge.shared.showAll")}
+            onClick={() => onNavigate("documents")}
+          />
         }
       >
         {documents.count === 0 ? (
           <div className="space-y-3 rounded-2xl border border-stroke bg-card p-4">
-            <p className="text-sm text-fg-muted">Noch keine Dokumente.</p>
+            <p className="text-sm text-fg-muted">{t("knowledge.documents.empty")}</p>
             <button type="button" onClick={onUploadDocument} className={primaryButton}>
-              Dokument hochladen
+              {t("knowledge.shared.uploadDocument")}
             </button>
           </div>
         ) : (
@@ -337,7 +392,7 @@ export function OverviewPage({
                     {doc.name}
                   </p>
                   <p className="text-xs text-fg-muted">
-                    {formatSize(doc.size)} · {formatDate(doc.uploaded_at)}
+                    {formatSize(doc.size, locale)} · {formatDate(doc.uploaded_at, locale)}
                   </p>
                 </div>
               </div>
@@ -348,14 +403,16 @@ export function OverviewPage({
 
       <OverviewSection
         icon={<BotsIcon className="h-4 w-4" />}
-        title="Bots mit Zugriff"
-        action={<SectionLink label="Alle anzeigen ›" onClick={() => onNavigate("bots")} />}
+        title={t("knowledge.overview.botsWithAccess")}
+        action={
+          <SectionLink
+            label={t("knowledge.shared.showAll")}
+            onClick={() => onNavigate("bots")}
+          />
+        }
       >
         <div className="rounded-2xl border border-stroke bg-card p-4">
-          <p className="text-xs text-fg-muted">
-            Jeder Bot liest Regeln und Markenprofil bei jedem Gespräch und durchsucht die
-            Dokumente bei Bedarf.
-          </p>
+          <p className="text-xs text-fg-muted">{t("knowledge.info.description")}</p>
           <div className="mt-3">
             <BotList agents={agents} />
           </div>
@@ -425,8 +482,9 @@ function InfoCard({
 }
 
 function OverviewSkeleton() {
+  const { t } = useT();
   return (
-    <div className="animate-pulse space-y-4" role="status" aria-label="Übersicht lädt">
+    <div className="animate-pulse space-y-4" role="status" aria-label={t("knowledge.overview.loading")}>
       <div className="h-36 rounded-2xl border border-stroke bg-card" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[0, 1, 2, 3].map((key) => (

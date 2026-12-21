@@ -15,9 +15,9 @@ import {
   type Routine,
   type RoutinePatch,
   type RoutinePayload,
-  type RoutineStatus,
   type Skill,
 } from "@/lib/api";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -40,14 +40,15 @@ type Props = {
 
 type Tab = "general" | "instructions" | "memory" | "goals" | "routines" | "skills";
 type HintState = { text: string; error: boolean } | null;
+type TFn = ReturnType<typeof useT>["t"];
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: "general", label: "Allgemein" },
-  { key: "instructions", label: "Anweisungen" },
-  { key: "memory", label: "Gedächtnis" },
-  { key: "goals", label: "Ziele" },
-  { key: "routines", label: "Routinen" },
-  { key: "skills", label: "Skills" },
+const TABS: { key: Tab; labelKey: MessageKey }[] = [
+  { key: "general", labelKey: "agent.tabs.general" },
+  { key: "instructions", labelKey: "agent.tabs.instructions" },
+  { key: "memory", labelKey: "agent.tabs.memory" },
+  { key: "goals", labelKey: "agent.tabs.goals" },
+  { key: "routines", labelKey: "agent.tabs.routines" },
+  { key: "skills", labelKey: "agent.tabs.skills" },
 ];
 
 const primaryButton =
@@ -61,22 +62,23 @@ const fieldInput =
 const fieldTextarea =
   "w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
 
-const GOAL_STATUS: Record<GoalStatus, { label: string; className: string }> = {
+const GOAL_STATUS: Record<GoalStatus, { labelKey: MessageKey; className: string }> = {
   active: {
-    label: "aktiv",
+    labelKey: "agent.goals.status.active",
     className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
   },
   paused: {
-    label: "pausiert",
+    labelKey: "agent.goals.status.paused",
     className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   },
-  completed: { label: "erledigt", className: "bg-accent/10 text-accent" },
-  abandoned: { label: "aufgegeben", className: "bg-active text-fg-muted" },
+  completed: { labelKey: "agent.goals.status.completed", className: "bg-accent/10 text-accent" },
+  abandoned: { labelKey: "agent.goals.status.abandoned", className: "bg-active text-fg-muted" },
 };
 const GOAL_STATUS_ORDER: GoalStatus[] = ["active", "paused", "completed", "abandoned"];
 
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
+  const { t } = useT();
   const [tab, setTab] = useState<Tab>("general");
 
   const [nameInput, setNameInput] = useState(agent.name);
@@ -177,14 +179,14 @@ export function AgentWindow(props: Props) {
   async function saveName(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!nameInput.trim()) {
-      setNameHint({ text: "Bitte einen Namen eingeben.", error: true });
+      setNameHint({ text: t("agent.general.nameRequired"), error: true });
       return;
     }
     setNameSaving(true);
     setNameHint(null);
     try {
       await props.onRename(nameInput);
-      setNameHint({ text: "Gespeichert.", error: false });
+      setNameHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setNameHint({ text: (error as Error).message, error: true });
     } finally {
@@ -199,9 +201,9 @@ export function AgentWindow(props: Props) {
     setAvatarSaving(true);
     setAvatarHint(null);
     try {
-      const blob = await cropToSquarePng(file);
+      const blob = await cropToSquarePng(file, t);
       await props.onUploadAvatar(new File([blob], "avatar.png", { type: "image/png" }));
-      setAvatarHint({ text: "Gespeichert.", error: false });
+      setAvatarHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setAvatarHint({ text: (error as Error).message, error: true });
     } finally {
@@ -214,7 +216,7 @@ export function AgentWindow(props: Props) {
     setAvatarHint(null);
     try {
       await props.onRemoveAvatar();
-      setAvatarHint({ text: "Bild entfernt.", error: false });
+      setAvatarHint({ text: t("agent.general.imageRemoved"), error: false });
     } catch (error) {
       setAvatarHint({ text: (error as Error).message, error: true });
     } finally {
@@ -227,7 +229,7 @@ export function AgentWindow(props: Props) {
     setInstructionsHint(null);
     try {
       await api.saveInstructions(agent.id, instructions);
-      setInstructionsHint({ text: "Gespeichert.", error: false });
+      setInstructionsHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setInstructionsHint({ text: (error as Error).message, error: true });
     } finally {
@@ -240,7 +242,7 @@ export function AgentWindow(props: Props) {
     setMemoryHint(null);
     try {
       await api.saveMemory(agent.id, memory);
-      setMemoryHint({ text: "Gespeichert.", error: false });
+      setMemoryHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setMemoryHint({ text: (error as Error).message, error: true });
     } finally {
@@ -249,14 +251,14 @@ export function AgentWindow(props: Props) {
   }
 
   async function clearMemory() {
-    if (!window.confirm(`Gedächtnis über ${agent.owner} leeren?`)) return;
+    if (!window.confirm(t("agent.memory.clearConfirm", { owner: agent.owner }))) return;
     setMemoryClearing(true);
     setMemoryHint(null);
     try {
       await api.clearMemory(agent.id);
       const data = await api.memory(agent.id);
       setMemory(data.content);
-      setMemoryHint({ text: "Geleert.", error: false });
+      setMemoryHint({ text: t("agent.memory.cleared"), error: false });
     } catch (error) {
       setMemoryHint({ text: (error as Error).message, error: true });
     } finally {
@@ -265,7 +267,7 @@ export function AgentWindow(props: Props) {
   }
 
   async function removeAgent() {
-    if (!window.confirm(`Bot „${agent.name}“ mit allen Chats und Dateien löschen?`)) return;
+    if (!window.confirm(t("agent.general.deleteConfirm", { name: agent.name }))) return;
     setDeleting(true);
     setDeleteHint(null);
     try {
@@ -283,7 +285,7 @@ export function AgentWindow(props: Props) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Agent bearbeiten"
+      aria-label={t("agent.window.editLabel")}
       className="fixed inset-0 z-40 overflow-y-auto bg-chrome text-fg"
     >
       <div className="relative h-[104px] w-full" style={{ backgroundImage: bannerGradient }}>
@@ -291,8 +293,8 @@ export function AgentWindow(props: Props) {
           ref={closeButton}
           type="button"
           onClick={onClose}
-          aria-label="Schließen"
-          title="Schließen"
+          aria-label={t("agent.common.close")}
+          title={t("agent.common.close")}
           className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-chrome/70 text-fg hover:bg-chrome"
         >
           <CloseIcon />
@@ -306,7 +308,7 @@ export function AgentWindow(props: Props) {
         <h1 className="mt-3 text-2xl font-semibold">{agent.name}</h1>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-fg-muted">
           <LockIcon className="h-3.5 w-3.5" />
-          Nur für dich
+          {t("agent.window.private")}
         </p>
 
         <div className="mt-6 flex items-center gap-1">
@@ -320,7 +322,7 @@ export function AgentWindow(props: Props) {
                 tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:text-fg"
               }`}
             >
-              {entry.label}
+              {t(entry.labelKey)}
             </button>
           ))}
         </div>
@@ -328,25 +330,25 @@ export function AgentWindow(props: Props) {
         <div className="mt-6 space-y-6">
           {tab === "general" && (
             <>
-              <Section label="Name">
+              <Section label={t("agent.common.name")}>
                 <div className="space-y-2">
                   <form onSubmit={(event) => void saveName(event)} className="flex gap-2">
                     <input
                       value={nameInput}
                       onChange={(event) => setNameInput(event.target.value)}
                       maxLength={60}
-                      aria-label="Name"
+                      aria-label={t("agent.common.name")}
                       className="min-w-0 flex-1 rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted"
                     />
                     <button type="submit" disabled={nameSaving} className={primaryButton}>
-                      {nameSaving ? "Speichert …" : "Speichern"}
+                      {nameSaving ? t("agent.common.saving") : t("agent.common.save")}
                     </button>
                   </form>
                   <StatusText hint={nameHint} />
                 </div>
               </Section>
 
-              <Section label="Bild">
+              <Section label={t("agent.general.image")}>
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <Avatar agent={agent} size="lg" />
@@ -364,7 +366,7 @@ export function AgentWindow(props: Props) {
                         disabled={avatarSaving}
                         className={secondaryButton}
                       >
-                        {avatarSaving ? "Speichert …" : "Bild wählen"}
+                        {avatarSaving ? t("agent.common.saving") : t("agent.general.chooseImage")}
                       </button>
                       {agent.avatar_url && (
                         <button
@@ -373,25 +375,23 @@ export function AgentWindow(props: Props) {
                           disabled={avatarSaving}
                           className={secondaryButton}
                         >
-                          Entfernen
+                          {t("agent.common.remove")}
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-fg-muted">
-                    Wird quadratisch zugeschnitten (256 × 256 px).
-                  </p>
+                  <p className="text-xs text-fg-muted">{t("agent.general.imageHint")}</p>
                   <StatusText hint={avatarHint} />
                 </div>
               </Section>
 
-              <Section label="Modell">
+              <Section label={t("agent.common.model")}>
                 <div className="flex flex-wrap items-center gap-2">
                   <ModelSelect
                     value={agent.model}
                     providers={providers}
                     onChange={(choice) => props.onModelChange(choice)}
-                    label="Modell"
+                    label={t("agent.common.model")}
                     variant="field"
                     placement="down"
                   />
@@ -406,7 +406,7 @@ export function AgentWindow(props: Props) {
               </Section>
 
               <Section
-                label="Apps"
+                label={t("agent.general.apps")}
                 action={
                   <button
                     type="button"
@@ -416,7 +416,7 @@ export function AgentWindow(props: Props) {
                     }}
                     className="text-sm text-fg-muted hover:text-fg"
                   >
-                    Apps verbinden
+                    {t("agent.general.connectApps")}
                   </button>
                 }
               >
@@ -424,7 +424,7 @@ export function AgentWindow(props: Props) {
               </Section>
 
               <Section
-                label="Unternehmenswissen"
+                label={t("agent.general.knowledge")}
                 action={
                   <button
                     type="button"
@@ -434,22 +434,17 @@ export function AgentWindow(props: Props) {
                     }}
                     className="text-sm font-medium text-accent hover:underline"
                   >
-                    Wissen öffnen
+                    {t("agent.general.openKnowledge")}
                   </button>
                 }
               >
-                <p className="text-sm text-fg-muted">
-                  Dieser Agent nutzt die Unternehmensregeln und Dokumente.
-                </p>
+                <p className="text-sm text-fg-muted">{t("agent.general.knowledgeNote")}</p>
               </Section>
 
               {agent.custom && (
-                <Section label="Bot löschen">
+                <Section label={t("agent.general.deleteBot")}>
                   <div className="space-y-3">
-                    <p className="text-sm text-fg-muted">
-                      Löscht diesen Bot mit allen Chats und Dateien. Das lässt sich nicht
-                      rückgängig machen.
-                    </p>
+                    <p className="text-sm text-fg-muted">{t("agent.general.deleteNote")}</p>
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
@@ -457,7 +452,7 @@ export function AgentWindow(props: Props) {
                         disabled={deleting}
                         className={dangerButton}
                       >
-                        {deleting ? "Löscht …" : "Bot löschen"}
+                        {deleting ? t("agent.common.deleting") : t("agent.general.deleteBot")}
                       </button>
                       <StatusText hint={deleteHint} />
                     </div>
@@ -484,16 +479,13 @@ export function AgentWindow(props: Props) {
           {tab === "instructions" && (
             <Section>
               <div className="space-y-3">
-                <p className="text-sm text-fg-muted">
-                  Wer der Agent ist und wie er arbeitet. Der Agent liest das bei jedem Gespräch,
-                  kann es aber nicht verändern.
-                </p>
+                <p className="text-sm text-fg-muted">{t("agent.instructions.note")}</p>
                 <textarea
                   value={instructions}
                   onChange={(event) => setInstructions(event.target.value)}
                   rows={16}
                   disabled={instructionsLoading}
-                  aria-label="Anweisungen (instructions.md)"
+                  aria-label={t("agent.instructions.aria")}
                   spellCheck={false}
                   className="min-h-[50vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
                 />
@@ -504,7 +496,7 @@ export function AgentWindow(props: Props) {
                     disabled={instructionsSaving || instructionsLoading}
                     className={primaryButton}
                   >
-                    {instructionsSaving ? "Speichert …" : "Speichern"}
+                    {instructionsSaving ? t("agent.common.saving") : t("agent.common.save")}
                   </button>
                   <StatusText hint={instructionsHint} />
                 </div>
@@ -516,15 +508,13 @@ export function AgentWindow(props: Props) {
             <>
               <Section>
                 <div className="space-y-3">
-                  <p className="text-sm text-fg-muted">
-                    Was dieser Agent über dich gelernt hat (Datei /memories/user/AGENTS.md).
-                  </p>
+                  <p className="text-sm text-fg-muted">{t("agent.memory.note")}</p>
                   <textarea
                     value={memory}
                     onChange={(event) => setMemory(event.target.value)}
                     rows={14}
                     disabled={memoryLoading}
-                    aria-label={`Gedächtnis über ${agent.owner}`}
+                    aria-label={t("agent.memory.aria", { owner: agent.owner })}
                     spellCheck={false}
                     className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-pane p-3 font-mono text-sm leading-relaxed outline-none focus:border-fg-muted"
                   />
@@ -535,7 +525,7 @@ export function AgentWindow(props: Props) {
                       disabled={memorySaving || memoryLoading || memoryClearing}
                       className={primaryButton}
                     >
-                      {memorySaving ? "Speichert …" : "Speichern"}
+                      {memorySaving ? t("agent.common.saving") : t("agent.common.save")}
                     </button>
                     <button
                       type="button"
@@ -543,7 +533,7 @@ export function AgentWindow(props: Props) {
                       disabled={memoryClearing || memoryLoading || memorySaving}
                       className={secondaryButton}
                     >
-                      {memoryClearing ? "Leert …" : "Leeren"}
+                      {memoryClearing ? t("agent.memory.clearing") : t("agent.memory.clear")}
                     </button>
                     <StatusText hint={memoryHint} />
                   </div>
@@ -559,6 +549,7 @@ export function AgentWindow(props: Props) {
 
 /** Lists the agent's Deep Agents skills (`skills/<name>/SKILL.md`), expandable to the full text. */
 function SkillsTab({ agentId }: { agentId: string }) {
+  const { t } = useT();
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -579,12 +570,12 @@ function SkillsTab({ agentId }: { agentId: string }) {
   return (
     <Section>
       <div className="space-y-3">
-        <p className="text-sm text-fg-muted">
-          Arbeitsabläufe, die der Agent bei Bedarf lädt. Sie liegen im Ordner skills/ des Agents.
-        </p>
+        <p className="text-sm text-fg-muted">{t("agent.skills.note")}</p>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        {!skills && !error && <p className="text-sm text-fg-muted">Lädt …</p>}
-        {skills?.length === 0 && <p className="text-sm text-fg-muted">Noch keine Skills.</p>}
+        {!skills && !error && <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>}
+        {skills?.length === 0 && (
+          <p className="text-sm text-fg-muted">{t("agent.skills.empty")}</p>
+        )}
         {skills && skills.length > 0 && (
           <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
             {skills.map((skill) => {
@@ -646,6 +637,7 @@ const EMPTY_GOAL_ADD: GoalAddForm = {
 
 /** Goals of the agent. The agent maintains them in its memory; users can add and edit them here. */
 function GoalsTab({ agentId }: { agentId: string }) {
+  const { t, locale } = useT();
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<HintState>(null);
@@ -706,10 +698,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
     const desiredOutcome = editForm.desired_outcome.trim();
     const nextStep = editForm.next_step.trim();
     if (!title || !desiredOutcome || !nextStep) {
-      setEditHint({
-        text: "Bitte Titel, gewünschtes Ergebnis und nächsten Schritt ausfüllen.",
-        error: true,
-      });
+      setEditHint({ text: t("agent.goals.required"), error: true });
       return;
     }
     const patch: GoalPatch = {};
@@ -721,7 +710,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
     }
     if (nextStep !== goal.next_step) patch.next_step = nextStep;
     if (Object.keys(patch).length === 0) {
-      setEditHint({ text: "Keine Änderungen.", error: false });
+      setEditHint({ text: t("agent.common.noChanges"), error: false });
       return;
     }
     setEditSaving(true);
@@ -732,7 +721,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
         list ? list.map((entry) => (entry.slug === goal.slug ? updated : entry)) : list,
       );
       cancelEdit();
-      setHint({ text: "Gespeichert.", error: false });
+      setHint({ text: t("agent.common.saved"), error: false });
     } catch (failure) {
       setEditHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -747,10 +736,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
     const desiredOutcome = addForm.desired_outcome.trim();
     const nextStep = addForm.next_step.trim();
     if (!title || !desiredOutcome || !nextStep) {
-      setAddHint({
-        text: "Bitte Titel, gewünschtes Ergebnis und nächsten Schritt ausfüllen.",
-        error: true,
-      });
+      setAddHint({ text: t("agent.goals.required"), error: true });
       return;
     }
     setAddSaving(true);
@@ -767,7 +753,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
       setGoals((list) => [...(list ?? []), created]);
       setAddForm(EMPTY_GOAL_ADD);
       setAdding(false);
-      setHint({ text: "Ziel hinzugefügt.", error: false });
+      setHint({ text: t("agent.goals.added"), error: false });
     } catch (failure) {
       setAddHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -776,16 +762,16 @@ function GoalsTab({ agentId }: { agentId: string }) {
   }
 
   if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!goals) return <p className="text-sm text-fg-muted">Lädt …</p>;
+  if (!goals) return <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>;
 
   return (
     <div className="space-y-3">
-      {goals.length === 0 && <p className="text-sm text-fg-muted">Noch keine Ziele.</p>}
+      {goals.length === 0 && <p className="text-sm text-fg-muted">{t("agent.goals.empty")}</p>}
       {goals.length > 0 && (
         <ul className="space-y-2">
           {goals.map((goal) => {
             const status = GOAL_STATUS[goal.status] ?? {
-              label: goal.status,
+              labelKey: null,
               className: "bg-active text-fg-muted",
             };
             if (editing === goal.slug && editForm) {
@@ -796,19 +782,23 @@ function GoalsTab({ agentId }: { agentId: string }) {
                     className="space-y-3"
                   >
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Titel</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.common.title")}
+                      </span>
                       <input
                         value={editForm.title}
                         onChange={(event) =>
                           setEditForm({ ...editForm, title: event.target.value })
                         }
                         maxLength={120}
-                        aria-label="Titel"
+                        aria-label={t("agent.common.title")}
                         className={fieldInput}
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Status</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.common.status")}
+                      </span>
                       <select
                         value={editForm.status}
                         onChange={(event) =>
@@ -817,18 +807,20 @@ function GoalsTab({ agentId }: { agentId: string }) {
                             status: event.target.value as GoalStatus,
                           })
                         }
-                        aria-label="Status"
+                        aria-label={t("agent.common.status")}
                         className={fieldInput}
                       >
                         {GOAL_STATUS_ORDER.map((value) => (
                           <option key={value} value={value}>
-                            {GOAL_STATUS[value].label}
+                            {t(GOAL_STATUS[value].labelKey)}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Gewünschtes Ergebnis</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.goals.desiredOutcome")}
+                      </span>
                       <textarea
                         value={editForm.desired_outcome}
                         onChange={(event) =>
@@ -836,12 +828,14 @@ function GoalsTab({ agentId }: { agentId: string }) {
                         }
                         rows={2}
                         maxLength={1000}
-                        aria-label="Gewünschtes Ergebnis"
+                        aria-label={t("agent.goals.desiredOutcome")}
                         className={fieldTextarea}
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Aktueller Stand</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.goals.currentState")}
+                      </span>
                       <textarea
                         value={editForm.current_state}
                         onChange={(event) =>
@@ -849,12 +843,14 @@ function GoalsTab({ agentId }: { agentId: string }) {
                         }
                         rows={2}
                         maxLength={1000}
-                        aria-label="Aktueller Stand"
+                        aria-label={t("agent.goals.currentState")}
                         className={fieldTextarea}
                       />
                     </label>
                     <label className="block space-y-1.5">
-                      <span className="block text-sm text-fg-muted">Nächster Schritt</span>
+                      <span className="block text-sm text-fg-muted">
+                        {t("agent.goals.nextStep")}
+                      </span>
                       <textarea
                         value={editForm.next_step}
                         onChange={(event) =>
@@ -862,13 +858,13 @@ function GoalsTab({ agentId }: { agentId: string }) {
                         }
                         rows={2}
                         maxLength={500}
-                        aria-label="Nächster Schritt"
+                        aria-label={t("agent.goals.nextStep")}
                         className={fieldTextarea}
                       />
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
                       <button type="submit" disabled={editSaving} className={primaryButton}>
-                        {editSaving ? "Speichert …" : "Speichern"}
+                        {editSaving ? t("agent.common.saving") : t("agent.common.save")}
                       </button>
                       <button
                         type="button"
@@ -876,7 +872,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                         disabled={editSaving}
                         className={secondaryButton}
                       >
-                        Abbrechen
+                        {t("agent.common.cancel")}
                       </button>
                       <StatusText hint={editHint} />
                     </div>
@@ -892,34 +888,38 @@ function GoalsTab({ agentId }: { agentId: string }) {
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}
                     >
-                      {status.label}
+                      {status.labelKey ? t(status.labelKey) : goal.status}
                     </span>
                     <button
                       type="button"
                       onClick={() => startEdit(goal)}
                       className="text-sm text-fg-muted hover:text-fg"
                     >
-                      Bearbeiten
+                      {t("agent.common.edit")}
                     </button>
                   </div>
                 </div>
                 <dl className="mt-2 space-y-1.5 text-sm">
                   <div>
-                    <dt className="text-xs text-fg-muted">Gewünschtes Ergebnis</dt>
+                    <dt className="text-xs text-fg-muted">{t("agent.goals.desiredOutcome")}</dt>
                     <dd>{goal.desired_outcome || "–"}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-fg-muted">Aktueller Stand</dt>
+                    <dt className="text-xs text-fg-muted">{t("agent.goals.currentState")}</dt>
                     <dd>{goal.current_state || "–"}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-fg-muted">Nächster Schritt</dt>
+                    <dt className="text-xs text-fg-muted">{t("agent.goals.nextStep")}</dt>
                     <dd>{goal.next_step || "–"}</dd>
                   </div>
                 </dl>
                 <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
-                  <span>Erstellt {formatGoalDate(goal.created)}</span>
-                  <span>Aktualisiert {formatGoalDate(goal.updated)}</span>
+                  <span>
+                    {t("agent.goals.created", { date: formatGoalDate(goal.created, locale) })}
+                  </span>
+                  <span>
+                    {t("agent.goals.updated", { date: formatGoalDate(goal.updated, locale) })}
+                  </span>
                 </p>
               </li>
             );
@@ -932,19 +932,19 @@ function GoalsTab({ agentId }: { agentId: string }) {
           onSubmit={(event) => void addGoal(event)}
           className="space-y-3 rounded-xl border border-stroke bg-pane p-3"
         >
-          <p className="text-sm font-medium">Neues Ziel</p>
+          <p className="text-sm font-medium">{t("agent.goals.new")}</p>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">Titel</span>
+            <span className="block text-sm text-fg-muted">{t("agent.common.title")}</span>
             <input
               value={addForm.title}
               onChange={(event) => setAddForm({ ...addForm, title: event.target.value })}
               maxLength={120}
-              aria-label="Titel"
+              aria-label={t("agent.common.title")}
               className={fieldInput}
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">Gewünschtes Ergebnis</span>
+            <span className="block text-sm text-fg-muted">{t("agent.goals.desiredOutcome")}</span>
             <textarea
               value={addForm.desired_outcome}
               onChange={(event) =>
@@ -952,36 +952,36 @@ function GoalsTab({ agentId }: { agentId: string }) {
               }
               rows={2}
               maxLength={1000}
-              aria-label="Gewünschtes Ergebnis"
+              aria-label={t("agent.goals.desiredOutcome")}
               className={fieldTextarea}
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">Aktueller Stand</span>
+            <span className="block text-sm text-fg-muted">{t("agent.goals.currentState")}</span>
             <textarea
               value={addForm.current_state}
               onChange={(event) => setAddForm({ ...addForm, current_state: event.target.value })}
               rows={2}
               maxLength={1000}
-              placeholder="Optional – sonst „Noch nicht begonnen.“"
-              aria-label="Aktueller Stand"
+              placeholder={t("agent.goals.currentStatePlaceholder")}
+              aria-label={t("agent.goals.currentState")}
               className={fieldTextarea}
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">Nächster Schritt</span>
+            <span className="block text-sm text-fg-muted">{t("agent.goals.nextStep")}</span>
             <textarea
               value={addForm.next_step}
               onChange={(event) => setAddForm({ ...addForm, next_step: event.target.value })}
               rows={2}
               maxLength={500}
-              aria-label="Nächster Schritt"
+              aria-label={t("agent.goals.nextStep")}
               className={fieldTextarea}
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={addSaving} className={primaryButton}>
-              {addSaving ? "Speichert …" : "Hinzufügen"}
+              {addSaving ? t("agent.common.saving") : t("agent.goals.addSubmit")}
             </button>
             <button
               type="button"
@@ -993,7 +993,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
               disabled={addSaving}
               className={secondaryButton}
             >
-              Abbrechen
+              {t("agent.common.cancel")}
             </button>
             <StatusText hint={addHint} />
           </div>
@@ -1009,7 +1009,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
           className={`${secondaryButton} inline-flex items-center gap-1.5`}
         >
           <PlusIcon className="h-4 w-4" />
-          Ziel hinzufügen
+          {t("agent.goals.add")}
         </button>
       )}
       <StatusText hint={hint} />
@@ -1017,27 +1017,25 @@ function GoalsTab({ agentId }: { agentId: string }) {
   );
 }
 
-function formatGoalDate(value: string): string {
+function formatGoalDate(value: string, locale: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : "–";
+  if (!match) return "–";
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
-const ROUTINE_STATUS_LABEL: Record<RoutineStatus, string> = {
-  ok: "erfolgreich",
-  error: "Fehler",
-  skipped: "übersprungen",
+const ROUTINE_STATUS_KEY: Record<string, MessageKey> = {
+  ok: "agent.routines.status.ok",
+  error: "agent.routines.status.error",
+  skipped: "agent.routines.status.skipped",
 };
 
-const ROUTINE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+function routineStatusLabel(status: string, t: TFn): string {
+  const key = ROUTINE_STATUS_KEY[status];
+  return key ? t(key) : status;
+}
 
-const routineDateFormatter = new Intl.DateTimeFormat("de-DE", {
-  timeZone: "Europe/Berlin",
-  dateStyle: "medium",
-});
-const routineTimeFormatter = new Intl.DateTimeFormat("de-DE", {
-  timeZone: "Europe/Berlin",
-  timeStyle: "short",
-});
+const ROUTINE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 type RoutineForm = {
   name: string;
@@ -1049,6 +1047,7 @@ const EMPTY_ROUTINE_FORM: RoutineForm = { name: "", prompt: "", time: "09:00" };
 
 /** Scheduled prompts the agent runs itself at a fixed time (Europe/Berlin). */
 function RoutinesTab({ agentId }: { agentId: string }) {
+  const { t, locale } = useT();
   const [routines, setRoutines] = useState<Routine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<HintState>(null);
@@ -1170,7 +1169,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
           : list,
       );
       setPollKey((key) => key + 1);
-      setHint({ text: "Routine gestartet.", error: false });
+      setHint({ text: t("agent.routines.started"), error: false });
     } catch (failure) {
       setHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -1180,14 +1179,14 @@ function RoutinesTab({ agentId }: { agentId: string }) {
 
   async function removeRoutine(routine: Routine) {
     if (deleting || routine.kind !== "custom") return;
-    if (!window.confirm(`Routine „${routine.name}“ löschen?`)) return;
+    if (!window.confirm(t("agent.routines.deleteConfirm", { name: routine.name }))) return;
     setDeleting(routine.id);
     setHint(null);
     try {
       await api.deleteRoutine(agentId, routine.id);
       setRoutines((list) => (list ? list.filter((entry) => entry.id !== routine.id) : list));
       if (editing === routine.id) cancelEdit();
-      setHint({ text: "Routine gelöscht.", error: false });
+      setHint({ text: t("agent.routines.deleted"), error: false });
     } catch (failure) {
       setHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -1203,11 +1202,11 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     if (!editForm || editSaving) return;
     const time = editForm.time.trim();
     if (!time) {
-      setEditHint({ text: "Bitte eine Uhrzeit angeben.", error: true });
+      setEditHint({ text: t("agent.routines.timeRequired"), error: true });
       return;
     }
     if (!ROUTINE_TIME_PATTERN.test(time)) {
-      setEditHint({ text: "Bitte eine gültige Uhrzeit angeben (HH:MM).", error: true });
+      setEditHint({ text: t("agent.routines.timeInvalid"), error: true });
       return;
     }
     const patch: RoutinePatch = {};
@@ -1215,7 +1214,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
       const name = editForm.name.trim();
       const prompt = editForm.prompt.trim();
       if (!name || !prompt) {
-        setEditHint({ text: "Bitte Name und Auftrag ausfüllen.", error: true });
+        setEditHint({ text: t("agent.routines.editRequired"), error: true });
         return;
       }
       if (name !== routine.name) patch.name = name;
@@ -1223,7 +1222,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     }
     if (time !== routine.time) patch.time = time;
     if (Object.keys(patch).length === 0) {
-      setEditHint({ text: "Keine Änderungen.", error: false });
+      setEditHint({ text: t("agent.common.noChanges"), error: false });
       return;
     }
     setEditSaving(true);
@@ -1234,7 +1233,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
         list ? list.map((entry) => (entry.id === routine.id ? updated : entry)) : list,
       );
       cancelEdit();
-      setHint({ text: "Gespeichert.", error: false });
+      setHint({ text: t("agent.common.saved"), error: false });
     } catch (failure) {
       setEditHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -1249,11 +1248,11 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     const prompt = addForm.prompt.trim();
     const time = addForm.time.trim();
     if (!name || !prompt || !time) {
-      setAddHint({ text: "Bitte Name, Auftrag und Uhrzeit ausfüllen.", error: true });
+      setAddHint({ text: t("agent.routines.addRequired"), error: true });
       return;
     }
     if (!ROUTINE_TIME_PATTERN.test(time)) {
-      setAddHint({ text: "Bitte eine gültige Uhrzeit angeben (HH:MM).", error: true });
+      setAddHint({ text: t("agent.routines.timeInvalid"), error: true });
       return;
     }
     setAddSaving(true);
@@ -1264,7 +1263,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
       setRoutines((list) => [...(list ?? []), created]);
       setAddForm(EMPTY_ROUTINE_FORM);
       setAdding(false);
-      setHint({ text: "Routine hinzugefügt.", error: false });
+      setHint({ text: t("agent.routines.added"), error: false });
     } catch (failure) {
       setAddHint({ text: (failure as Error).message, error: true });
     } finally {
@@ -1274,15 +1273,13 @@ function RoutinesTab({ agentId }: { agentId: string }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-fg-muted">
-        Aufträge, die der Agent täglich zur festen Uhrzeit (Europe/Berlin) selbst ausführt.
-      </p>
+      <p className="text-sm text-fg-muted">{t("agent.routines.note")}</p>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {!routines && !error && <p className="text-sm text-fg-muted">Lädt …</p>}
+      {!routines && !error && <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>}
       {routines && (
         <>
           {routines.length === 0 && (
-            <p className="text-sm text-fg-muted">Noch keine Routinen.</p>
+            <p className="text-sm text-fg-muted">{t("agent.routines.empty")}</p>
           )}
           {routines.length > 0 && (
             <ul className="space-y-2">
@@ -1300,19 +1297,23 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                         {routine.kind === "custom" ? (
                           <>
                             <label className="block space-y-1.5">
-                              <span className="block text-sm text-fg-muted">Name</span>
+                              <span className="block text-sm text-fg-muted">
+                                {t("agent.common.name")}
+                              </span>
                               <input
                                 value={editForm.name}
                                 onChange={(event) =>
                                   setEditForm({ ...editForm, name: event.target.value })
                                 }
                                 maxLength={60}
-                                aria-label="Name"
+                                aria-label={t("agent.common.name")}
                                 className={fieldInput}
                               />
                             </label>
                             <label className="block space-y-1.5">
-                              <span className="block text-sm text-fg-muted">Auftrag</span>
+                              <span className="block text-sm text-fg-muted">
+                                {t("agent.routines.prompt")}
+                              </span>
                               <textarea
                                 value={editForm.prompt}
                                 onChange={(event) =>
@@ -1320,7 +1321,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                                 }
                                 rows={4}
                                 maxLength={4000}
-                                aria-label="Auftrag"
+                                aria-label={t("agent.routines.prompt")}
                                 className={fieldTextarea}
                               />
                             </label>
@@ -1328,21 +1329,25 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                         ) : (
                           <div className="space-y-1.5">
                             <p className="text-sm font-medium">{routine.name}</p>
-                            <p className="text-xs text-fg-muted">Auftrag (nicht änderbar)</p>
+                            <p className="text-xs text-fg-muted">
+                              {t("agent.routines.promptReadonly")}
+                            </p>
                             <p className="whitespace-pre-wrap text-xs text-fg-muted">
                               {routine.prompt}
                             </p>
                           </div>
                         )}
                         <label className="block space-y-1.5">
-                          <span className="block text-sm text-fg-muted">Uhrzeit</span>
+                          <span className="block text-sm text-fg-muted">
+                            {t("agent.routines.time")}
+                          </span>
                           <input
                             type="time"
                             value={editForm.time}
                             onChange={(event) =>
                               setEditForm({ ...editForm, time: event.target.value })
                             }
-                            aria-label="Uhrzeit"
+                            aria-label={t("agent.routines.time")}
                             className={`${fieldInput} max-w-[10rem]`}
                           />
                         </label>
@@ -1352,7 +1357,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                             disabled={editSaving}
                             className={primaryButton}
                           >
-                            {editSaving ? "Speichert …" : "Speichern"}
+                            {editSaving ? t("agent.common.saving") : t("agent.common.save")}
                           </button>
                           <button
                             type="button"
@@ -1360,7 +1365,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                             disabled={editSaving}
                             className={secondaryButton}
                           >
-                            Abbrechen
+                            {t("agent.common.cancel")}
                           </button>
                           <StatusText hint={editHint} />
                         </div>
@@ -1379,25 +1384,30 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                           <p className="text-sm font-medium">{routine.name}</p>
                           {routine.kind === "dreaming" && (
                             <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">
-                              Standard
+                              {t("agent.routines.standard")}
                             </span>
                           )}
                         </div>
                         <p className="mt-1 text-xs text-fg-muted">
-                          täglich {routine.time} Uhr
+                          {t("agent.routines.dailyAt", { time: routine.time })}
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="text-xs text-fg-muted">
-                          {routine.enabled ? "Aktiv" : "Inaktiv"}
+                          {routine.enabled
+                            ? t("agent.routines.enabled")
+                            : t("agent.routines.disabled")}
                         </span>
                         <button
                           type="button"
                           role="switch"
                           aria-checked={routine.enabled}
-                          aria-label={`Routine ${routine.name} ${
-                            routine.enabled ? "deaktivieren" : "aktivieren"
-                          }`}
+                          aria-label={t("agent.routines.toggleAria", {
+                            name: routine.name,
+                            action: routine.enabled
+                              ? t("agent.routines.disable")
+                              : t("agent.routines.enable"),
+                          })}
                           onClick={() => void toggleRoutine(routine)}
                           disabled={toggling === routine.id}
                           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
@@ -1417,17 +1427,21 @@ function RoutinesTab({ agentId }: { agentId: string }) {
 
                     <details className="mt-2 text-xs text-fg-muted">
                       <summary className="cursor-pointer select-none hover:text-fg">
-                        Auftrag
+                        {t("agent.routines.prompt")}
                       </summary>
                       <p className="mt-1 whitespace-pre-wrap">{routine.prompt}</p>
                     </details>
 
                     <div className="mt-2 space-y-1 text-xs text-fg-muted">
-                      {routine.running && <p className="text-accent">Läuft …</p>}
+                      {routine.running && (
+                        <p className="text-accent">{t("agent.routines.running")}</p>
+                      )}
                       {routine.last_run_at ? (
                         <>
                           <p>
-                            Zuletzt: {formatRoutineDate(routine.last_run_at)}
+                            {t("agent.routines.lastRun", {
+                              date: formatRoutineDate(routine.last_run_at, locale),
+                            })}
                             {routine.last_status && (
                               <span
                                 className={
@@ -1437,8 +1451,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                                 }
                               >
                                 {" "}
-                                – {ROUTINE_STATUS_LABEL[routine.last_status] ??
-                                  routine.last_status}
+                                – {routineStatusLabel(routine.last_status, t)}
                               </span>
                             )}
                           </p>
@@ -1456,7 +1469,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                           )}
                         </>
                       ) : (
-                        !routine.running && <p>Noch nicht gelaufen.</p>
+                        !routine.running && <p>{t("agent.routines.notRun")}</p>
                       )}
                     </div>
 
@@ -1467,14 +1480,16 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                         disabled={routine.running || starting === routine.id}
                         className={primaryButton}
                       >
-                        {starting === routine.id ? "Startet …" : "Jetzt ausführen"}
+                        {starting === routine.id
+                          ? t("agent.routines.starting")
+                          : t("agent.routines.runNow")}
                       </button>
                       <button
                         type="button"
                         onClick={() => startEdit(routine)}
                         className={secondaryButton}
                       >
-                        Bearbeiten
+                        {t("agent.common.edit")}
                       </button>
                       {routine.kind === "custom" && (
                         <button
@@ -1483,7 +1498,9 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                           disabled={deleting === routine.id}
                           className={dangerButton}
                         >
-                          {deleting === routine.id ? "Löscht …" : "Löschen"}
+                          {deleting === routine.id
+                            ? t("agent.common.deleting")
+                            : t("agent.common.delete")}
                         </button>
                       )}
                     </div>
@@ -1498,19 +1515,19 @@ function RoutinesTab({ agentId }: { agentId: string }) {
               onSubmit={(event) => void addRoutine(event)}
               className="space-y-3 rounded-xl border border-stroke bg-pane p-3"
             >
-              <p className="text-sm font-medium">Neue Routine</p>
+              <p className="text-sm font-medium">{t("agent.routines.new")}</p>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">Name</span>
+                <span className="block text-sm text-fg-muted">{t("agent.common.name")}</span>
                 <input
                   value={addForm.name}
                   onChange={(event) => setAddForm({ ...addForm, name: event.target.value })}
                   maxLength={60}
-                  aria-label="Name"
+                  aria-label={t("agent.common.name")}
                   className={fieldInput}
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">Auftrag</span>
+                <span className="block text-sm text-fg-muted">{t("agent.routines.prompt")}</span>
                 <textarea
                   value={addForm.prompt}
                   onChange={(event) =>
@@ -1518,23 +1535,23 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                   }
                   rows={4}
                   maxLength={4000}
-                  aria-label="Auftrag"
+                  aria-label={t("agent.routines.prompt")}
                   className={fieldTextarea}
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="block text-sm text-fg-muted">Uhrzeit</span>
+                <span className="block text-sm text-fg-muted">{t("agent.routines.time")}</span>
                 <input
                   type="time"
                   value={addForm.time}
                   onChange={(event) => setAddForm({ ...addForm, time: event.target.value })}
-                  aria-label="Uhrzeit"
+                  aria-label={t("agent.routines.time")}
                   className={`${fieldInput} max-w-[10rem]`}
                 />
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="submit" disabled={addSaving} className={primaryButton}>
-                  {addSaving ? "Speichert …" : "Hinzufügen"}
+                  {addSaving ? t("agent.common.saving") : t("agent.goals.addSubmit")}
                 </button>
                 <button
                   type="button"
@@ -1546,7 +1563,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                   disabled={addSaving}
                   className={secondaryButton}
                 >
-                  Abbrechen
+                  {t("agent.common.cancel")}
                 </button>
                 <StatusText hint={addHint} />
               </div>
@@ -1562,7 +1579,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
               className={`${secondaryButton} inline-flex items-center gap-1.5`}
             >
               <PlusIcon className="h-4 w-4" />
-              Routine hinzufügen
+              {t("agent.routines.add")}
             </button>
           )}
           <StatusText hint={hint} />
@@ -1572,10 +1589,18 @@ function RoutinesTab({ agentId }: { agentId: string }) {
   );
 }
 
-function formatRoutineDate(value: string): string {
+function formatRoutineDate(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${routineDateFormatter.format(date)} ${routineTimeFormatter.format(date)}`;
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    timeZone: "Europe/Berlin",
+    dateStyle: "medium",
+  });
+  const timeFormatter = new Intl.DateTimeFormat(locale, {
+    timeZone: "Europe/Berlin",
+    timeStyle: "short",
+  });
+  return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`;
 }
 
 function truncateRoutineMessage(message: string, max = 160): string {
@@ -1585,6 +1610,7 @@ function truncateRoutineMessage(message: string, max = 160): string {
 
 /** Apps (MCP servers) connected to this agent; their tools are loaded on every turn. */
 function ConnectedApps({ agentId }: { agentId: string }) {
+  const { t } = useT();
   const [apps, setApps] = useState<Connection[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1602,12 +1628,12 @@ function ConnectedApps({ agentId }: { agentId: string }) {
   }, [agentId]);
 
   if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!apps) return <p className="text-sm text-fg-muted">Lädt …</p>;
+  if (!apps) return <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>;
   if (apps.length === 0) {
     return (
       <p className="flex items-center gap-2 text-sm text-fg-muted">
         <PlugIcon className="h-4 w-4 shrink-0" />
-        Noch keine Apps verbunden.
+        {t("agent.apps.empty")}
       </p>
     );
   }
@@ -1622,7 +1648,10 @@ function ConnectedApps({ agentId }: { agentId: string }) {
             <AppIcon name={app.name} src={`${API_URL}/api/tools/${app.key}/icon`} />
           </span>
           {app.name}
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-label="verbunden" />
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+            aria-label={t("agent.apps.connected")}
+          />
         </li>
       ))}
     </ul>
@@ -1663,17 +1692,17 @@ function StatusText({ hint }: { hint: HintState }) {
   );
 }
 
-async function cropToSquarePng(file: File): Promise<Blob> {
+async function cropToSquarePng(file: File, t: TFn): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
-    const image = await loadImage(url);
+    const image = await loadImage(url, t);
     const side = Math.min(image.naturalWidth, image.naturalHeight);
-    if (!side) throw new Error("Das Bild konnte nicht gelesen werden.");
+    if (!side) throw new Error(t("agent.image.unreadable"));
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 256;
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Der Browser kann das Bild nicht bearbeiten.");
+    if (!context) throw new Error(t("agent.image.unsupported"));
     context.drawImage(
       image,
       (image.naturalWidth - side) / 2,
@@ -1688,7 +1717,7 @@ async function cropToSquarePng(file: File): Promise<Blob> {
     return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
-        else reject(new Error("Das Bild konnte nicht gespeichert werden."));
+        else reject(new Error(t("agent.image.saveFailed")));
       }, "image/png");
     });
   } finally {
@@ -1696,11 +1725,11 @@ async function cropToSquarePng(file: File): Promise<Blob> {
   }
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+function loadImage(url: string, t: TFn): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Das Bild konnte nicht gelesen werden."));
+    image.onerror = () => reject(new Error(t("agent.image.unreadable")));
     image.src = url;
   });
 }

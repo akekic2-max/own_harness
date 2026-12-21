@@ -1,6 +1,7 @@
 "use client";
 
 import type { BrandProfile } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import {
   ErrorCard,
   ExpandableText,
@@ -53,8 +54,13 @@ function BrandPageHeader({
 }
 
 function BrandDetailSkeleton() {
+  const { t } = useT();
   return (
-    <div className="animate-pulse space-y-4" role="status" aria-label="Marke lädt">
+    <div
+      className="animate-pulse space-y-4"
+      role="status"
+      aria-label={t("knowledge.brand.loading")}
+    >
       <div className="h-8 w-48 rounded bg-hover" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((key) => (
@@ -75,10 +81,11 @@ function BrandLoadState({
   error: string | null;
   onRetry: () => void;
 }) {
+  const { t } = useT();
   if (error) {
     return (
       <ErrorCard onRetry={onRetry}>
-        Das Markenprofil konnte nicht geladen werden. {error}
+        {t("knowledge.brand.loadError", { error })}
       </ErrorCard>
     );
   }
@@ -93,18 +100,19 @@ export function ColorsPage({
   onRefresh,
   onRetry,
 }: BrandPageProps) {
+  const { t } = useT();
   if (!profile) return <BrandLoadState error={error} onRetry={onRetry} />;
   return (
     <div>
       <BrandPageHeader
-        title="Farben"
+        title={t("knowledge.nav.colors")}
         icon={<PaletteIcon className="h-5 w-5" />}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
       />
       {profile.colors.length === 0 ? (
-        <p className="text-sm text-fg-muted">Noch keine Farben erkannt.</p>
+        <p className="text-sm text-fg-muted">{t("knowledge.brand.noColors")}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {profile.colors.map((color) => (
@@ -124,18 +132,19 @@ export function FontsPage({
   onRefresh,
   onRetry,
 }: BrandPageProps) {
+  const { t } = useT();
   if (!profile) return <BrandLoadState error={error} onRetry={onRetry} />;
   return (
     <div>
       <BrandPageHeader
-        title="Schriften"
+        title={t("knowledge.nav.fonts")}
         icon={<TypeIcon className="h-5 w-5" />}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
       />
       {profile.fonts.length === 0 ? (
-        <p className="text-sm text-fg-muted">Noch keine Schriften erkannt.</p>
+        <p className="text-sm text-fg-muted">{t("knowledge.brand.noFonts")}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {profile.fonts.map((font) => (
@@ -155,12 +164,12 @@ export function TonePage({
   onRefresh,
   onRetry,
 }: BrandPageProps) {
+  const { t } = useT();
   if (!profile) return <BrandLoadState error={error} onRetry={onRetry} />;
-  const tone = profile.tone;
   return (
     <div>
       <BrandPageHeader
-        title="Tonalität"
+        title={t("knowledge.nav.tone")}
         icon={<ToneIcon className="h-5 w-5" />}
         refreshing={refreshing}
         refreshError={refreshError}
@@ -168,8 +177,7 @@ export function TonePage({
       />
       {!hasToneContent(profile) ? (
         <p className="rounded-xl border border-dashed border-stroke bg-card px-4 py-4 text-sm text-fg-muted">
-          Noch keine Tonalität erkannt. Lade eure Tone-of-Voice-Richtlinie hoch und klicke auf
-          „Neu auslesen“.
+          {t("knowledge.brand.noTone")}
         </p>
       ) : (
         <ToneCards profile={profile} layout="grid" />
@@ -186,6 +194,7 @@ export function GuidelinesPage({
   onRefresh,
   onRetry,
 }: BrandPageProps) {
+  const { t } = useT();
   if (!profile) return <BrandLoadState error={error} onRetry={onRetry} />;
   const tone = profile.tone;
   const doRules = tone?.do ?? [];
@@ -195,24 +204,24 @@ export function GuidelinesPage({
   return (
     <div>
       <BrandPageHeader
-        title="Richtlinien"
+        title={t("knowledge.nav.guidelines")}
         icon={<GuidelinesIcon className="h-5 w-5" />}
         refreshing={refreshing}
         refreshError={refreshError}
         onRefresh={onRefresh}
       />
       {guidelineCount === 0 ? (
-        <p className="text-sm text-fg-muted">Noch keine Richtlinien erkannt.</p>
+        <p className="text-sm text-fg-muted">{t("knowledge.brand.noGuidelines")}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <GuidelineCard title="So machen wir es" items={doRules} kind="do" />
-          <GuidelineCard title="Vermeiden" items={dontRules} kind="dont" />
+          <GuidelineCard title={t("knowledge.brand.do")} items={doRules} kind="do" />
+          <GuidelineCard title={t("knowledge.brand.dont")} items={dontRules} kind="dont" />
         </div>
       )}
 
       {profile.notes.trim() !== "" && (
         <section className="mt-8">
-          <h3 className="mb-3 text-base font-semibold">Weitere Hinweise</h3>
+          <h3 className="mb-3 text-base font-semibold">{t("knowledge.brand.moreNotes")}</h3>
           <div className="rounded-2xl border border-stroke bg-card p-4">
             <ExpandableText
               text={profile.notes}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Agent, ModelChoice, Provider } from "@/lib/api";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { usePreferences, type Preferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
 import { CloseIcon, RefreshIcon } from "./Icons";
@@ -23,16 +24,17 @@ type Props = {
   onResetMemory: (agentId: string) => Promise<void>;
 };
 
-const TABS: { key: SettingsTab; label: string }[] = [
-  { key: "models", label: "Modelle" },
-  { key: "display", label: "Darstellung" },
-  { key: "data", label: "Daten" },
-];
-
 export function SettingsDialog(props: Props) {
+  const { t } = useT();
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
+
+  const tabs: { key: SettingsTab; label: string }[] = [
+    { key: "models", label: t("common.settings.tab.models") },
+    { key: "display", label: t("common.settings.tab.display") },
+    { key: "data", label: t("common.settings.tab.data") },
+  ];
 
   useEffect(() => {
     dialog.current?.focus();
@@ -45,18 +47,18 @@ export function SettingsDialog(props: Props) {
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
-      <button aria-label="Einstellungen schließen" className="absolute inset-0" onClick={props.onClose} />
+      <button aria-label={t("common.settings.close")} className="absolute inset-0" onClick={props.onClose} />
       <div
         ref={dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="Einstellungen"
+        aria-label={t("common.settings.title")}
         tabIndex={-1}
         className="relative flex h-[min(640px,90dvh)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-pane shadow-xl outline-none sm:flex-row"
       >
         <aside className="flex gap-1 border-b border-stroke p-3 sm:w-48 sm:flex-col sm:border-r sm:border-b-0">
-          <h2 className="hidden px-2 pb-2 text-sm font-semibold sm:block">Einstellungen</h2>
-          {TABS.map((tab) => (
+          <h2 className="hidden px-2 pb-2 text-sm font-semibold sm:block">{t("common.settings.title")}</h2>
+          {tabs.map((tab) => (
             <button
               key={tab.key}
               onClick={() => props.onTab(tab.key)}
@@ -70,7 +72,7 @@ export function SettingsDialog(props: Props) {
         <section className="min-h-0 flex-1 overflow-y-auto p-6">
           <button
             onClick={props.onClose}
-            aria-label="Schließen"
+            aria-label={t("common.close")}
             className="absolute top-3 right-3 rounded-full p-2 text-fg-muted hover:bg-hover"
           >
             <CloseIcon />
@@ -84,30 +86,36 @@ export function SettingsDialog(props: Props) {
   );
 }
 
-const STATUS: Record<Provider["status"], { text: string; className: string }> = {
-  ready: { text: "Verbunden", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" },
-  login: { text: "API-Schlüssel fehlt", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  missing: { text: "Nicht verfügbar", className: "bg-active text-fg-muted" },
+const STATUS: Record<Provider["status"], { key: MessageKey; className: string }> = {
+  ready: {
+    key: "common.settings.providers.ready",
+    className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  },
+  login: {
+    key: "common.settings.providers.login",
+    className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  },
+  missing: { key: "common.settings.providers.missing", className: "bg-active text-fg-muted" },
 };
 
 function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel }: Props) {
+  const { t } = useT();
   return (
     <div className="space-y-8">
       <div>
         <div className="flex items-center justify-between gap-2 pr-8">
-          <h3 className="text-lg font-semibold">KI-Anbieter</h3>
+          <h3 className="text-lg font-semibold">{t("common.settings.providers.title")}</h3>
           <button
             onClick={onRefreshProviders}
             disabled={checking}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-fg-muted hover:bg-hover disabled:opacity-50"
           >
             <RefreshIcon className={`h-4 w-4 ${checking ? "animate-spin" : ""}`} />
-            {checking ? "Prüft …" : "Erneut prüfen"}
+            {checking ? t("common.settings.providers.checking") : t("common.settings.providers.refresh")}
           </button>
         </div>
         <p className="mt-1 text-sm text-fg-muted">
-          Die Modelle laufen über die OpenCode-API mit dem Schlüssel in{" "}
-          <code className="rounded bg-active px-1 py-0.5 text-xs">apps/api/.env</code>.
+          <CodeSpans text={t("common.settings.providers.note")} />
         </p>
         <ul className="mt-4 space-y-2">
           {providers.map((provider) => (
@@ -118,23 +126,24 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                   <p className="text-sm text-fg-muted">{provider.description}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[provider.status].className}`}>
-                  {STATUS[provider.status].text}
+                  {t(STATUS[provider.status].key)}
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
             </li>
           ))}
           {providers.length === 0 && (
-            <li className="text-sm text-fg-muted">{checking ? "Prüft die Anbieter …" : "Keine Anbieter gefunden."}</li>
+            <li className="text-sm text-fg-muted">
+              {checking
+                ? t("common.settings.providers.checkingList")
+                : t("common.settings.providers.empty")}
+            </li>
           )}
         </ul>
       </div>
       <div>
-        <h3 className="text-lg font-semibold">Modell je Agent</h3>
-        <p className="mt-1 text-sm text-fg-muted">
-          Jeder Agent kann ein anderes Modell nutzen. Wechselst du mitten im Chat, nimmt der Agent den
-          bisherigen Verlauf mit.
-        </p>
+        <h3 className="text-lg font-semibold">{t("common.settings.models.title")}</h3>
+        <p className="mt-1 text-sm text-fg-muted">{t("common.settings.models.description")}</p>
         <ul className="mt-4 space-y-2">
           {agents.map((agent) => (
             <li key={agent.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-stroke p-3">
@@ -144,7 +153,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 value={agent.model}
                 providers={providers}
                 onChange={(choice) => void onSetModel(agent.id, choice)}
-                label={`Modell für ${agent.name}`}
+                label={t("common.settings.models.forAgent", { name: agent.name })}
               />
               <EffortSelect
                 value={agent.model}
@@ -161,11 +170,11 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
   );
 }
 
-/** Renders `code` spans written with backticks in a hint. */
-function Hint({ text }: { text: string }) {
+/** Renders `code` spans written with backticks in a text. */
+function CodeSpans({ text }: { text: string }) {
   const parts = text.split("`");
   return (
-    <p className="mt-3 rounded-lg bg-card px-3 py-2 text-sm text-fg-muted">
+    <>
       {parts.map((part, i) =>
         i % 2 ? (
           <code key={i} className="rounded bg-active px-1 py-0.5 text-xs">
@@ -175,50 +184,70 @@ function Hint({ text }: { text: string }) {
           <span key={i}>{part}</span>
         ),
       )}
+    </>
+  );
+}
+
+/** Renders `code` spans written with backticks in a hint. */
+function Hint({ text }: { text: string }) {
+  return (
+    <p className="mt-3 rounded-lg bg-card px-3 py-2 text-sm text-fg-muted">
+      <CodeSpans text={text} />
     </p>
   );
 }
 
 function DisplayTab() {
+  const { t } = useT();
   const { prefs, update } = usePreferences();
   return (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold">Darstellung</h3>
+      <h3 className="text-lg font-semibold">{t("common.settings.tab.display")}</h3>
       <Choice
-        label="Design"
+        label={t("common.settings.language")}
+        hint={t("common.settings.language.hint")}
+        value={prefs.language}
+        options={[
+          ["de", t("common.settings.language.de")],
+          ["en", t("common.settings.language.en")],
+        ]}
+        onChange={(language) => update({ language })}
+      />
+      <Choice
+        label={t("common.settings.theme")}
         value={prefs.theme}
         options={[
-          ["light", "Hell"],
-          ["dark", "Dunkel"],
-          ["system", "Wie System"],
+          ["light", t("common.settings.theme.light")],
+          ["dark", t("common.settings.theme.dark")],
+          ["system", t("common.settings.theme.system")],
         ]}
         onChange={(theme) => update({ theme })}
       />
       <Choice
-        label="Schriftgröße"
+        label={t("common.settings.fontSize")}
         value={prefs.fontSize}
         options={[
-          ["small", "Klein"],
-          ["normal", "Normal"],
-          ["large", "Groß"],
+          ["small", t("common.settings.fontSize.small")],
+          ["normal", t("common.settings.fontSize.normal")],
+          ["large", t("common.settings.fontSize.large")],
         ]}
         onChange={(fontSize) => update({ fontSize })}
       />
       <Choice
-        label="Breite des Chats"
+        label={t("common.settings.width")}
         value={prefs.width}
         options={[
-          ["normal", "Normal"],
-          ["wide", "Breit"],
+          ["normal", t("common.settings.width.normal")],
+          ["wide", t("common.settings.width.wide")],
         ]}
         onChange={(width) => update({ width })}
       />
       <Choice
-        label="Senden mit"
+        label={t("common.settings.sendKey")}
         value={prefs.sendKey}
         options={[
-          ["enter", "Enter"],
-          ["ctrl-enter", "Strg + Enter"],
+          ["enter", t("common.settings.sendKey.enter")],
+          ["ctrl-enter", t("common.settings.sendKey.ctrlEnter")],
         ]}
         onChange={(sendKey) => update({ sendKey })}
       />
@@ -226,10 +255,11 @@ function DisplayTab() {
   );
 }
 
-type ChoiceValue = Preferences["theme" | "fontSize" | "width" | "sendKey"];
+type ChoiceValue = Preferences["theme" | "fontSize" | "width" | "sendKey" | "language"];
 
 function Choice<V extends ChoiceValue>(props: {
   label: string;
+  hint?: string;
   value: V;
   options: [V, string][];
   onChange: (value: V) => void;
@@ -249,18 +279,18 @@ function Choice<V extends ChoiceValue>(props: {
           </button>
         ))}
       </div>
+      {props.hint && <p className="mt-1.5 text-sm text-fg-muted">{props.hint}</p>}
     </fieldset>
   );
 }
 
 function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
+  const { t } = useT();
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold">Daten</h3>
-        <p className="mt-1 text-sm text-fg-muted">
-          Alles liegt nur auf diesem Rechner. Gelöschtes lässt sich nicht wiederherstellen.
-        </p>
+        <h3 className="text-lg font-semibold">{t("common.settings.tab.data")}</h3>
+        <p className="mt-1 text-sm text-fg-muted">{t("common.settings.data.description")}</p>
       </div>
       {agents.map((agent) => (
         <div key={agent.id} className="rounded-xl border border-stroke p-4">
@@ -269,8 +299,14 @@ function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
             <span className="text-sm font-medium">{agent.name}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <ConfirmButton label="Alle Chats löschen" onConfirm={() => onDeleteAllChats(agent.id)} />
-            <ConfirmButton label="Gedächtnis zurücksetzen" onConfirm={() => onResetMemory(agent.id)} />
+            <ConfirmButton
+              label={t("common.settings.data.deleteAllChats")}
+              onConfirm={() => onDeleteAllChats(agent.id)}
+            />
+            <ConfirmButton
+              label={t("common.settings.data.resetMemory")}
+              onConfirm={() => onResetMemory(agent.id)}
+            />
           </div>
         </div>
       ))}
@@ -280,8 +316,14 @@ function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
 
 /** Two-step button: the first click asks, the second one acts. */
 function ConfirmButton({ label, onConfirm }: { label: string; onConfirm: () => Promise<void> }) {
+  const { t } = useT();
   const [state, setState] = useState<"idle" | "ask" | "done" | "error">("idle");
-  const text = { idle: label, ask: "Wirklich? Nochmal klicken", done: "Erledigt", error: "Fehlgeschlagen" }[state];
+  const text = {
+    idle: label,
+    ask: t("common.settings.confirm"),
+    done: t("common.settings.done"),
+    error: t("common.settings.failed"),
+  }[state];
   return (
     <button
       onClick={() => {

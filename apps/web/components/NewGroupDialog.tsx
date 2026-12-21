@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Agent } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { BotCheckList } from "./GroupBots";
 import { CloseIcon } from "./Icons";
 
@@ -23,6 +24,7 @@ const MIN_BOTS = 2;
 const MAX_TITLE = 80;
 
 export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
+  const { t } = useT();
   const [selected, setSelected] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [titleEdited, setTitleEdited] = useState(false);
@@ -64,7 +66,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
     const trimmed = title.trim();
     if (busy || selected.length < MIN_BOTS || selected.length > MAX_BOTS) return;
     if (!trimmed) {
-      setError("Bitte einen Titel eingeben.");
+      setError(t("chat.newGroup.titleRequired"));
       return;
     }
     setBusy(true);
@@ -82,7 +84,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
       <button
         type="button"
-        aria-label="Dialog schließen"
+        aria-label={t("chat.newGroup.closeDialog")}
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
@@ -90,17 +92,17 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
         ref={dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="Neuer Gruppenchat"
+        aria-label={t("chat.newGroup.title")}
         tabIndex={-1}
         className="relative flex max-h-[min(640px,90dvh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-pane shadow-xl outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
-          <h2 className="text-base font-semibold">Neuer Gruppenchat</h2>
+          <h2 className="text-base font-semibold">{t("chat.newGroup.title")}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Schließen"
-            title="Schließen"
+            aria-label={t("chat.close")}
+            title={t("chat.close")}
             className="rounded-full p-2 text-fg-muted hover:bg-hover"
           >
             <CloseIcon />
@@ -109,7 +111,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <label className="block space-y-1.5">
-            <span className="block text-sm text-fg-muted">Titel</span>
+            <span className="block text-sm text-fg-muted">{t("chat.newGroup.titleLabel")}</span>
             <input
               value={title}
               onChange={(event) => {
@@ -123,17 +125,21 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
                 }
               }}
               maxLength={MAX_TITLE}
-              placeholder="z. B. Kampagnen-Agent, Visuals-Agent"
-              aria-label="Titel des Gruppenchats"
+              placeholder={t("chat.newGroup.titlePlaceholder")}
+              aria-label={t("chat.newGroup.titleAria")}
               className={fieldInput}
             />
           </label>
 
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm text-fg-muted">Bots auswählen</span>
+              <span className="text-sm text-fg-muted">{t("chat.newGroup.selectBots")}</span>
               <span className="text-xs text-fg-muted">
-                {selected.length} gewählt · {MIN_BOTS}–{MAX_BOTS}
+                {t("chat.newGroup.selectedCount", {
+                  count: selected.length,
+                  min: MIN_BOTS,
+                  max: MAX_BOTS,
+                })}
               </span>
             </div>
             <BotCheckList
@@ -146,7 +152,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
           </div>
 
           <p className="rounded-xl bg-card px-3 py-2 text-xs text-fg-muted">
-            In Gruppenchats liest jeder angesprochene Bot den Verlauf – das verbraucht mehr Nutzung.
+            {t("chat.newGroup.usageHint")}
           </p>
           {error && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -157,7 +163,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
         <footer className="flex items-center justify-end gap-2 border-t border-stroke px-5 py-3">
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>
-            Abbrechen
+            {t("chat.cancel")}
           </button>
           <button
             type="button"
@@ -165,7 +171,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
             disabled={busy || !valid}
             className={primaryButton}
           >
-            {busy ? "Erstellt …" : "Erstellen"}
+            {busy ? t("chat.creating") : t("chat.create")}
           </button>
         </footer>
       </div>

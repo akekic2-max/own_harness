@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { SearchIcon } from "../Icons";
 import {
   SectionBlock,
@@ -12,14 +13,14 @@ import {
 } from "./shared";
 import type { DocFilter, KnowledgeDocumentsState } from "./useKnowledgeDocuments";
 
-const DOC_FILTERS: { key: DocFilter; label: string }[] = [
-  { key: "all", label: "Alle" },
-  { key: "pdf", label: "PDF" },
-  { key: "docx", label: "Word" },
-  { key: "text", label: "Text" },
-];
-
 export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
+  const { t, locale } = useT();
+  const docFilters: { key: DocFilter; label: string }[] = [
+    { key: "all", label: t("knowledge.documents.filter.all") },
+    { key: "pdf", label: "PDF" },
+    { key: "docx", label: "Word" },
+    { key: "text", label: "Text" },
+  ];
   const {
     documents,
     documentsLoading,
@@ -40,7 +41,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
   } = docs;
 
   return (
-    <SectionBlock label="Dokumente">
+    <SectionBlock label={t("knowledge.nav.documents")}>
       <div className="space-y-3">
         <div
           onDragOver={(event) => event.preventDefault()}
@@ -50,16 +51,14 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
           }}
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stroke bg-pane px-3 py-2"
         >
-          <p className="text-xs text-fg-muted">
-            PDF, DOCX, TXT oder MD hierher ziehen (max. 20 MB)
-          </p>
+          <p className="text-xs text-fg-muted">{t("knowledge.documents.dropHint")}</p>
           <button
             type="button"
             onClick={() => filePicker.current?.click()}
             disabled={uploading}
             className={secondaryButton}
           >
-            {uploading ? "Lädt …" : "Dateien wählen"}
+            {uploading ? t("knowledge.shared.loading") : t("knowledge.documents.chooseFiles")}
           </button>
         </div>
 
@@ -73,7 +72,9 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                     task.error ? "text-red-600 dark:text-red-400" : "text-fg-muted"
                   }
                 >
-                  {task.error ? `Fehlgeschlagen: ${task.error}` : "Wird hochgeladen …"}
+                  {task.error
+                    ? t("knowledge.documents.failed", { error: task.error })
+                    : t("knowledge.documents.uploading")}
                 </span>
               </li>
             ))}
@@ -87,13 +88,13 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
               <input
                 value={docQuery}
                 onChange={(event) => setDocQuery(event.target.value)}
-                placeholder="Dokumente durchsuchen"
-                aria-label="Dokumente durchsuchen"
+                placeholder={t("knowledge.documents.search")}
+                aria-label={t("knowledge.documents.search")}
                 className="w-full rounded-lg border border-stroke bg-pane py-1.5 pr-3 pl-8 text-sm outline-none focus:border-fg-muted"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1">
-              {DOC_FILTERS.map((entry) => (
+              {docFilters.map((entry) => (
                 <button
                   key={entry.key}
                   type="button"
@@ -112,8 +113,12 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
           </div>
           {documents && (
             <p className="text-xs text-fg-muted">
-              {filteredDocuments.length}{" "}
-              {filteredDocuments.length === 1 ? "Dokument" : "Dokumente"}
+              {t(
+                filteredDocuments.length === 1
+                  ? "knowledge.documents.count.one"
+                  : "knowledge.documents.count.other",
+                { count: filteredDocuments.length },
+              )}
             </p>
           )}
         </div>
@@ -122,13 +127,13 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
           <p className="text-sm text-red-600 dark:text-red-400">{documentsError}</p>
         )}
         {documentsLoading && !documents && (
-          <p className="text-sm text-fg-muted">Lädt …</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
         )}
         {documents?.length === 0 && (
-          <p className="text-sm text-fg-muted">Noch keine Dokumente.</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.documents.empty")}</p>
         )}
         {documents && documents.length > 0 && filteredDocuments.length === 0 && (
-          <p className="text-sm text-fg-muted">Keine Dokumente gefunden.</p>
+          <p className="text-sm text-fg-muted">{t("knowledge.documents.noneFound")}</p>
         )}
         {filteredDocuments.length > 0 && (
           <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
@@ -142,9 +147,14 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{doc.name}</p>
                       <p className="text-xs text-fg-muted">
-                        {formatSize(doc.size)} · {formatDate(doc.uploaded_at)}
+                        {formatSize(doc.size, locale)} · {formatDate(doc.uploaded_at, locale)}
                         {doc.pages
-                          ? ` · ${doc.pages} ${doc.pages === 1 ? "Seite" : "Seiten"}`
+                          ? ` · ${t(
+                              doc.pages === 1
+                                ? "knowledge.shared.pages.one"
+                                : "knowledge.shared.pages.other",
+                              { count: doc.pages },
+                            )}`
                           : ""}
                       </p>
                     </div>
@@ -155,22 +165,24 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                         aria-expanded={expanded}
                         className="text-fg-muted hover:text-fg"
                       >
-                        {expanded ? "Text ausblenden" : "Text ansehen"}
+                        {expanded
+                          ? t("knowledge.documents.hideText")
+                          : t("knowledge.documents.showText")}
                       </button>
                       <a
                         href={api.knowledgeDocumentFileUrl(doc.id)}
                         download={doc.name}
                         className="text-fg-muted hover:text-fg"
                       >
-                        Herunterladen
+                        {t("knowledge.documents.download")}
                       </a>
                       <button
                         type="button"
                         onClick={() => void removeDocument(doc)}
-                        aria-label={`Dokument „${doc.name}“ löschen`}
+                        aria-label={t("knowledge.documents.deleteAria", { name: doc.name })}
                         className="text-fg-muted hover:text-red-600 dark:hover:text-red-400"
                       >
-                        Löschen
+                        {t("knowledge.documents.delete")}
                       </button>
                     </div>
                   </div>
@@ -185,7 +197,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
                           {textState.error}
                         </p>
                       ) : (
-                        <p className="text-sm text-fg-muted">Lädt …</p>
+                        <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
                       )}
                     </div>
                   )}
