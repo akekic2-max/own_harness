@@ -31,7 +31,7 @@ const de = {
   "waiting.none": "Nichts offen.",
   "waiting.answer": "Im Chat antworten",
 
-  "field.currentState": "Stand",
+  "field.currentState": "Bisher erreicht",
   "field.nextStep": "Nächster Schritt",
   "field.desiredOutcome": "Ziel",
   "field.created": "Erstellt {date}",
@@ -84,7 +84,7 @@ const en: Record<keyof typeof de, string> = {
   "waiting.none": "Nothing open.",
   "waiting.answer": "Answer in chat",
 
-  "field.currentState": "Status",
+  "field.currentState": "Progress so far",
   "field.nextStep": "Next step",
   "field.desiredOutcome": "Goal",
   "field.created": "Created {date}",
