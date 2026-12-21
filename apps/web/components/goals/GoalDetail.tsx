@@ -140,6 +140,14 @@ export function GoalDetail({
       </header>
 
       <dl className="mt-6 overflow-hidden rounded-2xl border border-stroke bg-card">
+        <Fact label={t("goals.field.desiredOutcome")}>
+          <ExpandableText
+            text={goal.desired_outcome}
+            emptyText="–"
+            className="whitespace-pre-wrap"
+            clampClass="line-clamp-3"
+          />
+        </Fact>
         <Fact label={t("goals.field.currentState")}>
           <p className="whitespace-pre-wrap">{goal.current_state.trim() || "–"}</p>
         </Fact>
@@ -163,18 +171,6 @@ export function GoalDetail({
           )}
         </Fact>
       </dl>
-
-      <section className="mt-8">
-        <h2 className="text-base font-semibold">{t("goals.field.desiredOutcome")}</h2>
-        <div className="mt-2">
-          <ExpandableText
-            text={goal.desired_outcome}
-            emptyText="–"
-            className="text-sm leading-relaxed whitespace-pre-wrap text-fg-muted"
-            clampClass="line-clamp-3"
-          />
-        </div>
-      </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {!waitingText && (
