@@ -23,6 +23,7 @@ _SECTION_KEYS = {
     "next step": "next_step",
     "nächster schritt": "next_step",
 }
+_ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LEGACY_STATUS_RE = re.compile(r"^Status:\s*(\S+)\s*$", flags=re.IGNORECASE | re.MULTILINE)
 
 
@@ -280,11 +281,26 @@ def migrate_goal_files(workspace: Path) -> None:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        if _has_frontmatter(text):
+        if _has_frontmatter(text) and _canonical_dates(text):
             continue
         modified = _mtime_date(path)
         goal = _parse_goal(path.stem, text, modified)
         path.write_text(render_goal(goal), encoding="utf-8", newline="\n")
+
+
+def normalize_goal_files(workspace: Path) -> None:
+    """Rewrite goal files whose frontmatter drifted from the spec (e.g. text after a date)."""
+    migrate_goal_files(workspace)
+
+
+def _canonical_dates(text: str) -> bool:
+    """Return whether created/updated in the frontmatter are plain ISO dates."""
+    meta, _ = _split_frontmatter(text)
+    return all(
+        isinstance(meta.get(key), date)
+        or (isinstance(meta.get(key), str) and _ISO_DATE_RE.fullmatch(str(meta.get(key)).strip()))
+        for key in ("created", "updated")
+    )
 
 
 def _mtime_date(path: Path) -> str:
@@ -333,10 +349,13 @@ def _date_or_none(value: object) -> str | None:
     if isinstance(value, date):
         return value.isoformat()
     if isinstance(value, str):
-        try:
-            return date.fromisoformat(value.strip()).isoformat()
-        except ValueError:
-            return None
+        # Tolerate a trailing note after the date ("2026-12-21 (Entwurf erstellt)").
+        match = _ISO_DATE_RE.match(value.strip())
+        if match:
+            try:
+                return date.fromisoformat(match.group(0)).isoformat()
+            except ValueError:
+                return None
     return None
 
 

@@ -33,6 +33,17 @@ export type GoalDraft = {
 
 export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
 
+export type GoalUpdateSource = "heartbeat" | "chat";
+
+export type GoalUpdate = {
+  id: number;
+  created_at: string;
+  done: string;
+  state: string;
+  needs_user: string | null;
+  source: GoalUpdateSource;
+};
+
 export type Goal = {
   slug: string;
   title: string;
@@ -42,6 +53,36 @@ export type Goal = {
   desired_outcome: string;
   current_state: string;
   next_step: string;
+  waiting?: boolean;
+  last_update?: GoalUpdate | null;
+};
+
+export type DashboardGoal = {
+  agent_id: string;
+  agent_name: string;
+  slug: string;
+  title: string;
+  status: GoalStatus;
+  created: string;
+  updated: string;
+  desired_outcome: string;
+  current_state: string;
+  next_step: string;
+  waiting: boolean;
+  last_update: GoalUpdate | null;
+};
+
+export type GoalAssistAnswer = { question: string; answer: string };
+
+export type GoalAssistPayload = {
+  title: string;
+  desired_outcome: string;
+  answers: GoalAssistAnswer[];
+};
+
+export type GoalAssist = {
+  questions: string[];
+  draft: GoalDraft | null;
 };
 
 export type GoalPayload = {
@@ -59,11 +100,13 @@ export type GoalPatch = Partial<{
   next_step: string;
 }>;
 
+export type RoutineKind = "dreaming" | "heartbeat" | "custom";
+
 export type Routine = {
   id: string;
   agent_id: string;
   name: string;
-  kind: "dreaming" | "custom";
+  kind: RoutineKind;
   prompt: string;
   time: string;
   enabled: boolean;
@@ -462,6 +505,13 @@ export const api = {
   memory: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/memory`),
   goals: (agentId: string) => request<Goal[]>(`/api/agents/${agentId}/goals`),
+  allGoals: () => request<DashboardGoal[]>("/api/goals"),
+  goalUpdates: (agentId: string, slug: string) =>
+    request<GoalUpdate[]>(
+      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/updates`,
+    ),
+  assistGoal: (agentId: string, payload: GoalAssistPayload) =>
+    request<GoalAssist>(`/api/agents/${agentId}/goals/assist`, json("POST", payload)),
   addGoal: (agentId: string, payload: GoalPayload) =>
     request<Goal>(`/api/agents/${agentId}/goals`, json("POST", payload)),
   updateGoal: (agentId: string, slug: string, patch: GoalPatch) =>

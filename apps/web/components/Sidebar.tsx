@@ -11,6 +11,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  TargetIcon,
   TrashIcon,
 } from "./Icons";
 
@@ -35,6 +36,9 @@ type Props = {
   onOpenTools: () => void;
   knowledgeOpen: boolean;
   onOpenKnowledge: () => void;
+  goalsOpen: boolean;
+  waitingGoals: number;
+  onOpenGoals: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
   onNewAgent: () => void;
@@ -63,6 +67,28 @@ export function Sidebar(props: Props) {
         >
           <BookIcon />
           {t("common.sidebar.knowledge")}
+        </button>
+        <button
+          type="button"
+          onClick={props.onOpenGoals}
+          aria-current={props.goalsOpen ? "page" : undefined}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium hover:bg-hover aria-[current=page]:bg-active"
+        >
+          <TargetIcon />
+          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.goals")}</span>
+          {props.waitingGoals > 0 && (
+            <span
+              aria-label={t(
+                props.waitingGoals === 1
+                  ? "common.sidebar.waiting.one"
+                  : "common.sidebar.waiting.other",
+                { count: props.waitingGoals },
+              )}
+              className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-fg"
+            >
+              {props.waitingGoals > 99 ? "99+" : props.waitingGoals}
+            </span>
+          )}
         </button>
       </div>
       <AgentList {...props} />

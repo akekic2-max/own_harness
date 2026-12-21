@@ -10,12 +10,12 @@ import logging
 import re
 import uuid
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Self, TypeVar
 
 from fastapi import HTTPException
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from harness_api.config import Settings, load_settings
 from harness_api.engine.deep_agents import opencode_model
@@ -30,6 +30,7 @@ MAX_QUESTIONS = 4
 MIN_QUESTIONS = 2
 DRAFT_ERROR = "Der Entwurf konnte nicht erstellt werden. Bitte erneut versuchen."
 QUESTIONS_ERROR = "Die Rückfragen konnten nicht erstellt werden. Bitte erneut versuchen."
+GOAL_ASSIST_ERROR = "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut versuchen."
 
 # Fixed palette of eight colours offered for new agents (kept in sync with NewAgentDialog).
 PALETTE = (
@@ -77,6 +78,80 @@ Regeln:
   gewünschte Endergebnis inklusive klarer, prüfbarer Abschlusskriterien und next_step der erste
   konkrete Schritt.
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
+
+GOAL_ASSIST_SYSTEM = (
+    "Hilf dem Nutzer, ein langfristiges Ziel für den Bot {name} sauber zu formulieren, und "
+    "antworte auf Deutsch.\n"
+    "Ein Ziel besteht aus:\n"
+    "- title: kurzer Zielname, 1 bis 120 Zeichen.\n"
+    "- desired_outcome (Desired outcome): das gewünschte Endergebnis mit klaren, prüfbaren "
+    "Abschlusskriterien (woran man erkennt, dass es erreicht ist), 1 bis 1000 Zeichen.\n"
+    "- next_step (Next step): der erste konkrete Arbeitsschritt, den der Bot selbst angehen "
+    "kann, 1 bis 500 Zeichen.\n"
+    "Nutze die Rolle (instructions.md) und die Unternehmensregeln als Kontext. Erfinde keine "
+    "Fakten (Zahlen, Termine, Personen); wenn wichtige Angaben fehlen (z. B. Frist, Zielgröße, "
+    "wer freigibt), stelle 1 bis 3 kurze Rückfragen statt zu raten.\n"
+    "Wenn Antworten auf Rückfragen vorliegen oder nichts Wesentliches fehlt: stelle keine "
+    "Rückfragen (questions: []) und gib den vollständigen Entwurf in draft. Sonst: stelle 1 bis "
+    "3 kurze Rückfragen und setze draft auf null.\n"
+    "Antworte ausschließlich mit gültigem JSON in genau einem dieser Formate:\n"
+    '{"questions": ["Frage 1", "Frage 2"], "draft": null}\n'
+    '{"questions": [], "draft": {"title": "...", "desired_outcome": "...", '
+    '"next_step": "..."}}\n'
+    "Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."
+)
+
+
+class GoalDraft(BaseModel):
+    """Draft text of one long-term goal, returned by the builder model."""
+
+    title: str = Field(min_length=1, max_length=120)
+    desired_outcome: str = Field(min_length=1, max_length=1000)
+    next_step: str = Field(min_length=1, max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            msg = "title must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+    @field_validator("desired_outcome", "next_step")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "value must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+
+class GoalAssist(BaseModel):
+    """Questions or the finished goal draft returned by the builder model."""
+
+    questions: list[str] = Field(default_factory=list, max_length=3)
+    draft: GoalDraft | None = None
+
+    @field_validator("questions")
+    @classmethod
+    def _clean_questions(cls, values: list[str]) -> list[str]:
+        cleaned = [" ".join(value.split()) for value in values]
+        if any(not value or len(value) > 300 for value in cleaned):
+            msg = "questions must be non-empty and at most 300 characters"
+            raise ValueError(msg)
+        return cleaned
+
+    @model_validator(mode="after")
+    def _questions_or_draft(self) -> Self:
+        if self.draft is None and not self.questions:
+            msg = "either questions or draft must be set"
+            raise ValueError(msg)
+        if self.draft is not None and self.questions:
+            msg = "questions and draft are mutually exclusive"
+            raise ValueError(msg)
+        return self
 
 
 class AgentDraft(BaseModel):
@@ -165,27 +240,39 @@ class AgentBuilder:
         session = f"agent-builder-{uuid.uuid4().hex}"
         return self.model_factory(self.settings.builder_model, session, None)
 
-    def _complete(self, messages: list[BaseMessage], schema: type[ModelT], error: str) -> ModelT:
+    def _complete(
+        self,
+        messages: list[BaseMessage],
+        schema: type[ModelT],
+        error: str,
+        *,
+        required: Callable[[ModelT], bool] | None = None,
+    ) -> ModelT:
         """Ask for strict JSON and validate it, retrying once before a clean 502."""
         prompt = list(messages)
         for attempt in (1, 2):
             try:
                 reply = self._model().invoke(prompt)
                 data = parse_json(str(reply.content))
-                return schema.model_validate(data)
+                result = schema.model_validate(data)
+                if required is not None and not required(result):
+                    msg = "Antwort erfüllt die Anforderung nicht"
+                    raise ValueError(msg)
+                return result
             except Exception as failure:  # noqa: BLE001 - model and JSON errors become a 502
                 logger.warning(
                     "Agent builder attempt %d failed: %s", attempt, type(failure).__name__
                 )
-                prompt = [
-                    *messages,
-                    HumanMessage(
-                        content=(
-                            "Deine vorige Antwort war kein gültiges JSON nach dem geforderten "
-                            "Format. Antworte erneut ausschließlich mit gültigem JSON."
-                        )
-                    ),
-                ]
+                retry = (
+                    "Deine vorige Antwort war kein gültiges JSON nach dem geforderten Format "
+                    'oder enthielt keinen vollständigen Entwurf in "draft". Nach Antworten '
+                    "muss draft gesetzt sein (questions leer). Antworte erneut ausschließlich "
+                    "mit gültigem JSON."
+                    if required is not None
+                    else "Deine vorige Antwort war kein gültiges JSON nach dem geforderten "
+                    "Format. Antworte erneut ausschließlich mit gültigem JSON."
+                )
+                prompt = [*messages, HumanMessage(content=retry)]
         raise HTTPException(502, error)
 
     def follow_up_questions(self, description: str) -> list[str]:
@@ -212,6 +299,38 @@ class AgentBuilder:
             [SystemMessage(content=system), HumanMessage(content=prompt)], AgentDraft, DRAFT_ERROR
         )
         return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
+
+    def assist_goal(
+        self,
+        agent_name: str,
+        instructions: str,
+        rules: str,
+        title: str,
+        desired_outcome: str,
+        answers: list[dict[str, str]],
+    ) -> GoalAssist:
+        """Ask for 1 to 3 clarifying questions or a finished draft of one goal."""
+        name = " ".join(agent_name.split()) or agent_name
+        system = GOAL_ASSIST_SYSTEM.replace("{name}", name)
+        rendered = _render_answers(answers) if answers else "(keine Rückfragen)"
+        outcome = desired_outcome.strip() or "(noch leer – aus dem Titel ableiten)"
+        prompt = (
+            f"Bot: {name}\n\n"
+            f"Rolle (instructions.md):\n<rolle>\n{instructions.strip() or '(keine)'}\n</rolle>\n\n"
+            f"Unternehmensregeln:\n<regeln>\n{rules.strip() or '(keine)'}\n</regeln>\n\n"
+            f"Ziel des Nutzers:\n<title>{' '.join(title.split())}</title>\n"
+            f"<desired_outcome>{outcome}</desired_outcome>\n\n"
+            f"Antworten auf Rückfragen:\n{rendered}"
+        )
+        required: Callable[[GoalAssist], bool] | None = (
+            (lambda result: result.draft is not None) if answers else None
+        )
+        return self._complete(
+            [SystemMessage(content=system), HumanMessage(content=prompt)],
+            GoalAssist,
+            GOAL_ASSIST_ERROR,
+            required=required,
+        )
 
 
 def follow_up_questions(description: str, *, builder: AgentBuilder | None = None) -> list[str]:

@@ -72,6 +72,18 @@ const de = {
   "goals.status.paused": "pausiert",
   "goals.status.completed": "erledigt",
   "goals.status.abandoned": "aufgegeben",
+  "goals.assist": "Mit KI formulieren",
+  "goals.assistWorking": "KI formuliert …",
+  "goals.assistHint":
+    "Die KI schlägt ein prüfbares Ergebnis und den ersten Schritt vor. Weitere Schritte legt der Bot selbst fest.",
+  "goals.assistQuestions": "Rückfragen",
+  "goals.assistAnswerPlaceholder": "Antwort (optional)",
+  "goals.assistNext": "Weiter",
+  "goals.assistFilled": "Vorschlag übernommen – bitte prüfen und bei Bedarf bearbeiten.",
+  "goals.assistFailed": "Die KI konnte keinen Vorschlag erstellen.",
+  "goals.waiting": "Braucht von dir: {text}",
+  "goals.lastUpdate": "Letztes Update: {date}",
+  "goals.noUpdate": "Noch kein Update",
 
   "routines.note":
     "Aufträge, die der Agent täglich zur festen Uhrzeit (Europe/Berlin) selbst ausführt.",
@@ -245,6 +257,18 @@ const en: Record<keyof typeof de, string> = {
   "goals.status.paused": "paused",
   "goals.status.completed": "completed",
   "goals.status.abandoned": "abandoned",
+  "goals.assist": "Draft with AI",
+  "goals.assistWorking": "AI is drafting …",
+  "goals.assistHint":
+    "The AI suggests a checkable outcome and the first step. Further steps are up to the bot.",
+  "goals.assistQuestions": "Follow-up questions",
+  "goals.assistAnswerPlaceholder": "Answer (optional)",
+  "goals.assistNext": "Continue",
+  "goals.assistFilled": "Suggestion applied – please review and edit if needed.",
+  "goals.assistFailed": "The AI could not create a suggestion.",
+  "goals.waiting": "Needs you: {text}",
+  "goals.lastUpdate": "Last update: {date}",
+  "goals.noUpdate": "No update yet",
 
   "routines.note":
     "Tasks the agent runs itself every day at a fixed time (Europe/Berlin).",

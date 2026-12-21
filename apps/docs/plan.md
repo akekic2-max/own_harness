@@ -93,6 +93,16 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
      Pflegt ohne Freigabe `/wissen/fachwissen/<thema>.md` (Vorrang vor Dokumenten) und
      `organization_memory.md` (hinzufügen, ändern, löschen). Dokumente bleiben Originale.
    - Absicherung: Änderungsprotokoll pro Datei (Grund, Quelle, vorher/nachher) mit Rückgängig.
+4f. **Ziele: KI-Hilfe, Heartbeat, Dashboard** (Branch feat/goals-heartbeat)
+   - Zieldatei bleibt exakt nach PDF/Spezifikation (ein Next step, kein gespeicherter Plan).
+   - KI-Hilfe beim Anlegen: formuliert Desired outcome mit prüfbaren Abschlusskriterien und den
+     ersten Next step, stellt bei Unklarheit Rückfragen; Nutzer prüft und speichert.
+   - Heartbeat = Standard-Routine je Bot, täglich 08:00 (änderbar), nur bei aktiven Zielen; setzt
+     den Heartbeat-Thread fort, erledigt interne Schritte selbst, fragt bei Entscheidungen/Freigaben,
+     nie Veröffentlichen/Versenden/Budget; pflegt Current state, Next step, updated; meldet je Ziel
+     ein Update (getan, Stand, braucht dich) über Tool `ziel_update`.
+   - Dashboard „Ziele“ in der Sidebar: alle Ziele aller Bots nach Status (wartet auf dich, aktiv,
+     pausiert, erledigt), Detail mit Verlauf der Updates. Kein Prozentwert.
 5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
 6. **Gruppenchats** – eigener Plan (Backend).
 

@@ -19,6 +19,7 @@ from harness_api.routines import (
     DREAMING_KIND,
     DREAMING_PROMPT,
     EMPTY_BUFFER_MESSAGE,
+    HEARTBEAT_KIND,
     due_routines,
     ensure_default_routines,
 )
@@ -129,17 +130,25 @@ def test_ensure_default_routines_is_idempotent(tmp_path: Path) -> None:
     first = ensure_default_routines(store, "kampagnen", "03:00")
     second = ensure_default_routines(store, "kampagnen", "03:00")
     assert first.id == second.id
-    assert store.list_routines("kampagnen") == [first]
+    routines = store.list_routines("kampagnen")
+    assert len(routines) == 2
+    assert [routine.kind for routine in routines] == [DREAMING_KIND, HEARTBEAT_KIND]
+    assert routines[0] == first
     assert first.kind == DREAMING_KIND
     assert first.name == "Dreaming"
     assert first.time == "03:00"
     assert first.enabled is True
     assert first.prompt == DREAMING_PROMPT
     assert first.chat_id is None and first.last_run_at is None
+    heartbeat = routines[1]
+    assert heartbeat.name == "Heartbeat"
+    assert heartbeat.time == "08:00"
+    assert heartbeat.enabled is True
+    assert heartbeat.prompt.startswith("Heartbeat (")
     other = ensure_default_routines(store, "visuals", "04:30")
     assert other.time == "04:30"
-    assert len(store.list_routines("visuals")) == 1
-    assert len(store.list_routines()) == 2
+    assert len(store.list_routines("visuals")) == 2
+    assert len(store.list_routines()) == 4
 
 
 def test_default_routines_exist_at_startup_and_for_new_agents(
@@ -150,24 +159,31 @@ def test_default_routines_exist_at_startup_and_for_new_agents(
     startup = store.list_routines()
     assert sorted(routine.agent_id for routine in startup) == [
         "kampagnen",
+        "kampagnen",
+        "konkurrenz",
         "konkurrenz",
         "visuals",
+        "visuals",
     ]
-    assert all(routine.kind == DREAMING_KIND for routine in startup)
+    assert sorted({routine.kind for routine in startup}) == [DREAMING_KIND, HEARTBEAT_KIND]
     # The injected test engine must not auto-run the scheduler.
     assert all(routine.last_run_at is None for routine in startup)
 
     listed = client.get("/api/agents/kampagnen/routines")
     assert listed.status_code == 200
     routines = listed.json()
-    assert len(routines) == 1
+    assert len(routines) == 2
     assert routines[0]["kind"] == DREAMING_KIND
     assert routines[0]["name"] == "Dreaming"
     assert routines[0]["time"] == "03:00"
     assert routines[0]["prompt"] == DREAMING_PROMPT
     assert routines[0]["enabled"] is True
     assert routines[0]["running"] is False
-    assert len(store.list_routines("kampagnen")) == 1
+    assert routines[1]["kind"] == HEARTBEAT_KIND
+    assert routines[1]["name"] == "Heartbeat"
+    assert routines[1]["time"] == "08:00"
+    assert routines[1]["enabled"] is True
+    assert len(store.list_routines("kampagnen")) == 2
 
     created = client.post(
         "/api/agents",
@@ -182,7 +198,8 @@ def test_default_routines_exist_at_startup_and_for_new_agents(
     agent_id = created.json()["id"]
     new_routines = store.list_routines(agent_id)
     assert [(routine.kind, routine.name) for routine in new_routines] == [
-        (DREAMING_KIND, "Dreaming")
+        (DREAMING_KIND, "Dreaming"),
+        (HEARTBEAT_KIND, "Heartbeat"),
     ]
     assert client.get(f"/api/agents/{agent_id}/routines").json()[0]["kind"] == DREAMING_KIND
 
@@ -322,7 +339,7 @@ def test_routines_api_crud_validation_and_permissions(client: TestClient, app: F
     listed = client.get(base)
     assert listed.status_code == 200
     routines = listed.json()
-    assert len(routines) == 1
+    assert len(routines) == 2
     dreaming = routines[0]
     assert set(dreaming) == {
         "id",
@@ -366,6 +383,7 @@ def test_routines_api_crud_validation_and_permissions(client: TestClient, app: F
     assert [(item["kind"], item["time"]) for item in ordered] == [
         (DREAMING_KIND, "03:00"),
         (CUSTOM_KIND, "01:00"),
+        (HEARTBEAT_KIND, "08:00"),
         (CUSTOM_KIND, "20:00"),
     ]
 
@@ -500,11 +518,11 @@ def test_deleting_agent_removes_its_routines(client: TestClient, app: FastAPI) -
     assert created.status_code == 201
     agent_id = created.json()["id"]
     base = f"/api/agents/{agent_id}/routines"
-    assert [item["kind"] for item in client.get(base).json()] == [DREAMING_KIND]
+    assert [item["kind"] for item in client.get(base).json()] == [DREAMING_KIND, HEARTBEAT_KIND]
     custom = client.post(base, json={"name": "Täglich", "prompt": "Los.", "time": "06:00"})
     assert custom.status_code == 201
     store = app.state.routines.store
-    assert len(store.list_routines(agent_id)) == 2
+    assert len(store.list_routines(agent_id)) == 3
     assert client.delete(f"/api/agents/{agent_id}").status_code == 204
     assert store.list_routines(agent_id) == []
     assert store.get_routine(custom.json()["id"]) is None

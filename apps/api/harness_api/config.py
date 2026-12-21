@@ -15,6 +15,7 @@ DEFAULT_AGENT_MODEL = "glm-5.3-flash"
 DEFAULT_BUILDER_MODEL = "deepseek-v4.1-flash"
 DEFAULT_DREAMING_TIME = "03:00"
 DEFAULT_CURATOR_TIME = "04:00"
+DEFAULT_HEARTBEAT_TIME = "08:00"
 DEFAULT_ROUTINE_INTERVAL = 30.0
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -35,6 +36,7 @@ class Settings:
     builder_model: str = DEFAULT_BUILDER_MODEL
     dreaming_time: str = DEFAULT_DREAMING_TIME
     curator_time: str = DEFAULT_CURATOR_TIME
+    heartbeat_time: str = DEFAULT_HEARTBEAT_TIME
     routine_interval: float = DEFAULT_ROUTINE_INTERVAL
     routines_enabled: bool = True
 
@@ -54,6 +56,12 @@ def _curator_time(raw: str | None) -> str:
     """Return a valid HH:MM curator time from the environment, or the default."""
     value = (raw or "").strip()
     return value if _TIME_RE.fullmatch(value) else DEFAULT_CURATOR_TIME
+
+
+def _heartbeat_time(raw: str | None) -> str:
+    """Return a valid HH:MM heartbeat time from the environment, or the default."""
+    value = (raw or "").strip()
+    return value if _TIME_RE.fullmatch(value) else DEFAULT_HEARTBEAT_TIME
 
 
 def _routine_interval(raw: str | None) -> float:
@@ -89,6 +97,7 @@ def load_settings() -> Settings:
         builder_model=env("HARNESS_BUILDER_MODEL") or DEFAULT_BUILDER_MODEL,
         dreaming_time=_dreaming_time(env("HARNESS_DREAMING_TIME")),
         curator_time=_curator_time(env("HARNESS_CURATOR_TIME")),
+        heartbeat_time=_heartbeat_time(env("HARNESS_HEARTBEAT_TIME")),
         routine_interval=_routine_interval(env("HARNESS_ROUTINE_INTERVAL")),
         routines_enabled=_routines_enabled(env("HARNESS_ROUTINES")),
     )

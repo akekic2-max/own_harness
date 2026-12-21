@@ -24,6 +24,9 @@ import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { GOAL_STATUS_LABELS, GOAL_STATUS_ORDER, GoalStatusBadge } from "./goals/GoalStatusBadge";
+import { StatusLine } from "./goals/StatusLine";
+import { formatGoalDay, formatGoalTimestamp } from "./goals/format";
 
 type Props = {
   agent: Agent;
@@ -61,20 +64,6 @@ const fieldInput =
   "w-full rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
 const fieldTextarea =
   "w-full resize-y rounded-lg border border-stroke bg-pane px-3 py-1.5 text-sm outline-none focus:border-fg-muted";
-
-const GOAL_STATUS: Record<GoalStatus, { labelKey: MessageKey; className: string }> = {
-  active: {
-    labelKey: "agent.goals.status.active",
-    className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  },
-  paused: {
-    labelKey: "agent.goals.status.paused",
-    className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  },
-  completed: { labelKey: "agent.goals.status.completed", className: "bg-accent/10 text-accent" },
-  abandoned: { labelKey: "agent.goals.status.abandoned", className: "bg-active text-fg-muted" },
-};
-const GOAL_STATUS_ORDER: GoalStatus[] = ["active", "paused", "completed", "abandoned"];
 
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
@@ -652,8 +641,15 @@ function GoalsTab({ agentId }: { agentId: string }) {
   const [addSaving, setAddSaving] = useState(false);
   const [addHint, setAddHint] = useState<HintState>(null);
 
+  const [assistQuestions, setAssistQuestions] = useState<string[] | null>(null);
+  const [assistAnswers, setAssistAnswers] = useState<string[]>([]);
+  const [assistBusy, setAssistBusy] = useState(false);
+  const [assistError, setAssistError] = useState<string | null>(null);
+  const assistSeq = useRef(0);
+
   useEffect(() => {
     let active = true;
+    assistSeq.current += 1;
     setGoals(null);
     setError(null);
     setHint(null);
@@ -663,6 +659,10 @@ function GoalsTab({ agentId }: { agentId: string }) {
     setAdding(false);
     setAddForm(EMPTY_GOAL_ADD);
     setAddHint(null);
+    setAssistQuestions(null);
+    setAssistAnswers([]);
+    setAssistBusy(false);
+    setAssistError(null);
     api
       .goals(agentId)
       .then((list) => active && setGoals(list))
@@ -731,7 +731,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
 
   async function addGoal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (addSaving) return;
+    if (addSaving || assistBusy) return;
     const title = addForm.title.trim();
     const desiredOutcome = addForm.desired_outcome.trim();
     const nextStep = addForm.next_step.trim();
@@ -751,6 +751,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
       if (currentState) payload.current_state = currentState;
       const created = await api.addGoal(agentId, payload);
       setGoals((list) => [...(list ?? []), created]);
+      resetAssist();
       setAddForm(EMPTY_GOAL_ADD);
       setAdding(false);
       setHint({ text: t("agent.goals.added"), error: false });
@@ -759,6 +760,72 @@ function GoalsTab({ agentId }: { agentId: string }) {
     } finally {
       setAddSaving(false);
     }
+  }
+
+  function resetAssist() {
+    assistSeq.current += 1;
+    setAssistQuestions(null);
+    setAssistAnswers([]);
+    setAssistBusy(false);
+    setAssistError(null);
+  }
+
+  async function requestAssist(answers: { question: string; answer: string }[]) {
+    const title = addForm.title.trim();
+    if (!title || assistBusy) return;
+    const seq = ++assistSeq.current;
+    setAssistBusy(true);
+    setAssistError(null);
+    try {
+      const result = await api.assistGoal(agentId, {
+        title,
+        desired_outcome: addForm.desired_outcome.trim(),
+        answers,
+      });
+      if (seq !== assistSeq.current) return;
+      if (result.questions.length > 0) {
+        setAssistQuestions(result.questions);
+        setAssistAnswers((current) => result.questions.map((_, index) => current[index] ?? ""));
+        return;
+      }
+      if (result.draft) {
+        const draft = result.draft;
+        setAddForm((form) => ({
+          ...form,
+          title: draft.title.trim() || form.title,
+          desired_outcome: draft.desired_outcome,
+          next_step: draft.next_step,
+        }));
+        setAssistQuestions(null);
+        setAssistAnswers([]);
+        setAddHint({ text: t("agent.goals.assistFilled"), error: false });
+        return;
+      }
+      setAssistError(t("agent.goals.assistFailed"));
+    } catch (failure) {
+      if (seq !== assistSeq.current) return;
+      setAssistError((failure as Error).message);
+    } finally {
+      if (seq === assistSeq.current) setAssistBusy(false);
+    }
+  }
+
+  function startAssist() {
+    if (!addForm.title.trim() || assistBusy || addSaving) return;
+    setAssistQuestions(null);
+    setAssistAnswers([]);
+    setAddHint(null);
+    void requestAssist([]);
+  }
+
+  function continueAssist() {
+    if (!assistQuestions || assistBusy || addSaving) return;
+    void requestAssist(
+      assistQuestions.map((question, index) => ({
+        question,
+        answer: (assistAnswers[index] ?? "").trim(),
+      })),
+    );
   }
 
   if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
@@ -770,10 +837,6 @@ function GoalsTab({ agentId }: { agentId: string }) {
       {goals.length > 0 && (
         <ul className="space-y-2">
           {goals.map((goal) => {
-            const status = GOAL_STATUS[goal.status] ?? {
-              labelKey: null,
-              className: "bg-active text-fg-muted",
-            };
             if (editing === goal.slug && editForm) {
               return (
                 <li key={goal.slug} className="rounded-xl border border-stroke bg-pane p-3">
@@ -812,7 +875,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                       >
                         {GOAL_STATUS_ORDER.map((value) => (
                           <option key={value} value={value}>
-                            {t(GOAL_STATUS[value].labelKey)}
+                            {t(GOAL_STATUS_LABELS[value])}
                           </option>
                         ))}
                       </select>
@@ -885,11 +948,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-medium">{goal.title}</p>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}
-                    >
-                      {status.labelKey ? t(status.labelKey) : goal.status}
-                    </span>
+                    <GoalStatusBadge status={goal.status} />
                     <button
                       type="button"
                       onClick={() => startEdit(goal)}
@@ -899,6 +958,11 @@ function GoalsTab({ agentId }: { agentId: string }) {
                     </button>
                   </div>
                 </div>
+                {goal.waiting && goal.last_update?.needs_user && (
+                  <p className="mt-2 text-sm font-medium text-accent">
+                    {t("agent.goals.waiting", { text: goal.last_update.needs_user })}
+                  </p>
+                )}
                 <dl className="mt-2 space-y-1.5 text-sm">
                   <div>
                     <dt className="text-xs text-fg-muted">{t("agent.goals.desiredOutcome")}</dt>
@@ -915,10 +979,17 @@ function GoalsTab({ agentId }: { agentId: string }) {
                 </dl>
                 <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
                   <span>
-                    {t("agent.goals.created", { date: formatGoalDate(goal.created, locale) })}
+                    {goal.last_update
+                      ? t("agent.goals.lastUpdate", {
+                          date: formatGoalTimestamp(goal.last_update.created_at, locale),
+                        })
+                      : t("agent.goals.noUpdate")}
                   </span>
                   <span>
-                    {t("agent.goals.updated", { date: formatGoalDate(goal.updated, locale) })}
+                    {t("agent.goals.created", { date: formatGoalDay(goal.created, locale) })}
+                  </span>
+                  <span>
+                    {t("agent.goals.updated", { date: formatGoalDay(goal.updated, locale) })}
                   </span>
                 </p>
               </li>
@@ -943,6 +1014,75 @@ function GoalsTab({ agentId }: { agentId: string }) {
               className={fieldInput}
             />
           </label>
+          <div className="space-y-2">
+            {assistQuestions === null ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={startAssist}
+                    disabled={!addForm.title.trim() || assistBusy || addSaving}
+                    className={secondaryButton}
+                  >
+                    {t("agent.goals.assist")}
+                  </button>
+                  {assistBusy && (
+                    <StatusLine text={t("agent.goals.assistWorking")} className="text-xs" />
+                  )}
+                </div>
+                <p className="text-xs text-fg-muted">{t("agent.goals.assistHint")}</p>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm font-medium">{t("agent.goals.assistQuestions")}</p>
+                {assistQuestions.map((question, index) => (
+                  <label key={`${index}-${question}`} className="block space-y-1.5">
+                    <span className="block text-sm text-fg-muted">{question}</span>
+                    <textarea
+                      value={assistAnswers[index] ?? ""}
+                      onChange={(event) =>
+                        setAssistAnswers((list) =>
+                          list.map((value, position) =>
+                            position === index ? event.target.value : value,
+                          ),
+                        )
+                      }
+                      rows={2}
+                      maxLength={1000}
+                      placeholder={t("agent.goals.assistAnswerPlaceholder")}
+                      className={fieldTextarea}
+                    />
+                  </label>
+                ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={continueAssist}
+                    disabled={assistBusy || addSaving}
+                    className={primaryButton}
+                  >
+                    {t("agent.goals.assistNext")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetAssist}
+                    disabled={assistBusy || addSaving}
+                    className={secondaryButton}
+                  >
+                    {t("agent.common.cancel")}
+                  </button>
+                  {assistBusy && (
+                    <StatusLine text={t("agent.goals.assistWorking")} className="text-xs" />
+                  )}
+                </div>
+              </div>
+            )}
+            {assistError && (
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {assistError}
+              </p>
+            )}
+          </div>
           <label className="block space-y-1.5">
             <span className="block text-sm text-fg-muted">{t("agent.goals.desiredOutcome")}</span>
             <textarea
@@ -980,17 +1120,18 @@ function GoalsTab({ agentId }: { agentId: string }) {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" disabled={addSaving} className={primaryButton}>
+            <button type="submit" disabled={addSaving || assistBusy} className={primaryButton}>
               {addSaving ? t("agent.common.saving") : t("agent.goals.addSubmit")}
             </button>
             <button
               type="button"
               onClick={() => {
+                resetAssist();
                 setAdding(false);
                 setAddForm(EMPTY_GOAL_ADD);
                 setAddHint(null);
               }}
-              disabled={addSaving}
+              disabled={addSaving || assistBusy}
               className={secondaryButton}
             >
               {t("agent.common.cancel")}
@@ -1002,6 +1143,7 @@ function GoalsTab({ agentId }: { agentId: string }) {
         <button
           type="button"
           onClick={() => {
+            resetAssist();
             setAdding(true);
             setAddHint(null);
             setHint(null);
@@ -1015,13 +1157,6 @@ function GoalsTab({ agentId }: { agentId: string }) {
       <StatusText hint={hint} />
     </div>
   );
-}
-
-function formatGoalDate(value: string, locale: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!match) return "–";
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
 const ROUTINE_STATUS_KEY: Record<string, MessageKey> = {
@@ -1382,7 +1517,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-sm font-medium">{routine.name}</p>
-                          {routine.kind === "dreaming" && (
+                          {routine.kind !== "custom" && (
                             <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">
                               {t("agent.routines.standard")}
                             </span>
@@ -1440,7 +1575,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
                         <>
                           <p>
                             {t("agent.routines.lastRun", {
-                              date: formatRoutineDate(routine.last_run_at, locale),
+                              date: formatGoalTimestamp(routine.last_run_at, locale),
                             })}
                             {routine.last_status && (
                               <span
@@ -1587,20 +1722,6 @@ function RoutinesTab({ agentId }: { agentId: string }) {
       )}
     </div>
   );
-}
-
-function formatRoutineDate(value: string, locale: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const dateFormatter = new Intl.DateTimeFormat(locale, {
-    timeZone: "Europe/Berlin",
-    dateStyle: "medium",
-  });
-  const timeFormatter = new Intl.DateTimeFormat(locale, {
-    timeZone: "Europe/Berlin",
-    timeStyle: "short",
-  });
-  return `${dateFormatter.format(date)} ${timeFormatter.format(date)}`;
 }
 
 function truncateRoutineMessage(message: string, max = 160): string {

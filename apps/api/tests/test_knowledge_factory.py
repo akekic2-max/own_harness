@@ -957,6 +957,12 @@ def test_curator_tick_runs_once_per_day_and_catches_up(tmp_path: Path) -> None:
     store.set_setting(CURATOR_CONFIGURED_KEY, at(19, 3).isoformat())
     chat = store.create_chat("kampagnen")
     store.add_message(chat.id, "user", "Hallo")
+    # Pin the message to the test clock so the test does not depend on the real date.
+    with store._connect() as db:  # noqa: SLF001 - test setup
+        db.execute(
+            "UPDATE messages SET created_at = ? WHERE chat_id = ?",
+            (at(21, 4).isoformat(), chat.id),
+        )
     curator.now = lambda: at(21, 5)
 
     with TestClient(app) as client:

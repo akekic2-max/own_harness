@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
 import { AgentWindow } from "@/components/AgentWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
+import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
 import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
@@ -29,6 +30,8 @@ export default function Home() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [agentWindowOpen, setAgentWindowOpen] = useState(false);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [goalsOpen, setGoalsOpen] = useState(false);
+  const [waitingGoals, setWaitingGoals] = useState(0);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -43,9 +46,22 @@ export default function Home() {
     fn(arg);
   };
 
+  const refreshWaitingGoals = useCallback(() => {
+    api
+      .allGoals()
+      .then((list) => setWaitingGoals(list.filter((goal) => goal.waiting).length))
+      .catch(() => {
+        // Keep the last known count when the request fails.
+      });
+  }, []);
+
   useEffect(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
+
+  useEffect(() => {
+    refreshWaitingGoals();
+  }, [refreshWaitingGoals]);
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
@@ -116,7 +132,16 @@ export default function Home() {
           onOpenKnowledge={() => {
             setMenuOpen(false);
             setAgentWindowOpen(false);
+            setGoalsOpen(false);
             setKnowledgeOpen(true);
+          }}
+          goalsOpen={goalsOpen}
+          waitingGoals={waitingGoals}
+          onOpenGoals={() => {
+            setMenuOpen(false);
+            setAgentWindowOpen(false);
+            setKnowledgeOpen(false);
+            setGoalsOpen(true);
           }}
           onOpenSettings={() => {
             setMenuOpen(false);
@@ -252,7 +277,10 @@ export default function Home() {
         <AgentWindow
           agent={agent}
           providers={providers}
-          onClose={() => setAgentWindowOpen(false)}
+          onClose={() => {
+            setAgentWindowOpen(false);
+            refreshWaitingGoals();
+          }}
           onRename={(name) => ws.updateAgent(agent.id, { name })}
           onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
           onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
@@ -262,10 +290,32 @@ export default function Home() {
             setToolsOpen(true);
             setAgentWindowOpen(false);
           }}
-          onOpenKnowledge={() => setKnowledgeOpen(true)}
+          onOpenKnowledge={() => {
+            setKnowledgeOpen(true);
+            setGoalsOpen(false);
+            setAgentWindowOpen(false);
+          }}
         />
       )}
       {knowledgeOpen && <KnowledgeWindow onClose={() => setKnowledgeOpen(false)} />}
+      {goalsOpen && (
+        <GoalsWindow
+          agents={ws.agents}
+          onClose={() => {
+            setGoalsOpen(false);
+            refreshWaitingGoals();
+          }}
+          onOpenBot={(id) => {
+            setMenuOpen(false);
+            setToolsOpen(false);
+            groups.close();
+            setGoalsOpen(false);
+            refreshWaitingGoals();
+            ws.selectAgent(id);
+          }}
+          onWaitingCount={setWaitingGoals}
+        />
+      )}
       {newAgentOpen && (
         <NewAgentDialog
           providers={providers}

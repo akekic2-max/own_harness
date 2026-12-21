@@ -72,6 +72,21 @@ CREATE TABLE IF NOT EXISTS routines (
 CREATE INDEX IF NOT EXISTS routines_by_agent ON routines(agent_id, time);
 CREATE UNIQUE INDEX IF NOT EXISTS routines_one_dreaming
     ON routines(agent_id) WHERE kind = 'dreaming';
+CREATE UNIQUE INDEX IF NOT EXISTS routines_one_heartbeat
+    ON routines(agent_id) WHERE kind = 'heartbeat';
+CREATE TABLE IF NOT EXISTS goal_updates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    agent_id TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    title TEXT NOT NULL,
+    done TEXT NOT NULL,
+    state TEXT NOT NULL,
+    needs_user TEXT,
+    source TEXT NOT NULL,
+    routine_run_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS goal_updates_by_goal ON goal_updates(agent_id, slug, id);
 CREATE TABLE IF NOT EXISTS group_chats (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
@@ -181,6 +196,22 @@ class Routine:
     last_run_at: str | None
     last_status: str | None
     last_message: str | None
+    created_at: str
+
+
+@dataclass(frozen=True)
+class GoalUpdateRecord:
+    """One reported progress update for a goal."""
+
+    id: int
+    agent_id: str
+    slug: str
+    title: str
+    done: str
+    state: str
+    needs_user: str | None
+    source: str
+    routine_run_at: str | None
     created_at: str
 
 
@@ -378,6 +409,7 @@ class Store:
             db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM routines WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM goal_updates WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM group_members WHERE agent_id = ?", (agent_id,))
 
     def create_group(self, title: str, agent_ids: list[str]) -> Group:
@@ -621,6 +653,62 @@ class Store:
         with self._connect() as db:
             cursor = db.execute("DELETE FROM routines WHERE id = ?", (routine_id,))
         return cursor.rowcount > 0
+
+    def create_goal_update(
+        self,
+        agent_id: str,
+        *,
+        slug: str,
+        title: str,
+        done: str,
+        state: str,
+        needs_user: str | None = None,
+        source: str = "heartbeat",
+        routine_run_at: str | None = None,
+        created_at: str | None = None,
+    ) -> GoalUpdateRecord:
+        """Store one reported goal update and return it."""
+        now = created_at or _now()
+        run_at = routine_run_at or (now if source == "heartbeat" else None)
+        with self._connect() as db:
+            cursor = db.execute(
+                "INSERT INTO goal_updates (agent_id, slug, title, done, state, needs_user, "
+                "source, routine_run_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (agent_id, slug, title, done, state, needs_user, source, run_at, now),
+            )
+            update_id = int(cursor.lastrowid or 0)
+        return GoalUpdateRecord(
+            id=update_id,
+            agent_id=agent_id,
+            slug=slug,
+            title=title,
+            done=done,
+            state=state,
+            needs_user=needs_user,
+            source=source,
+            routine_run_at=run_at,
+            created_at=now,
+        )
+
+    def list_goal_updates(self, agent_id: str, slug: str) -> list[GoalUpdateRecord]:
+        """Return one goal's updates, newest first."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM goal_updates WHERE agent_id = ? AND slug = ? ORDER BY id DESC",
+                (agent_id, slug),
+            ).fetchall()
+        return [_goal_update(row) for row in rows]
+
+    def latest_goal_updates(self) -> dict[tuple[str, str], GoalUpdateRecord]:
+        """Return the newest update per agent and goal slug."""
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM goal_updates ORDER BY id DESC").fetchall()
+        latest: dict[tuple[str, str], GoalUpdateRecord] = {}
+        for row in rows:
+            key = (row["agent_id"], row["slug"])
+            if key not in latest:
+                latest[key] = _goal_update(row)
+        return latest
 
     def drop_last_answer(self, chat_id: str) -> str | None:
         """Remove the last answer and return the user message it answered."""
@@ -975,6 +1063,21 @@ def _routine(row: sqlite3.Row) -> Routine:
         last_run_at=row["last_run_at"],
         last_status=row["last_status"],
         last_message=row["last_message"],
+        created_at=row["created_at"],
+    )
+
+
+def _goal_update(row: sqlite3.Row) -> GoalUpdateRecord:
+    return GoalUpdateRecord(
+        id=int(row["id"]),
+        agent_id=row["agent_id"],
+        slug=row["slug"],
+        title=row["title"],
+        done=row["done"],
+        state=row["state"],
+        needs_user=row["needs_user"],
+        source=row["source"],
+        routine_run_at=row["routine_run_at"],
         created_at=row["created_at"],
     )
 

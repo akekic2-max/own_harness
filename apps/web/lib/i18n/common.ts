@@ -61,6 +61,9 @@ const de = {
 
   "sidebar.newBot": "Neuer Bot",
   "sidebar.knowledge": "Wissen",
+  "sidebar.goals": "Ziele",
+  "sidebar.waiting.one": "{count} Ziel wartet auf dich",
+  "sidebar.waiting.other": "{count} Ziele warten auf dich",
   "sidebar.yourAgents": "Deine Agents",
   "sidebar.connectApps": "Apps verbinden",
   "sidebar.openSettingsAria": "{owner}: Einstellungen öffnen",
@@ -172,6 +175,9 @@ const en: Record<keyof typeof de, string> = {
 
   "sidebar.newBot": "New bot",
   "sidebar.knowledge": "Knowledge",
+  "sidebar.goals": "Goals",
+  "sidebar.waiting.one": "{count} goal is waiting for you",
+  "sidebar.waiting.other": "{count} goals are waiting for you",
   "sidebar.yourAgents": "Your agents",
   "sidebar.connectApps": "Connect apps",
   "sidebar.openSettingsAria": "{owner}: open settings",

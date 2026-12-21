@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from harness_api.config import Settings
+from harness_api import goals as goals_module
+from harness_api.config import DEFAULT_HEARTBEAT_TIME, Settings
 from harness_api.profiles import AgentProfile
 from harness_api.store import Chat, Routine, Store
 from harness_api.workspace import buffer_path, prepare_workspace
@@ -22,36 +23,80 @@ _TIME_RE = re.compile(TIME_PATTERN)
 DREAMING_NAME = "Dreaming"
 DREAMING_KIND = "dreaming"
 CUSTOM_KIND = "custom"
+HEARTBEAT_NAME = "Heartbeat"
+HEARTBEAT_KIND = "heartbeat"
 DREAMING_PROMPT = (
     "Routine Dreaming: Nutze jetzt den Skill dreaming und verdichte /memories/user/buffer.md "
     "in /memories/user/AGENTS.md. Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
 )
+HEARTBEAT_PROMPT_TEMPLATE = (
+    "Heartbeat ({heute}): Treibe deine aktiven Ziele voran. Es liest gerade niemand mit; stelle "
+    "keine Rückfragen im Chat. Für jedes Ziel mit status active in /memories/user/goals/: "
+    "1) Erledige den Next step, wenn du ihn ohne die Person schaffst (interne Arbeit wie "
+    "Recherche im Firmenwissen, Entwürfe, Pläne, Auswertungen). Lege Ergebnisse als Datei unter "
+    "/entwuerfe/<name>.md ab (nicht unter /memories/), damit sie in deiner Bibliothek erscheinen, "
+    "und nenne den Pfad. Veröffentliche, versende oder buche nichts und löse keine "
+    "Aktion mit Wirkung nach außen aus. 2) Brauchst du eine Entscheidung, Freigabe oder "
+    "Information der Person, erledige nichts Weiteres an diesem Ziel und setze Next step auf "
+    "das, worauf du wartest. 3) Aktualisiere Current state, Next step und updated in der "
+    "Zieldatei; updated enthält nur das Datum ({heute}) ohne weiteren Text, das Format der Datei "
+    "bleibt unverändert; status completed nur, wenn die Abschlusskriterien aus Desired outcome "
+    "erfüllt sind. 4) Melde für jedes aktive Ziel genau einmal ziel_update mit dem, "
+    "was du getan hast, "
+    "dem aktuellen Stand und – falls nötig – was du von der Person brauchst. Schließe mit "
+    "einer kurzen Zusammenfassung für die Person."
+)
 DREAMING_DELETE_ERROR = "Die Dreaming-Routine kann nur deaktiviert werden."
+HEARTBEAT_DELETE_ERROR = "Die Heartbeat-Routine kann nur deaktiviert werden."
 EMPTY_BUFFER_MESSAGE = "Buffer leer – nichts zu verdichten."
+NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
 MESSAGE_LIMIT = 300
 BUFFER_HEADER_LINE = "# Memory Buffer"
 BUFFER_DATE_PREFIX = "Zuletzt verdichtet:"
 
 # Runs one chat turn to completion and returns the stored answer and error text.
-TurnRunner = Callable[[Chat, str], Awaitable[tuple[str, str | None]]]
+TurnRunner = Callable[[Chat, str, bool], Awaitable[tuple[str, str | None]]]
 
 
-def ensure_default_routines(store: Store, agent_id: str, dreaming_time: str) -> Routine:
-    """Ensure an agent has exactly one Dreaming routine and return it."""
-    existing = next(
-        (routine for routine in store.list_routines(agent_id) if routine.kind == DREAMING_KIND),
-        None,
-    )
-    if existing is not None:
-        return existing
-    return store.create_routine(
-        agent_id,
-        name=DREAMING_NAME,
-        kind=DREAMING_KIND,
-        prompt=DREAMING_PROMPT,
-        time=dreaming_time,
-        enabled=True,
-    )
+def today() -> str:
+    """Return today's date in Europe/Berlin as an ISO date string."""
+    return goals_module.today()
+
+
+def heartbeat_prompt(day: str | None = None) -> str:
+    """Return the fixed German heartbeat task for one day (default: today in Berlin)."""
+    return HEARTBEAT_PROMPT_TEMPLATE.format(heute=day or today())
+
+
+def ensure_default_routines(
+    store: Store,
+    agent_id: str,
+    dreaming_time: str,
+    heartbeat_time: str = DEFAULT_HEARTBEAT_TIME,
+) -> Routine:
+    """Ensure an agent has exactly one Dreaming and one Heartbeat routine; return Dreaming."""
+    existing = store.list_routines(agent_id)
+    dreaming = next((routine for routine in existing if routine.kind == DREAMING_KIND), None)
+    if dreaming is None:
+        dreaming = store.create_routine(
+            agent_id,
+            name=DREAMING_NAME,
+            kind=DREAMING_KIND,
+            prompt=DREAMING_PROMPT,
+            time=dreaming_time,
+            enabled=True,
+        )
+    heartbeat = next((routine for routine in existing if routine.kind == HEARTBEAT_KIND), None)
+    if heartbeat is None:
+        store.create_routine(
+            agent_id,
+            name=HEARTBEAT_NAME,
+            kind=HEARTBEAT_KIND,
+            prompt=heartbeat_prompt(),
+            time=heartbeat_time,
+            enabled=True,
+        )
+    return dreaming
 
 
 def buffer_empty(workspace: Path) -> bool:
@@ -199,14 +244,28 @@ class RoutineRunner:
         if profile is None:
             return self._record(routine, "error", "Agent nicht gefunden")
         workspace = prepare_workspace(self.settings.data_dir, profile)
-        if routine.kind == DREAMING_KIND and buffer_empty(workspace):
-            return self._record(routine, "skipped", EMPTY_BUFFER_MESSAGE)
+        if routine.kind == HEARTBEAT_KIND:
+            if not any(goal.status == "active" for goal in goals_module.list_goals(workspace)):
+                return self._record(routine, "skipped", NO_ACTIVE_GOALS_MESSAGE)
+            message = heartbeat_prompt()
+            if message != routine.prompt:
+                updated = self.store.update_routine(routine.id, prompt=message)
+                if updated is not None:
+                    routine = updated
+        else:
+            if routine.kind == DREAMING_KIND and buffer_empty(workspace):
+                return self._record(routine, "skipped", EMPTY_BUFFER_MESSAGE)
+            message = routine.prompt
         chat = self._routine_chat(routine)
         if chat.id in self.busy:
             return routine
-        self.store.reset_session(chat.id, force=True)
-        self.store.add_message(chat.id, "user", routine.prompt)
-        answer, error = await self.execute_turn(chat, routine.prompt)
+        if routine.kind != HEARTBEAT_KIND:
+            self.store.reset_session(chat.id, force=True)
+        self.store.add_message(chat.id, "user", message)
+        answer, error = await self.execute_turn(chat, message, routine.kind == HEARTBEAT_KIND)
+        if routine.kind == HEARTBEAT_KIND:
+            # Keep goal files in the spec format even if the model added notes to a date.
+            goals_module.normalize_goal_files(workspace)
         if error:
             return self._record(routine, "error", error)
         return self._record(routine, "ok", answer)

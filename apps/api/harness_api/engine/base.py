@@ -58,6 +58,7 @@ class TurnRequest:
     consult: ConsultService | None = None
     consulted_by: str | None = None
     flags: BaseTool | None = None
+    goal_updates: BaseTool | None = None
 
 
 class AgentEngine(Protocol):
