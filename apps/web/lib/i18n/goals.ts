@@ -27,12 +27,13 @@ const de = {
   "detail.toBot": "Chat mit dem Bot öffnen",
   "detail.missing": "Dieses Ziel ist nicht mehr verfügbar.",
 
-  "waiting.title": "Der Bot braucht deine Antwort",
+  "waiting.title": "Offene Freigabe",
+  "waiting.none": "Nichts offen.",
   "waiting.answer": "Im Chat antworten",
 
-  "field.currentState": "So weit ist der Bot",
-  "field.nextStep": "Das passiert als Nächstes",
-  "field.desiredOutcome": "Das soll erreicht werden",
+  "field.currentState": "Stand",
+  "field.nextStep": "Nächster Schritt",
+  "field.desiredOutcome": "Ziel",
   "field.created": "Erstellt {date}",
   "field.updated": "Aktualisiert {date}",
 
@@ -42,7 +43,7 @@ const de = {
   "heartbeat.running": "Der Bot arbeitet daran …",
   "heartbeat.missing": "Für diesen Bot gibt es keine Heartbeat-Routine.",
 
-  "timeline.title": "Was bisher passiert ist",
+  "timeline.title": "Verlauf",
   "timeline.loading": "Verlauf wird geladen …",
   "timeline.error": "Der Verlauf konnte nicht geladen werden. {error}",
   "timeline.empty": "Noch nichts passiert. Der Bot meldet sich täglich.",
@@ -79,12 +80,13 @@ const en: Record<keyof typeof de, string> = {
   "detail.toBot": "Open chat with the bot",
   "detail.missing": "This goal is no longer available.",
 
-  "waiting.title": "The bot needs your answer",
+  "waiting.title": "Open approval",
+  "waiting.none": "Nothing open.",
   "waiting.answer": "Answer in chat",
 
-  "field.currentState": "Where the bot stands",
-  "field.nextStep": "What happens next",
-  "field.desiredOutcome": "What should be achieved",
+  "field.currentState": "Status",
+  "field.nextStep": "Next step",
+  "field.desiredOutcome": "Goal",
   "field.created": "Created {date}",
   "field.updated": "Updated {date}",
 
@@ -94,7 +96,7 @@ const en: Record<keyof typeof de, string> = {
   "heartbeat.running": "The bot is working on it …",
   "heartbeat.missing": "This bot has no heartbeat routine.",
 
-  "timeline.title": "What has happened so far",
+  "timeline.title": "History",
   "timeline.loading": "Loading history …",
   "timeline.error": "Could not load history. {error}",
   "timeline.empty": "Nothing has happened yet. The bot checks in daily.",

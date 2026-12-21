@@ -139,45 +139,44 @@ export function GoalDetail({
         </div>
       </header>
 
-      {waitingText && (
-        <section className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-warning">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
-            {t("goals.waiting.title")}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-fg">{waitingText}</p>
-          <button
-            type="button"
-            onClick={() => onOpenBot(goal.agent_id)}
-            className="btn-primary mt-3.5"
-          >
-            {t("goals.waiting.answer")}
-          </button>
-        </section>
-      )}
+      <dl className="mt-6 overflow-hidden rounded-2xl border border-stroke bg-card">
+        <Fact label={t("goals.field.currentState")}>
+          <p className="whitespace-pre-wrap">{goal.current_state.trim() || "–"}</p>
+        </Fact>
+        <Fact label={t("goals.field.nextStep")}>
+          <p className="whitespace-pre-wrap">{goal.next_step.trim() || "–"}</p>
+        </Fact>
+        <Fact label={t("goals.waiting.title")} tone={waitingText ? "warning" : "quiet"}>
+          {waitingText ? (
+            <>
+              <ApprovalText text={waitingText} />
+              <button
+                type="button"
+                onClick={() => onOpenBot(goal.agent_id)}
+                className="btn-secondary mt-3"
+              >
+                {t("goals.waiting.answer")}
+              </button>
+            </>
+          ) : (
+            <p className="text-fg-muted">{t("goals.waiting.none")}</p>
+          )}
+        </Fact>
+      </dl>
 
-      <div className="mt-6 space-y-3">
-        <Step number={1} label={t("goals.field.desiredOutcome")}>
+      <section className="mt-8">
+        <h2 className="text-base font-semibold">{t("goals.field.desiredOutcome")}</h2>
+        <div className="mt-2">
           <ExpandableText
             text={goal.desired_outcome}
             emptyText="–"
-            className="text-sm leading-relaxed whitespace-pre-wrap"
-            clampClass="line-clamp-4"
+            className="text-sm leading-relaxed whitespace-pre-wrap text-fg-muted"
+            clampClass="line-clamp-3"
           />
-        </Step>
-        <Step number={2} label={t("goals.field.currentState")}>
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">
-            {goal.current_state.trim() || "–"}
-          </p>
-        </Step>
-        <Step number={3} label={t("goals.field.nextStep")}>
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">
-            {goal.next_step.trim() || "–"}
-          </p>
-        </Step>
-      </div>
+        </div>
+      </section>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
         {!waitingText && (
           <button type="button" onClick={() => onOpenBot(goal.agent_id)} className={secondaryButton}>
             {t("goals.detail.toBot")}
@@ -237,29 +236,67 @@ export function GoalDetail({
   );
 }
 
-/** One numbered card of the goal: what is wanted, where it stands, what happens next. */
-function Step({
-  number,
+/** One row of the status card: a short label on the left, the bot's text on the right. */
+function Fact({
   label,
+  tone = "default",
   children,
 }: {
-  number: number;
   label: string;
+  tone?: "default" | "warning" | "quiet";
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex gap-3.5 rounded-2xl border border-stroke bg-card p-4">
-      <span
-        aria-hidden
-        className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-active text-xs font-semibold text-fg-muted tabular-nums"
+    <div
+      className={`grid gap-x-6 gap-y-1 border-t border-stroke px-5 py-4 first:border-t-0 sm:grid-cols-[9.5rem_minmax(0,1fr)] ${
+        tone === "warning" ? "bg-warning/10" : ""
+      }`}
+    >
+      <dt
+        className={`flex items-center gap-2 self-start text-sm leading-6 font-semibold ${
+          tone === "warning" ? "text-warning" : tone === "quiet" ? "text-fg-muted" : "text-fg"
+        }`}
       >
-        {number}
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-sm leading-6 font-semibold">{label}</h2>
-        <div className="mt-1 text-fg-muted [&_p]:text-fg">{children}</div>
-      </div>
-    </section>
+        {tone === "warning" && (
+          <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
+        )}
+        {label}
+      </dt>
+      <dd className="min-w-0 text-[0.9375rem] leading-6">{children}</dd>
+    </div>
+  );
+}
+
+// "(1) …, (2) …" as the bots write it when they ask for several decisions at once.
+const NUMBERED_ITEM = /\s*\((\d+)\)\s*/;
+
+/** What the bot needs from the user; several numbered points become a list. */
+function ApprovalText({ text }: { text: string }) {
+  const parts = text.split(NUMBERED_ITEM);
+  // split() with one capture group yields [intro, "1", item, "2", item, ...].
+  const items: string[] = [];
+  for (let index = 2; index < parts.length; index += 2) {
+    const item = parts[index].replace(/[,;]\s*$/, "").trim();
+    if (item) items.push(item);
+  }
+  if (items.length < 2) return <p className="whitespace-pre-wrap">{text}</p>;
+  const intro = parts[0].trim();
+  // A closing sentence after the last point belongs below the list, not into the point.
+  const tail = /^(.*?[.!?])\s+(\p{Lu}.*)$/su.exec(items[items.length - 1]);
+  const outro = tail ? tail[2] : "";
+  if (tail) items[items.length - 1] = tail[1].replace(/\.$/, "");
+  return (
+    <>
+      {intro && <p className="whitespace-pre-wrap">{intro}</p>}
+      <ol className="mt-1.5 list-decimal space-y-1 pl-5 marker:text-fg-subtle">
+        {items.map((item, index) => (
+          <li key={index} className="pl-1">
+            {item}
+          </li>
+        ))}
+      </ol>
+      {outro && <p className="mt-2 whitespace-pre-wrap text-fg-muted">{outro}</p>}
+    </>
   );
 }
 
