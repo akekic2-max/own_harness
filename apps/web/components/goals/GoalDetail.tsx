@@ -116,7 +116,7 @@ export function GoalDetail({
   const waitingText = goal.waiting ? (goal.last_update?.needs_user?.trim() ?? "") : "";
 
   return (
-    <div className="mx-auto max-w-[46rem] pt-5 pb-4">
+    <div className="mx-auto max-w-[66rem] pt-5 pb-4">
       <button
         type="button"
         onClick={onBack}
@@ -139,95 +139,99 @@ export function GoalDetail({
         </div>
       </header>
 
-      <dl className="mt-6 overflow-hidden rounded-2xl border border-stroke bg-card">
-        <Fact label={t("goals.field.desiredOutcome")}>
-          <ExpandableText
-            text={goal.desired_outcome}
-            emptyText="–"
-            className="whitespace-pre-wrap"
-            clampClass="line-clamp-3"
-          />
-        </Fact>
-        <Fact label={t("goals.field.currentState")}>
-          <p className="whitespace-pre-wrap">{goal.current_state.trim() || "–"}</p>
-        </Fact>
-        <Fact label={t("goals.field.nextStep")}>
-          <p className="whitespace-pre-wrap">{goal.next_step.trim() || "–"}</p>
-        </Fact>
-        <Fact label={t("goals.waiting.title")} tone={waitingText ? "warning" : "quiet"}>
-          {waitingText ? (
-            <>
-              <ApprovalText text={waitingText} />
-              <button
-                type="button"
-                onClick={() => onOpenBot(goal.agent_id)}
-                className="btn-secondary mt-3"
-              >
-                {t("goals.waiting.answer")}
-              </button>
-            </>
-          ) : (
-            <p className="text-fg-muted">{t("goals.waiting.none")}</p>
-          )}
-        </Fact>
-      </dl>
+      <div className="mt-6 grid gap-x-8 gap-y-8 min-[1000px]:grid-cols-[minmax(0,1fr)_21rem] min-[1000px]:items-start">
+        <div className="min-w-0">
+          <dl className="overflow-hidden rounded-2xl border border-stroke bg-card">
+            <Fact label={t("goals.field.desiredOutcome")}>
+              <ExpandableText
+                text={goal.desired_outcome}
+                emptyText="–"
+                className="whitespace-pre-wrap"
+                clampClass="line-clamp-3"
+              />
+            </Fact>
+            <Fact label={t("goals.field.currentState")}>
+              <p className="whitespace-pre-wrap">{goal.current_state.trim() || "–"}</p>
+            </Fact>
+            <Fact label={t("goals.field.nextStep")}>
+              <p className="whitespace-pre-wrap">{goal.next_step.trim() || "–"}</p>
+            </Fact>
+            <Fact label={t("goals.waiting.title")} tone={waitingText ? "warning" : "quiet"}>
+              {waitingText ? (
+                <>
+                  <ApprovalText text={waitingText} />
+                  <button
+                    type="button"
+                    onClick={() => onOpenBot(goal.agent_id)}
+                    className="btn-secondary mt-3"
+                  >
+                    {t("goals.waiting.answer")}
+                  </button>
+                </>
+              ) : (
+                <p className="text-fg-muted">{t("goals.waiting.none")}</p>
+              )}
+            </Fact>
+          </dl>
 
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        {!waitingText && (
-          <button type="button" onClick={() => onOpenBot(goal.agent_id)} className={secondaryButton}>
-            {t("goals.detail.toBot")}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => void startHeartbeat()}
-          disabled={heartbeatStarting || heartbeat !== null}
-          title={t("goals.heartbeat.hint")}
-          className={`${secondaryButton} inline-flex items-center gap-1.5`}
-        >
-          <RefreshIcon
-            className={`h-4 w-4 ${heartbeatStarting || heartbeat ? "animate-spin" : ""}`}
-          />
-          {heartbeatStarting ? t("goals.heartbeat.starting") : t("goals.heartbeat.run")}
-        </button>
-        {heartbeat && <StatusLine text={t("goals.heartbeat.running")} />}
-      </div>
-      {heartbeatError && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {heartbeatError}
-        </p>
-      )}
-
-      <section className="mt-10 border-t border-stroke pt-6">
-        <h2 className="text-base font-semibold">{t("goals.timeline.title")}</h2>
-        <div className="mt-4">
-          {updatesError && (
-            <div className="space-y-1">
-              <p role="alert" className="text-sm text-danger">
-                {t("goals.timeline.error", { error: updatesError })}
-              </p>
-              <button
-                type="button"
-                onClick={() => setReloadTick((tick) => tick + 1)}
-                className="text-sm text-fg-muted hover:text-fg"
-              >
-                {t("goals.retry")}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {!waitingText && (
+              <button type="button" onClick={() => onOpenBot(goal.agent_id)} className={secondaryButton}>
+                {t("goals.detail.toBot")}
               </button>
-            </div>
-          )}
-          {!updates && !updatesError && <StatusLine text={t("goals.timeline.loading")} />}
-          {updates && updates.length === 0 && (
-            <p className="text-sm text-fg-muted">{t("goals.timeline.empty")}</p>
-          )}
-          {updates && updates.length > 0 && (
-            <ol className="ml-1.5 space-y-6 border-l border-stroke-strong pl-5">
-              {updates.map((update) => (
-                <TimelineEntry key={update.id} update={update} locale={locale} />
-              ))}
-            </ol>
-          )}
+            )}
+            <button
+              type="button"
+              onClick={() => void startHeartbeat()}
+              disabled={heartbeatStarting || heartbeat !== null}
+              title={t("goals.heartbeat.hint")}
+              className={`${secondaryButton} inline-flex items-center gap-1.5`}
+            >
+              <RefreshIcon
+                className={`h-4 w-4 ${heartbeatStarting || heartbeat ? "animate-spin" : ""}`}
+              />
+              {heartbeatStarting ? t("goals.heartbeat.starting") : t("goals.heartbeat.run")}
+            </button>
+            {heartbeat && <StatusLine text={t("goals.heartbeat.running")} />}
         </div>
-      </section>
+        {heartbeatError && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {heartbeatError}
+          </p>
+        )}
+        </div>
+
+        <section className="min-w-0 border-t border-stroke pt-6 min-[1000px]:border-t-0 min-[1000px]:pt-0">
+          <h2 className="text-base font-semibold">{t("goals.timeline.title")}</h2>
+          <div className="mt-4">
+            {updatesError && (
+              <div className="space-y-1">
+                <p role="alert" className="text-sm text-danger">
+                  {t("goals.timeline.error", { error: updatesError })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setReloadTick((tick) => tick + 1)}
+                  className="text-sm text-fg-muted hover:text-fg"
+                >
+                  {t("goals.retry")}
+                </button>
+              </div>
+            )}
+            {!updates && !updatesError && <StatusLine text={t("goals.timeline.loading")} />}
+            {updates && updates.length === 0 && (
+              <p className="text-sm text-fg-muted">{t("goals.timeline.empty")}</p>
+            )}
+            {updates && updates.length > 0 && (
+              <ol className="ml-1.5 space-y-6 border-l border-stroke-strong pl-5">
+                {updates.map((update) => (
+                  <TimelineEntry key={update.id} update={update} locale={locale} />
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
