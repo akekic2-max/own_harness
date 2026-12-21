@@ -267,34 +267,53 @@ function Fact({
   );
 }
 
-// "(1) …, (2) …" as the bots write it when they ask for several decisions at once.
+const BULLET_LINE = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/;
+// "(1) …, (2) …" inside one sentence, as bots write it when they ask for several decisions.
 const NUMBERED_ITEM = /\s*\((\d+)\)\s*/;
 
-/** What the bot needs from the user; several numbered points become a list. */
-function ApprovalText({ text }: { text: string }) {
-  const parts = text.split(NUMBERED_ITEM);
+type Approval = { intro: string; items: string[]; outro: string };
+
+/** Split the bot's request into its single decisions; returns no items for plain prose. */
+function parseApproval(text: string): Approval {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const bullets = lines.map((line) => BULLET_LINE.exec(line)?.[1] ?? null);
+  if (bullets.some((item) => item !== null)) {
+    const first = bullets.findIndex((item) => item !== null);
+    const last = bullets.findLastIndex((item) => item !== null);
+    return {
+      intro: lines.slice(0, first).join(" "),
+      items: bullets.slice(first, last + 1).filter((item): item is string => item !== null),
+      outro: lines.slice(last + 1).join(" "),
+    };
+  }
   // split() with one capture group yields [intro, "1", item, "2", item, ...].
+  const parts = text.split(NUMBERED_ITEM);
   const items: string[] = [];
   for (let index = 2; index < parts.length; index += 2) {
     const item = parts[index].replace(/[,;]\s*$/, "").trim();
     if (item) items.push(item);
   }
-  if (items.length < 2) return <p className="whitespace-pre-wrap">{text}</p>;
-  const intro = parts[0].trim();
+  if (items.length < 2) return { intro: text, items: [], outro: "" };
   // A closing sentence after the last point belongs below the list, not into the point.
   const tail = /^(.*?[.!?])\s+(\p{Lu}.*)$/su.exec(items[items.length - 1]);
-  const outro = tail ? tail[2] : "";
   if (tail) items[items.length - 1] = tail[1].replace(/\.$/, "");
+  return { intro: parts[0].trim(), items, outro: tail ? tail[2] : "" };
+}
+
+/** What the bot needs from the user; several points become a list. */
+function ApprovalText({ text }: { text: string }) {
+  const { intro, items, outro } = parseApproval(text);
+  if (items.length === 0) return <p className="whitespace-pre-wrap">{text}</p>;
   return (
     <>
       {intro && <p className="whitespace-pre-wrap">{intro}</p>}
-      <ol className="mt-1.5 list-decimal space-y-1 pl-5 marker:text-fg-subtle">
+      <ul className="list-disc space-y-1 pl-5 marker:text-warning [p+&]:mt-1.5">
         {items.map((item, index) => (
-          <li key={index} className="pl-1">
+          <li key={index} className="pl-0.5">
             {item}
           </li>
         ))}
-      </ol>
+      </ul>
       {outro && <p className="mt-2 whitespace-pre-wrap text-fg-muted">{outro}</p>}
     </>
   );

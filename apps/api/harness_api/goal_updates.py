@@ -23,10 +23,11 @@ UPDATE_SAVED = "Update gespeichert."
 UPDATE_DESCRIPTION = (
     "Melde für ein aktives Ziel, was du getan hast, wie der aktuelle Stand ist und was du "
     "von der Person brauchst. 'ziel' ist der Slug oder Titel eines Ziels des Bots. 'getan' "
-    "(1 bis 2000 Zeichen) beschreibt, was du erledigt hast, 'stand' (1 bis 2000 Zeichen) den "
-    "aktuellen Stand. 'braucht_dich' (höchstens 1000 Zeichen) nennt optional, was du von der "
-    "Person brauchst; leer oder weglassen, wenn nichts nötig ist. Melde jedes aktive Ziel "
-    "genau einmal pro Heartbeat."
+    "(1 bis 2000 Zeichen) beschreibt, was du erledigt hast, samt Dateipfaden. 'stand' nennt "
+    "in höchstens zwei kurzen Sätzen, was fertig ist und was noch fehlt. 'braucht_dich' "
+    "(höchstens 1000 Zeichen) nennt optional die offenen Entscheidungen oder Freigaben, jede in "
+    "einer eigenen Zeile, die mit '- ' beginnt; leer oder weglassen, wenn nichts nötig ist. "
+    "Melde jedes aktive Ziel genau einmal pro Heartbeat."
 )
 
 
@@ -35,10 +36,15 @@ class GoalUpdateArgs(BaseModel):
 
     ziel: str = Field(description="Slug oder Titel eines Ziels des Bots.")
     getan: str = Field(description="Was du für das Ziel erledigt hast, 1 bis 2000 Zeichen.")
-    stand: str = Field(description="Aktueller Stand des Ziels, 1 bis 2000 Zeichen.")
+    stand: str = Field(
+        description="Aktueller Stand in höchstens zwei kurzen Sätzen: was ist fertig, was fehlt."
+    )
     braucht_dich: str | None = Field(
         default=None,
-        description="Optional: was du von der Person brauchst, höchstens 1000 Zeichen.",
+        description=(
+            "Optional: offene Entscheidungen oder Freigaben, je eine Zeile mit '- ' am Anfang, "
+            "höchstens 1000 Zeichen."
+        ),
     )
 
 
