@@ -192,10 +192,10 @@ export function GoalsWindow({
               </div>
             )
           ) : (
-            <>
-              <h1 className="mt-2 text-2xl font-semibold">{t("goals.window.title")}</h1>
+            <div className="mx-auto max-w-[46rem] pt-5">
+              <h1 className="text-2xl leading-tight font-semibold">{t("goals.window.title")}</h1>
 
-              <div className="mt-5">
+              <div className="mt-6">
                 {error && (
                   <div className="space-y-1">
                     <p role="alert" className="text-sm text-danger">
@@ -216,12 +216,12 @@ export function GoalsWindow({
                 )}
 
                 {goals && goals.length > 0 && (
-                  <div className="space-y-5">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center gap-3">
                       <div
                         role="group"
                         aria-label={t("goals.filter.status")}
-                        className="flex flex-wrap items-stretch gap-2"
+                        className="flex w-full flex-wrap items-stretch gap-2.5"
                       >
                         {tiles.map((key) => (
                           <FilterTile
@@ -241,7 +241,7 @@ export function GoalsWindow({
                           value={activeFilter ?? ""}
                           onChange={(event) => setAgentFilter(event.target.value || null)}
                           aria-label={t("goals.filter.label")}
-                          className="ml-auto min-w-32 max-w-64 shrink-0 rounded-lg border border-stroke bg-chrome px-2.5 py-1.5 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className="ml-auto min-w-32 max-w-64 shrink-0 rounded-lg border border-stroke-strong bg-chrome px-2.5 py-1.5 text-sm font-medium text-fg"
                         >
                           <option value="">{t("goals.filter.all")}</option>
                           {bots.map((bot) => (
@@ -258,7 +258,7 @@ export function GoalsWindow({
                         {scoped.length === 0 ? t("goals.emptyFilter") : t("goals.emptyStatus")}
                       </p>
                     ) : (
-                      <ul className="divide-y divide-stroke border-y border-stroke">
+                      <ul className="space-y-2.5">
                         {visible.map((goal) => (
                           <GoalRow
                             key={`${goal.agent_id}:${goal.slug}`}
@@ -275,7 +275,7 @@ export function GoalsWindow({
                   </div>
                 )}
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -297,30 +297,32 @@ function FilterTile({
   onClick: () => void;
 }) {
   const tone = active
-    ? "border-accent bg-accent/10"
+    ? highlight
+      ? "border-warning bg-warning/15"
+      : "border-stroke-strong bg-active"
     : highlight
       ? "border-warning/40 bg-warning/10 hover:bg-warning/15"
-      : "border-stroke bg-card hover:bg-hover";
+      : "border-stroke bg-card hover:border-stroke-strong hover:bg-hover";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex min-w-[6.5rem] flex-1 flex-col items-start rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-none ${tone}`}
+      className={`flex min-w-[7rem] flex-1 flex-col items-start justify-start rounded-2xl border p-4 text-left ${tone}`}
     >
       <span
-        className={`text-2xl font-semibold tabular-nums ${
+        className={`text-2xl leading-none font-semibold tabular-nums ${
           highlight
             ? "text-warning"
             : count === 0 && !active
-              ? "text-fg-muted"
+              ? "text-fg-subtle"
               : "text-fg"
         }`}
       >
         {count}
       </span>
       <span
-        className={`mt-0.5 text-xs ${
+        className={`mt-2 text-sm font-medium ${
           highlight ? "text-warning" : "text-fg-muted"
         }`}
       >

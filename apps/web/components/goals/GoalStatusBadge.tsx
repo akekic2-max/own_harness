@@ -24,7 +24,7 @@ export function GoalStatusBadge({ status }: { status: GoalStatus }) {
   const labelKey = GOAL_STATUS_LABELS[status];
   const style = GOAL_STATUS_STYLES[status] ?? "bg-active text-fg-muted";
   return (
-    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${style}`}>
+    <span className={`inline-block shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium first-letter:uppercase ${style}`}>
       {labelKey ? t(labelKey) : status}
     </span>
   );
