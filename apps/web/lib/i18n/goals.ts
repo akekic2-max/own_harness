@@ -43,13 +43,6 @@ const de = {
   "heartbeat.running": "Der Bot arbeitet daran …",
   "heartbeat.missing": "Für diesen Bot gibt es keine Heartbeat-Routine.",
 
-  "timeline.title": "Verlauf",
-  "timeline.loading": "Verlauf wird geladen …",
-  "timeline.error": "Der Verlauf konnte nicht geladen werden. {error}",
-  "timeline.empty": "Noch nichts passiert. Der Bot meldet sich täglich.",
-  "timeline.needsYou": "Braucht von dir",
-  "source.heartbeat": "Heartbeat",
-  "source.chat": "Chat",
 };
 
 const en: Record<keyof typeof de, string> = {
@@ -96,13 +89,6 @@ const en: Record<keyof typeof de, string> = {
   "heartbeat.running": "The bot is working on it …",
   "heartbeat.missing": "This bot has no heartbeat routine.",
 
-  "timeline.title": "History",
-  "timeline.loading": "Loading history …",
-  "timeline.error": "Could not load history. {error}",
-  "timeline.empty": "Nothing has happened yet. The bot checks in daily.",
-  "timeline.needsYou": "Needs you",
-  "source.heartbeat": "Heartbeat",
-  "source.chat": "Chat",
 };
 
 export const goals = { de, en };
