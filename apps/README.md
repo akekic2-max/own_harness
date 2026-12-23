@@ -83,6 +83,20 @@ Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
 Einstellungen unter „Daten“ zurück.
 
+## Ziele
+
+„Ziele“ in der Sidebar zeigt, woran die Bots arbeiten. Oben steht, was deine Antwort braucht,
+darunter was läuft und was abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe
+für einen Bot.
+
+- **Neues Ziel:** In einem Satz beschreiben. Die KI fragt bei Bedarf nach und macht einen Vorschlag,
+  den du prüfst und speicherst.
+- **Antworten:** Hat der Bot eine Frage, antwortest du direkt am Ziel. Er macht danach sofort weiter.
+- **Jetzt daran arbeiten:** startet den Bot sofort für dieses eine Ziel. Der tägliche Lauf um 08:00
+  findet trotzdem statt.
+- **Offene Freigabe:** Wartet im Heartbeat-Chat noch eine Freigabe-Karte, entscheidest du zuerst
+  darüber. Deine Antwort bleibt gespeichert.
+
 ## Tools anbinden
 
 Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.

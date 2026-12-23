@@ -104,6 +104,15 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
      ein Update (getan, Stand, braucht dich) über Tool `ziel_update`.
    - Dashboard „Ziele“ in der Sidebar: alle Ziele aller Bots nach Status (wartet auf dich, aktiv,
      pausiert, erledigt), Detail mit Verlauf der Updates. Kein Prozentwert.
+4h. ✅ **Ziele vereinfacht** – ersetzt die Oberfläche aus 4d und 4f, Zieldateien bleiben unverändert.
+   - Anlegen mit einem Satz: Die KI fragt bei Bedarf nach und schlägt das Ziel vor, der Nutzer prüft es.
+   - Übersicht in drei Gruppen: „Braucht deine Antwort“, „Läuft“ (pausierte ausgegraut),
+     „Abgeschlossen“. Dieselbe Ansicht steht im Reiter „Ziele“ des Agent-Fensters.
+   - Zieldetail: was erreicht werden soll, zuletzt erledigt mit Dateien, als Nächstes, Frage mit
+     Antwortfeld. Knöpfe „Jetzt daran arbeiten“, „Bearbeiten“, „Pausieren“.
+   - Antwort und „Jetzt daran arbeiten“ starten einen Lauf nur für dieses Ziel im Heartbeat-Chat.
+     Der tägliche Lauf um 08:00 bleibt davon unberührt.
+   - Bewusst weggelassen: Enddatum, Prozentwerte, Unterziele, Prioritäten.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.

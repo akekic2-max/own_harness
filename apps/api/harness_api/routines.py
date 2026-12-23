@@ -3,14 +3,15 @@
 import asyncio
 import logging
 import re
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from harness_api import goals as goals_module
 from harness_api.config import DEFAULT_HEARTBEAT_TIME, Settings
+from harness_api.goals import Goal
 from harness_api.profiles import AgentProfile
 from harness_api.store import Chat, Routine, Store
 from harness_api.workspace import buffer_path, prepare_workspace
@@ -56,6 +57,19 @@ HEARTBEAT_PROMPT_TEMPLATE = (
     "Freigabe, wird sie automatisch angehalten, bis die Person entscheidet. "
     "Schließe mit einer kurzen Zusammenfassung für die Person."
 )
+# Zusatz für „Jetzt daran arbeiten“ und für Antworten: derselbe Auftrag, aber nur für ein Ziel.
+SINGLE_GOAL_TEMPLATE = (
+    "\n\nAusnahme für diesen Lauf: Bearbeite und melde nur das Ziel „{title}“ "
+    "(/memories/user/goals/{slug}.md). Lass alle anderen Ziele unverändert."
+)
+ANSWER_TEMPLATE = (
+    "\n\nDie Person hat deine Frage zum Ziel „{title}“ beantwortet. Arbeite damit weiter und "
+    "frage nicht noch einmal danach.\nDeine Frage:\n{question}\nAntwort:\n{answer}"
+)
+APPROVAL_FIRST_MESSAGE = (
+    "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten."
+)
+GOAL_WAIT_SECONDS = 1.0
 DREAMING_DELETE_ERROR = "Die Dreaming-Routine kann nur deaktiviert werden."
 HEARTBEAT_DELETE_ERROR = "Die Heartbeat-Routine kann nur deaktiviert werden."
 EMPTY_BUFFER_MESSAGE = "Buffer leer – nichts zu verdichten."
@@ -195,7 +209,9 @@ class RoutineRunner:
         self.execute_turn = execute_turn
         self.now = now or (lambda: datetime.now(UTC))
         self.running: set[str] = set()
-        self._tasks: set[asyncio.Task[Routine]] = set()
+        self.goal_runs: set[tuple[str, str]] = set()
+        self.goal_errors: dict[tuple[str, str], str] = {}
+        self._tasks: set[asyncio.Task[Any]] = set()
 
     def _current_time(self) -> datetime:
         """Return the current time, always timezone-aware."""
@@ -213,10 +229,84 @@ class RoutineRunner:
         """Start a routine as a background task; return False when it already runs."""
         if not self.reserve(routine.id):
             return False
-        task = asyncio.create_task(self.run_routine(routine, reserved=True))
+        self._spawn(self.run_routine(routine, reserved=True))
+        return True
+
+    def _spawn(self, work: Coroutine[Any, Any, Any]) -> None:
+        """Run work in the background and keep a reference until it is done."""
+        task = asyncio.create_task(work)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    # Ein einzelnes Ziel sofort bearbeiten. Das läuft im selben Chat wie der tägliche Lauf, zählt
+    # aber nicht als dieser: Der Lauf um 08:00 findet trotzdem statt.
+    def start_goal(self, routine: Routine, workspace: Path, goal: Goal) -> bool:
+        """Work on one goal in the background; return False when that already happens."""
+        key = (routine.agent_id, goal.slug)
+        if key in self.goal_runs:
+            return False
+        # The answer is read now: a daily run that is still going may report over it.
+        message = (
+            heartbeat_prompt()
+            + SINGLE_GOAL_TEMPLATE.format(title=goal.title, slug=goal.slug)
+            + self._answers(routine.agent_id, [goal])
+        )
+        self.goal_errors.pop(key, None)
+        self.goal_runs.add(key)
+        self._spawn(self._run_goal(routine, workspace, key, message))
         return True
+
+    async def _run_goal(
+        self, routine: Routine, workspace: Path, key: tuple[str, str], message: str
+    ) -> None:
+        """Wait for the bot's current run, then work on one goal and remember a failure."""
+        try:
+            while self._routine_busy(routine) or not self.reserve(routine.id):
+                await asyncio.sleep(GOAL_WAIT_SECONDS)
+            try:
+                error = await self._goal_turn(routine, workspace, message)
+            finally:
+                self.running.discard(routine.id)
+        except Exception as failure:  # noqa: BLE001 - shown at the goal instead of raised
+            logger.warning("Goal run %s failed", key, exc_info=True)
+            error = str(failure).strip() or type(failure).__name__
+        finally:
+            self.goal_runs.discard(key)
+        if error:
+            self.goal_errors[key] = error[:MESSAGE_LIMIT]
+
+    async def _goal_turn(self, routine: Routine, workspace: Path, message: str) -> str | None:
+        """Run one goal turn in the heartbeat chat and return its error, if any."""
+        current = self.store.get_routine(routine.id) or routine
+        # Eine neue Nachricht würde offene Freigabe-Karten verwerfen, deshalb haben sie Vorrang.
+        if current.chat_id and self._awaits_approval(current.chat_id):
+            return APPROVAL_FIRST_MESSAGE
+        _, error = await self._turn(self._routine_chat(current), workspace, message, True)
+        return error
+
+    def _routine_busy(self, routine: Routine) -> bool:
+        """Return whether the routine's chat is answering right now."""
+        current = self.store.get_routine(routine.id)
+        return current is not None and current.chat_id in self.busy
+
+    def _awaits_approval(self, chat_id: str) -> bool:
+        """Return whether a chat has an undecided approval card."""
+        return any(item["chat_id"] == chat_id for item in self.store.pending_approvals())
+
+    # Antworten, zu denen der Bot noch nichts Neues gemeldet hat, stehen im nächsten Auftrag.
+    def _answers(self, agent_id: str, goals: Iterable[Goal]) -> str:
+        """Return the answers the bot has not worked with yet, as prompt text."""
+        latest = self.store.latest_goal_updates()
+        parts = []
+        for goal in goals:
+            update = latest.get((agent_id, goal.slug))
+            if update is not None and update.answer:
+                parts.append(
+                    ANSWER_TEMPLATE.format(
+                        title=goal.title, question=update.needs_user, answer=update.answer
+                    )
+                )
+        return "".join(parts)
 
     async def run_routine(self, routine: Routine, *, reserved: bool = False) -> Routine:
         """Run one routine, store its result and never raise to the scheduler."""
@@ -256,13 +346,16 @@ class RoutineRunner:
             return self._record(routine, "error", "Agent nicht gefunden")
         workspace = prepare_workspace(self.settings.data_dir, profile)
         if routine.kind == HEARTBEAT_KIND:
-            if not any(goal.status == "active" for goal in goals_module.list_goals(workspace)):
+            goals = goals_module.list_goals(workspace)
+            active = [goal for goal in goals if goal.status == "active"]
+            if not active:
                 return self._record(routine, "skipped", NO_ACTIVE_GOALS_MESSAGE)
             message = heartbeat_prompt()
             if message != routine.prompt:
                 updated = self.store.update_routine(routine.id, prompt=message)
                 if updated is not None:
                     routine = updated
+            message += self._answers(routine.agent_id, active)
         else:
             if routine.kind == DREAMING_KIND and buffer_empty(workspace):
                 return self._record(routine, "skipped", EMPTY_BUFFER_MESSAGE)
@@ -272,16 +365,23 @@ class RoutineRunner:
             return routine
         if routine.kind != HEARTBEAT_KIND:
             self.store.reset_session(chat.id, force=True)
-        self.store.add_message(chat.id, "user", message)
-        answer, error = await self.execute_turn(chat, message, routine.kind == HEARTBEAT_KIND)
-        if routine.kind == HEARTBEAT_KIND:
-            # Keep goal files in the spec format even if the model added notes to a date.
-            goals_module.normalize_goal_files(workspace)
+        answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
         if error:
             return self._record(routine, "error", error)
-        if any(item["chat_id"] == chat.id for item in self.store.pending_approvals()):
+        if self._awaits_approval(chat.id):
             return self._record(routine, "ok", WAITING_MESSAGE)
         return self._record(routine, "ok", answer)
+
+    async def _turn(
+        self, chat: Chat, workspace: Path, message: str, heartbeat: bool
+    ) -> tuple[str, str | None]:
+        """Send one task to the bot and return its answer and error text."""
+        self.store.add_message(chat.id, "user", message)
+        answer, error = await self.execute_turn(chat, message, heartbeat)
+        if heartbeat:
+            # Keep goal files in the spec format even if the model added notes to a date.
+            goals_module.normalize_goal_files(workspace)
+        return answer, error
 
     def _routine_chat(self, routine: Routine) -> Chat:
         """Return the routine's own chat, creating it again when it is missing."""

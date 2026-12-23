@@ -232,7 +232,7 @@ def test_goal_assist_404_and_request_validation(tmp_path: Path) -> None:
         bad_bodies = [
             {"title": ""},
             {"title": "   "},
-            {"title": "x" * 121},
+            {"title": "x" * 501},
             {"title": "Titel", "desired_outcome": "x" * 1001},
             {
                 "title": "Titel",
@@ -848,6 +848,9 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             "next_step",
             "waiting",
             "last_update",
+            "result_files",
+            "working",
+            "run_error",
         }
         assert all(set(entry) == expected_keys for entry in entries)
         by_slug = {entry["slug"]: entry for entry in entries}

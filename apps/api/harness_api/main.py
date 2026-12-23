@@ -217,9 +217,9 @@ class DraftRequest(BaseModel):
 
 
 class GoalAssistRequest(BaseModel):
-    """A goal title, optional desired outcome and answers used to draft one goal."""
+    """The person's goal in one sentence, optional desired outcome and answers for a draft."""
 
-    title: str = Field(min_length=1, max_length=120)
+    title: str = Field(min_length=1, max_length=500)
     desired_outcome: str = Field(default="", max_length=1000)
     answers: list[BuilderAnswer] = Field(default_factory=list, max_length=5)
 
@@ -229,6 +229,21 @@ class GoalAssistRequest(BaseModel):
         cleaned = " ".join(value.split())
         if not cleaned:
             msg = "title must not be empty"
+            raise ValueError(msg)
+        return cleaned
+
+
+class GoalAnswer(BaseModel):
+    """The person's answer to a question the bot asked about a goal."""
+
+    answer: str = Field(max_length=2000)
+
+    @field_validator("answer")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            msg = "answer must not be empty"
             raise ValueError(msg)
         return cleaned
 
@@ -449,6 +464,24 @@ def library_excluded(rel: Path) -> bool:
     if len(rel.parts) == 1 and rel.name in LIBRARY_EXCLUDED_FILES:
         return True
     return rel.parts[0] in LIBRARY_EXCLUDED_TOP
+
+
+# Der Bot nennt fertige Dateien im Text seines Berichts, z. B. „/entwuerfe/plan.md“.
+MENTIONED_FILE = re.compile(r"(?:[\w-][\w.-]*/)+[\w.-]*\w")
+
+
+def mentioned_files(workspace: Path, text: str) -> list[str]:
+    """Return the existing files a report mentions that the person may open, without repeats."""
+    root = workspace.resolve()
+    found: list[str] = []
+    for name in MENTIONED_FILE.findall(text):
+        path = (root / name).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if not library_excluded(rel) and rel.as_posix() not in found:
+            found.append(rel.as_posix())
+    return found
 
 
 def file_kind(path: Path) -> str:
@@ -1172,13 +1205,24 @@ def create_app(
             "source": update.source,
         }
 
+    def awaits_answer(goal: Goal, update: GoalUpdateRecord | None) -> bool:
+        return goal.status == "active" and update is not None and bool(update.open_question)
+
     def goal_status_dict(
-        goal: Goal, update: GoalUpdateRecord | None, language: Language | str = "de"
+        agent_id: str,
+        workspace: Path,
+        goal: Goal,
+        update: GoalUpdateRecord | None,
+        language: Language | str = "de",
     ) -> dict[str, object]:
+        error = runner.goal_errors.get((agent_id, goal.slug))
         return {
             **goal_dict(goal, language),
-            "waiting": goal.status == "active" and update is not None and bool(update.needs_user),
+            "waiting": awaits_answer(goal, update),
             "last_update": goal_update_json(update) if update is not None else None,
+            "result_files": mentioned_files(workspace, update.done) if update is not None else [],
+            "working": (agent_id, goal.slug) in runner.goal_runs,
+            "run_error": tr(error, language) if error else None,
         }
 
     @app.get("/api/agents/{agent_id}/goals")
@@ -1188,7 +1232,7 @@ def create_app(
         workspace = prepare_workspace(settings.data_dir, profile)
         latest = store.latest_goal_updates()
         return [
-            goal_status_dict(goal, latest.get((agent_id, goal.slug)), language)
+            goal_status_dict(agent_id, workspace, goal, latest.get((agent_id, goal.slug)), language)
             for goal in list_goals(workspace)
         ]
 
@@ -1243,6 +1287,41 @@ def create_app(
             raise HTTPException(404, "Ziel nicht gefunden")
         return goal_dict(goal, language_from(request))
 
+    # „Jetzt daran arbeiten“ und Antworten starten denselben Lauf für genau ein Ziel.
+    def idle_active_goal(agent_id: str, slug: str) -> tuple[Path, Goal]:
+        """Return the workspace and goal the bot can start on, or fail with a clear reason."""
+        workspace = prepare_workspace(settings.data_dir, profile_or_404(agent_id))
+        goal = next((item for item in list_goals(workspace) if item.slug == slug), None)
+        if goal is None:
+            raise HTTPException(404, "Ziel nicht gefunden")
+        if goal.status != "active":
+            raise HTTPException(409, "Das Ziel ist nicht aktiv.")
+        if (agent_id, slug) in runner.goal_runs:
+            raise HTTPException(409, "Der Bot arbeitet gerade an diesem Ziel.")
+        return workspace, goal
+
+    def start_goal(agent_id: str, workspace: Path, goal: Goal) -> dict[str, str]:
+        ensure_default_routines(store, agent_id, settings.dreaming_time, settings.heartbeat_time)
+        heartbeat = next(
+            item for item in store.list_routines(agent_id) if item.kind == HEARTBEAT_KIND
+        )
+        runner.start_goal(heartbeat, workspace, goal)
+        return {"status": "started"}
+
+    @app.post("/api/agents/{agent_id}/goals/{slug}/run", status_code=202)
+    async def run_goal(agent_id: str, slug: str) -> dict[str, str]:
+        workspace, goal = idle_active_goal(agent_id, slug)
+        return start_goal(agent_id, workspace, goal)
+
+    @app.post("/api/agents/{agent_id}/goals/{slug}/answer", status_code=202)
+    async def answer_goal(agent_id: str, slug: str, body: GoalAnswer) -> dict[str, str]:
+        workspace, goal = idle_active_goal(agent_id, slug)
+        update = store.latest_goal_updates().get((agent_id, slug))
+        if update is None or not awaits_answer(goal, update):
+            raise HTTPException(409, "Zu diesem Ziel ist keine Frage offen.")
+        store.answer_goal_update(update.id, body.answer)
+        return start_goal(agent_id, workspace, goal)
+
     @app.get("/api/agents/{agent_id}/goals/{slug}/updates")
     def get_goal_updates(agent_id: str, slug: str) -> list[dict[str, object]]:
         profile = profile_or_404(agent_id)
@@ -1262,7 +1341,9 @@ def create_app(
             workspace = prepare_workspace(settings.data_dir, profile)
             name = agent_display_name(profile.id)
             for goal in list_goals(workspace):
-                entry = goal_status_dict(goal, latest.get((profile.id, goal.slug)), language)
+                entry = goal_status_dict(
+                    profile.id, workspace, goal, latest.get((profile.id, goal.slug)), language
+                )
                 entries.append({"agent_id": profile.id, "agent_name": name, **entry})
         entries.sort(key=lambda item: str(item["updated"]), reverse=True)
         entries.sort(

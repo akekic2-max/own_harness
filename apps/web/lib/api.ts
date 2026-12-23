@@ -44,19 +44,6 @@ export type GoalUpdate = {
   source: GoalUpdateSource;
 };
 
-export type Goal = {
-  slug: string;
-  title: string;
-  status: GoalStatus;
-  created: string;
-  updated: string;
-  desired_outcome: string;
-  current_state: string;
-  next_step: string;
-  waiting?: boolean;
-  last_update?: GoalUpdate | null;
-};
-
 export type DashboardGoal = {
   agent_id: string;
   agent_name: string;
@@ -70,6 +57,10 @@ export type DashboardGoal = {
   next_step: string;
   waiting: boolean;
   last_update: GoalUpdate | null;
+  /** Files from the last report that exist in the bot's workspace. */
+  result_files: string[];
+  working: boolean;
+  run_error: string | null;
 };
 
 export type GoalAssistAnswer = { question: string; answer: string };
@@ -537,20 +528,24 @@ export const api = {
     ),
   memory: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/memory`),
-  goals: (agentId: string) => request<Goal[]>(`/api/agents/${agentId}/goals`),
   allGoals: () => request<DashboardGoal[]>("/api/goals"),
-  goalUpdates: (agentId: string, slug: string) =>
-    request<GoalUpdate[]>(
-      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/updates`,
-    ),
   assistGoal: (agentId: string, payload: GoalAssistPayload) =>
     request<GoalAssist>(`/api/agents/${agentId}/goals/assist`, json("POST", payload)),
   addGoal: (agentId: string, payload: GoalPayload) =>
-    request<Goal>(`/api/agents/${agentId}/goals`, json("POST", payload)),
+    request<{ slug: string }>(`/api/agents/${agentId}/goals`, json("POST", payload)),
   updateGoal: (agentId: string, slug: string, patch: GoalPatch) =>
-    request<Goal>(
+    request<unknown>(
       `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`,
       json("PATCH", patch),
+    ),
+  runGoal: (agentId: string, slug: string) =>
+    request<unknown>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/run`, {
+      method: "POST",
+    }),
+  answerGoal: (agentId: string, slug: string, answer: string) =>
+    request<unknown>(
+      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/answer`,
+      json("POST", { answer }),
     ),
   routines: (agentId: string) => request<Routine[]>(`/api/agents/${agentId}/routines`),
   addRoutine: (agentId: string, payload: RoutinePayload) =>
@@ -617,6 +612,11 @@ export const api = {
   revertChange: (id: number) =>
     request<KnowledgeChange>(`/api/knowledge/changes/${id}/revert`, { method: "POST" }),
   library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
+  libraryText: async (agentId: string, path: string) => {
+    const response = await fetch(api.libraryFileUrl(agentId, path));
+    if (!response.ok) throw new Error(response.statusText);
+    return response.text();
+  },
   libraryFileUrl: (agentId: string, path: string) =>
     `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,
   renameChat: (chatId: string, title: string) =>

@@ -46,6 +46,16 @@ NEWSLETTER_GOAL = (
 )
 
 
+# What the API adds to a goal the bot has not worked on yet.
+NO_ACTIVITY = {
+    "last_update": None,
+    "waiting": False,
+    "result_files": [],
+    "working": False,
+    "run_error": None,
+}
+
+
 @pytest.fixture
 def fixed_today(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setattr(goals_module, "today", lambda: "2026-11-23")
@@ -351,8 +361,7 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
             "desired_outcome": "Jeden Monat erscheint ein Newsletter.",
             "current_state": "Noch nicht begonnen.",
             "next_step": "Rhythmus klären.",
-            "last_update": None,
-            "waiting": False,
+            **NO_ACTIVITY,
         },
         {
             "slug": "monatsnewsletter-2",
@@ -363,8 +372,7 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
             "desired_outcome": "Zweites Ziel.",
             "current_state": "Noch nicht begonnen.",
             "next_step": "Zweiter Schritt.",
-            "last_update": None,
-            "waiting": False,
+            **NO_ACTIVITY,
         },
     ]
     assert client.get("/api/agents/kampagnen/goals").json() == []
@@ -446,7 +454,7 @@ def test_goal_api_creates_patches_and_lists_goals(
     )
     listed = client.get("/api/agents/kampagnen/goals")
     assert listed.status_code == 200
-    assert listed.json() == [{**expected, "last_update": None, "waiting": False}]
+    assert listed.json() == [{**expected, **NO_ACTIVITY}]
 
     default_state = client.post(
         "/api/agents/kampagnen/goals",
@@ -523,9 +531,7 @@ def test_goal_api_validates_post_and_patch_bodies(client: TestClient) -> None:
     for body in bad_patch_bodies:
         response = client.patch(f"/api/agents/kampagnen/goals/{slug}", json=body)
         assert response.status_code == 422, body
-    assert client.get("/api/agents/kampagnen/goals").json() == [
-        {**created.json(), "last_update": None, "waiting": False}
-    ]
+    assert client.get("/api/agents/kampagnen/goals").json() == [{**created.json(), **NO_ACTIVITY}]
 
 
 def test_new_agent_does_not_inherit_legacy_owner_memory(

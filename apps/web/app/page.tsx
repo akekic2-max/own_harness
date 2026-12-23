@@ -331,14 +331,6 @@ export default function Home() {
             setGoalsOpen(false);
             refreshWaitingGoals();
           }}
-          onOpenBot={(id) => {
-            setMenuOpen(false);
-            setToolsOpen(false);
-            groups.close();
-            setGoalsOpen(false);
-            refreshWaitingGoals();
-            ws.selectAgent(id);
-          }}
           onWaitingCount={setWaitingGoals}
         />
       )}
