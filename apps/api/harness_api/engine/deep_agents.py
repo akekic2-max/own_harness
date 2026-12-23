@@ -47,6 +47,8 @@ MEMORY_PATHS = [
     "/wissen/organization_memory.md",
     "/wissen/markenprofil.md",
     "/memories/user/AGENTS.md",
+    # So kennt der Bot auch die Notizen von heute und offene Projekte ohne Ziel.
+    "/memories/user/buffer.md",
 ]
 PROTECTED_PATHS = [
     "/instructions.md",

@@ -113,6 +113,15 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
    - Antwort und „Jetzt daran arbeiten“ starten einen Lauf nur für dieses Ziel im Heartbeat-Chat.
      Der tägliche Lauf um 08:00 bleibt davon unberührt.
    - Bewusst weggelassen: Enddatum, Prozentwerte, Unterziele, Prioritäten.
+4i. ✅ **Projektwissen am Ziel** – das Ziel ist das Projekt.
+   - Neuer letzter Abschnitt `## Notes` in der Zieldatei: Buffer des Projekts für Entscheidungen,
+     Vorgaben und Hintergründe. Der Bot schreibt sofort im Chat hinein; in der App eingeklappt.
+   - `AGENTS.md` enthält nur, was unabhängig von Projekten gilt. `buffer.md` ist der Buffer dafür.
+   - Dreaming kürzt die Notizen, gleicht Current state und Next step damit ab und verschiebt
+     Projektbezogenes aus `AGENTS.md` zum passenden Ziel (ersetzt die Regel aus 4d, dass Dreaming
+     keine Ziele schreibt). Es läuft auch, wenn nur ein Ziel neue Notizen hat.
+   - Projekt ohne Ziel: Notiz bleibt mit der Art `Projekt <Name>` im Buffer, der Bot fragt im Chat,
+     ob er ein Ziel anlegen soll.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.

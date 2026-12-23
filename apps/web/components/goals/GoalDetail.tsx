@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { api, type Agent, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { ChevronIcon } from "../Icons";
 import { ExpandableText } from "../knowledge/shared";
+import { Markdown } from "../Markdown";
 import { GoalAgentAvatar } from "./GoalAgentAvatar";
 import { GoalForm } from "./GoalForm";
 import { GoalQuestion } from "./GoalQuestion";
@@ -97,6 +99,19 @@ export function GoalDetail({
           <p className="whitespace-pre-wrap">{goal.next_step || "–"}</p>
         </Fact>
       </dl>
+
+      {/* Zugeklappt, damit das Ziel übersichtlich bleibt. Der Bot pflegt die Notizen selbst. */}
+      {goal.notes && (
+        <details className="group">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-sm font-semibold text-fg-muted hover:text-fg">
+            {t("goals.detail.notes")}
+            <ChevronIcon className="h-4 w-4 -rotate-90 group-open:rotate-0" />
+          </summary>
+          <div className="mt-2.5 rounded-2xl border border-stroke bg-card px-5 py-4 text-sm">
+            <Markdown text={goal.notes} />
+          </div>
+        </details>
+      )}
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {goal.working ? (

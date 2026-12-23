@@ -22,6 +22,8 @@ _SECTION_KEYS = {
     "aktueller stand": "current_state",
     "next step": "next_step",
     "nächster schritt": "next_step",
+    "notes": "notes",
+    "notizen": "notes",
 }
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LEGACY_STATUS_RE = re.compile(r"^Status:\s*(\S+)\s*$", flags=re.IGNORECASE | re.MULTILINE)
@@ -39,6 +41,7 @@ class Goal:
     desired_outcome: str
     current_state: str
     next_step: str
+    notes: str = ""
 
 
 class GoalInput(BaseModel):
@@ -145,6 +148,8 @@ def goals_dir(workspace: Path) -> Path:
 
 def render_goal(goal: Goal) -> str:
     """Render one goal in the canonical Markdown format with YAML frontmatter."""
+    # Die Notizen sind der Buffer des Projekts. Ohne Notizen bleibt der Abschnitt weg.
+    notes = f"\n## Notes\n{goal.notes}\n" if goal.notes else ""
     return (
         "---\n"
         f"status: {goal.status}\n"
@@ -155,6 +160,7 @@ def render_goal(goal: Goal) -> str:
         f"## Desired outcome\n{goal.desired_outcome}\n\n"
         f"## Current state\n{goal.current_state}\n\n"
         f"## Next step\n{goal.next_step}\n"
+        f"{notes}"
     )
 
 
@@ -258,6 +264,12 @@ def list_goals(workspace: Path) -> list[Goal]:
             continue
         goals.append(_parse_goal(path.stem, text, modified))
     return goals
+
+
+def changed_at(workspace: Path, slug: str) -> datetime:
+    """Return when a goal file was last written."""
+    path = goals_dir(workspace) / f"{slug}.md"
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=BERLIN)
 
 
 def goal_paths(workspace: Path) -> list[str]:
@@ -400,5 +412,6 @@ def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
         updated=_date_or_none(meta.get("updated")) or fallback_date,
         desired_outcome=section("desired_outcome"),
         current_state=section("current_state") or NEW_GOAL_STATE,
+        notes=section("notes"),
         next_step=section("next_step"),
     )

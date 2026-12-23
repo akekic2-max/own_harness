@@ -75,6 +75,8 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Name und Auftrag der {label}-Routine können nicht geändert werden.": (
         "The name and task of the {label} routine cannot be changed."
     ),
+    "Keine neuen Notizen – nichts zu verdichten.": "No new notes – nothing to condense.",
+    # Earlier wording, still stored in existing databases.
     "Buffer leer – nichts zu verdichten.": "Buffer empty – nothing to condense.",
     "Keine aktiven Ziele.": "No active goals.",
     "Der Bot arbeitet gerade an diesem Ziel.": "The bot is already working on this goal.",

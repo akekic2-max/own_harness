@@ -343,11 +343,11 @@ def test_routine_last_message_skipped_is_translated_for_display(
         assert result.last_message == EMPTY_BUFFER_MESSAGE
 
         german = {r["id"]: r for r in test_client.get("/api/agents/kampagnen/routines").json()}
-        assert german[dreaming.id]["last_message"] == "Buffer leer – nichts zu verdichten."
+        assert german[dreaming.id]["last_message"] == "Keine neuen Notizen – nichts zu verdichten."
         english = {
             r["id"]: r for r in test_client.get("/api/agents/kampagnen/routines", headers=EN).json()
         }
-        assert english[dreaming.id]["last_message"] == "Buffer empty – nothing to condense."
+        assert english[dreaming.id]["last_message"] == "No new notes – nothing to condense."
 
 
 def test_curator_empty_summary_is_translated_for_display(client: TestClient) -> None:

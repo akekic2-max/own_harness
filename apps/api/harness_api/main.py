@@ -1193,6 +1193,7 @@ def create_app(
             "desired_outcome": goal.desired_outcome,
             "current_state": tr(goal.current_state, language),
             "next_step": goal.next_step,
+            "notes": goal.notes,
         }
 
     def goal_update_json(update: GoalUpdateRecord) -> dict[str, object]:

@@ -27,8 +27,10 @@ CUSTOM_KIND = "custom"
 HEARTBEAT_NAME = "Heartbeat"
 HEARTBEAT_KIND = "heartbeat"
 DREAMING_PROMPT = (
-    "Routine Dreaming: Nutze jetzt den Skill dreaming und verdichte /memories/user/buffer.md "
-    "in /memories/user/AGENTS.md. Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
+    "Routine Dreaming: Nutze jetzt den Skill dreaming. Verdichte /memories/user/buffer.md in "
+    "/memories/user/AGENTS.md, gleiche in jeder Datei unter /memories/user/goals/ den Stand mit "
+    "den Notizen ab und verschiebe Projektbezogenes aus AGENTS.md zum passenden Ziel. "
+    "Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
 )
 HEARTBEAT_PROMPT_TEMPLATE = (
     "Heartbeat ({heute}): Treibe deine aktiven Ziele voran. Es liest gerade niemand mit; stelle "
@@ -66,7 +68,8 @@ SINGLE_GOAL_TEMPLATE = (
 )
 ANSWER_TEMPLATE = (
     "\n\nDie Person hat deine Frage zum Ziel „{title}“ beantwortet. Arbeite damit weiter und "
-    "frage nicht noch einmal danach.\nDeine Frage:\n{question}\nAntwort:\n{answer}"
+    "frage nicht noch einmal danach. Halte die Entscheidung unter Notes in der Zieldatei "
+    "fest.\nDeine Frage:\n{question}\nAntwort:\n{answer}"
 )
 APPROVAL_FIRST_MESSAGE = (
     "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten."
@@ -74,7 +77,7 @@ APPROVAL_FIRST_MESSAGE = (
 GOAL_WAIT_SECONDS = 1.0
 DREAMING_DELETE_ERROR = "Die Dreaming-Routine kann nur deaktiviert werden."
 HEARTBEAT_DELETE_ERROR = "Die Heartbeat-Routine kann nur deaktiviert werden."
-EMPTY_BUFFER_MESSAGE = "Buffer leer – nichts zu verdichten."
+EMPTY_BUFFER_MESSAGE = "Keine neuen Notizen – nichts zu verdichten."
 NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
 WAITING_MESSAGE = "Wartet auf deine Freigabe."
 MESSAGE_LIMIT = 300
@@ -137,6 +140,22 @@ def buffer_empty(workspace: Path) -> bool:
             continue
         return False
     return True
+
+
+# Der nächtliche Lauf kostet einen Modellaufruf und startet deshalb nur, wenn es etwas zu tun gibt.
+def needs_dreaming(routine: Routine, workspace: Path) -> bool:
+    """Return whether notes are new, the last run failed or the dreaming task itself changed."""
+    if not buffer_empty(workspace) or routine.last_status == "error":
+        return True
+    # Ein geänderter Auftrag gilt auch für das vorhandene Gedächtnis: einmal neu sortieren.
+    if routine.prompt != DREAMING_PROMPT:
+        return True
+    last_run = _parse_datetime(routine.last_run_at)
+    return any(
+        last_run is None or goals_module.changed_at(workspace, goal.slug) > last_run
+        for goal in goals_module.list_goals(workspace)
+        if goal.notes
+    )
 
 
 def _parse_time(value: str) -> tuple[int, int] | None:
@@ -359,9 +378,9 @@ class RoutineRunner:
                     routine = updated
             message += self._answers(routine.agent_id, active)
         else:
-            if routine.kind == DREAMING_KIND and buffer_empty(workspace):
+            if routine.kind == DREAMING_KIND and not needs_dreaming(routine, workspace):
                 return self._record(routine, "skipped", EMPTY_BUFFER_MESSAGE)
-            message = routine.prompt
+            message = DREAMING_PROMPT if routine.kind == DREAMING_KIND else routine.prompt
         chat = self._routine_chat(routine)
         if chat.id in self.busy:
             return routine
@@ -370,6 +389,8 @@ class RoutineRunner:
         answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
         if error:
             return self._record(routine, "error", error)
+        if message != routine.prompt and routine.kind == DREAMING_KIND:
+            self.store.update_routine(routine.id, prompt=message)
         if self._awaits_approval(chat.id):
             return self._record(routine, "ok", WAITING_MESSAGE)
         return self._record(routine, "ok", answer)

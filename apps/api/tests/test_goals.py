@@ -361,6 +361,7 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
             "desired_outcome": "Jeden Monat erscheint ein Newsletter.",
             "current_state": "Noch nicht begonnen.",
             "next_step": "Rhythmus klären.",
+            "notes": "",
             **NO_ACTIVITY,
         },
         {
@@ -372,6 +373,7 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
             "desired_outcome": "Zweites Ziel.",
             "current_state": "Noch nicht begonnen.",
             "next_step": "Zweiter Schritt.",
+            "notes": "",
             **NO_ACTIVITY,
         },
     ]
@@ -403,6 +405,7 @@ def test_goal_api_creates_patches_and_lists_goals(
         "desired_outcome": "Die Öffnungsrate steigt um zehn Prozent.",
         "current_state": "Baseline gemessen.",
         "next_step": "Aktuelle Öffnungsraten auswerten.",
+        "notes": "",
     }
     path = (
         tmp_path / "agents" / "kampagnen" / "memories" / "user" / "goals" / "reichweite-steigern.md"
@@ -439,6 +442,7 @@ def test_goal_api_creates_patches_and_lists_goals(
         "desired_outcome": "Die Öffnungsrate steigt um zehn Prozent.",
         "current_state": "Wartet auf Datenexport.",
         "next_step": "Daten exportieren.",
+        "notes": "",
     }
     assert patched.json() == expected
     assert path.read_text(encoding="utf-8") == (
