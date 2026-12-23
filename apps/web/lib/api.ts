@@ -57,6 +57,8 @@ export type DashboardGoal = {
   next_step: string;
   /** What the bot keeps about this project, as a Markdown list. */
   notes: string;
+  /** Notes from ongoing work that are not part of the goal yet, as a Markdown list. */
+  open_notes: string;
   waiting: boolean;
   last_update: GoalUpdate | null;
   /** Files from the last report that exist in the bot's workspace. */

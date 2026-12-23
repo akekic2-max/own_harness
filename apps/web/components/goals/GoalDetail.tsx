@@ -101,14 +101,20 @@ export function GoalDetail({
       </dl>
 
       {/* Zugeklappt, damit das Ziel übersichtlich bleibt. Der Bot pflegt die Notizen selbst. */}
-      {goal.notes && (
+      {(goal.notes || goal.open_notes) && (
         <details className="group">
           <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-sm font-semibold text-fg-muted hover:text-fg">
             {t("goals.detail.notes")}
             <ChevronIcon className="h-4 w-4 -rotate-90 group-open:rotate-0" />
           </summary>
           <div className="mt-2.5 rounded-2xl border border-stroke bg-card px-5 py-4 text-sm">
-            <Markdown text={goal.notes} />
+            {goal.notes && <Markdown text={goal.notes} />}
+            {goal.open_notes && (
+              <div className={goal.notes ? "mt-3 border-t border-stroke pt-3" : undefined}>
+                <p className="mb-1.5 text-xs text-fg-muted">{t("goals.detail.openNotes")}</p>
+                <Markdown text={goal.open_notes} />
+              </div>
+            )}
           </div>
         </details>
       )}

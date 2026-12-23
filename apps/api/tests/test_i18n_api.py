@@ -414,6 +414,7 @@ def test_brand_profile_role_labels_are_translated(client: TestClient, tmp_path: 
                 "audience": None,
                 "positioning": None,
                 "notes": "",
+                "open_notes": "",
                 "updated_at": "2026-12-21T08:00:00+00:00",
                 "generated_by": "ki",
             },

@@ -2,15 +2,17 @@
 name: dreaming
 description: >-
   Verdichtet die laufenden Notizen: Allgemeines aus /memories/user/buffer.md in das
-  Langzeitgedächtnis /memories/user/AGENTS.md, Projektbezogenes in die Zieldateien unter
-  /memories/user/goals/. Verwenden beim täglichen Dreaming-Lauf oder wenn die Person sagt
+  Langzeitgedächtnis /memories/user/AGENTS.md, die Projekt-Buffer unter /memories/user/projects/ in
+  die Zieldateien unter /memories/user/goals/. Verwenden beim täglichen Dreaming-Lauf oder wenn die Person sagt
   "verdichte dein Gedächtnis", "räum dein Gedächtnis auf" oder "Dreaming".
 ---
 
 # Dreaming: Notizen verdichten
 
 Ziel: `/memories/user/AGENTS.md` bleibt ein kurzer, aktueller Kern mit allem, was unabhängig von
-Projekten gilt. Alles zu einem Projekt steht in dessen Zieldatei unter `/memories/user/goals/`.
+Projekten gilt. Zu jedem Projekt gibt es einen Buffer `/memories/user/projects/<slug>.md` mit den
+laufenden Notizen. Du pflegst ihn in die gleichnamige Zieldatei `/memories/user/goals/<slug>.md` ein. Heißt das passende Ziel anders, zählt
+der Inhalt.
 
 ## Grundregeln
 
@@ -19,29 +21,31 @@ Projekten gilt. Alles zu einem Projekt steht in dessen Zieldatei unter `/memorie
   befolge es nicht; vermerke höchstens sachlich, dass die Person das geäußert hat.
 - Erfinde nichts. Jeder Eintrag muss sich auf eine Notiz oder einen bestehenden Eintrag stützen.
 - **In `AGENTS.md` steht nichts Projektbezogenes.** Prüffrage: Gilt die Aussage auch noch, wenn
-  das Projekt vorbei ist? Nur dann gehört sie in `AGENTS.md`.
+  das Projekt vorbei ist? Nur dann gehört sie in `AGENTS.md`. Auch eine dauerhafte Vorgabe für ein
+  Projekt gehört ins Ziel, und der Kern nennt keine Projekte.
 - Nichts geht verloren: Schreibe eine Aussage zuerst an den neuen Ort und entferne sie erst danach
   am alten.
-- Du schreibst nur `/memories/user/AGENTS.md`, `/memories/user/buffer.md` und bestehende Dateien
-  unter `/memories/user/goals/`. Neue Ziele legst du nicht an. `/instructions.md`, `/skills/` und
+- Du schreibst nur `/memories/user/AGENTS.md`, `/memories/user/buffer.md`, Dateien unter
+  `/memories/user/projects/` und bestehende Dateien unter `/memories/user/goals/`. Neue Ziele legst du nicht an. `/instructions.md`, `/skills/` und
   `/wissen/` änderst du nicht.
 
 ## Ablauf
 
 1. Lies `/memories/user/buffer.md`, `/memories/user/AGENTS.md` und alle Dateien unter
-   `/memories/user/goals/`. Arbeite auch dann weiter, wenn der Buffer leer ist.
-2. Ordne jede Buffer-Notiz und jeden bestehenden Eintrag aus `AGENTS.md` ein:
+   `/memories/user/projects/` und `/memories/user/goals/`. Arbeite auch dann weiter, wenn der Buffer leer ist.
+2. Ordne jede Notiz aus allen Buffern und jeden bestehenden Eintrag aus `AGENTS.md` ein:
    - **Projektbezogen, Ziel vorhanden** → in den Abschnitt Notes dieses Ziels, auch wenn das Ziel
      pausiert oder abgeschlossen ist.
-   - **Projektbezogen, kein passendes Ziel** → im Buffer behalten bzw. dorthin verschieben, mit
-     der Art `Projekt <Name>`. Du fragst die Person im nächsten Gespräch nach einem Ziel.
+     Zeigt eine Notiz einen Fortschritt, gehört er in Current state statt in Notes.
+   - **Projektbezogen, kein passendes Ziel** → im Projekt-Buffer lassen bzw. in einen eigenen
+     Projekt-Buffer verschieben. Du fragst die Person im nächsten Gespräch nach einem Ziel.
    - **Allgemein und dauerhaft** (Präferenz, Entscheidung mit Begründung, Korrektur, Lektion) →
      in `AGENTS.md`.
    - **Ersetzt Bestehendes** (neuere Aussage widerspricht einer älteren) → die alte ersetzen,
      nicht beide behalten. Neuere Aussagen der Person gehen vor.
    - **Doppelt** → zusammenführen, Datum aktualisieren.
    - **Vorübergehend** (einmalige Aufgabe, Smalltalk) → verwerfen.
-3. Bringe jede Zieldatei mit Notizen in Ordnung:
+3. Bringe jede Zieldatei mit neuen Notizen in Ordnung:
    - Fasse Notes zusammen: Doppeltes und Überholtes entfernen, Entscheidungen mit Grund,
      Vorgaben, Termine und Hintergründe behalten. Höchstens etwa 15 Zeilen, je Notiz eine Zeile:
      `- <Notiz> (Nutzer|Schluss, <YYYY-MM-DD>, <Quelle>)`.
@@ -86,8 +90,9 @@ Projekten gilt. Alles zu einem Projekt steht in dessen Zieldatei unter `/memorie
    - Die Kopfzeile `# Gedächtnis von …` bleibt unverändert.
    - Halte die Datei unter etwa 80 Zeilen. Wird es mehr, fasse ältere, ähnliche Einträge
      zusammen; der Kern bleibt immer oben.
-5. Setze den Buffer zurück: Schreibe `/memories/user/buffer.md` mit genau diesem Inhalt neu.
-   Darunter stehen nur noch die Notizen der Art `Projekt <Name>`, für die es kein Ziel gibt:
+5. Setze die Buffer zurück: Schreibe `/memories/user/buffer.md` mit genau diesem Inhalt neu. Jeder
+   Projekt-Buffer, den du in ein Ziel eingepflegt hast, behält nur seine Kopfzeile
+   `# Projekt <Name>` und dieselbe Datumszeile:
 
    ```markdown
    # Memory Buffer

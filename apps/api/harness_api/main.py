@@ -43,6 +43,7 @@ from harness_api.brand import (
     localize_brand_profile,
     refresh_brand_profile,
 )
+from harness_api.buffers import open_project_notes
 from harness_api.config import Settings, load_settings
 from harness_api.consult import ConsultBot, ConsultService, consult_message
 from harness_api.curator import (
@@ -1219,6 +1220,7 @@ def create_app(
         error = runner.goal_errors.get((agent_id, goal.slug))
         return {
             **goal_dict(goal, language),
+            "open_notes": open_project_notes(workspace, goal.slug),
             "waiting": awaits_answer(goal, update),
             "last_update": goal_update_json(update) if update is not None else None,
             "result_files": mentioned_files(workspace, update.done) if update is not None else [],

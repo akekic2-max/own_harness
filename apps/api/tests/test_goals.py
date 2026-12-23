@@ -48,6 +48,7 @@ NEWSLETTER_GOAL = (
 
 # What the API adds to a goal the bot has not worked on yet.
 NO_ACTIVITY = {
+    "open_notes": "",
     "last_update": None,
     "waiting": False,
     "result_files": [],

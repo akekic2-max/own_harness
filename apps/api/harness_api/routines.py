@@ -11,11 +11,12 @@ from zoneinfo import ZoneInfo
 
 from harness_api import dreaming
 from harness_api import goals as goals_module
+from harness_api.buffers import has_notes
 from harness_api.config import DEFAULT_HEARTBEAT_TIME, Settings
 from harness_api.goals import Goal
 from harness_api.profiles import AgentProfile
 from harness_api.store import Chat, Routine, Store
-from harness_api.workspace import buffer_path, prepare_workspace
+from harness_api.workspace import prepare_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,9 @@ HEARTBEAT_NAME = "Heartbeat"
 HEARTBEAT_KIND = "heartbeat"
 DREAMING_PROMPT = (
     "Routine Dreaming: Nutze jetzt den Skill dreaming. Verdichte /memories/user/buffer.md in "
-    "/memories/user/AGENTS.md, gleiche in jeder Datei unter /memories/user/goals/ den Stand mit "
-    "den Notizen ab und verschiebe Projektbezogenes aus AGENTS.md zum passenden Ziel. "
+    "/memories/user/AGENTS.md, pflege jeden Projekt-Buffer unter /memories/user/projects/ in das "
+    "passende Ziel unter /memories/user/goals/ ein und verschiebe Projektbezogenes aus AGENTS.md "
+    "dorthin. "
     "Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
 )
 HEARTBEAT_PROMPT_TEMPLATE = (
@@ -42,10 +44,11 @@ HEARTBEAT_PROMPT_TEMPLATE = (
     "und nenne den Pfad. Versende, veröffentliche, buche oder ändere in dieser Phase nichts in "
     "verbundenen Apps. 2) Brauchst du eine Entscheidung, Freigabe oder "
     "Information der Person, erledige nichts Weiteres an diesem Ziel und setze Next step auf "
-    "das, worauf du wartest. 3) Aktualisiere Current state, Next step und updated in der "
-    "Zieldatei; updated enthält nur das Datum ({heute}) ohne weiteren Text, das Format der Datei "
-    "bleibt unverändert; status completed nur, wenn die Abschlusskriterien aus Desired outcome "
-    "erfüllt sind. 4) Melde für jedes aktive Ziel genau einmal ziel_update mit dem, "
+    "das, worauf du wartest. 3) Halte Erledigtes und Entscheidungen im Projekt-Buffer "
+    "/memories/user/projects/<slug>.md fest. Aktualisiere Current state, Next step und updated "
+    "in der Zieldatei; updated enthält nur das Datum ({heute}) ohne weiteren Text, das Format "
+    "der Datei bleibt unverändert; status completed nur, wenn die Abschlusskriterien aus Desired "
+    "outcome erfüllt sind. 4) Melde für jedes aktive Ziel genau einmal ziel_update mit dem, "
     "was du getan hast, "
     "dem aktuellen Stand und – falls nötig – was du von der Person brauchst. "
     "Schreibe so, dass die Person es auf einen Blick versteht, ohne den Chat zu kennen: "
@@ -69,8 +72,8 @@ SINGLE_GOAL_TEMPLATE = (
 )
 ANSWER_TEMPLATE = (
     "\n\nDie Person hat deine Frage zum Ziel „{title}“ beantwortet. Arbeite damit weiter und "
-    "frage nicht noch einmal danach. Halte die Entscheidung unter Notes in der Zieldatei "
-    "fest.\nDeine Frage:\n{question}\nAntwort:\n{answer}"
+    "frage nicht noch einmal danach. Halte die Entscheidung im Projekt-Buffer "
+    "/memories/user/projects/{slug}.md fest.\nDeine Frage:\n{question}\nAntwort:\n{answer}"
 )
 APPROVAL_FIRST_MESSAGE = (
     "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten."
@@ -82,8 +85,6 @@ EMPTY_BUFFER_MESSAGE = "Keine neuen Notizen – nichts zu verdichten."
 NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
 WAITING_MESSAGE = "Wartet auf deine Freigabe."
 MESSAGE_LIMIT = 300
-BUFFER_HEADER_LINE = "# Memory Buffer"
-BUFFER_DATE_PREFIX = "Zuletzt verdichtet:"
 
 # Runs one chat turn to completion and returns the stored answer and error text.
 TurnRunner = Callable[[Chat, str, bool], Awaitable[tuple[str, str | None]]]
@@ -130,32 +131,12 @@ def ensure_default_routines(
     return dreaming
 
 
-def buffer_empty(workspace: Path) -> bool:
-    """Return whether a bot's memory buffer holds only its header and optional date line."""
-    path = buffer_path(workspace)
-    if not path.is_file():
-        return True
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line == BUFFER_HEADER_LINE or line.startswith(BUFFER_DATE_PREFIX):
-            continue
-        return False
-    return True
-
-
 # Der nächtliche Lauf kostet einen Modellaufruf und startet deshalb nur, wenn es etwas zu tun gibt.
+# Ein geänderter Auftrag gilt auch für das vorhandene Gedächtnis: einmal neu sortieren.
 def needs_dreaming(routine: Routine, workspace: Path) -> bool:
     """Return whether notes are new, the last run failed or the dreaming task itself changed."""
-    if not buffer_empty(workspace) or routine.last_status == "error":
-        return True
-    # Ein geänderter Auftrag gilt auch für das vorhandene Gedächtnis: einmal neu sortieren.
-    if routine.prompt != DREAMING_PROMPT:
-        return True
-    last_run = _parse_datetime(routine.last_run_at)
-    return any(
-        last_run is None or goals_module.changed_at(workspace, goal.slug) > last_run
-        for goal in goals_module.list_goals(workspace)
-        if goal.notes
+    return (
+        has_notes(workspace) or routine.last_status == "error" or routine.prompt != DREAMING_PROMPT
     )
 
 
@@ -325,7 +306,10 @@ class RoutineRunner:
             if update is not None and update.answer:
                 parts.append(
                     ANSWER_TEMPLATE.format(
-                        title=goal.title, question=update.needs_user, answer=update.answer
+                        title=goal.title,
+                        slug=goal.slug,
+                        question=update.needs_user,
+                        answer=update.answer,
                     )
                 )
         return "".join(parts)
@@ -390,7 +374,7 @@ class RoutineRunner:
         entries = dreaming.entries(workspace)
         answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
         if routine.kind == DREAMING_KIND:
-            error = await self._recover_entries(chat, workspace, entries) or error
+            error = await self._correct_dreaming(chat, workspace, entries) or error
         if error:
             return self._record(routine, "error", error)
         if message != routine.prompt and routine.kind == DREAMING_KIND:
@@ -399,22 +383,22 @@ class RoutineRunner:
             return self._record(routine, "ok", WAITING_MESSAGE)
         return self._record(routine, "ok", answer)
 
-    # Das Modell übersieht gelegentlich einen Eintrag. Es bekommt fehlende einmal zurück; was es
-    # dann bewusst weglässt, bleibt im Archiv nachlesbar.
-    async def _recover_entries(self, chat: Chat, workspace: Path, before: list[str]) -> str | None:
-        """Hand entries lost during dreaming back to the bot, then archive the rest."""
-        lost = dreaming.missing(before, dreaming.entries(workspace))
-        if not lost:
+    # Das Modell übersieht gelegentlich einen Eintrag oder lässt Projektbezogenes in AGENTS.md. Es
+    # bekommt beides einmal zurück; was es dann bewusst weglässt, bleibt im Archiv nachlesbar.
+    async def _correct_dreaming(self, chat: Chat, workspace: Path, before: list[str]) -> str | None:
+        """Let the bot fix lost and misplaced entries, then archive what is still missing."""
+        lost = dreaming.missing(before, dreaming.known_texts(workspace))
+        message = dreaming.follow_up(lost, dreaming.project_mentions(workspace))
+        if not message:
             return None
-        listed = "\n".join(f"- {entry}" for entry in lost)
-        message = dreaming.MISSING_PROMPT.format(entries=listed)
+        before = [*before, *dreaming.entries(workspace)]
         try:
             current = self.store.get_chat(chat.id) or chat
             _, error = await self._turn(current, workspace, message, False)
         finally:
-            dropped = dreaming.missing(before, dreaming.entries(workspace))
+            dropped = dreaming.missing(before, dreaming.known_texts(workspace))
             if dropped:
-                dreaming.archive(workspace, dropped, today())
+                dreaming.archive(workspace, list(dict.fromkeys(dropped)), today())
         return error
 
     async def _turn(

@@ -849,6 +849,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             "waiting",
             "last_update",
             "notes",
+            "open_notes",
             "result_files",
             "working",
             "run_error",

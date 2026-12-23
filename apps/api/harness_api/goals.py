@@ -266,12 +266,6 @@ def list_goals(workspace: Path) -> list[Goal]:
     return goals
 
 
-def changed_at(workspace: Path, slug: str) -> datetime:
-    """Return when a goal file was last written."""
-    path = goals_dir(workspace) / f"{slug}.md"
-    return datetime.fromtimestamp(path.stat().st_mtime, tz=BERLIN)
-
-
 def goal_paths(workspace: Path) -> list[str]:
     """Return the virtual memory paths of all existing goal files, sorted."""
     folder = goals_dir(workspace)

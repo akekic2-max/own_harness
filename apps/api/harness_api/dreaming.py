@@ -1,22 +1,29 @@
-"""Safety net for the nightly dreaming run: no note may vanish without a trace.
+"""Safety net for the nightly dreaming run.
 
-The model rewrites the bot's memory, buffer and goal files. This module compares the entries
-before and after, so forgotten ones can be handed back to the bot or kept in an archive.
+The model rewrites the bot's memory, buffers and goal files. This module finds notes that vanished
+and project facts left in the general memory, so the bot can correct both.
 """
 
 import re
 from pathlib import Path
 
+from harness_api.buffers import project_buffers
 from harness_api.goals import list_goals
 
 ARCHIVE_NAME = "archiv.md"
 ARCHIVE_HEADER = "# Archiv\n\nEinträge, die beim Dreaming entfallen sind.\n"
 MISSING_PROMPT = (
-    "Kontrolle nach dem Dreaming: Diese Einträge stehen jetzt in keiner Datei mehr:\n{entries}\n\n"
+    "\n\nDiese Einträge stehen jetzt in keiner Datei mehr:\n{entries}\n\n"
     "Trage jeden davon an der richtigen Stelle nach: Projektbezogenes unter Notes im passenden "
-    "Ziel, ohne passendes Ziel als `Projekt <Name>` in /memories/user/buffer.md, Allgemeines in "
+    "Ziel, ohne passendes Ziel in /memories/user/projects/<name>.md, Allgemeines in "
     "/memories/user/AGENTS.md. Lass nur weg, was wirklich vorübergehend, doppelt oder durch eine "
-    "neuere Aussage ersetzt ist. Ändere sonst nichts."
+    "neuere Aussage ersetzt ist."
+)
+MISPLACED_PROMPT = (
+    "\n\nDiese Zeilen in /memories/user/AGENTS.md nennen ein Projekt:\n{entries}\n\n"
+    "Verschiebe jede Aussage über ein Projekt in Notes des passenden Ziels, erst dort eintragen, "
+    "dann in AGENTS.md entfernen. Auch dauerhafte Vorgaben für ein Projekt gehören ins Ziel. Der "
+    "Kern nennt keine Projekte. Nur was für alle Projekte gilt, bleibt stehen."
 )
 _ENTRY = re.compile(r"^\s*[-*]\s+(.+)$")
 # Herkunft, Datum und Quelle ändern sich beim Umziehen und zählen beim Vergleich nicht.
@@ -25,22 +32,60 @@ _ORIGIN = re.compile(
 )
 _WORD = re.compile(r"\w+")
 _STEM_LENGTH = 6
+_NAME_LENGTH = 5
 _SAME_ENTRY_SHARE = 0.5
 
 
 def entries(workspace: Path) -> list[str]:
-    """Return every remembered entry: bot memory, buffer and the notes of all goals."""
+    """Return every remembered entry: bot memory, all buffers and the notes of all goals."""
     folder = workspace / "memories" / "user"
     texts = [_without_summary(_read(folder / "AGENTS.md")), _read(folder / "buffer.md")]
+    texts += [_read(path) for path in project_buffers(workspace)]
     texts += [goal.notes for goal in list_goals(workspace)]
     found = [_ENTRY.match(line) for text in texts for line in text.splitlines()]
     return [match.group(1).strip() for match in found if match]
+
+
+# Ein erledigter Schritt aus dem Projekt-Buffer steht danach oft nur noch im Stand des Ziels.
+def known_texts(workspace: Path) -> list[str]:
+    """Return all entries plus the state fields of the goals, where notes may have gone."""
+    goals = list_goals(workspace)
+    states = [text for goal in goals for text in (goal.current_state, goal.next_step)]
+    return [*entries(workspace), *states]
 
 
 def missing(before: list[str], after: list[str]) -> list[str]:
     """Return the earlier entries that no current entry covers, even in other words."""
     current = [_words(entry) for entry in after]
     return [entry for entry in before if not _covered(_words(entry), current)]
+
+
+# Ob eine Zeile wirklich projektbezogen ist, entscheidet der Bot. Der Code findet nur Kandidaten.
+def project_mentions(workspace: Path) -> list[str]:
+    """Return the lines of the bot's general memory that name one of its projects."""
+    names = [goal.title for goal in list_goals(workspace)]
+    names += [path.stem for path in project_buffers(workspace)]
+    name_words = _long_words(" ".join(names))
+    memory = _read(workspace / "memories" / "user" / "AGENTS.md")
+    found = [_ENTRY.match(line) for line in memory.splitlines()]
+    return [
+        match.group(1).strip()
+        for match in found
+        if match and _shares_name(_long_words(match.group(1)), name_words)
+    ]
+
+
+def follow_up(lost: list[str], misplaced: list[str]) -> str:
+    """Return the task that lets the bot correct its dreaming run, or nothing to correct."""
+    parts = [(MISSING_PROMPT, lost), (MISPLACED_PROMPT, misplaced)]
+    listed = [
+        prompt.format(entries="\n".join(f"- {entry}" for entry in found))
+        for prompt, found in parts
+        if found
+    ]
+    return (
+        f"Kontrolle nach dem Dreaming:{''.join(listed)}\n\nÄndere sonst nichts." if listed else ""
+    )
 
 
 def archive(workspace: Path, lost: list[str], day: str) -> None:
@@ -62,14 +107,34 @@ def _without_summary(text: str) -> str:
     return re.sub(r"^## Kern\n.*?(?=^## |\Z)", "", text, flags=re.MULTILINE | re.DOTALL)
 
 
+def _long_words(text: str) -> set[str]:
+    """Return the words of a text that are long enough to be part of a project name."""
+    return {word for word in re.findall(r"[^\W_]+", text.casefold()) if len(word) >= _NAME_LENGTH}
+
+
+# „Newsletter“ soll auch das Projekt „Monatsnewsletter“ treffen und umgekehrt.
+def _shares_name(words: set[str], names: set[str]) -> bool:
+    """Return whether a word and a project name contain each other."""
+    return any(word in name or name in word for word in words for name in names)
+
+
 def _words(entry: str) -> set[str]:
     """Return the telling words of an entry, shortened so that endings do not matter."""
-    words = _WORD.findall(_ORIGIN.sub(" ", entry).casefold())
+    note = entry.split(" | ", 4)[-1]
+    words = _WORD.findall(_ORIGIN.sub(" ", note).casefold())
     return {word[:_STEM_LENGTH] for word in words if len(word) > 3 or word.isdigit()}
 
 
 def _covered(words: set[str], current: list[set[str]]) -> bool:
-    """Return whether one current entry shares enough words with an earlier entry."""
+    """Return whether one current entry has more than half of an earlier entry's words."""
     return not words or any(
-        len(words & other) / len(words) >= _SAME_ENTRY_SHARE for other in current
+        sum(_known(word, other) for word in words) / len(words) > _SAME_ENTRY_SHARE
+        for other in current
     )
+
+
+def _known(word: str, others: set[str]) -> bool:
+    """Return whether a word appears among others, ignoring endings such as kurz and kurze."""
+    if word.isdigit():
+        return word in others
+    return any(word.startswith(other) or other.startswith(word) for other in others)

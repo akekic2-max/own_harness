@@ -114,16 +114,18 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
      Der tägliche Lauf um 08:00 bleibt davon unberührt.
    - Bewusst weggelassen: Enddatum, Prozentwerte, Unterziele, Prioritäten.
 4i. ✅ **Projektwissen am Ziel** – das Ziel ist das Projekt.
-   - Neuer letzter Abschnitt `## Notes` in der Zieldatei: Buffer des Projekts für Entscheidungen,
-     Vorgaben und Hintergründe. Der Bot schreibt sofort im Chat hinein; in der App eingeklappt.
+   - Jedes Projekt hat einen eigenen Buffer `memories/user/projects/<slug>.md` (Name wie das Ziel).
+     Der Bot hält dort beim Arbeiten sofort Erledigtes, Entscheidungen und Vorgaben fest.
+   - Dreaming pflegt den Projekt-Buffer nachts ins Ziel ein (Current state, Next step und Abschnitt
+     `## Notes`) und leert ihn. Das ersetzt die Regel aus 4d, dass Dreaming keine Ziele schreibt.
    - `AGENTS.md` enthält nur, was unabhängig von Projekten gilt. `buffer.md` ist der Buffer dafür.
-   - Dreaming kürzt die Notizen, gleicht Current state und Next step damit ab und verschiebt
-     Projektbezogenes aus `AGENTS.md` zum passenden Ziel (ersetzt die Regel aus 4d, dass Dreaming
-     keine Ziele schreibt). Es läuft auch, wenn nur ein Ziel neue Notizen hat.
+     Alte Projekteinträge aus `AGENTS.md` ziehen beim nächsten Dreaming ins Ziel um.
+   - Die App zeigt Notizen und noch nicht Eingepflegtes eingeklappt am Ziel.
    - Absicherung (`dreaming.py`): Nach jedem Dreaming prüft der Code, ob Einträge verschwunden sind.
-     Fehlende bekommt der Bot einmal zurück; was dann noch fehlt, steht in `archiv.md`.
-   - Projekt ohne Ziel: Notiz bleibt mit der Art `Projekt <Name>` im Buffer, der Bot fragt im Chat,
-     ob er ein Ziel anlegen soll.
+     Fehlende bekommt der Bot einmal zurück, ebenso Zeilen in `AGENTS.md`, die ein Projekt nennen.
+     Was dann noch fehlt, steht in `archiv.md`.
+   - Projekt ohne Ziel: Die Notizen bleiben im Projekt-Buffer, der Bot fragt im Chat, ob er ein Ziel
+     anlegen soll.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.

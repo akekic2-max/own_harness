@@ -1,7 +1,5 @@
-"""Project knowledge lives in the goal's notes, never in the bot's general memory."""
+"""Project knowledge lives in project buffers and goals, never in the bot's general memory."""
 
-import os
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +24,7 @@ from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, scripted
 
 GOALS = "/api/agents/kampagnen/goals"
+BUFFER_NOTE = "- 2026-12-23 | DM | Nutzer | Vorgabe | Versand immer dienstags | 9 Uhr"
 NOTE = "- Höchstens eine Seite – Grund: wenig Lesezeit (Nutzer, 2026-12-23, Chat)"
 
 
@@ -70,28 +69,62 @@ def test_notes_are_shown_and_survive_an_edit(client: TestClient, tmp_path: Path)
     assert path.read_text(encoding="utf-8").endswith(f"## Notes\n{NOTE}\n")
 
 
-def test_dreaming_runs_for_new_project_notes_only(
+def add_project_note(tmp_path: Path) -> Path:
+    """Write a project buffer the way a bot does while working."""
+    folder = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "projects"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "newsletter.md"
+    path.write_text(f"# Projekt Newsletter\n\n{BUFFER_NOTE}\n", encoding="utf-8")
+    return path
+
+
+def test_open_project_notes_are_shown_at_the_goal(client: TestClient, tmp_path: Path) -> None:
+    add_goal_with_note(client, tmp_path)
+    assert client.get(GOALS).json()[0]["open_notes"] == ""
+
+    add_project_note(tmp_path)
+
+    assert client.get(GOALS).json()[0]["open_notes"] == "- Versand immer dienstags | 9 Uhr"
+
+
+def test_dreaming_runs_until_the_project_buffer_is_empty(
     client: TestClient, tmp_path: Path, model: ScriptedModel
 ) -> None:
-    path = add_goal_with_note(client, tmp_path)
-    assert dream(client).last_status == "ok"
-    assert len(model.prompts) == 1
-
+    add_goal_with_note(client, tmp_path)
     assert dream(client).last_status == "skipped"
-    assert len(model.prompts) == 1
 
-    later = datetime.now(UTC).timestamp() + 60
-    os.utime(path, (later, later))
+    path = add_project_note(tmp_path)
     assert dream(client).last_status == "ok"
+    assert "Versand immer dienstags" in str(model.prompts[0][0].content)
+
+    path.write_text("# Projekt Newsletter\n\nZuletzt verdichtet: 2026-12-23\n", encoding="utf-8")
+    assert dream(client).last_status == "skipped"
+
+
+def test_project_note_lost_while_dreaming_is_archived(settings: Settings, tmp_path: Path) -> None:
+    emptied = writes("/memories/user/projects/newsletter.md", "# Projekt Newsletter\n")
+    model = scripted(emptied, "Fertig.", "Entfällt.")
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine)) as client:
+        add_goal_with_note(client, tmp_path)
+        buffer = add_project_note(tmp_path)
+        assert dream(client).last_status == "ok"
+    archived = (buffer.parents[1] / "archiv.md").read_text(encoding="utf-8")
+    assert "Versand immer dienstags" in archived
+
+
+def forget_dreaming_task(client: TestClient) -> None:
+    """Put the bot in the state from before an update: dreaming has an older task."""
+    app: Any = client.app
+    store = app.state.store
+    routine = next(item for item in store.list_routines("kampagnen") if item.kind == DREAMING_KIND)
+    store.update_routine(routine.id, prompt="Früherer Auftrag")
 
 
 def test_dreaming_sorts_existing_memory_once_after_the_task_changed(
     client: TestClient, model: ScriptedModel
 ) -> None:
-    app: Any = client.app
-    store = app.state.store
-    routine = next(item for item in store.list_routines("kampagnen") if item.kind == DREAMING_KIND)
-    store.update_routine(routine.id, prompt="Früherer Auftrag")
+    forget_dreaming_task(client)
 
     assert dream(client).last_status == "ok"
     assert DREAMING_PROMPT in str(model.prompts[0][-1].content)
@@ -142,6 +175,7 @@ def dream_with(settings: Settings, tmp_path: Path, *replies: str | AIMessage) ->
         folder = tmp_path / "agents" / "kampagnen" / "memories" / "user"
         memory = f"{MEMORY_HEADER}\n## Entscheidungen\n{RUBRICS}\n"
         (folder / "AGENTS.md").write_text(memory, encoding="utf-8")
+        forget_dreaming_task(client)
         assert dream(client).last_status == "ok"
     asked = "\n".join(str(prompt[-1].content) for prompt in model.prompts)
     assert "Der Newsletter bekommt drei feste Rubriken" in asked
@@ -204,3 +238,28 @@ def test_glued_header_keeps_status_and_creation_date(client: TestClient, tmp_pat
         "2026-12-20",
     )
     assert "\nupdated: 2026-12-20\n---\n" in path.read_text(encoding="utf-8")
+
+
+def test_similar_words_do_not_hide_a_lost_entry() -> None:
+    lost = "Newsletter erscheint immer dienstags"
+    assert missing([lost], ["Newsletter erscheint Ende Februar"]) == [lost]
+    assert missing(["Mag kurze Antworten ohne Emojis"], ["Antworten kurz, ohne Emojis"]) == []
+
+
+def test_project_fact_left_in_the_memory_is_handed_back(settings: Settings, tmp_path: Path) -> None:
+    note = RUBRICS.replace("Der Newsletter bekommt ", "")
+    goal = (
+        "---\nstatus: active\ncreated: 2026-12-01\nupdated: 2026-12-23\n---\n\n# Newsletter\n\n"
+        f"## Desired outcome\nErschienen.\n\n## Notes\n{NOTE}\n{note}\n"
+    )
+    folder = dream_with(
+        settings,
+        tmp_path,
+        "Rubriken gelten dauerhaft und bleiben.",
+        writes("/memories/user/goals/newsletter.md", goal),
+        writes("/memories/user/AGENTS.md", MEMORY_HEADER),
+        "Verschoben.",
+    )
+    assert "Rubriken" not in (folder / "AGENTS.md").read_text(encoding="utf-8")
+    assert "Rubriken" in (folder / "goals" / "newsletter.md").read_text(encoding="utf-8")
+    assert not (folder / "archiv.md").exists()
