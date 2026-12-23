@@ -374,7 +374,7 @@ class RoutineRunner:
         entries = dreaming.entries(workspace)
         answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
         if routine.kind == DREAMING_KIND:
-            error = await self._correct_dreaming(chat, workspace, entries) or error
+            error = await self._finish_dreaming(chat, workspace, entries, error)
         if error:
             return self._record(routine, "error", error)
         if message != routine.prompt and routine.kind == DREAMING_KIND:
@@ -385,20 +385,25 @@ class RoutineRunner:
 
     # Das Modell übersieht gelegentlich einen Eintrag oder lässt Projektbezogenes in AGENTS.md. Es
     # bekommt beides einmal zurück; was es dann bewusst weglässt, bleibt im Archiv nachlesbar.
-    async def _correct_dreaming(self, chat: Chat, workspace: Path, before: list[str]) -> str | None:
-        """Let the bot fix lost and misplaced entries, then archive what is still missing."""
-        lost = dreaming.missing(before, dreaming.known_texts(workspace))
+    async def _finish_dreaming(
+        self, chat: Chat, workspace: Path, before: list[str], error: str | None
+    ) -> str | None:
+        """Let the bot correct its run once, then archive what is missing and empty the buffers."""
+        lost = dreaming.missing(before, dreaming.kept_texts(workspace))
         message = dreaming.follow_up(lost, dreaming.project_mentions(workspace))
-        if not message:
-            return None
-        before = [*before, *dreaming.entries(workspace)]
-        try:
+        remembered = [*before, *dreaming.entries(workspace)]
+        if message and not error:
             current = self.store.get_chat(chat.id) or chat
             _, error = await self._turn(current, workspace, message, False)
-        finally:
-            dropped = dreaming.missing(before, dreaming.known_texts(workspace))
-            if dropped:
-                dreaming.archive(workspace, list(dict.fromkeys(dropped)), today())
+        kept = dreaming.kept_texts(workspace)
+        # Nach einem Fehler bleiben die Buffer stehen und kommen beim nächsten Lauf wieder dran.
+        if error:
+            kept += dreaming.entries(workspace)
+        dropped = dreaming.missing(remembered, kept)
+        if dropped:
+            dreaming.archive(workspace, list(dict.fromkeys(dropped)), today())
+        if not error:
+            dreaming.clear_goal_buffers(workspace, before, today())
         return error
 
     async def _turn(

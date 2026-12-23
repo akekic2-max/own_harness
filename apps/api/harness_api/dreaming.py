@@ -5,9 +5,10 @@ and project facts left in the general memory, so the bot can correct both.
 """
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
-from harness_api.buffers import project_buffers
+from harness_api.buffers import clear_project_buffer, project_buffers
 from harness_api.goals import list_goals
 
 ARCHIVE_NAME = "archiv.md"
@@ -36,22 +37,35 @@ _NAME_LENGTH = 5
 _SAME_ENTRY_SHARE = 0.5
 
 
-def entries(workspace: Path) -> list[str]:
+def entries(workspace: Path, skip: Sequence[Path] = ()) -> list[str]:
     """Return every remembered entry: bot memory, all buffers and the notes of all goals."""
     folder = workspace / "memories" / "user"
     texts = [_without_summary(_read(folder / "AGENTS.md")), _read(folder / "buffer.md")]
-    texts += [_read(path) for path in project_buffers(workspace)]
+    texts += [_read(path) for path in project_buffers(workspace) if path not in skip]
     texts += [goal.notes for goal in list_goals(workspace)]
     found = [_ENTRY.match(line) for text in texts for line in text.splitlines()]
     return [match.group(1).strip() for match in found if match]
 
 
-# Ein erledigter Schritt aus dem Projekt-Buffer steht danach oft nur noch im Stand des Ziels.
-def known_texts(workspace: Path) -> list[str]:
-    """Return all entries plus the state fields of the goals, where notes may have gone."""
+# Ein erledigter Schritt aus dem Projekt-Buffer steht danach oft nur noch im Stand des Ziels. Der
+# Buffer eines Ziels zählt nicht, weil der Code ihn nach dem Lauf leert.
+def kept_texts(workspace: Path) -> list[str]:
+    """Return everything that remains after the run, including the state of the goals."""
     goals = list_goals(workspace)
     states = [text for goal in goals for text in (goal.current_state, goal.next_step)]
-    return [*entries(workspace), *states]
+    return [*entries(workspace, skip=goal_buffers(workspace)), *states]
+
+
+def goal_buffers(workspace: Path) -> list[Path]:
+    """Return the project buffers that belong to an existing goal."""
+    slugs = {goal.slug for goal in list_goals(workspace)}
+    return [path for path in project_buffers(workspace) if path.stem in slugs]
+
+
+def clear_goal_buffers(workspace: Path, worked_in: list[str], day: str) -> None:
+    """Empty the buffers of all goals after their notes were worked in."""
+    for path in goal_buffers(workspace):
+        clear_project_buffer(path, worked_in, day)
 
 
 def missing(before: list[str], after: list[str]) -> list[str]:

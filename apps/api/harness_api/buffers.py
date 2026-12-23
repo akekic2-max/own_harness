@@ -38,9 +38,20 @@ def open_project_notes(workspace: Path, slug: str) -> str:
     return "\n".join(f"- {text}" for text in texts)
 
 
+# Nur die Notizen von vor dem Lauf verschwinden. Was währenddessen dazukam, bleibt für morgen.
+def clear_project_buffer(path: Path, worked_in: list[str], day: str) -> None:
+    """Remove notes that dreaming has worked into the goal from a project buffer."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    title = next((line for line in lines if line.startswith("# ")), f"# Projekt {path.stem}")
+    done = {f"- {note}" for note in worked_in}
+    left = [note for note in _notes(path) if note not in done]
+    text = "\n".join([title, "", f"{DATE_PREFIX} {day}", "", *left]).rstrip()
+    path.write_text(f"{text}\n", encoding="utf-8", newline="\n")
+
+
 def _notes(path: Path) -> list[str]:
     """Return the lines of a buffer without heading, date line and blank lines."""
     if not path.is_file():
         return []
     lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
-    return [line for line in lines if line and not line.startswith(("# ", DATE_PREFIX))]
+    return [line for line in lines if line and not line.startswith(("#", DATE_PREFIX))]

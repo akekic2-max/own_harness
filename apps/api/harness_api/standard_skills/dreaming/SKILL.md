@@ -22,17 +22,19 @@ der Inhalt.
 - Erfinde nichts. Jeder Eintrag muss sich auf eine Notiz oder einen bestehenden Eintrag stützen.
 - **In `AGENTS.md` steht nichts Projektbezogenes.** Prüffrage: Gilt die Aussage auch noch, wenn
   das Projekt vorbei ist? Nur dann gehört sie in `AGENTS.md`. Auch eine dauerhafte Vorgabe für ein
-  Projekt gehört ins Ziel, und der Kern nennt keine Projekte.
+  Projekt gehört ins Ziel, und der Kern nennt keine Projekte. Umgekehrt bleibt ein Eintrag, der kein
+  Projekt nennt (z. B. „Texte immer in Du-Form“), in `AGENTS.md`.
 - Nichts geht verloren: Schreibe eine Aussage zuerst an den neuen Ort und entferne sie erst danach
   am alten.
 - Du schreibst nur `/memories/user/AGENTS.md`, `/memories/user/buffer.md`, Dateien unter
-  `/memories/user/projects/` und bestehende Dateien unter `/memories/user/goals/`. Neue Ziele legst du nicht an. `/instructions.md`, `/skills/` und
-  `/wissen/` änderst du nicht.
+  `/memories/user/projects/` und bestehende Dateien unter `/memories/user/goals/`. Neue Ziele
+  legst du nicht an. `/instructions.md`, `/skills/` und `/wissen/` änderst du nicht.
 
 ## Ablauf
 
 1. Lies `/memories/user/buffer.md`, `/memories/user/AGENTS.md` und alle Dateien unter
-   `/memories/user/projects/` und `/memories/user/goals/`. Arbeite auch dann weiter, wenn der Buffer leer ist.
+   `/memories/user/projects/` und `/memories/user/goals/`. Arbeite auch dann
+   weiter, wenn der Buffer leer ist.
 2. Ordne jede Notiz aus allen Buffern und jeden bestehenden Eintrag aus `AGENTS.md` ein:
    - **Projektbezogen, Ziel vorhanden** → in den Abschnitt Notes dieses Ziels, auch wenn das Ziel
      pausiert oder abgeschlossen ist.
@@ -90,9 +92,8 @@ der Inhalt.
    - Die Kopfzeile `# Gedächtnis von …` bleibt unverändert.
    - Halte die Datei unter etwa 80 Zeilen. Wird es mehr, fasse ältere, ähnliche Einträge
      zusammen; der Kern bleibt immer oben.
-5. Setze die Buffer zurück: Schreibe `/memories/user/buffer.md` mit genau diesem Inhalt neu. Jeder
-   Projekt-Buffer, den du in ein Ziel eingepflegt hast, behält nur seine Kopfzeile
-   `# Projekt <Name>` und dieselbe Datumszeile:
+5. Setze die Buffer zurück: Schreibe `/memories/user/buffer.md` mit genau diesem Inhalt neu. Die
+   Projekt-Buffer von Zielen musst du nicht leeren; das passiert nach deinem Lauf automatisch.
 
    ```markdown
    # Memory Buffer

@@ -14,7 +14,7 @@ GOAL_STATUSES = ("active", "paused", "completed", "abandoned")
 DEFAULT_STATUS = "active"
 NEW_GOAL_STATE = "Noch nicht begonnen."
 BERLIN = ZoneInfo("Europe/Berlin")
-_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
+_SLUG_RE = re.compile(r"^[a-z0-9_-]+$")
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",
     "abschlusskriterium": "desired_outcome",

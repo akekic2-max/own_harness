@@ -263,3 +263,34 @@ def test_project_fact_left_in_the_memory_is_handed_back(settings: Settings, tmp_
     assert "Rubriken" not in (folder / "AGENTS.md").read_text(encoding="utf-8")
     assert "Rubriken" in (folder / "goals" / "newsletter.md").read_text(encoding="utf-8")
     assert not (folder / "archiv.md").exists()
+
+
+def test_project_buffer_is_emptied_even_if_the_bot_forgets(
+    client: TestClient, tmp_path: Path
+) -> None:
+    path = add_goal_with_note(client, tmp_path)
+    buffer = add_project_note(tmp_path)
+    kept = "- Versand immer dienstags, 9 Uhr (Nutzer, 2026-12-23, DM)"
+    path.write_text(f"{path.read_text(encoding='utf-8')}{kept}\n", encoding="utf-8")
+
+    assert dream(client).last_status == "ok"
+
+    text = buffer.read_text(encoding="utf-8")
+    assert text.startswith("# Projekt Newsletter\n\nZuletzt verdichtet: ")
+    assert "dienstags" not in text
+    assert not (buffer.parents[1] / "archiv.md").exists()
+
+
+def test_buffer_of_a_project_without_goal_stays(client: TestClient, tmp_path: Path) -> None:
+    buffer = add_project_note(tmp_path)
+
+    assert dream(client).last_status == "ok"
+
+    assert BUFFER_NOTE in buffer.read_text(encoding="utf-8")
+
+
+def test_goal_named_with_underscore_can_be_edited(client: TestClient, tmp_path: Path) -> None:
+    path = add_goal_with_note(client, tmp_path)
+    path.rename(path.with_name("messestand_mai.md"))
+
+    assert client.patch(f"{GOALS}/messestand_mai", json={"status": "paused"}).status_code == 200

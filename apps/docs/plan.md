@@ -117,7 +117,7 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
    - Jedes Projekt hat einen eigenen Buffer `memories/user/projects/<slug>.md` (Name wie das Ziel).
      Der Bot hält dort beim Arbeiten sofort Erledigtes, Entscheidungen und Vorgaben fest.
    - Dreaming pflegt den Projekt-Buffer nachts ins Ziel ein (Current state, Next step und Abschnitt
-     `## Notes`) und leert ihn. Das ersetzt die Regel aus 4d, dass Dreaming keine Ziele schreibt.
+     `## Notes`). Danach leert der Code den Buffer. Das ersetzt die Regel aus 4d, dass Dreaming keine Ziele schreibt.
    - `AGENTS.md` enthält nur, was unabhängig von Projekten gilt. `buffer.md` ist der Buffer dafür.
      Alte Projekteinträge aus `AGENTS.md` ziehen beim nächsten Dreaming ins Ziel um.
    - Die App zeigt Notizen und noch nicht Eingepflegtes eingeklappt am Ziel.
