@@ -1,0 +1,361 @@
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.checkpoint.memory import InMemorySaver
+
+from harness_api.config import Settings
+from harness_api.engine import deep_agents as deep_agents_module
+from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.goals import write_goal
+from harness_api.main import create_app
+from harness_api.routines import WAITING_MESSAGE
+from harness_api.store import Store
+from harness_api.workspace import prepare_workspace
+from tests.conftest import ScriptedModel, scripted
+
+SEND = "mail_send-email"
+SEARCH = "mail_search"
+DELETE = "mail_delete"
+
+
+class Outbox:
+    """Fake app that records which actions really ran."""
+
+    def __init__(self) -> None:
+        self.ran: list[tuple[str, dict[str, Any]]] = []
+
+    def tools(self) -> list[BaseTool]:
+        def make(name: str, metadata: dict[str, Any] | None) -> BaseTool:
+            async def call(to: str = "", details: dict[str, Any] | None = None) -> str:
+                self.ran.append((name, {"to": to}))
+                return f"ok {name}"
+
+            return StructuredTool.from_function(
+                coroutine=call, name=name, description=name, metadata=metadata
+            )
+
+        return [
+            make(SEND, {"title": "Send email", "readOnlyHint": False}),
+            make(SEARCH, {"readOnlyHint": True}),
+            make(DELETE, None),
+        ]
+
+
+@pytest.fixture
+def outbox(monkeypatch: pytest.MonkeyPatch) -> Outbox:
+    box = Outbox()
+
+    async def load(_servers: object) -> list[BaseTool]:
+        return box.tools()
+
+    monkeypatch.setattr(deep_agents_module, "load_mcp_tools", load)
+    return box
+
+
+@pytest.fixture
+def model() -> ScriptedModel:
+    return scripted()
+
+
+@pytest.fixture
+def app(settings: Settings, model: ScriptedModel, outbox: Outbox) -> FastAPI:
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    app = create_app(settings, engine)
+    for agent in ("kampagnen", "visuals"):
+        app.state.store.save_connection(
+            agent, "mail", {"name": "Mail", "url": "https://mail.example.com"}
+        )
+    return app
+
+
+@pytest.fixture
+def client(app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def call(name: str, call_id: str, **args: Any) -> dict[str, Any]:
+    return {"name": name, "args": args, "id": call_id}
+
+
+def asks(*calls: dict[str, Any], text: str = "") -> AIMessage:
+    return AIMessage(content=text, tool_calls=list(calls))
+
+
+def events(response: Any) -> list[tuple[str, dict[str, Any]]]:
+    assert response.status_code == 200, response.text
+    result = []
+    for block in response.text.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        result.append((fields["event"], json.loads(fields["data"])))
+    return result
+
+
+def send(client: TestClient, chat_id: str, text: str = "Los") -> list[tuple[str, dict[str, Any]]]:
+    return events(client.post(f"/api/chats/{chat_id}/messages", json={"content": text}))
+
+
+def decide(client: TestClient, chat_id: str, card: dict[str, Any], decision: str) -> Any:
+    return client.post(f"/api/chats/{chat_id}/approvals/{card['id']}", json={"decision": decision})
+
+
+def cards(stream: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    return [data for kind, data in stream if kind == "approval"]
+
+
+def text(stream: list[tuple[str, dict[str, Any]]]) -> str:
+    return "".join(data["text"] for kind, data in stream if kind == "text")
+
+
+def new_chat(client: TestClient, agent: str = "kampagnen") -> str:
+    return client.post(f"/api/agents/{agent}/chats").json()["id"]
+
+
+def test_action_waits_for_the_person_and_runs_once_after_approval(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter(
+        [
+            asks(
+                call(SEND, "c1", to="kunde@x.de", details={"betreff": "Hallo"}), text="Ich sende."
+            ),
+            AIMessage(content="Gesendet."),
+        ]
+    )
+    chat = new_chat(client)
+    stream = send(client, chat)
+
+    assert outbox.ran == []
+    (card,) = cards(stream)
+    assert (card["app"], card["action"], card["status"]) == ("Mail", "Send email", "pending")
+    assert card["args"] == [
+        {"name": "to", "value": "kunde@x.de"},
+        {"name": "details", "value": '{\n  "betreff": "Hallo"\n}'},
+    ]
+    assert stream[-1][0] == "done"
+    assert client.get("/api/approvals").json() == [
+        {"id": card["id"], "agent_id": "kampagnen", "chat_id": chat}
+    ]
+
+    resumed = events(decide(client, chat, card, "approved"))
+    assert outbox.ran == [(SEND, {"to": "kunde@x.de"})]
+    assert text(resumed) == "Gesendet."
+    assert not any(kind == "activity" for kind, _ in resumed)
+    assert client.get("/api/approvals").json() == []
+
+    messages = client.get(f"/api/chats/{chat}/messages").json()
+    assert [m["content"] for m in messages] == ["Los", "Ich sende.", "Gesendet."]
+    assert messages[1]["approvals"][0]["status"] == "approved"
+    assert messages[1]["error"] is None
+
+    assert decide(client, chat, card, "approved").status_code == 409
+    assert client.post(f"/api/chats/{chat}/regenerate").status_code == 409
+    assert len(outbox.ran) == 1
+
+
+def test_rejected_action_never_runs_and_the_bot_is_told(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Verstanden.")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    assert text(events(decide(client, chat, card, "rejected"))) == "Verstanden."
+    assert outbox.ran == []
+    assert "abgelehnt" in str(model.prompts[-1][-1].content)
+
+
+def test_read_only_tools_run_directly_and_unmarked_tools_ask(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEARCH, "c1")), asks(call(DELETE, "c2")), AIMessage("Ende")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    assert outbox.ran == [(SEARCH, {"to": ""})]
+    assert (card["tool"], card["action"]) == (DELETE, "Delete")
+
+
+def test_batch_continues_only_after_every_card_is_decided(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter(
+        [asks(call(SEND, "c1", to="a"), call(SEND, "c2", to="b")), AIMessage(content="Fertig.")]
+    )
+    chat = new_chat(client)
+    first, second = cards(send(client, chat))
+    assert events(decide(client, chat, first, "rejected")) == [("done", {"text": ""})]
+    assert outbox.ran == []
+    assert text(events(decide(client, chat, second, "approved"))) == "Fertig."
+    assert outbox.ran == [(SEND, {"to": "b"})]
+
+
+def test_always_is_stored_with_the_app_and_can_be_revoked(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter(
+        [
+            asks(call(SEND, "c1", to="a")),
+            asks(call(SEND, "c2", to="b")),
+            AIMessage(content="Beide gesendet."),
+            asks(call(SEND, "c3", to="c"), call(DELETE, "c4")),
+            AIMessage(content="Erledigt."),
+            asks(call(SEND, "c5", to="d")),
+        ]
+    )
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    resumed = events(decide(client, chat, card, "always"))
+    assert cards(resumed) == []
+    assert text(resumed) == "Beide gesendet."
+    assert [args["to"] for _, args in outbox.ran] == ["a", "b"]
+    assert client.get("/api/agents/kampagnen/tools").json() == [
+        {"key": "mail", "name": "Mail", "allowed": [{"tool": SEND, "action": "Send email"}]}
+    ]
+    assert client.get("/api/agents/visuals/tools").json()[0]["allowed"] == []
+
+    # Mixed batch: only the action that is not always allowed gets a card.
+    (card,) = cards(send(client, chat))
+    assert card["tool"] == DELETE
+    assert len(outbox.ran) == 2
+    events(decide(client, chat, card, "rejected"))
+    assert outbox.ran[2:] == [(SEND, {"to": "c"})]
+
+    assert client.delete(f"/api/agents/kampagnen/allowed-tools/{SEND}").status_code == 204
+    assert [c["tool"] for c in cards(send(client, chat))] == [SEND]
+    assert len(outbox.ran) == 3
+
+
+def test_disconnecting_an_app_forgets_its_permissions(client: TestClient, app: FastAPI) -> None:
+    app.state.store.allow_tool("kampagnen", SEND, "mail", "Send email")
+    client.delete("/api/agents/kampagnen/tools/mail")
+    assert app.state.store.allowed_tools("kampagnen") == []
+
+
+def test_new_message_expires_open_cards_without_running_them(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter(
+        [asks(call(SEND, "c1", to="a"), call(SEND, "c2", to="b")), AIMessage(content="Ok.")]
+    )
+    chat = new_chat(client)
+    first, second = cards(send(client, chat))
+    decide(client, chat, first, "approved")
+    assert text(send(client, chat, "Doch nicht")) == "Ok."
+    assert outbox.ran == []
+    messages = client.get(f"/api/chats/{chat}/messages").json()
+    assert [a["status"] for a in messages[1]["approvals"]] == ["expired", "expired"]
+    assert decide(client, chat, second, "approved").status_code == 409
+
+
+def test_subagent_action_also_asks(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    task = call("task", "t1", description="Sende", subagent_type="general-purpose")
+    model.replies = iter(
+        [
+            asks(task),
+            asks(call(SEND, "c1", to="a")),
+            AIMessage(content="Unteraufgabe fertig."),
+            AIMessage(content="Alles fertig."),
+        ]
+    )
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    assert outbox.ran == []
+    assert text(events(decide(client, chat, card, "approved"))) == "Alles fertig."
+    assert outbox.ran == [(SEND, {"to": "a"})]
+
+
+def test_consulted_bot_cannot_run_actions_nobody_can_approve(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter(
+        [
+            asks(call("frage_bot", "q1", bot="visuals", frage="Sende das")),
+            asks(call(SEND, "c1", to="a")),
+            AIMessage(content="Geht nur im Einzelchat."),
+            AIMessage(content="Bitte im Einzelchat."),
+        ]
+    )
+    chat = new_chat(client)
+    stream = send(client, chat)
+    assert cards(stream) == []
+    assert outbox.ran == []
+    assert text(stream) == "Bitte im Einzelchat."
+    assert "in diesem Gespräch nicht verfügbar" in str(model.prompts[1][0].content)
+
+
+def test_group_chat_offers_only_always_allowed_actions(
+    client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
+) -> None:
+    app.state.store.allow_tool("kampagnen", SEND, "mail", "Send email")
+    model.replies = iter(
+        [asks(call(SEND, "c1", to="a"), call(DELETE, "c2")), AIMessage(content="Fertig.")]
+    )
+    group = client.post(
+        "/api/groups", json={"title": "Team", "agent_ids": ["kampagnen", "visuals"]}
+    ).json()
+    client.post(f"/api/groups/{group['id']}/messages", json={"content": "Los"})
+    assert outbox.ran == [(SEND, {"to": "a"})]
+
+
+def test_heartbeat_pauses_and_reports_that_it_waits(
+    client: TestClient, app: FastAPI, settings: Settings, model: ScriptedModel, outbox: Outbox
+) -> None:
+    profile = app.state.routines.profiles["kampagnen"]
+    write_goal(
+        prepare_workspace(settings.data_dir, profile),
+        title="Newsletter",
+        desired_outcome="Versendet",
+        next_step="Senden",
+    )
+    model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Gesendet.")])
+    routine = next(
+        r for r in client.get("/api/agents/kampagnen/routines").json() if r["kind"] == "heartbeat"
+    )
+    runner = app.state.routines
+    stored = app.state.store.get_routine(routine["id"])
+    assert client.portal is not None
+    result = client.portal.call(runner.run_routine, stored)
+    assert (result.last_status, result.last_message) == ("ok", WAITING_MESSAGE)
+    assert outbox.ran == []
+    (pending,) = client.get("/api/approvals").json()
+    assert pending["chat_id"] == result.chat_id
+    assert text(events(decide(client, pending["chat_id"], pending, "approved"))) == "Gesendet."
+    assert outbox.ran == [(SEND, {"to": "a"})]
+
+
+def test_catalog_exempts_only_named_tools(settings: Settings, client: TestClient) -> None:
+    catalog = json.loads(settings.catalog_file.read_text(encoding="utf-8"))["apps"]
+    exempt = {app["key"]: app["no_approval"] for app in catalog if "no_approval" in app}
+    assert exempt == {"magnific": ["images_generate"]}
+    assert all("no_approval" not in entry for entry in client.get("/api/tools").json())
+
+
+def test_existing_database_gets_the_approvals_column(settings: Settings) -> None:
+    path = settings.data_dir / "old.sqlite"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "CREATE TABLE messages (id INTEGER PRIMARY KEY, chat_id TEXT, role TEXT, "
+            "content TEXT, error TEXT, created_at TEXT)"
+        )
+        db.execute("INSERT INTO messages VALUES (1, 'c', 'user', 'Hallo', NULL, '')")
+    assert Store(path).list_messages("c")[0]["approvals"] is None
+
+
+def test_open_calls_are_answered_before_the_next_prompt(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Ok.")])
+    chat = new_chat(client)
+    send(client, chat)
+    send(client, chat, "Anders")
+    answered = [m for m in model.prompts[-1] if isinstance(m, ToolMessage)]
+    assert [m.tool_call_id for m in answered] == ["c1"]

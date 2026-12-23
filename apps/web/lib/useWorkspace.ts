@@ -5,6 +5,8 @@ import {
   api,
   streamMessage,
   type Agent,
+  type Approval,
+  type ApprovalDecision,
   type Chat,
   type Consult,
   type MediaItem,
@@ -31,6 +33,8 @@ export function useWorkspace() {
   const [uploadTick, setUploadTick] = useState(0);
   const [loadError, setLoadError] = useState<MessageKey | null>(null);
   const abort = useRef<AbortController | null>(null);
+  // Chat to open once its agent is selected; selecting an agent otherwise starts empty.
+  const nextChat = useRef<string | null>(null);
 
   useEffect(() => {
     api
@@ -49,18 +53,33 @@ export function useWorkspace() {
 
   const refreshChats = useCallback(async (id: string) => setChats(await api.chats(id)), []);
 
+  const openChat = useCallback(async (id: string) => {
+    setChatId(id);
+    setMessages(await api.messages(id));
+  }, []);
+
   useEffect(() => {
     if (!agentId) return;
     localStorage.setItem(LAST_AGENT, agentId);
     setChatId(null);
     setMessages([]);
     refreshChats(agentId).catch(() => setChats([]));
-  }, [agentId, refreshChats]);
+    const next = nextChat.current;
+    nextChat.current = null;
+    if (next) void openChat(next);
+  }, [agentId, refreshChats, openChat]);
 
-  const openChat = useCallback(async (id: string) => {
-    setChatId(id);
-    setMessages(await api.messages(id));
-  }, []);
+  const openAgentChat = useCallback(
+    (agent: string, id: string) => {
+      if (agent === agentId) {
+        void openChat(id);
+        return;
+      }
+      nextChat.current = id;
+      setAgentId(agent);
+    },
+    [agentId, openChat],
+  );
 
   const newChat = useCallback(() => {
     abort.current?.abort();
@@ -93,7 +112,7 @@ export function useWorkspace() {
         ? `${text}\n\n${t("common.chat.attachments", { files: files.map((f) => f.name).join(", ") })}`
         : text;
       setMessages((list) => [
-        ...list,
+        ...list.map(expireApprovals),
         { role: "user", content: shown, error: null },
         { role: "assistant", content: "", error: null },
       ]);
@@ -108,6 +127,27 @@ export function useWorkspace() {
     setMessages((list) => withLast(list, () => ({ role: "assistant", content: "", error: null })));
     await runTurn(chatId, { regenerate: true });
   }, [chatId, streaming, t]);
+
+  const decide = useCallback(
+    async (approvalId: string, decision: ApprovalDecision) => {
+      if (!chatId || !agentId || streaming) return;
+      const batch = messages.find((m) => m.approvals?.some((a) => a.id === approvalId))?.approvals;
+      // The bot continues only after the last open card of the batch.
+      const last = !batch?.some((a) => a.id !== approvalId && a.status === "pending");
+      setMessages((list) => {
+        const decided = list.map((m) => ({
+          ...m,
+          approvals: m.approvals?.map((a) => (a.id === approvalId ? { ...a, status: decision } : a)),
+        }));
+        return last
+          ? [...decided, { role: "assistant", content: "", error: null }]
+          : decided;
+      });
+      await runTurn(chatId, { approvalId, decision });
+      await refreshChats(agentId);
+    },
+    [agentId, chatId, messages, streaming, refreshChats, t],
+  );
 
   const attach = useCallback(
     async (file: File) => {
@@ -220,6 +260,11 @@ export function useWorkspace() {
           }),
         );
       },
+      onApproval: (approval: Approval) => {
+        setMessages((list) =>
+          withLast(list, (m) => ({ ...m, approvals: [...(m.approvals ?? []), approval] })),
+        );
+      },
       onMedia: (item: MediaItem) => {
         setMessages((list) =>
           withLast(list, (m) => ({ ...m, media: [...(m.media ?? []), item] })),
@@ -245,6 +290,8 @@ export function useWorkspace() {
     loadError,
     selectAgent: setAgentId,
     openChat,
+    openAgentChat,
+    decide,
     newChat,
     deleteChat,
     deleteAllChats,
@@ -261,6 +308,12 @@ export function useWorkspace() {
     deleteAgent,
     stop: () => abort.current?.abort(),
   };
+}
+
+/** A new message moves the chat on: an undecided batch is closed and none of it runs. */
+function expireApprovals(message: Message): Message {
+  if (!message.approvals?.some((a) => a.status === "pending")) return message;
+  return { ...message, approvals: message.approvals.map((a) => ({ ...a, status: "expired" })) };
 }
 
 function withLast(list: Message[], change: (m: Message) => Message): Message[] {

@@ -150,7 +150,7 @@ def test_connect_by_url_redirects_to_login(
     query = parse_qs(urlsplit(started["url"]).query)
     client.get("/api/oauth/callback", params={"state": query["state"][0], "code": "the-code"})
     assert client.get("/api/agents/visuals/tools").json() == [
-        {"key": "custom_mcp_example_com", "name": "Example"}
+        {"key": "custom_mcp_example_com", "name": "Example", "allowed": []}
     ]
 
 

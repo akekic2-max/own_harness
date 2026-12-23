@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { api, type Agent, type Consult, type MediaItem, type Message } from "@/lib/api";
+import {
+  api,
+  type Agent,
+  type ApprovalDecision,
+  type Consult,
+  type MediaItem,
+  type Message,
+} from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { ApprovalCard } from "./ApprovalCard";
 import { Avatar } from "./Avatar";
 import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -15,6 +23,7 @@ type Props = {
   streaming: boolean;
   onSuggestion: (text: string) => void;
   onRegenerate: () => void;
+  onDecide: (approvalId: string, decision: ApprovalDecision) => void;
 };
 
 export function ChatView(props: Props) {
@@ -40,8 +49,14 @@ export function ChatView(props: Props) {
             streaming && index === messages.length - 1 ? (activity ?? t("chat.thinking")) : null
           }
           onRegenerate={
-            !streaming && index === messages.length - 1 ? props.onRegenerate : undefined
+            !streaming &&
+            index === messages.length - 1 &&
+            !messages.slice(-2).some((item) => item.approvals?.length)
+              ? props.onRegenerate
+              : undefined
           }
+          deciding={streaming}
+          onDecide={props.onDecide}
         />
       ))}
       <div ref={end} />
@@ -55,9 +70,12 @@ type BubbleProps = {
   message: Message;
   status: string | null;
   onRegenerate?: () => void;
+  deciding: boolean;
+  onDecide: Props["onDecide"];
 };
 
-function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleProps) {
+function MessageBubble(props: BubbleProps) {
+  const { agent, agents, message, status, onRegenerate } = props;
   const { t } = useT();
   if (message.role === "user") {
     return (
@@ -85,6 +103,19 @@ function MessageBubble({ agent, agents, message, status, onRegenerate }: BubbleP
         )}
         {message.content && <Markdown text={message.content} />}
         <MessageMedia agentId={agent.id} items={message.media ?? []} />
+        {(message.approvals?.length ?? 0) > 0 && (
+          <div className={`space-y-2.5 ${message.content ? "mt-3" : ""}`}>
+            {message.approvals?.map((approval) => (
+              <ApprovalCard
+                key={approval.id}
+                approval={approval}
+                agentName={agent.name}
+                disabled={props.deciding}
+                onDecide={(decision) => props.onDecide(approval.id, decision)}
+              />
+            ))}
+          </div>
+        )}
         {status && <Status text={status} />}
         {message.error && (
           <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">

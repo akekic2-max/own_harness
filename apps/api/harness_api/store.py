@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS messages (
     error TEXT,
     media TEXT,
     consults TEXT,
+    approvals TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_by_agent ON chats(agent_id, updated_at);
@@ -37,6 +38,14 @@ CREATE TABLE IF NOT EXISTS connections (
     vals TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (agent_id, tool_key)
+);
+CREATE TABLE IF NOT EXISTS allowed_tools (
+    agent_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    app_key TEXT NOT NULL,
+    action TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (agent_id, tool)
 );
 CREATE TABLE IF NOT EXISTS agent_models (
     agent_id TEXT PRIMARY KEY,
@@ -295,6 +304,8 @@ class Store:
                 db.execute("ALTER TABLE messages ADD COLUMN media TEXT")
             if "consults" not in message_columns:
                 db.execute("ALTER TABLE messages ADD COLUMN consults TEXT")
+            if "approvals" not in message_columns:
+                db.execute("ALTER TABLE messages ADD COLUMN approvals TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -353,16 +364,23 @@ class Store:
         media: list[dict[str, str]] | None = None,
         *,
         consults: list[dict[str, str]] | None = None,
+        approvals: list[dict[str, Any]] | None = None,
     ) -> None:
-        """Append a message and touch the chat; the first user message names the chat."""
+        """Append a message and touch the chat; the first user message names the chat.
+
+        A user message moves the conversation on, so open approvals of the chat expire.
+        """
         now = _now()
         media_json = json.dumps(media, ensure_ascii=False) if media else None
         consults_json = json.dumps(consults, ensure_ascii=False) if consults else None
+        approvals_json = json.dumps(approvals, ensure_ascii=False) if approvals else None
         with self._connect() as db:
+            if role == "user":
+                self._expire_approvals(db, chat_id)
             db.execute(
                 "INSERT INTO messages (chat_id, role, content, error, media, consults, "
-                "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (chat_id, role, content, error, media_json, consults_json, now),
+                "approvals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (chat_id, role, content, error, media_json, consults_json, approvals_json, now),
             )
             db.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (now, chat_id))
             if role == "user":
@@ -370,6 +388,81 @@ class Store:
                     "UPDATE chats SET title = ? WHERE id = ? AND title = ?",
                     (_title(content), chat_id, NEW_CHAT_TITLE),
                 )
+
+    def _expire_approvals(self, db: sqlite3.Connection, chat_id: str) -> None:
+        """Close every undecided batch of a chat; none of its actions has run."""
+        rows = db.execute(
+            "SELECT id, approvals FROM messages WHERE chat_id = ? AND approvals IS NOT NULL",
+            (chat_id,),
+        ).fetchall()
+        for row in rows:
+            batch = json.loads(row["approvals"])
+            if not _open(batch):
+                continue
+            # A batch runs as a whole, so its already allowed actions did not run either.
+            expired = [{**item, "status": "expired"} for item in batch]
+            _save_approvals(db, row["id"], expired)
+
+    def decide_approval(
+        self, chat_id: str, approval_id: str, status: str
+    ) -> list[dict[str, Any]] | None:
+        """Record a decision and return its whole batch, or None if it is not open."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT id, approvals FROM messages WHERE chat_id = ? AND approvals IS NOT NULL "
+                "ORDER BY id DESC",
+                (chat_id,),
+            ).fetchall()
+            for row in rows:
+                batch = json.loads(row["approvals"])
+                for item in batch:
+                    if item["id"] == approval_id and item["status"] == "pending":
+                        item["status"] = status
+                        _save_approvals(db, row["id"], batch)
+                        return batch
+        return None
+
+    def pending_approvals(self) -> list[dict[str, str]]:
+        """Return the open approvals of all chats, oldest first."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT chats.agent_id, messages.chat_id, messages.approvals FROM messages "
+                "JOIN chats ON chats.id = messages.chat_id "
+                "WHERE messages.approvals IS NOT NULL ORDER BY messages.id"
+            ).fetchall()
+        return [
+            {"id": item["id"], "agent_id": row["agent_id"], "chat_id": row["chat_id"]}
+            for row in rows
+            for item in json.loads(row["approvals"])
+            if item["status"] == "pending"
+        ]
+
+    def allow_tool(self, agent_id: str, tool: str, app_key: str, action: str) -> None:
+        """Let an agent use one app tool without asking from now on."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO allowed_tools "
+                "(agent_id, tool, app_key, action, created_at) VALUES (?, ?, ?, ?, ?)",
+                (agent_id, tool, app_key, action, _now()),
+            )
+
+    def allowed_tools(self, agent_id: str) -> list[dict[str, str]]:
+        """Return the app tools an agent may use without asking."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT tool, app_key, action FROM allowed_tools WHERE agent_id = ? "
+                "ORDER BY app_key, action",
+                (agent_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def disallow_tool(self, agent_id: str, tool: str) -> None:
+        """Make an agent ask again before using one app tool."""
+        with self._connect() as db:
+            db.execute(
+                "DELETE FROM allowed_tools WHERE agent_id = ? AND tool = ?", (agent_id, tool)
+            )
 
     def mark_started(self, chat_id: str, engine: str) -> None:
         """Record that the engine session exists and later turns must resume it."""
@@ -408,6 +501,7 @@ class Store:
             db.execute("DELETE FROM agent_models WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM allowed_tools WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM routines WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM goal_updates WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM group_members WHERE agent_id = ?", (agent_id,))
@@ -804,6 +898,10 @@ class Store:
             db.execute(
                 "DELETE FROM connections WHERE agent_id = ? AND tool_key = ?", (agent_id, tool_key)
             )
+            db.execute(
+                "DELETE FROM allowed_tools WHERE agent_id = ? AND app_key = ?",
+                (agent_id, tool_key),
+            )
 
     def connections(self, agent_id: str) -> dict[str, dict[str, Any]]:
         """Return an agent's connected tools with their stored values."""
@@ -1020,21 +1118,32 @@ class Store:
             )
 
     def list_messages(self, chat_id: str) -> list[dict[str, Any]]:
-        """Return a chat's messages in order, including saved media and consults."""
+        """Return a chat's messages in order, including saved media, consults and approvals."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT role, content, error, media, consults, created_at FROM messages "
+                "SELECT role, content, error, media, consults, approvals, created_at FROM messages "
                 "WHERE chat_id = ? ORDER BY id",
                 (chat_id,),
             ).fetchall()
         messages: list[dict[str, Any]] = []
         for row in rows:
             item = dict(row)
-            for field in ("media", "consults"):
+            for field in ("media", "consults", "approvals"):
                 raw = item.get(field)
                 item[field] = json.loads(raw) if raw else None
             messages.append(item)
         return messages
+
+
+def _open(batch: list[dict[str, Any]]) -> bool:
+    return any(item["status"] == "pending" for item in batch)
+
+
+def _save_approvals(db: sqlite3.Connection, message_id: int, batch: list[dict[str, Any]]) -> None:
+    db.execute(
+        "UPDATE messages SET approvals = ? WHERE id = ?",
+        (json.dumps(batch, ensure_ascii=False), message_id),
+    )
 
 
 def _chat(row: sqlite3.Row) -> Chat:

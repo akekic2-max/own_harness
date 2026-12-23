@@ -16,7 +16,7 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
-import { api } from "@/lib/api";
+import { api, type PendingApproval } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
@@ -32,6 +32,7 @@ export default function Home() {
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [waitingGoals, setWaitingGoals] = useState(0);
+  const [approvals, setApprovals] = useState<PendingApproval[]>([]);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -62,6 +63,21 @@ export default function Home() {
   useEffect(() => {
     refreshWaitingGoals();
   }, [refreshWaitingGoals]);
+
+  // Routines pause in the background, so open approvals are polled as well.
+  useEffect(() => {
+    if (ws.streaming) return;
+    const load = () =>
+      api
+        .pendingApprovals()
+        .then(setApprovals)
+        .catch(() => {
+          // Keep the last known list when the request fails.
+        });
+    void load();
+    const timer = setInterval(() => void load(), 30_000);
+    return () => clearInterval(timer);
+  }, [ws.streaming, ws.chatId]);
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
@@ -142,6 +158,15 @@ export default function Home() {
             setAgentWindowOpen(false);
             setKnowledgeOpen(false);
             setGoalsOpen(true);
+          }}
+          pendingApprovals={approvals.length}
+          onOpenApproval={() => {
+            groups.close();
+            setMenuOpen(false);
+            setToolsOpen(false);
+            // Repeated clicks walk through the waiting chats.
+            const next = approvals.find((item) => item.chat_id !== ws.chatId) ?? approvals[0];
+            if (next) ws.openAgentChat(next.agent_id, next.chat_id);
           }}
           onOpenSettings={() => {
             setMenuOpen(false);
@@ -225,6 +250,7 @@ export default function Home() {
                   streaming={ws.streaming}
                   onSuggestion={(text) => void ws.send(text)}
                   onRegenerate={() => void ws.regenerate()}
+                  onDecide={(id, decision) => void ws.decide(id, decision)}
                 />
               )}
             </div>

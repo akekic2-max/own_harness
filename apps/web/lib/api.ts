@@ -204,12 +204,27 @@ export type Consult = {
   status: ConsultStatus;
 };
 
+export type ApprovalDecision = "approved" | "always" | "rejected";
+
+/** An app action the bot paused on until the person decides. */
+export type Approval = {
+  id: string;
+  tool: string;
+  app: string;
+  action: string;
+  args: { name: string; value: string }[];
+  status: "pending" | "expired" | ApprovalDecision;
+};
+
+export type PendingApproval = { id: string; agent_id: string; chat_id: string };
+
 export type Message = {
   role: "user" | "assistant";
   content: string;
   error: string | null;
   media?: MediaItem[] | null;
   consults?: Consult[] | null;
+  approvals?: Approval[] | null;
 };
 
 export type GroupLastMessage = {
@@ -253,7 +268,12 @@ export type CatalogTool = {
   url: string;
 };
 
-export type Connection = { key: string; name: string };
+export type Connection = {
+  key: string;
+  name: string;
+  /** Actions of this app the bot may run without asking. */
+  allowed: { tool: string; action: string }[];
+};
 
 export type KnowledgeDocument = {
   id: string;
@@ -418,6 +438,7 @@ export type StreamHandlers = {
   onActivity: (label: string) => void;
   onMedia?: (item: MediaItem) => void;
   onConsult?: (consult: Consult) => void;
+  onApproval?: (approval: Approval) => void;
 };
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -480,6 +501,11 @@ export const api = {
   groupMessages: (groupId: string) =>
     request<GroupMessage[]>(`/api/groups/${groupId}/messages`),
   catalog: () => request<CatalogTool[]>("/api/tools"),
+  pendingApprovals: () => request<PendingApproval[]>("/api/approvals"),
+  disallowTool: (agentId: string, tool: string) =>
+    request<void>(`/api/agents/${agentId}/allowed-tools/${encodeURIComponent(tool)}`, {
+      method: "DELETE",
+    }),
   connections: (agentId: string) => request<Connection[]>(`/api/agents/${agentId}/tools`),
   connectUrl: (agentId: string, url: string) =>
     request<{ status: "login" | "connected"; url?: string; key?: string }>(
@@ -619,8 +645,22 @@ function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** What a turn sends: a new message (with uploaded file paths) or a request to redo the last answer. */
-export type TurnInput = { content: string; files: string[] } | { regenerate: true };
+/** What a turn sends: a new message (with uploaded file paths), a redo or an approval decision. */
+export type TurnInput =
+  | { content: string; files: string[] }
+  | { regenerate: true }
+  | { approvalId: string; decision: ApprovalDecision };
+
+function turnRequest(input: TurnInput): { path: string; body?: string } {
+  if ("regenerate" in input) return { path: "regenerate" };
+  if ("approvalId" in input) {
+    return {
+      path: `approvals/${encodeURIComponent(input.approvalId)}`,
+      body: JSON.stringify({ decision: input.decision }),
+    };
+  }
+  return { path: "messages", body: JSON.stringify(input) };
+}
 
 /** Send a message and stream the answer. Resolves when the turn ends; throws on errors. */
 export async function streamMessage(
@@ -629,13 +669,13 @@ export async function streamMessage(
   handlers: StreamHandlers,
   signal: AbortSignal,
 ): Promise<void> {
-  const regenerate = "regenerate" in input;
+  const { path, body } = turnRequest(input);
   await streamEvents(
-    `/api/chats/${chatId}/${regenerate ? "regenerate" : "messages"}`,
+    `/api/chats/${chatId}/${path}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: regenerate ? undefined : JSON.stringify(input),
+      body,
       signal,
     },
     (event, parsed) => {
@@ -646,6 +686,7 @@ export async function streamMessage(
         const consult = parseConsult(parsed);
         if (consult) handlers.onConsult?.(consult);
       }
+      if (event === "approval") handlers.onApproval?.(parsed as Approval);
       if (event === "media") {
         if (
           typeof parsed.path === "string" &&

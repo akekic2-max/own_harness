@@ -61,6 +61,11 @@ export function ToolsView({ agent }: { agent: Agent }) {
     await refresh();
   }
 
+  async function askAgain(tool: string) {
+    await api.disallowTool(agent.id, tool);
+    await refresh();
+  }
+
   const connected = new Map(connections.map((c) => [c.key, c]));
   const catalogKeys = new Set(catalog.map((t) => t.key));
   const custom = connections.filter((c) => !catalogKeys.has(c.key));
@@ -80,6 +85,8 @@ export function ToolsView({ agent }: { agent: Agent }) {
             name={c.name}
             description={t("common.tools.customAddress")}
             connected
+            allowed={c.allowed}
+            onAskAgain={askAgain}
           >
             <Button variant="ghost" onClick={() => disconnect(c.key)}>
               {t("common.tools.disconnect")}
@@ -93,6 +100,8 @@ export function ToolsView({ agent }: { agent: Agent }) {
             description={tool.description}
             icon={`${API_URL}/api/tools/${tool.key}/icon`}
             connected={connected.has(tool.key)}
+            allowed={connected.get(tool.key)?.allowed}
+            onAskAgain={askAgain}
           >
             {connected.has(tool.key) ? (
               <Button variant="ghost" onClick={() => disconnect(tool.key)}>
@@ -147,6 +156,8 @@ function AppCard(props: {
   description: string;
   icon?: string;
   connected: boolean;
+  allowed?: Connection["allowed"];
+  onAskAgain: (tool: string) => void;
   children: React.ReactNode;
 }) {
   const { t } = useT();
@@ -162,6 +173,27 @@ function AppCard(props: {
         )}
       </div>
       <p className="flex-1 text-sm text-fg-muted">{props.description}</p>
+      {props.allowed && props.allowed.length > 0 && (
+        <div className="border-t border-stroke pt-3">
+          <p className="text-xs font-medium text-fg-muted">{t("common.tools.allowed")}</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {props.allowed.map((item) => (
+              <li key={item.tool} className="max-w-full">
+                <button
+                  type="button"
+                  onClick={() => props.onAskAgain(item.tool)}
+                  aria-label={t("common.tools.askAgain", { action: item.action })}
+                  title={t("common.tools.askAgain", { action: item.action })}
+                  className="flex max-w-full items-center gap-1.5 rounded-full border border-stroke-strong py-0.5 pr-2 pl-2.5 text-xs hover:bg-hover"
+                >
+                  <span className="truncate">{item.action}</span>
+                  <span aria-hidden className="text-fg-subtle">×</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div>{props.children}</div>
     </div>
   );

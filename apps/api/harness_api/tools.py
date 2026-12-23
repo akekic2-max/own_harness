@@ -40,6 +40,8 @@ class CatalogApp:
     """Official icon URL, for sites whose homepage blocks automated requests."""
     description_en: str = ""
     """English catalog description; empty falls back to the German one."""
+    no_approval: tuple[str, ...] = ()
+    """Tools that run without an approval card although the server does not mark them read-only."""
 
     def public(self, language: Language | str = "de") -> dict[str, str]:
         """Return what the frontend shows in the requested UI language."""

@@ -7,6 +7,7 @@ import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
   BookIcon,
+  CheckIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -39,6 +40,8 @@ type Props = {
   goalsOpen: boolean;
   waitingGoals: number;
   onOpenGoals: () => void;
+  pendingApprovals: number;
+  onOpenApproval: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
   onNewAgent: () => void;
@@ -90,6 +93,22 @@ export function Sidebar(props: Props) {
             </span>
           )}
         </button>
+        {props.pendingApprovals > 0 && (
+          <button
+            type="button"
+            onClick={props.onOpenApproval}
+            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+          >
+            <CheckIcon />
+            <span className="min-w-0 flex-1 truncate">{t("common.sidebar.approvals")}</span>
+            <span
+              aria-label={t("common.sidebar.approvals.count", { count: props.pendingApprovals })}
+              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
+            >
+              {props.pendingApprovals > 99 ? "99+" : props.pendingApprovals}
+            </span>
+          </button>
+        )}
       </div>
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
