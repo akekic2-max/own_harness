@@ -294,3 +294,21 @@ def test_goal_named_with_underscore_can_be_edited(client: TestClient, tmp_path: 
     path.rename(path.with_name("messestand_mai.md"))
 
     assert client.patch(f"{GOALS}/messestand_mai", json={"status": "paused"}).status_code == 200
+
+
+def test_note_added_while_dreaming_stays_but_a_rearranged_one_goes(
+    settings: Settings, tmp_path: Path
+) -> None:
+    rearranged = "- Versand immer dienstags, 9 Uhr (Nutzer, 2026-12-23, DM)"
+    new = "- 2026-12-23 | Chat | Nutzer | Vorgabe | Versand jetzt immer mittwochs, 9 Uhr"
+    buffer_text = f"# Projekt Newsletter\n\n{rearranged}\n{new}\n"
+    model = scripted(writes("/memories/user/projects/newsletter.md", buffer_text), "Fertig.", "Ok.")
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    with TestClient(create_app(settings, engine)) as client:
+        path = add_goal_with_note(client, tmp_path)
+        path.write_text(f"{path.read_text(encoding='utf-8')}{rearranged}\n", encoding="utf-8")
+        buffer = add_project_note(tmp_path)
+        assert dream(client).last_status == "ok"
+    text = buffer.read_text(encoding="utf-8")
+    assert new in text
+    assert "dienstags" not in text

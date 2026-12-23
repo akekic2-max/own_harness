@@ -8,13 +8,14 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from harness_api.buffers import clear_project_buffer, project_buffers
+from harness_api.buffers import project_buffers, project_notes, reset_project_buffer
 from harness_api.goals import list_goals
 
 ARCHIVE_NAME = "archiv.md"
 ARCHIVE_HEADER = "# Archiv\n\nEinträge, die beim Dreaming entfallen sind.\n"
 MISSING_PROMPT = (
-    "\n\nDiese Einträge stehen jetzt in keiner Datei mehr:\n{entries}\n\n"
+    "\n\nDiese Einträge fehlen noch im Ziel oder in AGENTS.md:\n{entries}\n\n"
+    "Die Projekt-Buffer der Ziele zählen nicht, sie werden gleich automatisch geleert. "
     "Trage jeden davon an der richtigen Stelle nach: Projektbezogenes unter Notes im passenden "
     "Ziel, ohne passendes Ziel in /memories/user/projects/<name>.md, Allgemeines in "
     "/memories/user/AGENTS.md. Lass nur weg, was wirklich vorübergehend, doppelt oder durch eine "
@@ -62,10 +63,19 @@ def goal_buffers(workspace: Path) -> list[Path]:
     return [path for path in project_buffers(workspace) if path.stem in slugs]
 
 
-def clear_goal_buffers(workspace: Path, worked_in: list[str], day: str) -> None:
+# Kam während des Laufs etwas Neues dazu, bleibt es für morgen stehen. Hat der Bot eine alte Notiz
+# nur umgestellt, enthält ein bekannter Text schon alle ihre Wörter; dann kann sie weg.
+def clear_goal_buffers(workspace: Path, before: list[str], day: str) -> None:
     """Empty the buffers of all goals after their notes were worked in."""
+    known = [*before, *kept_texts(workspace)]
+    known_words = [_words(text) for text in known]
     for path in goal_buffers(workspace):
-        clear_project_buffer(path, worked_in, day)
+        left = [
+            note
+            for note in project_notes(path)
+            if note not in known and not any(_words(note) <= words for words in known_words)
+        ]
+        reset_project_buffer(path, left, day)
 
 
 def missing(before: list[str], after: list[str]) -> list[str]:

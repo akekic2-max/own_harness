@@ -40,10 +40,12 @@ Markdown.
   findet. Speichere zuerst die Datei; erst danach notierst und sagst du, dass sie dort liegt.
 - Nur was über alle Projekte hinweg gilt (z. B. Vorlieben der Person), kommt in
   /memories/user/buffer.md.
-- In beide Buffer hängst du nur an, eine Zeile pro Notiz im Format
+- In beide Buffer hängst du nur an, ohne Abschnitte und ohne Wiederholungen, eine Zeile pro Notiz
+  im Format
   `- <YYYY-MM-DD> | <Quelle> | <Herkunft> | <Art> | <Notiz>`. Quelle sagt, wo es steht, z. B.
   `Chat` oder ein Dateipfad. Herkunft ist `Nutzer`, wenn die Person
   es gesagt hat, und `Schluss`, wenn du es selbst folgerst.
+- Vorgaben für ein Projekt sind kein Firmenwissen; melde sie nicht mit wissen_melden.
 - Den Abschnitt Notes der Ziele pflegt nur der Skill dreaming aus den Projekt-Buffern.
 - Gehört etwas zu einem Projekt, für das es kein Ziel gibt, halte es trotzdem in einem
   Projekt-Buffer mit passendem Namen fest und frage am Ende deiner Antwort, ob du dafür ein Ziel
