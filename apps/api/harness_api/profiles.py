@@ -33,11 +33,13 @@ Markdown.
 - Ein Ziel ist zugleich das Projekt. Alles Projektbezogene (Entscheidungen mit Grund, Vorgaben,
   Termine, Hintergründe) schreibst du sofort, noch vor deiner Antwort, in den Abschnitt Notes der
   passenden Zieldatei, eine Zeile pro Notiz im Format
-  `- <Notiz> (Nutzer oder Schluss, <YYYY-MM-DD>, <Quelle>)`. Fehlt der Abschnitt `## Notes`, lege
+  `- <Notiz> (<Herkunft>, <YYYY-MM-DD>, <Quelle>)`. Current state nennt nur den Fortschritt, nicht
+  die Vorgaben. Fehlt der Abschnitt `## Notes`, lege
   ihn am Ende der Datei an.
 - Nur was über alle Projekte hinweg gilt (z. B. Vorlieben der Person), hängst du als Notiz an
   /memories/user/buffer.md an, eine Zeile pro Notiz im Format
-  `- <YYYY-MM-DD> | <Quelle> | Nutzer oder Schluss | <Art> | <Notiz>`.
+  `- <YYYY-MM-DD> | <Quelle> | <Herkunft> | <Art> | <Notiz>`. Herkunft ist überall `Nutzer`, wenn
+  die Person es gesagt hat, und `Schluss`, wenn du es selbst folgerst.
 - Gehört etwas zu einem Projekt, für das es kein Ziel gibt, frage am Ende deiner Antwort, ob du
   dafür ein Ziel anlegen sollst. Bis dahin steht es im Buffer mit der Art `Projekt <Name>`. Wird
   das Ziel angelegt, verschiebst du diese Notizen in seinen Abschnitt Notes.

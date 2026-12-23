@@ -120,6 +120,8 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
    - Dreaming kürzt die Notizen, gleicht Current state und Next step damit ab und verschiebt
      Projektbezogenes aus `AGENTS.md` zum passenden Ziel (ersetzt die Regel aus 4d, dass Dreaming
      keine Ziele schreibt). Es läuft auch, wenn nur ein Ziel neue Notizen hat.
+   - Absicherung (`dreaming.py`): Nach jedem Dreaming prüft der Code, ob Einträge verschwunden sind.
+     Fehlende bekommt der Bot einmal zurück; was dann noch fehlt, steht in `archiv.md`.
    - Projekt ohne Ziel: Notiz bleibt mit der Art `Projekt <Name>` im Buffer, der Bot fragt im Chat,
      ob er ein Ziel anlegen soll.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.

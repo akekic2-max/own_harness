@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
+from harness_api import dreaming
 from harness_api import goals as goals_module
 from harness_api.config import DEFAULT_HEARTBEAT_TIME, Settings
 from harness_api.goals import Goal
@@ -386,7 +387,10 @@ class RoutineRunner:
             return routine
         if routine.kind != HEARTBEAT_KIND:
             self.store.reset_session(chat.id, force=True)
+        entries = dreaming.entries(workspace)
         answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
+        if routine.kind == DREAMING_KIND:
+            error = await self._recover_entries(chat, workspace, entries) or error
         if error:
             return self._record(routine, "error", error)
         if message != routine.prompt and routine.kind == DREAMING_KIND:
@@ -394,6 +398,24 @@ class RoutineRunner:
         if self._awaits_approval(chat.id):
             return self._record(routine, "ok", WAITING_MESSAGE)
         return self._record(routine, "ok", answer)
+
+    # Das Modell übersieht gelegentlich einen Eintrag. Es bekommt fehlende einmal zurück; was es
+    # dann bewusst weglässt, bleibt im Archiv nachlesbar.
+    async def _recover_entries(self, chat: Chat, workspace: Path, before: list[str]) -> str | None:
+        """Hand entries lost during dreaming back to the bot, then archive the rest."""
+        lost = dreaming.missing(before, dreaming.entries(workspace))
+        if not lost:
+            return None
+        listed = "\n".join(f"- {entry}" for entry in lost)
+        message = dreaming.MISSING_PROMPT.format(entries=listed)
+        try:
+            current = self.store.get_chat(chat.id) or chat
+            _, error = await self._turn(current, workspace, message, False)
+        finally:
+            dropped = dreaming.missing(before, dreaming.entries(workspace))
+            if dropped:
+                dreaming.archive(workspace, dropped, today())
+        return error
 
     async def _turn(
         self, chat: Chat, workspace: Path, message: str, heartbeat: bool

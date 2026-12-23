@@ -293,7 +293,7 @@ def migrate_goal_files(workspace: Path) -> None:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        if _has_frontmatter(text) and _canonical_dates(text):
+        if _repair_header(text) == text and _has_frontmatter(text) and _canonical_dates(text):
             continue
         modified = _mtime_date(path)
         goal = _parse_goal(path.stem, text, modified)
@@ -329,9 +329,19 @@ def _path_sort_key(path: Path) -> tuple[str, int]:
     return (stem, 0)
 
 
+# Bots schreiben das Ende des Dateikopfs manchmal in die letzte Zeile: „updated: 2026-12-23---“.
+# Ohne Reparatur wären Status und Anlagedatum nicht mehr lesbar.
+_GLUED_HEADER_END = re.compile(r"\A(---\n(?:\w+:[^\n]*\n)*\w+:[^\n]*?)[ \t]*---[ \t]*(?=\n|\Z)")
+
+
+def _repair_header(text: str) -> str:
+    """Put a glued closing line of the frontmatter back on its own line."""
+    return _GLUED_HEADER_END.sub(r"\1\n---", text, count=1)
+
+
 def _has_frontmatter(text: str) -> bool:
     """Return whether the text starts with a closed YAML frontmatter block."""
-    lines = text.splitlines()
+    lines = _repair_header(text).splitlines()
     if not lines or lines[0].strip() != "---":
         return False
     return any(line.strip() == "---" for line in lines[1:])
@@ -339,6 +349,7 @@ def _has_frontmatter(text: str) -> bool:
 
 def _split_frontmatter(text: str) -> tuple[dict[str, object], str]:
     """Split a goal file into its YAML frontmatter mapping and Markdown body."""
+    text = _repair_header(text)
     lines = text.splitlines()
     if lines and lines[0].strip() == "---":
         closing = next(
