@@ -310,9 +310,9 @@ def test_knowledge_overview_memory_counts(client: TestClient, tmp_path: Path) ->
     )
     assert client.put("/api/agents/kampagnen/memory", json={"content": content}).status_code == 200
     write_bot_memory(
-        tmp_path / "agents" / "lena-bot", "# Gedächtnis von Lena\n\n- Projektleitung\n"
+        tmp_path / "agents" / "konkurrenz", "# Gedächtnis von Lena\n\n- Projektleitung\n"
     )
-    write_bot_memory(tmp_path / "agents" / "max-bot", "# Gedächtnis von Max\n")
+    write_bot_memory(tmp_path / "agents" / "visuals", "# Gedächtnis von Max\n")
 
     memories = client.get("/api/knowledge/overview").json()["memories"]
     assert [memory["owner"] for memory in memories] == ["Kampagnen-Agent", "Lena", "Max"]
@@ -323,11 +323,11 @@ def test_knowledge_overview_memory_counts(client: TestClient, tmp_path: Path) ->
 def test_knowledge_overview_memory_falls_back_to_folder_name(
     client: TestClient, tmp_path: Path
 ) -> None:
-    write_bot_memory(tmp_path / "agents" / "ohne-kopfzeile", "# Eigene Notiz\n\n- Eins\n")
+    write_bot_memory(tmp_path / "agents" / "visuals", "# Eigene Notiz\n\n- Eins\n")
 
     memories = client.get("/api/knowledge/overview").json()["memories"]
     assert len(memories) == 1
-    assert memories[0]["owner"] == "ohne-kopfzeile"
+    assert memories[0]["owner"] == "visuals"
     assert memories[0]["entries"] == 1
 
 

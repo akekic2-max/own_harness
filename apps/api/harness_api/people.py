@@ -147,15 +147,6 @@ class People:
 
     # --- Wem was gehört ---
 
-    def private_chats(self) -> frozenset[str]:
-        """Return the ids of all chats and groups of the members, which only they may read."""
-        with self._connect() as db:
-            rows = db.execute(
-                "SELECT item_id FROM owners WHERE kind IN ('chat', 'group') AND person_id != ?",
-                (ADMIN_ID,),
-            )
-            return frozenset(row[0] for row in rows)
-
     def assign(self, kind: str, item_id: str, person: Person) -> None:
         """Make a person the owner of a new bot, chat or group."""
         with self._connect() as db:

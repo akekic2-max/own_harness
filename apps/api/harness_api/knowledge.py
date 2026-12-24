@@ -508,14 +508,15 @@ def _memory_owner(content: str, fallback: str) -> str:
     return fallback
 
 
-def memories_overview(data_dir: Path) -> list[dict[str, Any]]:
-    """Summarize learned-memory files for every bot under agents/."""
+# Namen fremder Bots gehen niemanden etwas an, deshalb zählen nur die übergebenen.
+def memories_overview(data_dir: Path, agent_ids: set[str]) -> list[dict[str, Any]]:
+    """Summarize the learned-memory files of the given bots."""
     folder = data_dir / "agents"
     if not folder.is_dir():
         return []
     memories: list[dict[str, Any]] = []
     for path in folder.glob("*/memories/user/AGENTS.md"):
-        if not path.is_file():
+        if not path.is_file() or path.parents[2].name not in agent_ids:
             continue
         content = path.read_text(encoding="utf-8")
         body = [line for line in _body_lines(content) if not line.lstrip().startswith("#")]
@@ -538,6 +539,6 @@ def knowledge_overview(data_dir: Path, agents: list[dict[str, str]]) -> dict[str
         "rules": rules_overview(data_dir),
         "documents": documents_overview(data_dir),
         "brand": brand_summary(data_dir),
-        "memories": memories_overview(data_dir),
+        "memories": memories_overview(data_dir, {agent["id"] for agent in agents}),
         "agents": agents,
     }

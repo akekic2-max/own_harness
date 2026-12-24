@@ -182,8 +182,9 @@ def test_lists_leave_out_what_belongs_to_others(admin: Caller, mia: Caller) -> N
     assert admin("GET", "/goals").json() == []
     assert len(mia("GET", "/groups").json()) == 1
     assert admin("GET", "/groups").json() == []
-    shown = admin("GET", "/knowledge/overview").json()["agents"]
-    assert not {bot["id"] for bot in shown} & set(bots)
+    overview = admin("GET", "/knowledge/overview").json()
+    assert not {bot["id"] for bot in overview["agents"]} & set(bots)
+    assert "Texter" not in str(overview["memories"])
 
 
 def test_group_cannot_pull_in_a_foreign_bot(mia: Caller) -> None:
@@ -267,3 +268,13 @@ def test_private_chats_do_not_reach_the_shared_knowledge(admin: Caller, mia: Cal
     own = admin.new_chat("kampagnen")
     assert admin.client.app.state.curator.private_chats() == {chat}
     assert own not in admin.client.app.state.curator.private_chats()
+
+
+def test_member_chat_of_a_daily_run_stays_out_of_the_shared_knowledge(
+    admin: Caller, mia: Caller
+) -> None:
+    app = admin.client.app
+    routine = app.state.store.list_routines(mia.new_bot())[0]
+    chat = app.state.routines._routine_chat(routine).id
+    assert mia("PATCH", f"/chats/{chat}", json={"title": "Umbenannt"}).status_code == 200
+    assert app.state.curator.private_chats() == {chat}

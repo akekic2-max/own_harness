@@ -976,6 +976,20 @@ def create_app(
         finally:
             group_busy.discard(group.id)
 
+    # Chats täglicher Läufe haben keinen eigenen Eintrag, sie gehören dem Besitzer des Bots. Deshalb
+    # entscheidet hier dieselbe Regel wie beim Öffnen eines Chats.
+    def private_chats() -> frozenset[str]:
+        """Return the ids of all chats and groups of the members, which only they may read."""
+        chats = {
+            chat.id
+            for chat in store.list_all_chats()
+            if not people.chat_person(chat.id, chat.agent_id).is_admin
+        }
+        groups = {
+            group.id for group in store.list_groups() if not people.group_owner(group.id).is_admin
+        }
+        return frozenset(chats | groups)
+
     runner = RoutineRunner(
         store=store,
         settings=settings,
@@ -988,7 +1002,7 @@ def create_app(
         settings=settings,
         agent_name=agent_display_name,
         model_factory=curator_model_factory,
-        private_chats=people.private_chats,
+        private_chats=private_chats,
     )
 
     @asynccontextmanager
