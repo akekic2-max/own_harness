@@ -477,7 +477,10 @@ def mentioned_files(workspace: Path, text: str) -> list[str]:
     found: list[str] = []
     for name in MENTIONED_FILE.findall(text):
         path = (root / name).resolve()
-        if not path.is_relative_to(root) or not path.is_file():
+        try:
+            if not path.is_relative_to(root) or not path.is_file():
+                continue
+        except OSError:  # Teile langer Links sind als Dateiname zu lang.
             continue
         rel = path.relative_to(root)
         if not library_excluded(rel) and rel.as_posix() not in found:
