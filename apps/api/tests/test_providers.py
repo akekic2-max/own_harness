@@ -93,12 +93,11 @@ def test_providers_endpoint_lists_opencode_models_without_key(
     with TestClient(create_app(settings, engine, providers=provider_source)) as client:
         data = client.get("/api/providers").json()
 
-    assert len(data) == 1
+    assert [item["key"] for item in data] == ["opencode", "anthropic", "gemini"]
     provider = data[0]
     assert provider["key"] == "opencode"
     assert provider["label"] == "OpenCode"
     assert provider["status"] == "login"
-    assert "OPENCODE_API_KEY" in provider["hint"]
     assert provider["models"] == [
         {
             "id": "deepseek-v4.1-flash",

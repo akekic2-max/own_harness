@@ -44,6 +44,7 @@ class PendingLogin:
     verifier: str
     client: dict[str, Any]
     metadata: dict[str, Any]
+    redirect_uri: str
 
 
 def _origin(url: str) -> str:

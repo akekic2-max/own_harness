@@ -8,6 +8,7 @@ from pathlib import Path
 API_ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
+OPENCODE_CONSOLE_URL = "https://opencode.ai/inference/openai/v1"
 # Native chat-completions model on OpenCode Go with zero data retention; DeepSeek models need the
 # non-default "Global" region in the OpenCode workspace, so they are not the default.
 DEFAULT_AGENT_MODEL = "glm-5.3-flash"
@@ -32,7 +33,8 @@ class Settings:
     templates_dir: Path
     catalog_file: Path
     web_origin: str
-    public_url: str
+    access_code: str | None = field(default=None, repr=False)
+    admin_name: str | None = None
     builder_model: str = DEFAULT_BUILDER_MODEL
     dreaming_time: str = DEFAULT_DREAMING_TIME
     curator_time: str = DEFAULT_CURATOR_TIME
@@ -93,7 +95,8 @@ def load_settings() -> Settings:
         templates_dir=_resolve(env("HARNESS_TEMPLATES_DIR", "agents")),
         catalog_file=_resolve(env("HARNESS_CATALOG_FILE", "mcp_catalog.json")),
         web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
-        public_url=env("HARNESS_PUBLIC_URL") or f"http://localhost:{env('HARNESS_PORT', '8000')}",
+        access_code=env("HARNESS_ACCESS_CODE") or None,
+        admin_name=env("HARNESS_ADMIN_NAME") or None,
         builder_model=env("HARNESS_BUILDER_MODEL") or DEFAULT_BUILDER_MODEL,
         dreaming_time=_dreaming_time(env("HARNESS_DREAMING_TIME")),
         curator_time=_curator_time(env("HARNESS_CURATOR_TIME")),

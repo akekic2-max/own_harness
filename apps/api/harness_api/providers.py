@@ -1,23 +1,26 @@
-"""The OpenCode provider shown in the settings: API-key state and model list.
-
-Models come from OpenCode's public, keyless model list (OpenAI-compatible API). The list is
-cached in memory for a minute and reloaded on demand ("Erneut prüfen").
-"""
+"""The model providers: key state, model lists and the check of a new key."""
 
 import time
 from dataclasses import asdict, dataclass, field
 
 import httpx
 
-from harness_api.config import Settings
+from harness_api.chat_models import RECOMMENDED, USER_AGENT
+from harness_api.config import DEFAULT_BASE_URL, OPENCODE_CONSOLE_URL, Settings
 from harness_api.i18n import Language, tr
+from harness_api.model_access import ANTHROPIC, GEMINI, OPENCODE, ModelAccess
 
-PROVIDER_KEY = "opencode"
-USER_AGENT = "marketing-harness/0.1"
+ANTHROPIC_URL = "https://api.anthropic.com/v1/models"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 CACHE_SECONDS = 60.0
 TIMEOUT_SECONDS = 15.0
-KEY_HINT = "OPENCODE_API_KEY in apps/api/.env eintragen."
 NETWORK_HINT = "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen."
+# Gemini listet auch Modelle für Bilder, Sprache und Musik; die taugen nicht für einen Bot.
+GEMINI_SPECIAL = ("image", "tts", "audio", "live", "embedding", "robotics", "computer-use")
+
+
+class KeyRejectedError(Exception):
+    """The provider does not accept this key."""
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ class ProviderInfo:
     status: str = "login"  # ready | login
     hint: str = ""
     models: list[Model] = field(default_factory=list)
+    recommended: str = ""
 
     def public(self, language: Language | str = "de") -> dict[str, object]:
         """Return the JSON shape for the frontend in the requested UI language."""
@@ -49,8 +53,15 @@ class ProviderInfo:
         return data
 
 
+LABELS = {
+    OPENCODE: ("OpenCode", "Modelle über die OpenCode-API mit deinem API-Schlüssel"),
+    ANTHROPIC: ("Anthropic", "Claude-Modelle mit einem API-Schlüssel von Anthropic"),
+    GEMINI: ("Gemini", "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio"),
+}
+
+
 class Providers:
-    """Report the OpenCode provider's key state and its models, cached for a minute."""
+    """Report every provider's key state and models, cached for a minute."""
 
     def __init__(
         self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None
@@ -58,50 +69,124 @@ class Providers:
         """Create the provider source.
 
         Args:
-            settings: Supplies the API key state and the OpenCode base URL.
+            settings: Supplies the saved keys and the OpenCode base URL.
             transport: Optional httpx transport; tests pass a mock transport.
 
         """
         self.settings = settings
+        self.access = ModelAccess(settings)
         self.transport = transport
         self._cache: tuple[float, list[ProviderInfo]] | None = None
 
     async def check_all(self, refresh: bool = False) -> list[ProviderInfo]:
-        """Return the provider with its current state, reloading the list if due."""
+        """Return all providers with their current state, reloading the lists if due."""
         if self._cache and not refresh and time.monotonic() - self._cache[0] < CACHE_SECONDS:
             return self._cache[1]
-        result = [await self._opencode()]
+        result = [await self._check(key) for key in LABELS]
         self._cache = (time.monotonic(), result)
         return result
 
-    async def _opencode(self) -> ProviderInfo:
-        has_key = bool(self.settings.api_key)
+    # Ein neuer Schlüssel wird erst beim Anbieter geprüft und nur gespeichert, wenn er gilt.
+    async def connect(self, provider: str, key: str) -> None:
+        """Check a key with its provider and save it.
+
+        Raises:
+            KeyRejectedError: The provider does not accept the key.
+            httpx.HTTPError: The provider cannot be reached.
+
+        """
+        if provider == OPENCODE:
+            self.access.save_key(provider, key, await self._opencode_url_for(key))
+        else:
+            await self._models(provider, key)
+            self.access.save_key(provider, key)
+        self._cache = None
+
+    # OpenCode hat zwei Adressen (Go-Abo und Console). Welche zum Schlüssel gehört, sieht man ihm
+    # nicht an, also wird nacheinander probiert.
+    async def _opencode_url_for(self, key: str) -> str:
+        urls = dict.fromkeys((self.settings.base_url, DEFAULT_BASE_URL, OPENCODE_CONSOLE_URL))
+        for url in urls:
+            try:
+                await fetch_models(url, self.transport, key)
+            except KeyRejectedError:
+                continue
+            return url
+        raise KeyRejectedError
+
+    async def _check(self, provider: str) -> ProviderInfo:
+        label, description = LABELS[provider]
+        key = self.access.key(provider)
         info = ProviderInfo(
-            key=PROVIDER_KEY,
-            label="OpenCode",
-            description="Modelle über die OpenCode-API mit deinem API-Schlüssel",
-            status="ready" if has_key else "login",
-            hint="" if has_key else KEY_HINT,
+            key=provider,
+            label=label,
+            description=description,
+            status="ready" if key else "login",
+            recommended=RECOMMENDED.get(provider, self.settings.agent_model),
         )
+        # Nur OpenCode zeigt seine Modelle auch ohne Schlüssel.
+        if not key and provider != OPENCODE:
+            return info
         try:
-            info.models = await fetch_models(self.settings.base_url, self.transport)
-        except (httpx.HTTPError, ValueError):
-            info.hint = " ".join(part for part in (info.hint, NETWORK_HINT) if part)
+            info.models = await self._models(provider, key)
+        except (httpx.HTTPError, ValueError, KeyRejectedError):
+            info.hint = NETWORK_HINT
         return info
+
+    async def _models(self, provider: str, key: str | None) -> list[Model]:
+        if provider == ANTHROPIC:
+            headers = {"x-api-key": key or "", "anthropic-version": "2023-06-01"}
+            payload = await get_json(f"{ANTHROPIC_URL}?limit=1000", headers, self.transport)
+            return parse_anthropic(payload)
+        if provider == GEMINI:
+            headers = {"x-goog-api-key": key or ""}
+            payload = await get_json(f"{GEMINI_URL}?pageSize=1000", headers, self.transport)
+            return parse_gemini(payload)
+        # Die Liste ist öffentlich und wird ohne Schlüssel geladen.
+        return await fetch_models(self.access.opencode_url(), self.transport)
+
+
+async def get_json(
+    url: str, headers: dict[str, str], transport: httpx.AsyncBaseTransport | None
+) -> object:
+    """Load JSON from a provider; a refused key raises KeyRejectedError."""
+    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=transport) as client:
+        response = await client.get(url, headers={"User-Agent": USER_AGENT, **headers})
+    # Google meldet einen falschen Schlüssel mit 400 statt 401.
+    if response.status_code in (401, 403) or "API_KEY_INVALID" in response.text:
+        raise KeyRejectedError
+    response.raise_for_status()
+    return response.json()
 
 
 async def fetch_models(
-    base_url: str, transport: httpx.AsyncBaseTransport | None = None
+    base_url: str, transport: httpx.AsyncBaseTransport | None = None, key: str | None = None
 ) -> list[Model]:
-    """Load the chat models from OpenCode's public `GET {base_url}/models` endpoint."""
-    url = f"{base_url.rstrip('/')}/models"
-    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
-    async with httpx.AsyncClient(
-        timeout=TIMEOUT_SECONDS, headers=headers, transport=transport
-    ) as client:
-        response = await client.get(url)
-    response.raise_for_status()
-    return parse_models(response.json())
+    """Load OpenCode's chat models; with a key, the key is checked as well."""
+    headers = {"Accept": "application/json"}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return parse_models(await get_json(f"{base_url.rstrip('/')}/models", headers, transport))
+
+
+def parse_anthropic(payload: object) -> list[Model]:
+    """Pick id and name from Anthropic's `/v1/models` response."""
+    entries = payload.get("data", []) if isinstance(payload, dict) else []
+    return [Model(entry["id"], entry.get("display_name") or entry["id"]) for entry in entries]
+
+
+def parse_gemini(payload: object) -> list[Model]:
+    """Pick the Gemini models that can hold a text chat."""
+    entries = payload.get("models", []) if isinstance(payload, dict) else []
+    models: list[Model] = []
+    for entry in entries:
+        model_id = str(entry.get("name", "")).removeprefix("models/")
+        if "generateContent" not in entry.get("supportedGenerationMethods", []):
+            continue
+        if not model_id.startswith("gemini-") or any(word in model_id for word in GEMINI_SPECIAL):
+            continue
+        models.append(Model(model_id, entry.get("displayName") or model_id))
+    return models
 
 
 def parse_models(payload: object) -> list[Model]:

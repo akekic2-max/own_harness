@@ -146,18 +146,32 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Modelle über die OpenCode-API mit deinem API-Schlüssel": (
         "Models via the OpenCode API with your API key"
     ),
-    "OPENCODE_API_KEY in apps/api/.env eintragen.": "Enter OPENCODE_API_KEY in apps/api/.env.",
+    "Claude-Modelle mit einem API-Schlüssel von Anthropic": (
+        "Claude models with an API key from Anthropic"
+    ),
+    "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio": (
+        "Gemini models with an API key from Google AI Studio"
+    ),
+    "Dieser Schlüssel wurde abgelehnt. Bitte prüfe, ob er vollständig ist.": (
+        "This key was rejected. Please check that it is complete."
+    ),
+    "Der Anbieter ist gerade nicht erreichbar. Bitte später erneut versuchen.": (
+        "The provider cannot be reached right now. Please try again later."
+    ),
+    "Das Modell hat nicht geantwortet: {text}": "The model did not answer: {text}",
+    "Der Zugangscode stimmt nicht.": "The access code is not correct.",
+    "Das darf nur der Admin.": "Only the admin can do this.",
+    "Das darf nur, wem der Bot gehört.": "Only the bot's owner can do this.",
+    "Person nicht gefunden": "Person not found",
+    "Einladen geht nur, wenn der Agent auf einem Server läuft.": (
+        "You can only invite people when the agent runs on a server."
+    ),
     "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen.": (
         "The model list could not be loaded. Please try again later."
     ),
-    "OPENCODE_API_KEY in apps/api/.env eintragen. Die Modellliste konnte nicht geladen "
-    "werden. Bitte später erneut prüfen.": (
-        "Enter OPENCODE_API_KEY in apps/api/.env. The model list could not be loaded. "
-        "Please try again later."
-    ),
     # Agent engine errors and status lines
-    "Kein gültiger API-Schlüssel. Bitte OPENCODE_API_KEY in apps/api/.env setzen.": (
-        "No valid API key. Please set OPENCODE_API_KEY in apps/api/.env."
+    "Kein gültiger API-Schlüssel. Bitte in den Einstellungen unter „Modelle“ eintragen.": (
+        "No valid API key. Please enter it in the settings under “Models”."
     ),
     "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern.": (
         "Your OpenCode key does not have an active Go subscription. Check the subscription "

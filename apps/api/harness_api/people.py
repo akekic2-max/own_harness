@@ -1,0 +1,213 @@
+"""The people who use this agent server, and which bots, chats and groups belong to whom."""
+
+import hashlib
+import hmac
+import secrets
+import sqlite3
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+ADMIN_ID = "admin"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS people (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    code_hash TEXT UNIQUE,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS owners (
+    kind TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    PRIMARY KEY (kind, item_id)
+);
+CREATE TABLE IF NOT EXISTS shared_bots (
+    agent_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    PRIMARY KEY (agent_id, person_id)
+);
+"""
+
+
+@dataclass(frozen=True)
+class Person:
+    """Someone who uses the bots."""
+
+    id: str
+    name: str
+
+    @property
+    def is_admin(self) -> bool:
+        """Whether this person set up the server."""
+        return self.id == ADMIN_ID
+
+
+def hash_code(code: str) -> str:
+    """Return what is stored instead of an access code."""
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+# Der Admin steht nicht in der Tabelle: Name und Code kommen aus der Einrichtung des Servers. Auf
+# dem eigenen Gerät gibt es nur ihn und keinen Code.
+#
+# Was keinen Eintrag in „owners“ hat, gehört dem Admin (Bots, Gruppen) oder dem Besitzer des Bots
+# (Chats). So gehören auch alle Daten aus der Zeit vor den Benutzern der richtigen Person.
+class People:
+    """Know the people, their codes, their bots and what the admin shared with them."""
+
+    def __init__(self, path: Path, admin_name: str, admin_code: str | None) -> None:
+        """Open the tables in the harness database."""
+        self.path = path
+        self.admin = Person(ADMIN_ID, admin_name)
+        self.admin_hash = hash_code(admin_code) if admin_code else None
+        with self._connect() as db:
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
+        db = sqlite3.connect(self.path)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    # --- Personen und Codes ---
+
+    def by_code(self, code: str) -> Person | None:
+        """Return who this access code belongs to."""
+        given = hash_code(code)
+        if self.admin_hash and hmac.compare_digest(given, self.admin_hash):
+            return self.admin
+        with self._connect() as db:
+            row = db.execute("SELECT id, name FROM people WHERE code_hash = ?", (given,)).fetchone()
+        return Person(*row) if row else None
+
+    # Bilder und Downloads öffnet der Browser über eine einfache Adresse. Damit dort nie der
+    # Zugangscode steht, gibt es einen abgeleiteten Schlüssel, der nur Dateien öffnet.
+    def file_token(self, person: Person) -> str:
+        """Return the key that only opens this person's images and downloads."""
+        stored = self._hashes().get(person.id)
+        return hmac.new(stored.encode(), b"files", hashlib.sha256).hexdigest() if stored else ""
+
+    def by_file_token(self, token: str) -> Person | None:
+        """Return who a file key belongs to."""
+        for person in [self.admin, *self.members()]:
+            own = self.file_token(person)
+            if own and hmac.compare_digest(own.encode(), token.encode()):
+                return person
+        return None
+
+    def members(self) -> list[Person]:
+        """Return everyone the admin invited, oldest first."""
+        with self._connect() as db:
+            rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
+        return [Person(*row) for row in rows]
+
+    def has_access(self, person_id: str) -> bool:
+        """Whether this person's code still works."""
+        return person_id in self._hashes()
+
+    def invite(self, name: str) -> tuple[Person, str]:
+        """Add a person; the code is returned once and only its hash is kept."""
+        person = Person(uuid.uuid4().hex, name)
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)",
+                (person.id, person.name, datetime.now(UTC).isoformat()),
+            )
+        return person, self.new_code(person.id)
+
+    def new_code(self, person_id: str) -> str:
+        """Replace a person's code; the old one stops working."""
+        code = secrets.token_urlsafe(24)
+        self._set_hash(person_id, hash_code(code))
+        return code
+
+    # Sperren statt löschen: Bots und Chats der Person bleiben liegen und niemand anderes sieht
+    # sie. Mit einem neuen Code kann sie weitermachen.
+    def lock(self, person_id: str) -> None:
+        """Take a person's access away without touching their data."""
+        self._set_hash(person_id, None)
+
+    def _hashes(self) -> dict[str, str]:
+        with self._connect() as db:
+            rows = db.execute("SELECT id, code_hash FROM people WHERE code_hash IS NOT NULL")
+            hashes = dict(rows.fetchall())
+        return {**hashes, ADMIN_ID: self.admin_hash} if self.admin_hash else hashes
+
+    def _set_hash(self, person_id: str, value: str | None) -> None:
+        with self._connect() as db:
+            db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
+
+    # --- Wem was gehört ---
+
+    def private_chats(self) -> frozenset[str]:
+        """Return the ids of all chats and groups of the members, which only they may read."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT item_id FROM owners WHERE kind IN ('chat', 'group') AND person_id != ?",
+                (ADMIN_ID,),
+            )
+            return frozenset(row[0] for row in rows)
+
+    def assign(self, kind: str, item_id: str, person: Person) -> None:
+        """Make a person the owner of a new bot, chat or group."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO owners (kind, item_id, person_id) VALUES (?, ?, ?)",
+                (kind, item_id, person.id),
+            )
+
+    def _owner_id(self, kind: str, item_id: str) -> str | None:
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT person_id FROM owners WHERE kind = ? AND item_id = ?", (kind, item_id)
+            ).fetchone()
+        return row[0] if row else None
+
+    def _person(self, person_id: str | None) -> Person:
+        return next((item for item in self.members() if item.id == person_id), self.admin)
+
+    def bot_owner(self, agent_id: str) -> Person:
+        """Return whose bot this is."""
+        return self._person(self._owner_id("bot", agent_id))
+
+    def chat_person(self, chat_id: str, agent_id: str) -> Person:
+        """Return whose chat this is; chats of daily runs belong to the bot's owner."""
+        owner = self._owner_id("chat", chat_id)
+        return self._person(owner) if owner else self.bot_owner(agent_id)
+
+    def group_owner(self, group_id: str) -> Person:
+        """Return whose group chat this is."""
+        return self._person(self._owner_id("group", group_id))
+
+    def may_use(self, person: Person, agent_id: str) -> bool:
+        """Whether the bot belongs to this person or the admin shared it with them."""
+        return self.bot_owner(agent_id) == person or person.id in self.shared_with(agent_id)
+
+    def shared_with(self, agent_id: str) -> list[str]:
+        """Return the ids of everyone the admin shared this bot with."""
+        with self._connect() as db:
+            rows = db.execute("SELECT person_id FROM shared_bots WHERE agent_id = ?", (agent_id,))
+            return [row[0] for row in rows]
+
+    def share(self, agent_id: str, person_ids: list[str]) -> None:
+        """Set who may use this bot besides its owner."""
+        with self._connect() as db:
+            db.execute("DELETE FROM shared_bots WHERE agent_id = ?", (agent_id,))
+            db.executemany(
+                "INSERT INTO shared_bots (agent_id, person_id) VALUES (?, ?)",
+                [(agent_id, person_id) for person_id in dict.fromkeys(person_ids)],
+            )
+
+    def forget_bot(self, agent_id: str) -> None:
+        """Drop owner and sharing of a deleted bot."""
+        self.share(agent_id, [])
+        with self._connect() as db:
+            db.execute("DELETE FROM owners WHERE kind = 'bot' AND item_id = ?", (agent_id,))

@@ -28,10 +28,11 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pypdf import PdfReader
 
 from harness_api.agent_builder import parse_json
+from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings
-from harness_api.engine.deep_agents import opencode_model
 from harness_api.i18n import tr
 from harness_api.knowledge import document_file, document_text, list_documents
+from harness_api.model_access import ModelAccess, ModelRef
 
 logger = logging.getLogger(__name__)
 
@@ -710,7 +711,7 @@ class BrandProfileBuilder:
         """Create the builder.
 
         Args:
-            settings: Supplies `builder_model` and the OpenCode connection; without an
+            settings: Supplies `builder_model` and the saved provider keys; without an
                 API key the deterministic fallback is used.
             model_factory: Builds a chat model for a model id, session id and effort;
                 tests inject a fake model here.
@@ -722,13 +723,17 @@ class BrandProfileBuilder:
 
     def _model(self) -> BaseChatModel:
         """Build a builder chat model with its own brand-profile session id."""
+        helper = helper_model(self.settings)
         factory = self.model_factory or (
-            lambda model_id, session_id, effort: opencode_model(
-                self.settings, model_id, session_id, effort
+            lambda model_id, session_id, effort: chat_model(
+                self.settings, ModelRef(helper.provider, model_id), session_id, effort
             )
         )
         session = f"brand-profile-{uuid.uuid4().hex}"
-        return factory(self.settings.builder_model, session, None)
+        return factory(helper.model, session, None)
+
+    def _has_key(self) -> bool:
+        return bool(ModelAccess(self.settings).key(helper_model(self.settings).provider))
 
     def synthesize(
         self,
@@ -750,7 +755,7 @@ class BrandProfileBuilder:
                 "notes": "",
                 "generated_by": "automatisch",
             }
-        if not self.settings.api_key and not self._injected:
+        if not self._injected and not self._has_key():
             return _fallback_parts(colors, fonts)
         prompt = _brand_prompt(colors, fonts, _text_sample(doc_texts))
         try:
@@ -760,7 +765,7 @@ class BrandProfileBuilder:
                     HumanMessage(content=prompt),
                 ]
             )
-            raw = parse_json(str(reply.content))
+            raw = parse_json(str(reply.text))
             return validate_model_output(raw, colors, fonts, doc_texts)
         except Exception as failure:  # noqa: BLE001 - any model/JSON error uses the fallback
             logger.warning("Brand profile model failed: %s", type(failure).__name__)

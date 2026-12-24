@@ -1,0 +1,87 @@
+"""Routes for the admin: invite people and share bots with them."""
+
+from collections.abc import Callable, Mapping
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from harness_api.people import People, Person
+from harness_api.profiles import AgentProfile
+
+
+class NewPerson(BaseModel):
+    """Who the admin invites."""
+
+    name: str = Field(min_length=1, max_length=60)
+
+
+class SharedWith(BaseModel):
+    """Everyone who may use a bot besides its owner."""
+
+    person_ids: list[str] = Field(max_length=200)
+
+
+def people_router(
+    people: People, profiles: Mapping[str, AgentProfile], bot_name: Callable[[str], str]
+) -> APIRouter:
+    """Build the routes; `Permissions` lets only the admin in."""
+    router = APIRouter(prefix="/api/people")
+
+    def member_or_404(person_id: str) -> Person:
+        for person in people.members():
+            if person.id == person_id:
+                return person
+        raise HTTPException(404, "Person nicht gefunden")
+
+    @router.get("")
+    def list_people() -> list[dict[str, object]]:
+        return [
+            {"id": item.id, "name": item.name, "active": people.has_access(item.id)}
+            for item in people.members()
+        ]
+
+    @router.post("", status_code=201)
+    def invite(body: NewPerson) -> dict[str, str]:
+        name = " ".join(body.name.split())
+        if not name:
+            raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+        # Ohne Zugangscode ist der Agent nur auf diesem Gerät erreichbar.
+        if people.admin_hash is None:
+            raise HTTPException(409, "Einladen geht nur, wenn der Agent auf einem Server läuft.")
+        person, code = people.invite(name)
+        return {"id": person.id, "name": person.name, "code": code}
+
+    @router.post("/{person_id}/code")
+    def new_code(person_id: str) -> dict[str, str]:
+        person = member_or_404(person_id)
+        return {"id": person.id, "name": person.name, "code": people.new_code(person_id)}
+
+    @router.delete("/{person_id}", status_code=204)
+    def lock(person_id: str) -> None:
+        member_or_404(person_id)
+        people.lock(person_id)
+
+    # Der Admin sieht Name und Besitzer aller Bots, aber keine fremden Chats.
+    @router.get("/bots")
+    def list_bots() -> list[dict[str, object]]:
+        return [
+            {
+                "id": agent_id,
+                "name": bot_name(agent_id),
+                "owner_id": people.bot_owner(agent_id).id,
+                "owner": people.bot_owner(agent_id).name,
+                "shared_with": people.shared_with(agent_id),
+            }
+            for agent_id in profiles
+        ]
+
+    @router.put("/bots/{bot_id}", status_code=204)
+    def share(bot_id: str, body: SharedWith) -> None:
+        if bot_id not in profiles:
+            raise HTTPException(404, "Agent nicht gefunden")
+        for person_id in body.person_ids:
+            if person_id != people.admin.id:
+                member_or_404(person_id)
+        people.share(bot_id, body.person_ids)
+
+    return router

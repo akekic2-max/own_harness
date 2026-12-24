@@ -50,7 +50,6 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
         "templates_dir": API_ROOT / "agents",
         "catalog_file": API_ROOT / "mcp_catalog.json",
         "web_origin": "http://localhost:3000",
-        "public_url": "http://localhost:8000",
     }
     values.update(overrides)
     return Settings(**values)
