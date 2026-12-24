@@ -320,15 +320,21 @@ class DeepAgentsEngine:
         answer: list[str] = []
         pending: set[asyncio.Task[media.SavedMedia | None]] = set()
         seen: set[str] = set()
+        read_only_tools: set[str] = set()
 
-        def schedule(content: object) -> None:
-            """Start saving newly found media without blocking the text stream."""
-            for ref in media.extract_tool_media(content, request.workspace):
+        def schedule(content: object, tool: str = "") -> None:
+            """Start saving newly created media without blocking the text stream."""
+            refs = media.extract_tool_media(content, request.workspace)
+            created = media.created_media(refs, tool, read_only=tool in read_only_tools)
+            for ref in refs:
                 key = media.media_key(ref)
                 if not key or key in seen:
                     continue
+                # Auch Übersprungenes merken: Nennt der Bot einen Treffer später in seiner
+                # Antwort, soll das Bild nicht doch noch in der Bibliothek landen.
                 seen.add(key)
-                pending.add(asyncio.create_task(media.save_media(ref, request.workspace)))
+                if ref in created:
+                    pending.add(asyncio.create_task(media.save_media(ref, request.workspace)))
 
         def completed_events() -> list[EngineEvent]:
             """Return events for media saves that finished since the last check."""
@@ -344,6 +350,9 @@ class DeepAgentsEngine:
 
         try:
             mcp_tools = await load_mcp_tools(request.mcp_servers)
+            read_only_tools.update(
+                tool.name for tool in mcp_tools if not approvals.needs_approval(tool)
+            )
             agent = self.build_agent(request, mcp_tools)
             thread: RunnableConfig = {"configurable": {"thread_id": request.session_id}}
             turn_input: Any = {"messages": [{"role": "user", "content": request.message}]}
@@ -364,7 +373,7 @@ class DeepAgentsEngine:
                     if isinstance(chunk, ToolMessage) and "|" not in metadata.get(
                         "checkpoint_ns", ""
                     ):
-                        schedule(chunk.content)
+                        schedule(chunk.content, chunk.name or "")
                     for event in tracker.events(chunk, metadata):
                         yield event
                     for event in events_from_chunk(chunk, metadata, labels, language):

@@ -106,6 +106,10 @@ MARKDOWN_IMAGE_RE = re.compile(
 )
 OFFLOAD_RE = re.compile(r"/large_tool_results/([A-Za-z0-9_.\-]+)")
 
+# Diese Tools zeigen nur, was schon da ist. Ihre Bilder hat der Bot also nicht erstellt.
+FILE_TOOLS = {"ls", "glob", "grep", "read_file"}
+SEARCH_TOOL_RE = re.compile(r"(?:^|[_.\-])(?:search|find|list|browse)", re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class MediaRef:
@@ -237,10 +241,12 @@ class _Collector:
             self._items[key] = ref
 
     def result(self) -> list[MediaRef]:
-        """Return full-size references, or thumbnails when no full-size item exists."""
-        items = list(self._items.values())
-        primary = [item for item in items if not item.thumbnail]
-        return primary or items
+        """Return every collected reference, thumbnails included."""
+        return list(self._items.values())
+
+
+def _full_size(refs: list[MediaRef]) -> list[MediaRef]:
+    return [ref for ref in refs if not ref.thumbnail]
 
 
 def _inline_media_type(mime: str) -> tuple[Kind, str] | None:
@@ -451,7 +457,8 @@ def extract_media(content: object) -> list[MediaRef]:
         content = content.content
     collector = _Collector()
     _walk_content(content, collector)
-    return collector.result()
+    refs = collector.result()
+    return _full_size(refs) or refs
 
 
 def _iter_text(value: object) -> Iterator[str]:
@@ -467,28 +474,43 @@ def _iter_text(value: object) -> Iterator[str]:
             yield from _iter_text(item)
 
 
-def extract_tool_media(content: object, workspace: Path) -> list[MediaRef]:
-    """Extract media from a tool result, including files Deep Agents offloaded to disk."""
-    collector = _Collector()
-    for ref in extract_media(content):
-        collector.add(ref)
-    names: list[str] = []
-    for text in _iter_text(content):
-        for match in OFFLOAD_RE.finditer(text):
-            name = match.group(1)
-            if name not in names:
-                names.append(name)
+def _offloaded_texts(content: object, workspace: Path) -> list[str]:
+    """Return the full tool results that Deep Agents offloaded to disk."""
+    names = dict.fromkeys(
+        match.group(1) for text in _iter_text(content) for match in OFFLOAD_RE.finditer(text)
+    )
+    texts: list[str] = []
     for name in names:
         path = workspace / "large_tool_results" / name
         try:
-            if not path.is_file():
-                continue
-            offloaded = path.read_text(encoding="utf-8", errors="replace")
+            if path.is_file():
+                texts.append(path.read_text(encoding="utf-8", errors="replace"))
         except OSError:
             continue
-        for ref in extract_media(offloaded):
-            collector.add(ref)
+    return texts
+
+
+def extract_tool_media(content: object, workspace: Path) -> list[MediaRef]:
+    """Extract all media from a tool result, thumbnails and offloaded files included."""
+    collector = _Collector()
+    # Ausgelagertes nur aus der ganzen Datei lesen: Der gekürzte Auszug in der Nachricht ist kein
+    # gültiges JSON mehr, dort sind Vorschaubilder nicht als solche erkennbar.
+    offloaded = _offloaded_texts(content, workspace)
+    for source in offloaded or [content]:
+        _walk_content(source, collector)
     return collector.result()
+
+
+def created_media(refs: list[MediaRef], tool: str, *, read_only: bool) -> list[MediaRef]:
+    """Return the media a tool result delivers as a work result, not merely as a search hit.
+
+    Read-only tools still count in general, because exports and finished generations are often
+    fetched with them. Their thumbnails only show something that already exists.
+    """
+    if tool in FILE_TOOLS or (read_only and SEARCH_TOOL_RE.search(tool)):
+        return []
+    full_size = _full_size(refs)
+    return full_size if full_size or read_only else refs
 
 
 def _extension_for(mime: str, kind: Kind) -> str:

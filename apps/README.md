@@ -110,7 +110,7 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 `HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
-Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert.
+Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert. Treffer einer Suche und Vorschaubilder vorhandener Dateien, zum Beispiel aus Canva, werden nicht gespeichert.
 
 ### Freigaben
 
