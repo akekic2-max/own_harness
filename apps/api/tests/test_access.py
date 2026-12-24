@@ -183,9 +183,6 @@ def test_lists_leave_out_what_belongs_to_others(admin: Caller, mia: Caller) -> N
     assert admin("GET", "/goals").json() == []
     assert len(mia("GET", "/groups").json()) == 1
     assert admin("GET", "/groups").json() == []
-    overview = admin("GET", "/knowledge/overview").json()
-    assert not {bot["id"] for bot in overview["agents"]} & set(bots)
-    assert "Texter" not in str(overview["memories"])
 
 
 def test_group_cannot_pull_in_a_foreign_bot(mia: Caller) -> None:
@@ -194,6 +191,16 @@ def test_group_cannot_pull_in_a_foreign_bot(mia: Caller) -> None:
 
 
 # --- Freigeschaltete Bots ---
+
+
+def test_only_the_owner_teaches_a_shared_bot(admin: Caller, mia: Caller, ben: Caller) -> None:
+    skill = {"title": "Newsletter", "description": "Für Newsletter", "steps": "1. Thema"}
+    admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
+    assert mia("POST", "/agents/kampagnen/skills", json=skill).status_code == 403
+    assert ben("POST", "/agents/kampagnen/skills", json=skill).status_code == 404
+    assert admin("POST", "/agents/kampagnen/skills", json=skill).status_code == 201
+    assert mia("DELETE", "/agents/kampagnen/skills/newsletter").status_code == 403
+    assert mia("POST", f"/chats/{admin.new_chat('kampagnen')}/skill-draft").status_code == 404
 
 
 def test_admin_shares_a_bot_and_takes_it_back(admin: Caller, mia: Caller, ben: Caller) -> None:

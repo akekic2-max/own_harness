@@ -54,8 +54,10 @@ const de = {
   "memory.cleared": "Geleert.",
 
   "skills.note":
-    "Arbeitsabläufe, die der Agent bei Bedarf lädt. Sie liegen im Ordner skills/ des Agents.",
+    "Arbeitsabläufe, die der Agent bei Bedarf nutzt. Neue speicherst du im Chat unter einer gelungenen Antwort mit „Als Skill speichern“.",
   "skills.empty": "Noch keine Skills.",
+  "skills.own": "Aus einem Chat",
+  "skills.deleteConfirm": "Skill „{name}“ löschen?",
 
   "goals.desiredOutcome": "Gewünschtes Ergebnis",
   "goals.nextStep": "Nächster Schritt",
@@ -219,8 +221,10 @@ const en: Record<keyof typeof de, string> = {
   "memory.cleared": "Cleared.",
 
   "skills.note":
-    "Workflows the agent loads when needed. They live in the agent's skills/ folder.",
+    "Workflows the agent uses when needed. Save new ones in the chat, below an answer that worked well, with “Save as skill”.",
   "skills.empty": "No skills yet.",
+  "skills.own": "From a chat",
+  "skills.deleteConfirm": "Delete skill “{name}”?",
 
   "goals.desiredOutcome": "Desired outcome",
   "goals.nextStep": "Next step",

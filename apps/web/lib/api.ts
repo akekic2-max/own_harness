@@ -10,7 +10,17 @@ export type Template = {
   suggestions: string[];
 };
 
-export type Skill = { name: string; description: string; content: string };
+/** A workflow as the person edits it. */
+export type SkillDraft = { title: string; description: string; steps: string };
+
+export type Skill = {
+  name: string;
+  title: string;
+  description: string;
+  content: string;
+  /** Saved by the person from a chat, so they may delete it. */
+  own: boolean;
+};
 
 export type ModelChoice = { provider: string; model: string; effort?: string | null };
 
@@ -303,32 +313,6 @@ export type KnowledgeDocument = {
   uploaded_by: string | null;
 };
 
-export type KnowledgeOverviewRules = {
-  items: string[];
-  count: number;
-  updated_at: string | null;
-};
-
-export type KnowledgeOverviewDocuments = {
-  count: number;
-  total_size: number;
-  total_pages: number;
-  by_type: Record<"pdf" | "docx" | "txt" | "md", number>;
-  latest: KnowledgeDocument[];
-};
-
-export type KnowledgeOverviewMemory = {
-  owner: string;
-  entries: number;
-  updated_at: string;
-};
-
-export type KnowledgeOverviewAgent = {
-  id: string;
-  name: string;
-  color: string;
-};
-
 export type BrandColor = {
   hex: string;
   name: string | null;
@@ -370,20 +354,6 @@ export type BrandProfile = {
   notes: string;
   updated_at: string | null;
   generated_by: "ki" | "automatisch" | null;
-};
-
-export type KnowledgeOverviewBrand = {
-  color_count: number;
-  font_count: number;
-  updated_at: string | null;
-};
-
-export type KnowledgeOverview = {
-  rules: KnowledgeOverviewRules;
-  documents: KnowledgeOverviewDocuments;
-  brand: KnowledgeOverviewBrand;
-  memories: KnowledgeOverviewMemory[];
-  agents: KnowledgeOverviewAgent[];
 };
 
 export type FlagKind = "fehlt" | "falsch" | "widerspruch";
@@ -561,6 +531,14 @@ export const api = {
   deleteAvatar: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/avatar`, { method: "DELETE" }),
   skills: (agentId: string) => request<Skill[]>(`/api/agents/${agentId}/skills`),
+  draftSkill: (chatId: string) =>
+    request<SkillDraft>(`/api/chats/${chatId}/skill-draft`, { method: "POST" }),
+  addSkill: (agentId: string, skill: SkillDraft) =>
+    request<{ name: string }>(`/api/agents/${agentId}/skills`, json("POST", skill)),
+  deleteSkill: (agentId: string, name: string) =>
+    request<void>(`/api/agents/${agentId}/skills/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+    }),
   instructions: (agentId: string) =>
     request<{ content: string }>(`/api/agents/${agentId}/instructions`),
   saveInstructions: (agentId: string, content: string) =>
@@ -613,7 +591,6 @@ export const api = {
     ),
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
-  knowledgeOverview: () => request<KnowledgeOverview>("/api/knowledge/overview"),
   knowledgeBrand: () => request<BrandProfile>("/api/knowledge/brand"),
   refreshKnowledgeBrand: () =>
     request<BrandProfile>("/api/knowledge/brand/refresh", { method: "POST" }),

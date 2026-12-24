@@ -133,6 +133,12 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut versuchen.": (
         "The goal draft could not be created. Please try again."
     ),
+    "Der Skill konnte nicht entworfen werden. Bitte erneut versuchen.": (
+        "The skill could not be drafted. Please try again."
+    ),
+    "In diesem Chat steht noch kein Ablauf.": "There is no workflow in this chat yet.",
+    "Es gibt schon einen Skill mit diesem Namen.": "A skill with this name already exists.",
+    "Skill nicht gefunden": "Skill not found",
     "Markenprofil muss ein JSON-Objekt sein": "Brand profile must be a JSON object",
     "colors und fonts müssen Listen sein": "colors and fonts must be lists",
     "Bitte beschreibe, was der Agent tun soll.": "Please describe what the agent should do.",

@@ -307,13 +307,6 @@ def test_brand_endpoints_and_upload_regeneration(client: TestClient, tmp_path: P
     assert "#0327B5" in markdown
     assert "3, 39, 181" in markdown
 
-    overview = client.get("/api/knowledge/overview").json()
-    assert overview["brand"] == {
-        "color_count": 4,
-        "font_count": 0,
-        "updated_at": profile["updated_at"],
-    }
-
     second = upload(client, "extras.txt", b"Nur eine Akzentfarbe #10AB20")
     assert second.status_code == 201
     profile = client.get("/api/knowledge/brand").json()

@@ -110,37 +110,6 @@ export function SwatchCard({ color }: { color: BrandColor }) {
       onClick={() => void copy()}
       title={colorTooltip(color)}
       aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
-      className="w-36 shrink-0 rounded-xl border border-stroke bg-card p-2 text-left hover:border-stroke-strong hover:bg-hover"
-    >
-      <span
-        className="block h-24 rounded-xl border border-stroke"
-        style={{ backgroundColor: color.hex }}
-      />
-      <span className="mt-2 block truncate text-sm font-medium" title={name}>
-        {name}
-      </span>
-      {color.role && (
-        <span className="mt-0.5 block truncate text-2xs text-fg-muted">{color.role}</span>
-      )}
-      <span className="mt-0.5 flex items-center justify-between gap-1 font-mono text-xs text-fg-muted">
-        <span>{color.hex}</span>
-        {copied && <span className="font-sans text-2xs text-fg">{t("knowledge.brand.copied")}</span>}
-      </span>
-    </button>
-  );
-}
-
-export function SwatchDetailCard({ color }: { color: BrandColor }) {
-  const { t } = useT();
-  const { copied, copy } = useHexCopy(color.hex);
-  const name = color.name || color.hex;
-
-  return (
-    <button
-      type="button"
-      onClick={() => void copy()}
-      title={colorTooltip(color)}
-      aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
       className="flex h-full w-full flex-col justify-start rounded-2xl border border-stroke bg-card p-3 text-left hover:border-stroke-strong hover:bg-hover"
     >
       <span
@@ -261,49 +230,38 @@ export function hasToneContent(profile: BrandProfile): boolean {
 
 function ToneCard({
   title,
-  wide,
   children,
 }: {
   title: string;
-  wide: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={`${wide ? "" : "w-72 shrink-0"} rounded-2xl border border-stroke bg-card p-4`}
-    >
+    <div className="rounded-2xl border border-stroke bg-card p-4">
       <h4 className="text-xs font-medium tracking-wide text-fg-muted uppercase">{title}</h4>
       <div className="mt-2">{children}</div>
     </div>
   );
 }
 
-export function ToneCards({
-  profile,
-  layout,
-}: {
-  profile: BrandProfile;
-  layout: "row" | "grid";
-}) {
+export function ToneCards({ profile }: { profile: BrandProfile }) {
   const { t } = useT();
   const tone = profile.tone;
-  const wide = layout === "grid";
   const cards: React.ReactNode[] = [];
 
   if (tone && tone.summary.trim() !== "") {
     cards.push(
-      <ToneCard key="summary" title={t("knowledge.tone.summary")} wide={wide}>
+      <ToneCard key="summary" title={t("knowledge.tone.summary")}>
         <ExpandableText
           text={tone.summary}
           className="text-sm leading-relaxed"
-          clampClass={wide ? "line-clamp-4" : "line-clamp-5"}
+          clampClass="line-clamp-4"
         />
       </ToneCard>,
     );
   }
   if (tone && tone.traits.length > 0) {
     cards.push(
-      <ToneCard key="traits" title={t("knowledge.tone.traits")} wide={wide}>
+      <ToneCard key="traits" title={t("knowledge.tone.traits")}>
         <div className="flex flex-wrap gap-1.5">
           {tone.traits.map((trait) => (
             <span
@@ -319,22 +277,22 @@ export function ToneCards({
   }
   if (profile.audience) {
     cards.push(
-      <ToneCard key="audience" title={t("knowledge.tone.audience")} wide={wide}>
+      <ToneCard key="audience" title={t("knowledge.tone.audience")}>
         <ExpandableText
           text={profile.audience}
           className="text-sm leading-relaxed"
-          clampClass={wide ? "line-clamp-4" : "line-clamp-5"}
+          clampClass="line-clamp-4"
         />
       </ToneCard>,
     );
   }
   if (profile.positioning) {
     cards.push(
-      <ToneCard key="positioning" title={t("knowledge.tone.positioning")} wide={wide}>
+      <ToneCard key="positioning" title={t("knowledge.tone.positioning")}>
         <ExpandableText
           text={profile.positioning}
           className="text-sm leading-relaxed"
-          clampClass={wide ? "line-clamp-4" : "line-clamp-5"}
+          clampClass="line-clamp-4"
         />
       </ToneCard>,
     );
@@ -342,9 +300,6 @@ export function ToneCards({
 
   if (cards.length === 0) return null;
 
-  if (layout === "row") {
-    return <div className="flex gap-3 overflow-x-auto pb-2">{cards}</div>;
-  }
   return <div className="grid gap-4 md:grid-cols-2">{cards}</div>;
 }
 
@@ -352,18 +307,14 @@ export function GuidelineCard({
   title,
   items,
   kind,
-  max,
 }: {
   title: string;
   items: string[];
   kind: "do" | "dont";
-  max?: number;
 }) {
   const { t } = useT();
   const isDo = kind === "do";
   const Icon = isDo ? CircleCheckIcon : BanIcon;
-  const shown = max === undefined ? items : items.slice(0, max);
-  const hidden = items.length - shown.length;
 
   return (
     <div className="rounded-2xl border border-stroke bg-card p-4">
@@ -379,29 +330,19 @@ export function GuidelineCard({
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-fg-muted">{t("knowledge.brand.noEntries")}</p>
       ) : (
-        <>
-          <ul className="mt-3 space-y-2">
-            {shown.map((item, index) => (
-              <li key={`${index}-${item}`} className="flex gap-2 text-sm">
-                <span
-                  aria-hidden
-                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    isDo ? "bg-success" : "bg-danger"
-                  }`}
-                />
-                <span className="min-w-0">{item}</span>
-              </li>
-            ))}
-          </ul>
-          {hidden > 0 && (
-            <p className="mt-3 text-xs text-fg-muted">
-              {t(
-                hidden === 1 ? "knowledge.shared.more.one" : "knowledge.shared.more.other",
-                { count: hidden },
-              )}
-            </p>
-          )}
-        </>
+        <ul className="mt-3 space-y-2">
+          {items.map((item, index) => (
+            <li key={`${index}-${item}`} className="flex gap-2 text-sm">
+              <span
+                aria-hidden
+                className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                  isDo ? "bg-success" : "bg-danger"
+                }`}
+              />
+              <span className="min-w-0">{item}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

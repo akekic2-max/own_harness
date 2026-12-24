@@ -449,7 +449,7 @@ export function AgentWindow(props: Props) {
             </>
           )}
 
-          {tab === "skills" && <SkillsTab agentId={agent.id} />}
+          {tab === "skills" && <SkillsTab agent={agent} />}
 
           {tab === "goals" && (
             <GoalsView agents={[agent]} />
@@ -533,7 +533,8 @@ export function AgentWindow(props: Props) {
 }
 
 /** Lists the agent's Deep Agents skills (`skills/<name>/SKILL.md`), expandable to the full text. */
-function SkillsTab({ agentId }: { agentId: string }) {
+function SkillsTab({ agent }: { agent: Agent }) {
+  const agentId = agent.id;
   const { t, language } = useT();
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -551,6 +552,17 @@ function SkillsTab({ agentId }: { agentId: string }) {
       active = false;
     };
   }, [agentId, language]);
+
+  async function remove(skill: Skill) {
+    if (!window.confirm(t("agent.skills.deleteConfirm", { name: skill.title }))) return;
+    setError(null);
+    try {
+      await api.deleteSkill(agentId, skill.name);
+      setSkills((list) => list?.filter((item) => item.name !== skill.name) ?? null);
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }
 
   return (
     <Section>
@@ -574,7 +586,14 @@ function SkillsTab({ agentId }: { agentId: string }) {
                     className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-hover"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">{skill.name}</span>
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                        {skill.title}
+                        {skill.own && (
+                          <span className="rounded-full bg-hover px-2 py-0.5 text-2xs text-fg-muted">
+                            {t("agent.skills.own")}
+                          </span>
+                        )}
+                      </span>
                       <span className="block text-[0.8125rem] font-medium text-fg-muted">{skill.description}</span>
                     </span>
                     <ChevronIcon
@@ -586,6 +605,15 @@ function SkillsTab({ agentId }: { agentId: string }) {
                   {expanded && (
                     <div className="border-t border-stroke bg-pane px-4 py-3 text-sm">
                       <Markdown text={skill.content.replace(/^---[\s\S]*?---\s*/, "")} />
+                      {skill.own && agent.owned && (
+                        <button
+                          type="button"
+                          onClick={() => void remove(skill)}
+                          className="btn-danger mt-3"
+                        >
+                          {t("agent.common.delete")}
+                        </button>
+                      )}
                     </div>
                   )}
                 </li>
