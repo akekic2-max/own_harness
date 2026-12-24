@@ -61,7 +61,12 @@ def person_of(request: Request) -> Person:
 # Was der Admin für alle regelt. Lesen dürfen es alle, außer den Listen unter _ADMIN_READS: Dort
 # stehen Hinweise aus fremden Chats und die Namen fremder Bots.
 _ADMIN_WRITES = ("/api/knowledge/", "/api/providers/", "/api/setup/")
-_ADMIN_READS = ("/api/people", "/api/knowledge/flags", "/api/knowledge/changes")
+_ADMIN_READS = (
+    "/api/people",
+    "/api/knowledge/flags",
+    "/api/knowledge/changes",
+    "/api/knowledge/curator",
+)
 _MEMBER_WRITES = {("POST", "/api/knowledge/documents")}
 # Was jemand an einem freigeschalteten Bot darf: chatten und an Zielen arbeiten. Rolle, Gedächtnis,
 # Apps, Modell und Löschen bleiben beim Besitzer.

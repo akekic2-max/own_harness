@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Installiert den Agent auf einem Server mit Ubuntu oder Debian. Derselbe Befehl aktualisiert ihn
+# später auch; Daten, Name und Zugangscode bleiben dabei erhalten.
+#
+#   curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install.sh | sudo bash
+#
+# HARNESS_REF installiert einen anderen Stand als main. HARNESS_HOST setzt eine eigene Adresse, dann
+# wird Tailscale nicht gebraucht.
+set -euo pipefail
+
+REPO="${HARNESS_REPO:-https://github.com/akekic2-max/own_harness}"
+REF="${HARNESS_REF:-main}"
+APP=/opt/marketing-harness
+DATA=/var/lib/marketing-harness
+BACKUPS=/var/backups/marketing-harness
+CONFIG=/etc/marketing-harness.env
+PORT=8000
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+fail() { printf '\nAbgebrochen: %s\n' "$*" >&2; exit 1; }
+
+check_system() {
+  [ "$(id -u)" = 0 ] || fail "Bitte mit sudo starten."
+  command -v apt-get >/dev/null || fail "Es wird Ubuntu oder Debian gebraucht."
+  command -v systemctl >/dev/null || fail "Es wird ein System mit systemd gebraucht."
+}
+
+install_tools() {
+  say "Benötigte Programme"
+  apt-get update -qq
+  apt-get install -y -qq git curl ca-certificates >/dev/null
+  command -v uv >/dev/null ||
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
+}
+
+# Der Agent ist nur im privaten Tailscale-Netz erreichbar, nie über das offene Internet.
+find_address() {
+  if [ -n "${HARNESS_HOST:-}" ]; then
+    ADDRESS="$HARNESS_HOST"
+    return
+  fi
+  if ! command -v tailscale >/dev/null; then
+    say "Tailscale"
+    curl -fsSL https://tailscale.com/install.sh | sh
+  fi
+  if ! tailscale ip -4 >/dev/null 2>&1; then
+    say "Öffne den folgenden Link und melde den Server in deinem Tailscale-Netz an."
+    tailscale up
+  fi
+  ADDRESS="$(tailscale ip -4 | head -n 1)"
+}
+
+install_app() {
+  say "Agent"
+  id harness >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin harness
+  if [ -d "$APP/.git" ]; then
+    git -C "$APP" fetch -q --depth 1 origin "$REF"
+    git -C "$APP" reset -q --hard FETCH_HEAD
+  else
+    git clone -q --depth 1 --branch "$REF" "$REPO" "$APP"
+  fi
+  # Python liegt neben dem Agent, damit auch der eingeschränkte Benutzer es ausführen darf.
+  UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/api"
+}
+
+# Name und Zugangscode entstehen nur beim ersten Mal.
+write_config() {
+  if [ ! -f "$CONFIG" ]; then
+    local name="${HARNESS_ADMIN_NAME:-}"
+    # Das Skript kommt über die Standardeingabe, deshalb liest die Frage direkt vom Terminal.
+    [ -n "$name" ] || read -r -p "Wie heißt du? " name </dev/tty
+    # Anführungszeichen und Umbrüche würden die Datei beschädigen.
+    name="$(printf '%s' "$name" | tr -d '"\\\n')"
+    [ -n "$name" ] || fail "Ohne Namen geht es nicht."
+    install -m 600 /dev/null "$CONFIG"
+    {
+      echo "HARNESS_ADMIN_NAME=\"$name\""
+      echo "HARNESS_ACCESS_CODE=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')"
+      echo "HARNESS_DATA_DIR=$DATA"
+      echo "HARNESS_PORT=$PORT"
+    } >>"$CONFIG"
+  fi
+  sed -i '/^HARNESS_HOST=/d' "$CONFIG"
+  echo "HARNESS_HOST=$ADDRESS" >>"$CONFIG"
+}
+
+# systemd startet den Agent nach einem Neustart oder Absturz wieder. Er darf nur in seinen
+# Datenordner schreiben.
+write_services() {
+  cat >/etc/systemd/system/marketing-harness.service <<UNIT
+[Unit]
+Description=Marketing Harness
+Wants=network-online.target
+After=network-online.target tailscaled.service
+StartLimitIntervalSec=0
+
+[Service]
+User=harness
+EnvironmentFile=$CONFIG
+ExecStart=$APP/apps/api/.venv/bin/harness-api
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+StateDirectory=marketing-harness
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat >/etc/systemd/system/marketing-harness-backup.service <<UNIT
+[Unit]
+Description=Marketing Harness: Sicherung
+
+[Service]
+Type=oneshot
+User=harness
+EnvironmentFile=$CONFIG
+ExecStart=$APP/apps/api/.venv/bin/harness-backup $BACKUPS
+UNIT
+  cat >/etc/systemd/system/marketing-harness-backup.timer <<UNIT
+[Unit]
+Description=Marketing Harness: tägliche Sicherung
+
+[Timer]
+OnCalendar=*-*-* 02:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  install -d -m 700 -o harness -g harness "$BACKUPS"
+  systemctl daemon-reload
+  systemctl enable -q marketing-harness.service marketing-harness-backup.timer
+  systemctl restart marketing-harness.service
+  systemctl start marketing-harness-backup.timer
+}
+
+wait_until_ready() {
+  say "Start"
+  for _ in $(seq 30); do
+    curl -fs --noproxy '*' "http://$ADDRESS:$PORT/api/health" >/dev/null && return
+    sleep 1
+  done
+  journalctl -u marketing-harness -n 20 --no-pager >&2 || true
+  fail "Der Agent antwortet nicht."
+}
+
+show_result() {
+  say "Fertig. Trag das in der Oberfläche unter „Auf einem Server“ ein:"
+  echo "  Adresse:     $ADDRESS"
+  echo "  Zugangscode: $(sed -n 's/^HARNESS_ACCESS_CODE=//p' "$CONFIG")"
+  echo
+  echo "Der Code ist der des Admins. Dein Team lädst du in den Einstellungen unter „Team“ ein."
+}
+
+# Alles in einer Funktion: Bricht der Download mittendrin ab, wird nichts halb ausgeführt.
+main() {
+  check_system
+  install_tools
+  find_address
+  install_app
+  write_config
+  write_services
+  wait_until_ready
+  show_result
+}
+
+main "$@"

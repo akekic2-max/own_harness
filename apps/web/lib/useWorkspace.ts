@@ -18,7 +18,8 @@ import {
 } from "./api";
 import { useT, type MessageKey } from "./i18n";
 
-const LAST_AGENT = "lastAgent";
+/** The bot that opens on the next start. */
+export const LAST_AGENT = "lastAgent";
 
 /** All state of the main screen: agents, the selected agent's chats and the open chat. */
 export function useWorkspace() {

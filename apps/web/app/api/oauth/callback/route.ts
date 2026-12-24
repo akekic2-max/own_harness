@@ -1,0 +1,16 @@
+import { putResult } from "@/lib/oauthInbox";
+
+const PAGE = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Marketing Harness</title>
+<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
+<p>Du kannst dieses Fenster schließen. / You can close this window.</p>
+<script>setTimeout(() => window.close(), 500)</script></body></html>`;
+
+/** The app sends the login window here once the person has signed in or cancelled. */
+export function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const state = params.get("state");
+  if (state) putResult({ state, code: params.get("code") ?? "" });
+  return new Response(PAGE, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}

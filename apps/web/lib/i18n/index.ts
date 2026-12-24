@@ -7,6 +7,7 @@ import { chat } from "./chat";
 import { common } from "./common";
 import { goals } from "./goals";
 import { knowledge } from "./knowledge";
+import { onboarding } from "./onboarding";
 
 export type Language = "de" | "en";
 
@@ -14,7 +15,7 @@ export type Language = "de" | "en";
  * UI texts per area. Every area file exports `{ de: {...}, en: {...} }` with the same keys;
  * German is the source language. Keys are namespaced by area, e.g. `agent.goals.add`.
  */
-const AREAS = { common, chat, agent, knowledge, goals } as const;
+const AREAS = { common, chat, agent, knowledge, goals, onboarding } as const;
 
 type Area = keyof typeof AREAS;
 type AreaKeys<A extends Area> = keyof (typeof AREAS)[A]["de"] & string;

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   api,
-  API_URL,
   type Agent,
   type Connection,
   type ModelChoice,
@@ -13,6 +12,7 @@ import {
   type RoutinePayload,
   type Skill,
 } from "@/lib/api";
+import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
@@ -64,7 +64,9 @@ const fieldTextarea =
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
   const { t, language } = useT();
-  const [tab, setTab] = useState<Tab>("general");
+  // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
+  const tabs = agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals");
+  const [tab, setTab] = useState<Tab>(tabs[0].key);
 
   const [nameInput, setNameInput] = useState(agent.name);
   const [nameHint, setNameHint] = useState<HintState>(null);
@@ -297,7 +299,7 @@ export function AgentWindow(props: Props) {
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-1">
-          {TABS.map((entry) => (
+          {tabs.map((entry) => (
             <button
               key={entry.key}
               type="button"
@@ -1203,7 +1205,7 @@ function ConnectedApps({ agentId }: { agentId: string }) {
           className="flex items-center gap-2 rounded-full border border-stroke bg-pane py-1 pr-3 pl-1 text-sm font-medium"
         >
           <span className="[&_img]:h-6 [&_img]:w-6 [&_img]:rounded-full [&_img]:p-0.5 [&>span]:h-6 [&>span]:w-6 [&>span]:rounded-full [&>span]:text-xs">
-            <AppIcon name={app.name} src={`${API_URL}/api/tools/${app.key}/icon`} />
+            <AppIcon name={app.name} src={fileUrl(`/api/tools/${app.key}/icon`)} />
           </span>
           {app.name}
           <span

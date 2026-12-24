@@ -15,11 +15,14 @@ const RESULT: Record<Exclude<Approval["status"], "pending">, MessageKey> = {
 export function ApprovalCard({
   approval,
   agentName,
+  canAlways,
   disabled,
   onDecide,
 }: {
   approval: Approval;
   agentName: string;
+  /** "Always" counts for everyone who uses the bot, so only its owner may choose it. */
+  canAlways: boolean;
   disabled: boolean;
   onDecide: (decision: ApprovalDecision) => void;
 }) {
@@ -67,18 +70,22 @@ export function ApprovalCard({
         >
           {t("chat.approval.reject")}
         </button>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onDecide("always")}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
-        >
-          {t("chat.approval.allowAlways")}
-        </button>
+        {canAlways && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onDecide("always")}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+          >
+            {t("chat.approval.allowAlways")}
+          </button>
+        )}
       </div>
-      <p className="mt-2.5 text-xs text-fg-subtle">
-        {t("chat.approval.alwaysHint", { name: agentName })}
-      </p>
+      {canAlways && (
+        <p className="mt-2.5 text-xs text-fg-subtle">
+          {t("chat.approval.alwaysHint", { name: agentName })}
+        </p>
+      )}
     </section>
   );
 }

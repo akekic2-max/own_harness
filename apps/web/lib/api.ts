@@ -1,3 +1,4 @@
+import { connection, fileUrl } from "./connection";
 import { translate } from "./i18n";
 import { loadPreferences } from "./preferences";
 
@@ -19,6 +20,8 @@ export type Agent = {
   avatar_url: string | null;
   owner: string;
   custom: boolean;
+  /** Whether the bot is the person's own; shared bots can be used but not changed. */
+  owned: boolean;
   template: Template;
   model: ModelChoice;
 };
@@ -170,6 +173,25 @@ export type Provider = {
   status: "ready" | "login" | "missing";
   hint: string;
   models: ProviderModel[];
+  recommended: string;
+};
+
+/** What the agent says about itself and the person when the interface starts. */
+export type Setup = {
+  ready: boolean;
+  file_token: string;
+  person: { name: string; is_admin: boolean };
+  team: boolean;
+};
+
+export type TeamPerson = { id: string; name: string; active: boolean };
+
+export type SharedBot = {
+  id: string;
+  name: string;
+  owner_id: string;
+  owner: string;
+  shared_with: string[];
 };
 
 export type Upload = { path: string; name: string };
@@ -436,17 +458,17 @@ export type StreamHandlers = {
   onApproval?: (approval: Approval) => void;
 };
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-/** Attach the current UI language so backend texts come back in the right language. */
-function withLanguage(init?: RequestInit): RequestInit {
+/** Send a request to the agent with the access code and the current UI language. */
+function callAgent(path: string, init?: RequestInit): Promise<Response> {
+  const { url, code } = connection();
   const headers = new Headers(init?.headers);
+  if (code) headers.set("Authorization", `Bearer ${code}`);
   headers.set("X-UI-Language", loadPreferences().language);
-  return { ...init, headers };
+  return fetch(`${url}${path}`, { ...init, headers });
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, withLanguage(init));
+  const response = await callAgent(path, init);
   if (!response.ok) {
     throw new Error(await errorText(response));
   }
@@ -465,6 +487,20 @@ async function errorText(response: Response): Promise<string> {
 }
 
 export const api = {
+  setup: () => request<Setup>("/api/setup"),
+  saveProviderKey: (provider: string, key: string) =>
+    request<Provider>(`/api/providers/${provider}/key`, json("PUT", { key })),
+  saveDefaultModel: (choice: { provider: string; model: string }) =>
+    request<void>("/api/setup/model", json("PUT", choice)),
+  people: () => request<TeamPerson[]>("/api/people"),
+  invitePerson: (name: string) =>
+    request<{ name: string; code: string }>("/api/people", json("POST", { name })),
+  newPersonCode: (id: string) =>
+    request<{ name: string; code: string }>(`/api/people/${id}/code`, { method: "POST" }),
+  lockPerson: (id: string) => request<void>(`/api/people/${id}`, { method: "DELETE" }),
+  teamBots: () => request<SharedBot[]>("/api/people/bots"),
+  shareBot: (id: string, personIds: string[]) =>
+    request<void>(`/api/people/bots/${id}`, json("PUT", { person_ids: personIds })),
   agents: () => request<Agent[]>("/api/agents"),
   agentQuestions: (description: string) =>
     request<{ questions: string[] }>(
@@ -503,10 +539,12 @@ export const api = {
     }),
   connections: (agentId: string) => request<Connection[]>(`/api/agents/${agentId}/tools`),
   connectUrl: (agentId: string, url: string) =>
-    request<{ status: "login" | "connected"; url?: string; key?: string }>(
+    request<{ status: "login" | "connected"; url?: string; state?: string; key?: string }>(
       `/api/agents/${agentId}/tools/url`,
-      json("POST", { url }),
+      json("POST", { url, ui_origin: window.location.origin }),
     ),
+  completeLogin: (result: { state: string; code: string }) =>
+    request<void>("/api/oauth/complete", json("POST", result)),
   disconnect: (agentId: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${key}`, { method: "DELETE" }),
   providers: (refresh = false) =>
@@ -598,7 +636,7 @@ export const api = {
       `/api/knowledge/documents/${encodeURIComponent(id)}/text`,
     ),
   knowledgeDocumentFileUrl: (id: string) =>
-    `${API_URL}/api/knowledge/documents/${encodeURIComponent(id)}/file`,
+    fileUrl(`/api/knowledge/documents/${encodeURIComponent(id)}/file`),
   knowledgeFlags: (status: FlagStatus = "offen") =>
     request<Flag[]>(`/api/knowledge/flags?status=${status}`),
   updateFlag: (id: number, status: "verworfen" | "offen") =>
@@ -622,7 +660,7 @@ export const api = {
     return response.text();
   },
   libraryFileUrl: (agentId: string, path: string) =>
-    `${API_URL}/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`,
+    fileUrl(`/api/agents/${agentId}/library/file?path=${encodeURIComponent(path)}`),
   renameChat: (chatId: string, title: string) =>
     request<Chat>(`/api/chats/${chatId}`, json("PATCH", { title })),
   deleteAllChats: (agentId: string) =>
@@ -810,7 +848,7 @@ async function streamEvents(
   init: RequestInit,
   onEvent: (event: string, parsed: ParsedEvent) => boolean | void,
 ): Promise<void> {
-  const response = await fetch(`${API_URL}${path}`, withLanguage(init));
+  const response = await callAgent(path, init);
   if (!response.ok || !response.body) {
     throw new Error(await errorText(response));
   }

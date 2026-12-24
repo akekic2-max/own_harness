@@ -1489,7 +1489,8 @@ def create_app(
         return {"status": "started"}
 
     @app.get("/api/knowledge/overview")
-    def get_knowledge_overview() -> dict[str, object]:
+    def get_knowledge_overview(request: Request) -> dict[str, object]:
+        person = person_of(request)
         agents = [
             {
                 "id": profile.id,
@@ -1497,6 +1498,7 @@ def create_app(
                 "color": str(profile.template.ui.get("color") or DEFAULT_AGENT_COLOR),
             }
             for profile in profiles.values()
+            if people.may_use(person, profile.id)
         ]
         return knowledge_overview(settings.data_dir, agents)
 

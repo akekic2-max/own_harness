@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { API_URL, api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
+import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
+import { finishAppLogin } from "@/lib/appLogin";
+import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 
 export function ToolsView({ agent }: { agent: Agent }) {
@@ -22,17 +24,6 @@ export function ToolsView({ agent }: { agent: Agent }) {
   useEffect(() => {
     refresh().catch(() => setConnections([]));
   }, [refresh]);
-  useEffect(() => {
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== new URL(API_URL).origin) return;
-      if (event.data?.type === "app-connected") {
-        setBusy(null);
-        void refresh();
-      }
-    }
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [refresh]);
 
   async function connect(target: string) {
     setError(null);
@@ -41,9 +32,9 @@ export function ToolsView({ agent }: { agent: Agent }) {
     const popup = window.open("", "app-login", "width=520,height=720");
     try {
       const result = await api.connectUrl(agent.id, target);
-      if (result.status === "login" && result.url && popup) {
+      if (result.status === "login" && result.url && result.state && popup) {
         popup.location.href = result.url;
-        return;
+        await finishAppLogin(result.state);
       }
       popup?.close();
       setBusy(null);
@@ -76,7 +67,10 @@ export function ToolsView({ agent }: { agent: Agent }) {
         {t("common.tools.title", { name: agent.name })}
       </h1>
       <p className="mt-1 text-fg-muted">{t("common.tools.description")}</p>
-      <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />
+      {!agent.owned && (
+        <p className="mt-4 text-sm">{t("onboarding.apps.shared", { name: agent.owner })}</p>
+      )}
+      {agent.owned && <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {custom.map((c) => (
@@ -87,6 +81,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
             connected
             allowed={c.allowed}
             onAskAgain={askAgain}
+            readOnly={!agent.owned}
           >
             <Button variant="ghost" onClick={() => disconnect(c.key)}>
               {t("common.tools.disconnect")}
@@ -98,10 +93,11 @@ export function ToolsView({ agent }: { agent: Agent }) {
             key={tool.key}
             name={tool.name}
             description={tool.description}
-            icon={`${API_URL}/api/tools/${tool.key}/icon`}
+            icon={fileUrl(`/api/tools/${tool.key}/icon`)}
             connected={connected.has(tool.key)}
             allowed={connected.get(tool.key)?.allowed}
             onAskAgain={askAgain}
+            readOnly={!agent.owned}
           >
             {connected.has(tool.key) ? (
               <Button variant="ghost" onClick={() => disconnect(tool.key)}>
@@ -158,6 +154,8 @@ function AppCard(props: {
   connected: boolean;
   allowed?: Connection["allowed"];
   onAskAgain: (tool: string) => void;
+  /** Apps of a shared bot are managed by its owner. */
+  readOnly: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useT();
@@ -181,6 +179,7 @@ function AppCard(props: {
               <li key={item.tool} className="max-w-full">
                 <button
                   type="button"
+                  disabled={props.readOnly}
                   onClick={() => props.onAskAgain(item.tool)}
                   aria-label={t("common.tools.askAgain", { action: item.action })}
                   title={t("common.tools.askAgain", { action: item.action })}
@@ -194,7 +193,7 @@ function AppCard(props: {
           </ul>
         </div>
       )}
-      <div>{props.children}</div>
+      {!props.readOnly && <div>{props.children}</div>}
     </div>
   );
 }

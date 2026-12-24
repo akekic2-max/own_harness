@@ -16,6 +16,8 @@ type Props = {
   onAttach: (file: File) => Promise<Upload>;
   model: ModelChoice;
   providers: Provider[];
+  /** Only the owner chooses the model of a bot. */
+  canChangeModel: boolean;
   onModelChange: (choice: ModelChoice) => void;
 };
 
@@ -149,15 +151,23 @@ export function Composer(props: Props) {
           </button>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
             <div className="flex min-w-0 items-center gap-0.5">
-              <ModelSelect
-                value={props.model}
-                providers={props.providers}
-                onChange={props.onModelChange}
-                label={t("chat.chooseModel")}
-                variant="pill"
-                placement="up"
-              />
-              <EffortSelect value={props.model} providers={props.providers} onChange={props.onModelChange} />
+              {props.canChangeModel && (
+                <>
+                  <ModelSelect
+                    value={props.model}
+                    providers={props.providers}
+                    onChange={props.onModelChange}
+                    label={t("chat.chooseModel")}
+                    variant="pill"
+                    placement="up"
+                  />
+                  <EffortSelect
+                    value={props.model}
+                    providers={props.providers}
+                    onChange={props.onModelChange}
+                  />
+                </>
+              )}
             </div>
           </div>
           {streaming ? (

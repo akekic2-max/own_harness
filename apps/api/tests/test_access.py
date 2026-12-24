@@ -182,6 +182,8 @@ def test_lists_leave_out_what_belongs_to_others(admin: Caller, mia: Caller) -> N
     assert admin("GET", "/goals").json() == []
     assert len(mia("GET", "/groups").json()) == 1
     assert admin("GET", "/groups").json() == []
+    shown = admin("GET", "/knowledge/overview").json()["agents"]
+    assert not {bot["id"] for bot in shown} & set(bots)
 
 
 def test_group_cannot_pull_in_a_foreign_bot(mia: Caller) -> None:
