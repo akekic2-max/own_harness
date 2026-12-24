@@ -351,7 +351,9 @@ def _split_frontmatter(text: str) -> tuple[dict[str, object], str]:
         )
         if closing is not None:
             try:
-                data = yaml.safe_load("\n".join(lines[1:closing]))
+                # Alles als Text lesen: Ein unmögliches Datum wie 2026-02-30 darf nicht dazu führen,
+                # dass sich kein Ziel mehr öffnen lässt.
+                data = yaml.load("\n".join(lines[1:closing]), Loader=yaml.BaseLoader)
             except yaml.YAMLError:
                 data = {}
             meta = data if isinstance(data, dict) else {}
@@ -399,9 +401,12 @@ def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
     current: str | None = None
     for line in lines:
         if line.startswith("## "):
-            current = _SECTION_KEYS.get(line[3:].strip().casefold())
-            if current:
-                sections[current] = []
+            # Eigene Abschnitte des Bots wandern unter die Notizen, damit beim Speichern nichts
+            # verloren geht. Aus demselben Grund zählt ein doppelter Abschnitt weiter.
+            heading = line[3:].strip()
+            current = _SECTION_KEYS.get(heading.casefold(), "own")
+            own_heading = [f"### {heading}"] if current == "own" else []
+            sections.setdefault(current, []).extend(own_heading)
             continue
         if current is not None:
             sections[current].append(line)
@@ -417,6 +422,6 @@ def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
         updated=_date_or_none(meta.get("updated")) or fallback_date,
         desired_outcome=section("desired_outcome"),
         current_state=section("current_state") or NEW_GOAL_STATE,
-        notes=section("notes"),
+        notes="\n\n".join(filter(None, (section("notes"), section("own")))),
         next_step=section("next_step"),
     )

@@ -36,6 +36,13 @@ export function useWorkspace() {
   const abort = useRef<AbortController | null>(null);
   // Chat to open once its agent is selected; selecting an agent otherwise starts empty.
   const nextChat = useRef<string | null>(null);
+  // Eine Antwort läuft weiter, wenn jemand den Chat oder Bot wechselt. Text und Freigabe-Karten
+  // dürfen dann nicht im falschen Chat landen.
+  const selectedAgent = useRef(agentId);
+  selectedAgent.current = agentId;
+  const shownChat = useRef<string | null>(null);
+  // Der Chat, dessen laufende Antwort gerade auf dem Bildschirm wächst.
+  const liveChat = useRef<string | null>(null);
 
   useEffect(() => {
     api
@@ -52,23 +59,36 @@ export function useWorkspace() {
       .catch(() => setLoadError("common.error.serverConnection"));
   }, [language]);
 
-  const refreshChats = useCallback(async (id: string) => setChats(await api.chats(id)), []);
-
-  const openChat = useCallback(async (id: string) => {
-    setChatId(id);
-    setMessages(await api.messages(id));
+  const refreshChats = useCallback(async (id: string) => {
+    const list = await api.chats(id);
+    if (selectedAgent.current === id) setChats(list);
   }, []);
+
+  const showChat = useCallback((id: string | null) => {
+    shownChat.current = id;
+    liveChat.current = null;
+    setChatId(id);
+  }, []);
+
+  const openChat = useCallback(
+    async (id: string) => {
+      showChat(id);
+      const list = await api.messages(id);
+      if (shownChat.current === id) setMessages(list);
+    },
+    [showChat],
+  );
 
   useEffect(() => {
     if (!agentId) return;
     localStorage.setItem(LAST_AGENT, agentId);
-    setChatId(null);
+    showChat(null);
     setMessages([]);
     refreshChats(agentId).catch(() => setChats([]));
     const next = nextChat.current;
     nextChat.current = null;
     if (next) void openChat(next);
-  }, [agentId, refreshChats, openChat]);
+  }, [agentId, refreshChats, openChat, showChat]);
 
   const openAgentChat = useCallback(
     (agent: string, id: string) => {
@@ -84,9 +104,9 @@ export function useWorkspace() {
 
   const newChat = useCallback(() => {
     abort.current?.abort();
-    setChatId(null);
+    showChat(null);
     setMessages([]);
-  }, []);
+  }, [showChat]);
 
   const deleteChat = useCallback(
     async (id: string) => {
@@ -101,9 +121,9 @@ export function useWorkspace() {
     if (chatId) return chatId;
     if (!agentId) throw new Error(t("common.error.noAgent"));
     const id = (await api.createChat(agentId)).id;
-    setChatId(id);
+    showChat(id);
     return id;
-  }, [agentId, chatId, t]);
+  }, [agentId, chatId, showChat, t]);
 
   const send = useCallback(
     async (text: string, files: Upload[] = []) => {
@@ -227,55 +247,53 @@ export function useWorkspace() {
   async function runTurn(id: string, input: TurnInput) {
     const controller = new AbortController();
     abort.current = controller;
+    liveChat.current = id;
     setStreaming(true);
     setActivity(null);
     try {
-      await streamMessage(id, input, handlers(), controller.signal);
+      await streamMessage(id, input, handlers(id), controller.signal);
     } catch (error) {
       const aborted = controller.signal.aborted;
-      updateLast({ error: aborted ? t("common.chat.aborted") : (error as Error).message });
+      const message = aborted ? t("common.chat.aborted") : (error as Error).message;
+      updateLive(id, (m) => ({ ...m, error: message }));
     } finally {
       setStreaming(false);
       setActivity(null);
+      // Zwischendurch weg und wieder zurück: Die fertige Antwort kommt vom Server.
+      if (liveChat.current === null && shownChat.current === id) void openChat(id);
     }
   }
 
-  function handlers() {
+  function handlers(id: string) {
     return {
       onText: (chunk: string) => {
         setActivity(null);
-        setMessages((list) => withLast(list, (m) => ({ ...m, content: m.content + chunk })));
+        updateLive(id, (m) => ({ ...m, content: m.content + chunk }));
       },
-      onActivity: setActivity,
-      onConsult: (consult: Consult) => {
-        setMessages((list) =>
-          withLast(list, (m) => {
-            const existing = m.consults ?? [];
-            const found = existing.some((item) => item.id === consult.id);
-            return {
-              ...m,
-              consults: found
-                ? existing.map((item) => (item.id === consult.id ? consult : item))
-                : [...existing, consult],
-            };
-          }),
-        );
+      onActivity: (text: string) => {
+        if (liveChat.current === id) setActivity(text);
       },
-      onApproval: (approval: Approval) => {
-        setMessages((list) =>
-          withLast(list, (m) => ({ ...m, approvals: [...(m.approvals ?? []), approval] })),
-        );
-      },
-      onMedia: (item: MediaItem) => {
-        setMessages((list) =>
-          withLast(list, (m) => ({ ...m, media: [...(m.media ?? []), item] })),
-        );
-      },
+      onConsult: (consult: Consult) =>
+        updateLive(id, (m) => {
+          const existing = m.consults ?? [];
+          const found = existing.some((item) => item.id === consult.id);
+          return {
+            ...m,
+            consults: found
+              ? existing.map((item) => (item.id === consult.id ? consult : item))
+              : [...existing, consult],
+          };
+        }),
+      onApproval: (approval: Approval) =>
+        updateLive(id, (m) => ({ ...m, approvals: [...(m.approvals ?? []), approval] })),
+      onMedia: (item: MediaItem) =>
+        updateLive(id, (m) => ({ ...m, media: [...(m.media ?? []), item] })),
     };
   }
 
-  function updateLast(patch: Partial<Message>) {
-    setMessages((list) => withLast(list, (m) => ({ ...m, ...patch })));
+  /** Change the growing answer, but only while its chat is still the one on screen. */
+  function updateLive(id: string, change: (m: Message) => Message) {
+    if (liveChat.current === id) setMessages((list) => withLast(list, change));
   }
 
   return {
