@@ -206,14 +206,14 @@ export function AppIcon({ name, src }: { name: string; src?: string }) {
         src={src}
         alt=""
         onError={() => setFailed(true)}
-        className="h-9 w-9 rounded-lg border border-stroke bg-white object-contain p-1"
+        className="h-9 w-9 shrink-0 rounded-lg border border-stroke bg-white object-contain p-1"
       />
     );
   }
   return (
     <span
       aria-hidden
-      className="flex h-9 w-9 items-center justify-center rounded-lg bg-active text-sm font-semibold text-fg-muted"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-active text-sm font-semibold text-fg-muted"
     >
       {name.charAt(0)}
     </span>

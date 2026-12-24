@@ -2,7 +2,9 @@
 
 Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents; die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
-Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
+Der Agent läuft auf dem eigenen Gerät oder auf einem Server fürs Team (siehe `apps/README.md`).
+Danach geplant: Oberfläche als Desktop-Anwendung, dann das ChatGPT-Abo für den eigenen Agent einer
+Person (auf einem Teamserver erlaubt OpenAI es nicht).
 
 ## Belege
 
