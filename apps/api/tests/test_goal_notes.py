@@ -1,5 +1,6 @@
 """Project knowledge lives in project buffers and goals, never in the bot's general memory."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.dreaming import missing
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.main import create_app
+from harness_api.main import create_app, mentioned_files
 from harness_api.profiles import load_profiles
 from harness_api.routines import DREAMING_KIND, DREAMING_PROMPT
 from harness_api.standard_instructions import (
@@ -312,3 +313,52 @@ def test_note_added_while_dreaming_stays_but_a_rearranged_one_goes(
     text = buffer.read_text(encoding="utf-8")
     assert new in text
     assert "dienstags" not in text
+
+
+def test_new_night_starts_fresh_and_the_control_knows_the_run(
+    client: TestClient, tmp_path: Path, model: ScriptedModel
+) -> None:
+    add_goal_with_note(client, tmp_path)
+    for _ in range(2):
+        model.prompts.clear()
+        add_project_note(tmp_path)
+        assert dream(client).last_status == "ok"
+
+        first, control = (
+            [str(message.content) for message in prompt if message.type == "human"]
+            for prompt in model.prompts
+        )
+        assert first == [DREAMING_PROMPT]
+        assert control[0] == DREAMING_PROMPT
+        assert control[1].startswith("Kontrolle nach dem Dreaming")
+
+
+def test_own_and_repeated_sections_survive_an_edit(client: TestClient, tmp_path: Path) -> None:
+    path = add_goal_with_note(client, tmp_path)
+    extra = "\n## Budget\n5000 Euro\n\n## Notes\n- Zweite Notiz\n"
+    path.write_text(path.read_text(encoding="utf-8") + extra, encoding="utf-8")
+
+    for status in ("paused", "active"):
+        client.patch(f"{GOALS}/newsletter", json={"status": status})
+
+    notes = client.get(GOALS).json()[0]["notes"]
+    assert notes == f"{NOTE}\n\n- Zweite Notiz\n\n### Budget\n5000 Euro"
+
+
+def test_impossible_date_does_not_break_the_goals(client: TestClient, tmp_path: Path) -> None:
+    path = add_goal_with_note(client, tmp_path)
+    client.patch(f"{GOALS}/newsletter", json={"status": "paused"})
+    text = path.read_text(encoding="utf-8")
+    path.write_text(re.sub(r"updated: .*", "updated: 2026-02-30", text), encoding="utf-8")
+
+    (goal,) = client.get(GOALS).json()
+    assert goal["status"] == "paused"
+    assert goal["updated"] != "2026-02-30"
+
+
+def test_lost_note_with_only_short_words_is_noticed() -> None:
+    assert missing(["CTA: Buy"], ["Versand dienstags"]) == ["CTA: Buy"]
+
+
+def test_long_link_in_a_report_is_no_file(tmp_path: Path) -> None:
+    assert mentioned_files(tmp_path, f"https://example.com/{'a' * 300}/bild.png") == []

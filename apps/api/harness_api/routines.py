@@ -371,6 +371,9 @@ class RoutineRunner:
             return routine
         if routine.kind != HEARTBEAT_KIND:
             self.store.reset_session(chat.id, force=True)
+            # Neu laden, sonst liefe die Routine in der alten Sitzung und ihre Freigabe-Karte
+            # gehörte zu einer anderen als der im Chat gespeicherten.
+            chat = self.store.get_chat(chat.id) or chat
         entries = dreaming.entries(workspace)
         answer, error = await self._turn(chat, workspace, message, routine.kind == HEARTBEAT_KIND)
         if routine.kind == DREAMING_KIND:

@@ -146,7 +146,9 @@ def _words(entry: str) -> set[str]:
     """Return the telling words of an entry, shortened so that endings do not matter."""
     note = entry.split(" | ", 4)[-1]
     words = _WORD.findall(_ORIGIN.sub(" ", note).casefold())
-    return {word[:_STEM_LENGTH] for word in words if len(word) > 3 or word.isdigit()}
+    telling = {word[:_STEM_LENGTH] for word in words if len(word) > 3 or word.isdigit()}
+    # Hat eine Notiz nur kurze Wörter („CTA: Buy“), zählen diese. Sonst ginge sie still verloren.
+    return telling or set(words)
 
 
 def _covered(words: set[str], current: list[set[str]]) -> bool:
