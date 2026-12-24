@@ -359,3 +359,20 @@ def test_open_calls_are_answered_before_the_next_prompt(
     send(client, chat, "Anders")
     answered = [m for m in model.prompts[-1] if isinstance(m, ToolMessage)]
     assert [m.tool_call_id for m in answered] == ["c1"]
+
+
+def test_card_of_an_own_routine_can_be_approved(
+    app: FastAPI, client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    body = {"name": "Versand", "prompt": "Sende den Bericht.", "time": "09:00"}
+    routine = client.post("/api/agents/kampagnen/routines", json=body).json()
+    runner = app.state.routines
+    # Zweimal, weil jeder Lauf mit einer frischen Sitzung beginnt.
+    for run in (1, 2):
+        model.replies = iter([asks(call(SEND, f"c{run}", to="a")), AIMessage(content="Gesendet.")])
+        client.portal.call(runner.run_routine, app.state.store.get_routine(routine["id"]))
+        assert "Gesendet." not in str(model.prompts[-1])
+        (card,) = client.get("/api/approvals").json()
+
+        assert text(events(decide(client, card["chat_id"], card, "approved"))) == "Gesendet."
+        assert len(outbox.ran) == run
