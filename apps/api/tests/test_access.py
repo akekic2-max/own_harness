@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -278,3 +279,29 @@ def test_member_chat_of_a_daily_run_stays_out_of_the_shared_knowledge(
     chat = app.state.routines._routine_chat(routine).id
     assert mia("PATCH", f"/chats/{chat}", json={"title": "Umbenannt"}).status_code == 200
     assert app.state.curator.private_chats() == {chat}
+
+
+def test_bots_of_a_locked_person_rest_but_stay_usable_for_others(
+    admin: Caller, mia: Caller, ben: Caller
+) -> None:
+    bot = mia.new_bot()
+    admin("PUT", f"/people/bots/{bot}", json={"person_ids": [ben.id]})
+    app = admin.client.app
+    runner = app.state.routines
+    runner.now = lambda: datetime.now(UTC) + timedelta(days=1)
+    for item in app.state.store.list_routines():
+        app.state.store.update_routine(item.id, time="00:00")
+
+    def bots_that_ran() -> set[str]:
+        return {item.agent_id for item in admin.client.portal.call(runner.tick)}
+
+    admin("DELETE", f"/people/{mia.id}")
+    ran = bots_that_ran()
+    assert "kampagnen" in ran
+    assert bot not in ran
+    chat = ben.new_chat(bot)
+    answer = ben("POST", f"/chats/{chat}/messages", json={"content": "Hallo"})
+    assert "Fertig." in answer.text
+
+    admin("POST", f"/people/{mia.id}/code")
+    assert bots_that_ran() == {bot}

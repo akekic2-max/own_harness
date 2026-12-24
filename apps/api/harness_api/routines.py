@@ -203,8 +203,13 @@ class RoutineRunner:
         busy: set[str],
         execute_turn: TurnRunner,
         now: Callable[[], datetime] | None = None,
+        is_resting: Callable[[str], bool] = lambda _: False,
     ) -> None:
-        """Connect the runner to the store, profiles, busy chats and turn executor."""
+        """Connect the runner to the store, profiles, busy chats and turn executor.
+
+        `is_resting` tells which bots must not start their scheduled runs.
+        """
+        self.is_resting = is_resting
         self.store = store
         self.settings = settings
         self.profiles = profiles
@@ -338,6 +343,8 @@ class RoutineRunner:
         for routine in due_routines(routines, self._current_time()):
             current = self.store.get_routine(routine.id)
             if current is None or not is_due(current, self._current_time()):
+                continue
+            if self.is_resting(current.agent_id):
                 continue
             try:
                 results.append(await self.run_routine(current))

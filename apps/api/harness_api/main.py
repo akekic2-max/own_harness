@@ -996,6 +996,7 @@ def create_app(
         profiles=profiles,
         busy=busy,
         execute_turn=run_chat_turn,
+        is_resting=people.is_resting,
     )
     curator_runner = CuratorRunner(
         store=store,

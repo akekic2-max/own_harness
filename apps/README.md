@@ -85,7 +85,9 @@ ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang
   nur der Besitzer.
 - **Gemeinsam:** Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
   ändert der Admin, ebenso den KI-Anbieter.
-- **Sperren:** Der Code gilt sofort nicht mehr, Bots und Chats bleiben erhalten.
+- **Sperren:** Der Code gilt sofort nicht mehr, Bots und Chats bleiben erhalten. Die täglichen
+  Läufe ihrer Bots ruhen bis zu einem neuen Code. Wem ein Bot freigeschaltet ist, kann ihn weiter
+  nutzen.
 
 Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage.
 

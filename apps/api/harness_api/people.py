@@ -169,6 +169,12 @@ class People:
         """Return whose bot this is."""
         return self._person(self._owner_id("bot", agent_id))
 
+    # Nur die täglichen Läufe ruhen. Wem der Bot freigeschaltet ist, kann ihn weiter nutzen.
+    def is_resting(self, agent_id: str) -> bool:
+        """Whether the bot's owner is locked, so it must not start work by itself."""
+        owner = self.bot_owner(agent_id)
+        return not owner.is_admin and not self.has_access(owner.id)
+
     def chat_person(self, chat_id: str, agent_id: str) -> Person:
         """Return whose chat this is; chats of daily runs belong to the bot's owner."""
         owner = self._owner_id("chat", chat_id)
