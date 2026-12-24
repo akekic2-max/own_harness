@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
-import { finishAppLogin } from "@/lib/appLogin";
+import { finishAppLogin, openLoginWindow } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 
@@ -28,20 +28,19 @@ export function ToolsView({ agent }: { agent: Agent }) {
   async function connect(target: string) {
     setError(null);
     setBusy(target);
-    // Open the login window right away so the browser does not block it as a pop-up.
-    const popup = window.open("", "app-login", "width=520,height=720");
+    const login = openLoginWindow();
     try {
       const result = await api.connectUrl(agent.id, target);
-      if (result.status === "login" && result.url && result.state && popup) {
-        popup.location.href = result.url;
+      if (result.status === "login" && result.url && result.state) {
+        login.show(result.url);
         await finishAppLogin(result.state);
       }
-      popup?.close();
+      login.close();
       setBusy(null);
       setUrl("");
       await refresh();
     } catch (err) {
-      popup?.close();
+      login.close();
       setBusy(null);
       setError((err as Error).message);
     }

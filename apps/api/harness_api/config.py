@@ -18,6 +18,8 @@ DEFAULT_DREAMING_TIME = "03:00"
 DEFAULT_CURATOR_TIME = "04:00"
 DEFAULT_HEARTBEAT_TIME = "08:00"
 DEFAULT_ROUTINE_INTERVAL = 30.0
+# Adresse der Oberfläche in der Desktop-Anwendung (apps/desktop/src/main.js).
+DESKTOP_ORIGIN = "http://localhost:47820"
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 

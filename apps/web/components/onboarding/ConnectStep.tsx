@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { agentUrl, forgetConnection, LOCAL_URL, saveConnection } from "@/lib/connection";
+import { desktop } from "@/lib/desktop";
 import { useT } from "@/lib/i18n";
 import { Field, StepCard } from "./StepCard";
 
@@ -33,6 +34,7 @@ export function ConnectStep(props: {
     setError(null);
     const target = { url, code: place === "device" ? "" : code.trim(), fileToken: "" };
     try {
+      if (place === "device") await desktop()?.startAgent();
       saveConnection(target);
       const { file_token } = await api.setup();
       saveConnection({ ...target, fileToken: file_token });
@@ -78,6 +80,9 @@ export function ConnectStep(props: {
         <button type="submit" disabled={busy} className="btn-primary">
           {busy ? t("onboarding.connect.busy") : t("onboarding.connect.go")}
         </button>
+        {busy && place === "device" && desktop() && (
+          <p className="text-sm text-fg-muted">{t("onboarding.connect.installing")}</p>
+        )}
       </form>
     </StepCard>
   );

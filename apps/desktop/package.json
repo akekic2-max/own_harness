@@ -1,0 +1,47 @@
+{
+  "name": "marketing-harness",
+  "productName": "Marketing-Harness",
+  "version": "0.1.0",
+  "description": "Marketing-Harness als eigene Anwendung",
+  "author": "Marketing-Harness",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "prepare-ui": "node scripts/build-ui.js",
+    "start": "npm run prepare-ui && electron .",
+    "dist": "npm run prepare-ui && electron-builder --publish never",
+    "test": "node --test --test-timeout=600000"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.marketing-harness.desktop",
+    "publish": null,
+    "directories": { "output": "dist" },
+    "files": ["src/*js", "assets/icon.png"],
+    "icon": "assets/icon.png",
+    "beforePack": "./scripts/fetch-uv.js",
+    "extraResources": [
+      { "from": "ui", "to": "ui", "filter": ["**/*"] },
+      { "from": "ui/node_modules", "to": "ui/node_modules", "filter": ["**/*"] },
+      { "from": "vendor/${os}-${arch}", "to": "uv" },
+      { "from": "src/run_agent.py", "to": "agent/run_agent.py" },
+      {
+        "from": "../api",
+        "to": "agent/apps/api",
+        "filter": ["harness_api/**/*.py", "agents/**", "team.toml", "mcp_catalog.json", "pyproject.toml", "uv.lock"]
+      },
+      {
+        "from": "../../libs/deepagents",
+        "to": "agent/libs/deepagents",
+        "filter": ["deepagents/**", "pyproject.toml", "README.md", "LICENSE", "!**/__pycache__"]
+      }
+    ],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "mac": { "target": "dmg", "category": "public.app-category.business", "identity": "-" }
+  }
+}

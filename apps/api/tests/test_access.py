@@ -95,6 +95,16 @@ def test_browser_can_read_the_rejection(client: TestClient) -> None:
     assert response.json() == {"detail": "Der Zugangscode stimmt nicht."}
 
 
+def test_browser_and_desktop_app_may_ask_but_no_other_page(client: TestClient) -> None:
+    def allowed(origin: str) -> str | None:
+        response = client.get("/api/health", headers={"origin": origin})
+        return response.headers.get("access-control-allow-origin")
+
+    assert allowed("http://localhost:3000") == "http://localhost:3000"
+    assert allowed("http://localhost:47820") == "http://localhost:47820"
+    assert allowed("https://example.com") is None
+
+
 def test_file_token_opens_only_the_own_files(
     client: TestClient, admin: Caller, mia: Caller
 ) -> None:

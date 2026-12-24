@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
 import { api, type Agent, type Provider } from "@/lib/api";
-import { savedConnection } from "@/lib/connection";
+import { isLocal, savedConnection } from "@/lib/connection";
+import { desktop } from "@/lib/desktop";
 import { useT } from "@/lib/i18n";
 import type { Me } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
@@ -49,11 +50,14 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
   }, [onReady, showBotStep]);
 
   useEffect(() => {
-    if (!savedConnection()) {
+    const saved = savedConnection();
+    if (!saved) {
       setStep("connect");
       return;
     }
-    check().catch((failure: unknown) => {
+    // Nach einem Neustart des Geräts startet die Desktop-Anwendung ihren Agent hier wieder.
+    const agentReady = isLocal(saved) ? desktop()?.startAgent() : undefined;
+    Promise.resolve(agentReady).then(check).catch((failure: unknown) => {
       setError((failure as Error).message);
       setStep("connect");
     });

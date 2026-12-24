@@ -47,7 +47,7 @@ from harness_api.brand import (
 )
 from harness_api.buffers import open_project_notes
 from harness_api.chat_models import chat_model, default_model, provider_default
-from harness_api.config import Settings, load_settings
+from harness_api.config import DESKTOP_ORIGIN, Settings, load_settings
 from harness_api.consult import ConsultBot, ConsultService, consult_message
 from harness_api.curator import (
     CuratorRunner,
@@ -1043,7 +1043,7 @@ def create_app(
     app.add_middleware(PersonMiddleware, people=people)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.web_origin],
+        allow_origins=[settings.web_origin, DESKTOP_ORIGIN],
         allow_methods=["*"],
         allow_headers=["*"],
     )

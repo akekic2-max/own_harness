@@ -31,6 +31,11 @@ export function forgetConnection() {
   localStorage.removeItem(KEY);
 }
 
+/** Is the agent of this connection the one on this device? */
+export function isLocal(target: AgentConnection): boolean {
+  return target.url === LOCAL_URL;
+}
+
 // Eine Tailscale-Adresse wird oft ohne „http://“ und Port kopiert.
 export function agentUrl(input: string): string | null {
   const text = input.trim();
