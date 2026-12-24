@@ -119,3 +119,6 @@ mehr; die Agent-Ordner bleiben unverändert.
 cd apps/api && uv run pytest && uv run ruff check .
 cd apps/web && npm run lint
 ```
+
+GitHub prüft dasselbe bei jedem Pull Request von selbst, dazu den Build der Oberfläche
+(`.github/workflows/pruefung.yml`).
