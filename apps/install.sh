@@ -76,7 +76,7 @@ write_config() {
     {
       echo "HARNESS_ADMIN_NAME=\"$name\""
       echo "HARNESS_ACCESS_CODE=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')"
-      echo "HARNESS_DATA_DIR=$DATA"
+      echo "HARNESS_DATA_DIR=$DATA/daten"
       echo "HARNESS_PORT=$PORT"
     } >>"$CONFIG"
   fi
