@@ -25,6 +25,11 @@ def project_buffer_paths(workspace: Path) -> list[str]:
     return [f"/memories/user/projects/{path.name}" for path in project_buffers(workspace)]
 
 
+def delete_project_buffer(workspace: Path, slug: str) -> None:
+    """Delete the notes of a project whose goal is gone."""
+    (projects_dir(workspace) / f"{slug}.md").unlink(missing_ok=True)
+
+
 def has_notes(workspace: Path) -> bool:
     """Return whether any buffer holds a note that dreaming has not worked in yet."""
     return any(_notes(path) for path in [buffer_path(workspace), *project_buffers(workspace)])

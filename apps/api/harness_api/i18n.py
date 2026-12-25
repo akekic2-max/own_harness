@@ -80,6 +80,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Buffer leer – nichts zu verdichten.": "Buffer empty – nothing to condense.",
     "Keine aktiven Ziele.": "No active goals.",
     "Der Bot arbeitet gerade an diesem Ziel.": "The bot is already working on this goal.",
+    "Der Bot arbeitet gerade an seinen Zielen. Lösche es danach.": (
+        "The bot is working on its goals right now. Delete it afterwards."
+    ),
     "Das Ziel ist nicht aktiv.": "The goal is not active.",
     "Zu diesem Ziel ist keine Frage offen.": "This goal has no open question.",
     "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten.": (

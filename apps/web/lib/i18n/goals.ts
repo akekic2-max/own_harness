@@ -27,6 +27,9 @@ const de = {
   "detail.edit": "Bearbeiten",
   "detail.pause": "Pausieren",
   "detail.resume": "Fortsetzen",
+  "detail.delete": "Löschen",
+  "detail.deleteConfirm":
+    "Ziel „{title}“ endgültig löschen? Auch seine Notizen, Berichte und offenen Fragen werden gelöscht. Fertige Dateien bleiben in der Bibliothek.",
 
   "question.title": "Braucht deine Antwort",
   "question.placeholder": "Deine Antwort …",
@@ -85,6 +88,9 @@ const en: Record<keyof typeof de, string> = {
   "detail.edit": "Edit",
   "detail.pause": "Pause",
   "detail.resume": "Resume",
+  "detail.delete": "Delete",
+  "detail.deleteConfirm":
+    "Permanently delete the goal “{title}”? Its notes, reports and open questions are deleted too. Finished files stay in the library.",
 
   "question.title": "Needs your answer",
   "question.placeholder": "Your answer …",

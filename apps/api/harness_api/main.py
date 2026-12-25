@@ -46,7 +46,7 @@ from harness_api.brand import (
     localize_brand_profile,
     refresh_brand_profile,
 )
-from harness_api.buffers import open_project_notes
+from harness_api.buffers import delete_project_buffer, open_project_notes
 from harness_api.chat_models import chat_model, default_model, provider_default
 from harness_api.config import Settings, load_settings
 from harness_api.consult import ConsultBot, ConsultService, consult_message
@@ -66,6 +66,7 @@ from harness_api.goals import (
     GoalCreate,
     GoalInput,
     GoalUpdate,
+    delete_goal,
     list_goals,
     update_goal,
     write_goal,
@@ -1347,6 +1348,20 @@ def create_app(
         if goal is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         return goal_dict(goal, language_from(request))
+
+    # Mit dem Ziel verschwinden nur seine Notizen, Berichte und Fragen. Fertige Dateien des Bots
+    # bleiben in der Bibliothek. Ein laufender Bot würde das Ziel sonst wieder anlegen.
+    @app.delete("/api/agents/{agent_id}/goals/{slug}", status_code=204)
+    def remove_goal(agent_id: str, slug: str) -> None:
+        workspace = prepare_workspace(settings.data_dir, profile_or_404(agent_id))
+        if not any(goal.slug == slug for goal in list_goals(workspace)):
+            raise HTTPException(404, "Ziel nicht gefunden")
+        if runner.writes_goal(agent_id, slug):
+            raise HTTPException(409, "Der Bot arbeitet gerade an seinen Zielen. Lösche es danach.")
+        delete_goal(workspace, slug)
+        delete_project_buffer(workspace, slug)
+        store.delete_goal_updates(agent_id, slug)
+        runner.goal_errors.pop((agent_id, slug), None)
 
     # „Jetzt daran arbeiten“ und Antworten starten denselben Lauf für genau ein Ziel.
     def idle_active_goal(agent_id: str, slug: str) -> tuple[Path, Goal]:

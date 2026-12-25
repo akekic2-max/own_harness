@@ -562,6 +562,10 @@ export const api = {
       `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`,
       json("PATCH", patch),
     ),
+  deleteGoal: (agentId: string, slug: string) =>
+    request<void>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`, {
+      method: "DELETE",
+    }),
   runGoal: (agentId: string, slug: string) =>
     request<unknown>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/run`, {
       method: "POST",

@@ -166,6 +166,9 @@ für einen Bot.
   Projekts fest (`memories/user/projects/<ziel>.md`). Nachts pflegt er sie ins Ziel ein. Sein
   allgemeines Gedächtnis (`AGENTS.md`) enthält nur, was unabhängig von Projekten gilt. Gibt es zu
   einem Projekt noch kein Ziel, fragt der Bot, ob er eines anlegen soll.
+- **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten und
+  offenen Fragen. Fertige Dateien bleiben in der Bibliothek. Solange der Bot an seinen Zielen arbeitet,
+  ist Löschen gesperrt.
 - **Offene Freigabe:** Wartet im Heartbeat-Chat noch eine Freigabe-Karte, entscheidest du zuerst
   darüber. Deine Antwort bleibt gespeichert.
 

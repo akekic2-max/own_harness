@@ -264,6 +264,15 @@ class RoutineRunner:
         self._spawn(self._run_goal(routine, workspace, key, message))
         return True
 
+    # Der tägliche Lauf und das Dreaming schreiben in alle Ziele des Bots.
+    def writes_goal(self, agent_id: str, slug: str) -> bool:
+        """Return whether a run that may write this goal is going on or waiting to start."""
+        return (agent_id, slug) in self.goal_runs or any(
+            routine.id in self.running or self._routine_busy(routine)
+            for routine in self.store.list_routines(agent_id)
+            if routine.kind in (HEARTBEAT_KIND, DREAMING_KIND)
+        )
+
     async def _run_goal(
         self, routine: Routine, workspace: Path, key: tuple[str, str], message: str
     ) -> None:
