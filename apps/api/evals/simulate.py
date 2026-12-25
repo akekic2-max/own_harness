@@ -5,6 +5,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -12,12 +13,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from evals.tasks import ROOT, Task
+from harness_api.brand import brand_markdown_path
 from harness_api.config import Settings
-from harness_api.knowledge import add_document, fachwissen_dir, write_rules
+from harness_api.knowledge import (
+    add_document,
+    documents_dir,
+    fachwissen_dir,
+    load_index,
+    rules_path,
+    write_rules,
+)
 from harness_api.main import create_app
 from harness_api.model_access import ModelRef
 
-COMPANY = ROOT / "firma"
 MAX_RUNS = 3
 TIMEOUT_SECONDS = 1200.0
 AppFactory = Callable[[Settings], FastAPI]
@@ -35,23 +43,34 @@ class Outcome:
     error: str | None = None
 
 
-def company_texts() -> str:
+# Der Richter liest denselben Text wie der Bot, auch bei PDFs.
+@cache
+def company_texts(company: Path) -> str:
     """Return the whole company knowledge as one text, for the judge."""
-    paths = [COMPANY / "regeln.md", *sorted(COMPANY.glob("*/*.md"))]
-    return "\n\n".join(path.read_text(encoding="utf-8") for path in paths)
+    with tempfile.TemporaryDirectory(prefix="harness-eval-") as folder:
+        prepare_company(company, Path(folder))
+        index = load_index(Path(folder))
+        paths = [
+            rules_path(Path(folder)),
+            *sorted(fachwissen_dir(Path(folder)).glob("*.md")),
+            *(documents_dir(Path(folder)) / entry["text"] for entry in index),
+        ]
+        return "\n\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 
-# Die Firma ist erfunden. Nur so steht vorher fest, welche Angaben richtig sind, und echte Bots,
-# Ziele und Chats bleiben unberührt.
-def prepare_company(data_dir: Path) -> None:
-    """Fill an empty data folder with the test company's knowledge."""
-    write_rules(data_dir, (COMPANY / "regeln.md").read_text(encoding="utf-8"))
+# Jeder Lauf bekommt eine eigene Kopie. Echte Bots, Ziele und Chats bleiben unberührt.
+def prepare_company(company: Path, data_dir: Path) -> None:
+    """Fill an empty data folder with a dataset's company knowledge."""
+    write_rules(data_dir, (company / "regeln.md").read_text(encoding="utf-8"))
     target = fachwissen_dir(data_dir)
     target.mkdir(parents=True, exist_ok=True)
-    for path in sorted((COMPANY / "fachwissen").glob("*.md")):
+    for path in sorted((company / "fachwissen").glob("*.md")):
         shutil.copy(path, target / path.name)
-    for path in sorted((COMPANY / "dokumente").glob("*.md")):
+    for path in sorted((company / "dokumente").iterdir()):
         add_document(data_dir, path.name, path.read_bytes())
+    # Das Markenprofil entsteht in der App durch ein Modell. Hier zählt die gespeicherte Fassung.
+    if (company / "markenprofil.md").is_file():
+        shutil.copy(company / "markenprofil.md", brand_markdown_path(data_dir))
 
 
 def simulate(
@@ -65,7 +84,7 @@ def simulate(
     # Unter Windows hält SQLite die Dateien manchmal noch kurz offen.
     with tempfile.TemporaryDirectory(prefix="harness-eval-", ignore_cleanup_errors=True) as folder:
         data_dir = Path(folder)
-        prepare_company(data_dir)
+        prepare_company(task.company, data_dir)
         keys = settings.data_dir / "providers.json"
         copied_keys = data_dir / "providers.json"
         if keys.is_file():
@@ -73,7 +92,7 @@ def simulate(
         own = replace(
             settings,
             data_dir=data_dir,
-            team_file=COMPANY / "team.toml",
+            team_file=ROOT / "team.toml",
             routines_enabled=False,
             access_code=None,
         )

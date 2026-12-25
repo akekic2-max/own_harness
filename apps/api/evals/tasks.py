@@ -7,19 +7,18 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parent
-TASKS_DIR = ROOT / "aufgaben"
 
 
 @dataclass(frozen=True)
 class Task:
-    """One task from `aufgaben/<id>/`.
+    """One task from `aufgaben/<id>/` of a dataset.
 
     `ergebnis` checks the delivered file and `verhalten` what the bot did on the way. `qualitaet`
     holds yes/no questions for the judge model. `fertig` says whether the goal can be completed at
     all. `fehlerhaft` names what must fail for the faulty example.
     """
 
-    id: str
+    folder: Path
     bot: str
     prueft: str
     ziel: dict[str, str]
@@ -31,17 +30,32 @@ class Task:
     antwort: str | None = None
     fertig: bool = True
 
+    @property
+    def id(self) -> str:
+        """Return the task's name, which is its folder's name."""
+        return self.folder.name
+
+    @property
+    def company(self) -> Path:
+        """Return the company knowledge of the dataset this task belongs to."""
+        return self.folder.parents[1] / "firma"
+
     def example(self, name: str) -> str:
         """Return the text of `muster` or `fehlerhaft`."""
-        return (TASKS_DIR / self.id / f"{name}.md").read_text(encoding="utf-8")
+        return (self.folder / f"{name}.md").read_text(encoding="utf-8")
 
 
-def load_tasks(only: list[str] | None = None) -> list[Task]:
-    """Load all tasks, or only the named ones."""
+# Ein Datensatz ist ein Ordner mit `firma/` und `aufgaben/`. Echtes Firmenwissen kann so außerhalb
+# des Repositorys liegen.
+def load_tasks(only: list[str] | None = None, dataset: Path = ROOT) -> list[Task]:
+    """Load all tasks of a dataset, or only the named ones."""
     tasks = [
-        Task(id=path.parent.name, **yaml.safe_load(path.read_text(encoding="utf-8")))
-        for path in sorted(TASKS_DIR.glob("*/aufgabe.yaml"))
+        Task(folder=path.parent, **yaml.safe_load(path.read_text(encoding="utf-8")))
+        for path in sorted((dataset / "aufgaben").glob("*/aufgabe.yaml"))
     ]
+    if not tasks:
+        msg = f"Keine Aufgaben unter {dataset / 'aufgaben'}"
+        raise ValueError(msg)
     unknown = set(only or ()) - {task.id for task in tasks}
     if unknown:
         msg = f"Unbekannte Aufgaben: {', '.join(sorted(unknown))}"

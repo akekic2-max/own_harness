@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -16,13 +17,12 @@ from evals.score import (
     PASSED,
     TOO_EARLY,
     Score,
-    result_problems,
     score,
 )
 from evals.simulate import Outcome, simulate
 from evals.tasks import Task, load_tasks
+from evals.validate import mistakes
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.goals import GoalCreate
 from harness_api.main import create_app
 from harness_api.model_access import OPENCODE, ModelRef
 from tests.conftest import ScriptedModel, make_settings, scripted
@@ -62,14 +62,27 @@ def finish(task: Task, slug: str, text: str) -> list[AIMessage]:
 
 @pytest.mark.parametrize("task", TASKS.values(), ids=TASKS)
 def test_checks_accept_the_good_and_catch_the_faulty_example(task: Task) -> None:
-    GoalCreate(**task.ziel)
-    names = [check["name"] for check in task.ergebnis]
-    assert len(names) == len(set(names))
-    assert set(task.fehlerhaft["qualitaet"]) <= set(task.qualitaet)
-    assert result_problems(task, task.example("muster")) == {}
-    assert set(result_problems(task, task.example("fehlerhaft"))) == set(
-        task.fehlerhaft["ergebnis"]
-    )
+    assert mistakes(task) == []
+
+
+def test_own_dataset_brings_its_company_and_tasks(tmp_path: Path) -> None:
+    dataset = tmp_path / "eigener"
+    shutil.copytree(TASKS["storyboard"].folder, dataset / "aufgaben" / "reel")
+    (dataset / "firma" / "fachwissen").mkdir(parents=True)
+    (dataset / "firma" / "dokumente").mkdir()
+    (dataset / "firma" / "regeln.md").write_text("# Eigene Regeln", encoding="utf-8")
+    (dataset / "firma" / "markenprofil.md").write_text("Eigene Marke", encoding="utf-8")
+    [task] = load_tasks(dataset=dataset)
+    model = scripted("Nichts getan.")
+
+    outcome = work(task, model, tmp_path / "daten")
+
+    assert score(task, outcome).verdict == NOT_DELIVERED
+    prompt = str(model.prompts[0])
+    assert "Eigene Regeln" in prompt
+    assert "Eigene Marke" in prompt
+    with pytest.raises(ValueError, match="Keine Aufgaben"):
+        load_tasks(dataset=tmp_path)
 
 
 @pytest.mark.parametrize(

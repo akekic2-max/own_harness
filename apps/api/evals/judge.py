@@ -41,7 +41,7 @@ def judge(
     """Return the answer (None if unusable) and the reason for each quality criterion."""
     prompt = PROMPT.format(
         goal=task.ziel["desired_outcome"],
-        company=company_texts(),
+        company=company_texts(task.company),
         result=text,
         criteria="\n".join(f"- {name}: {question}" for name, question in task.qualitaet.items()),
     )

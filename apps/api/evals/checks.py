@@ -96,6 +96,12 @@ def check_sections(text: str, titel: list[str]) -> Problem:
     return f"Nicht genau einmal vorhanden: {', '.join(wrong)}" if wrong else None
 
 
+def check_section_count(text: str, gleich: int) -> Problem:
+    """Require a number of sections, whatever their titles."""
+    count = len(sections(text))
+    return None if count == gleich else f"{count} Abschnitte statt {gleich}"
+
+
 def check_length(text: str, min: int, max: int, einheit: str = "zeichen") -> Problem:  # noqa: A002 - named like in the task files
     """Require a number of characters or words."""
     # Aufzählungsstriche sind keine Wörter.
@@ -224,6 +230,7 @@ def _first(row: dict[str, str]) -> str:
 
 CHECKS: dict[str, Callable[..., Problem]] = {
     "abschnitte": check_sections,
+    "abschnittszahl": check_section_count,
     "laenge": check_length,
     "enthaelt": check_contains,
     "verboten": check_forbidden,

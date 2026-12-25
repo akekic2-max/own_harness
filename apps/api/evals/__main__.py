@@ -17,7 +17,7 @@ from evals.judge import judge
 from evals.report import report
 from evals.score import Score, score
 from evals.simulate import Outcome, simulate
-from evals.tasks import Task, load_tasks
+from evals.tasks import ROOT, Task, load_tasks
 from harness_api.chat_models import chat_model, default_model, helper_model
 from harness_api.config import Settings, load_settings
 from harness_api.model_access import ModelAccess, ModelRef
@@ -36,6 +36,9 @@ def model_ref(value: str) -> ModelRef:
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m evals", description=__doc__)
+    parser.add_argument(
+        "--datensatz", type=Path, default=ROOT, help="Ordner mit firma/ und aufgaben/"
+    )
     parser.add_argument("--laeufe", type=int, default=5, help="Läufe je Aufgabe")
     parser.add_argument("--aufgabe", action="append", help="nur diese Aufgabe, mehrfach möglich")
     parser.add_argument("--modell", type=model_ref, help="Modell der Bots als anbieter:modell")
@@ -107,7 +110,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     arguments = _arguments()
     settings = load_settings()
-    tasks = load_tasks(arguments.aufgabe)
+    tasks = load_tasks(arguments.aufgabe, arguments.datensatz)
     model = arguments.modell or default_model(settings, settings.agent_model)
     judge_ref = None if arguments.ohne_richter else arguments.richter or helper_model(settings)
     for choice in filter(None, (model, judge_ref)):

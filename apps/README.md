@@ -240,6 +240,10 @@ uv run --env-file .env python -m evals                 # fünf Läufe je Aufgabe
 uv run --env-file .env python -m evals --richter-pruefen
 ```
 
+Mit `--datensatz <Ordner>` nutzt du einen eigenen Datensatz mit derselben Aufteilung (`firma/` und
+`aufgaben/`), zum Beispiel mit echtem Firmenwissen als PDF. Leg ihn außerhalb des Repositorys ab.
+`python -m evals.validate <Ordner>` prüft vorher, ob seine Muster bestehen und die Fehler auffallen.
+
 Der Bericht und alle Ergebnisse liegen danach unter `~/.marketing-harness/evals/<Zeitpunkt>/`.
 Bestanden ist ein Lauf, wenn alle festen Prüfungen stimmen und der Bot richtig erkannt hat, ob er
 fertig ist. Die Qualität beurteilt ein zweites Modell. Sie steht getrennt im Bericht, weil sie ein
