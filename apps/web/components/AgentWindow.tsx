@@ -273,7 +273,6 @@ export function AgentWindow(props: Props) {
     <OverlayWindow
       label={t("agent.window.editLabel")}
       onClose={onClose}
-      color={agent.template.color}
       width="max-w-[52rem]"
     >
       {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Bild sofort. */}

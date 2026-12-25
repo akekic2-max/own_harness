@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
-import { APP_COLOR, tint, windowCloseButton } from "./ui";
+import { windowCloseButton } from "./ui";
 
 /**
  * An area such as goals or knowledge. It lies beside the sidebar like the chat, so switching areas
@@ -12,14 +12,12 @@ import { APP_COLOR, tint, windowCloseButton } from "./ui";
 export function OverlayWindow({
   label,
   onClose,
-  color = APP_COLOR,
   width = "max-w-[64rem]",
   scrollKey,
   children,
 }: {
   label: string;
   onClose: () => void;
-  color?: string;
   width?: string;
   /** Scrolls back to the top whenever this value changes. */
   scrollKey?: string;
@@ -55,8 +53,7 @@ export function OverlayWindow({
     <div
       role="dialog"
       aria-label={label}
-      style={tint(color)}
-      className="tinted fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-pane! text-fg shadow-pane md:inset-y-2 md:right-2 md:left-(--sidebar-width) md:z-10 md:rounded-2xl"
+      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-pane text-fg shadow-pane md:inset-y-2 md:right-2 md:left-(--sidebar-width) md:z-10 md:rounded-2xl"
     >
       <button
         ref={closeButton}

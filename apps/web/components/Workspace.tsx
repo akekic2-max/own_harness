@@ -17,7 +17,6 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
-import { APP_COLOR, tint } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -96,15 +95,13 @@ export function Workspace() {
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
   const agent = ws.agent;
-  // Bereiche für alle Bots bleiben neutral grau, das Bot-Fenster hat die Farbe seines Bots.
   const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;
 
   return (
     <WorkingAgents value={working}>
       <div
-        className="tinted flex h-dvh transition-colors duration-300"
-        style={tint(activeGroup || sharedAreaOpen ? APP_COLOR : agent.template.color)}
+        className="tinted flex h-dvh"
       >
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
           <Sidebar

@@ -3,7 +3,7 @@
 import type { Agent, DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
-import { APP_COLOR, tint } from "../ui";
+import { tint } from "../ui";
 import { questionLine } from "./question";
 
 /** A goal with an open question: built like the other rows, but tinted in the colour of its bot. */
@@ -19,7 +19,7 @@ export function WaitingGoalRow({
   const { t } = useT();
   return (
     <li
-      style={tint(agent?.template.color ?? APP_COLOR)}
+      style={agent && tint(agent.template.color)}
       className="tinted tint-card -mx-3 flex flex-wrap items-center gap-4 rounded-2xl px-3 py-4 sm:flex-nowrap"
     >
       {agent && <Avatar agent={agent} size="lg" />}

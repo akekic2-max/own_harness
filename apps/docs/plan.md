@@ -162,9 +162,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      (`scripts/render_figures.py`), `components/Creature.tsx` legt sie übereinander.
    - Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
    - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
-11. ✅ **Neue Optik** – die Oberfläche nimmt die Farbe des offenen Bots an.
-   - `.tinted` in `globals.css` mischt alle Töne aus einer Farbe (`--tint`). Bereiche für alle Bots
-     bleiben neutral grau.
+11. ✅ **Neue Optik** – die Oberfläche ist bei jedem Bot gleich neutral, Farbe bringen nur die Figuren.
+   - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
+     tragen die Farbe ihres Bots.
    - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
    - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.

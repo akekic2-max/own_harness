@@ -83,7 +83,7 @@
 
 :root {
   color-scheme: light;
-  --tint: #2563eb;
+  --tint: #434b5a;
 
   /* Surfaces, from the app background up to floating layers. */
   --chrome: #f4f4f2;
@@ -516,8 +516,8 @@ body {
   margin: 1.75em 0;
 }
 
-/* Die Oberfläche nimmt die Farbe des offenen Bots an. `--tint` kommt vom Element selbst,
-   alles andere wird daraus gemischt. So braucht eine neue Bot-Farbe keine eigenen Regeln. */
+/* Die Oberfläche bleibt bei jedem Bot gleich neutral grau, Farbe bringt nur seine Figur.
+   Alle Töne werden aus `--tint` gemischt. Nur Karten zu einem Ziel setzen dort die Farbe ihres Bots. */
 .tinted {
   --ink: color-mix(in oklab, var(--tint) 84%, #000);
   --chrome: color-mix(in oklab, var(--tint) 5%, #f7f7f6);
