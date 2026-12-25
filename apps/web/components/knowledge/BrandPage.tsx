@@ -54,7 +54,7 @@ export function BrandPage({ profile, error, onRetry, onUploadDocument, ...header
 
       {/* Ohne Inhalt hilft nur ein Dokument, leere Abschnitte würden davon ablenken. */}
       {isEmpty ? (
-        <div className="rounded-2xl border border-stroke bg-card p-4">
+        <div className="rounded-2xl surface p-4">
           <p className="text-sm text-fg-muted">{t("knowledge.brand.empty")}</p>
           <button type="button" onClick={onUploadDocument} className={`${primaryButton} mt-3`}>
             {t("knowledge.brand.uploadDocument")}
@@ -133,7 +133,7 @@ function Section({
 
 function TextCard({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-4">
+    <div className="rounded-2xl surface p-4">
       <ExpandableText
         text={text}
         className="text-sm leading-relaxed whitespace-pre-line text-fg-muted"
@@ -151,10 +151,10 @@ function BrandSkeleton() {
       role="status"
       aria-label={t("knowledge.brand.loading")}
     >
-      <div className="h-36 rounded-2xl border border-stroke bg-card" />
+      <div className="h-36 rounded-2xl surface" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((key) => (
-          <div key={key} className="h-56 rounded-2xl border border-stroke bg-card" />
+          <div key={key} className="h-56 rounded-2xl surface" />
         ))}
       </div>
     </div>

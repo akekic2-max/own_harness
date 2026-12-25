@@ -17,6 +17,7 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
+import { APP_COLOR, tint } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -35,6 +36,7 @@ export function Workspace() {
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [waitingGoals, setWaitingGoals] = useState(0);
+  const [waitingAgents, setWaitingAgents] = useState<string[]>([]);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
@@ -55,7 +57,11 @@ export function Workspace() {
   const refreshWaitingGoals = useCallback(() => {
     api
       .allGoals()
-      .then((list) => setWaitingGoals(list.filter((goal) => goal.waiting).length))
+      .then((list) => {
+        const waiting = list.filter((goal) => goal.waiting);
+        setWaitingGoals(waiting.length);
+        setWaitingAgents(waiting.map((goal) => goal.agent_id));
+      })
       .catch(() => {
         // Keep the last known count when the request fails.
       });
@@ -83,7 +89,7 @@ export function Workspace() {
 
   return (
     <WorkingAgents value={working}>
-      <div className="flex h-dvh">
+      <div className="tinted flex h-dvh transition-colors duration-300" style={tint(activeGroup ? APP_COLOR : agent.template.color)}>
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
           <Sidebar
             agents={ws.agents}
@@ -151,6 +157,7 @@ export function Workspace() {
             }}
             goalsOpen={goalsOpen}
             waitingGoals={waitingGoals}
+            waitingAgents={[...waitingAgents, ...approvals.open.map((item) => item.agent_id)]}
             onOpenGoals={() => {
               setMenuOpen(false);
               setAgentWindowOpen(false);

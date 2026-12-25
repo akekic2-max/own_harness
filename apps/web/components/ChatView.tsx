@@ -300,17 +300,20 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion">) {
   return (
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
-      <Avatar agent={agent} size="xl" />
-      <div>
+      <div className="relative">
+        <div aria-hidden className="glow absolute top-1/2 left-1/2 h-96 w-[44rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2" />
+        <Avatar agent={agent} size="2xl" />
+      </div>
+      <div className="relative">
         <h1 className="text-3xl font-semibold">{agent.name}</h1>
         <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
       </div>
-      <div className="grid w-full gap-2.5 sm:grid-cols-3">
+      <div className="stagger relative grid w-full gap-3 sm:grid-cols-3">
         {agent.template.suggestions.map((text) => (
           <button
             key={text}
             onClick={() => onSuggestion(text)}
-            className="flex h-full flex-col justify-start rounded-xl border border-stroke bg-card p-3.5 text-left text-sm leading-snug text-fg-muted hover:border-stroke-strong hover:bg-hover hover:text-fg"
+            className="flex h-full flex-col justify-start rounded-xl surface p-3.5 text-left text-sm leading-snug text-fg-muted hover:text-fg"
           >
             {text}
           </button>

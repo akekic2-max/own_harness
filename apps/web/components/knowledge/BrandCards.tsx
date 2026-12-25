@@ -27,7 +27,7 @@ export function HeaderCard({
 }) {
   const { t, locale } = useT();
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-6">
+    <div className="rounded-2xl surface p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h2 className="text-3xl font-semibold">
@@ -110,7 +110,7 @@ export function SwatchCard({ color }: { color: BrandColor }) {
       onClick={() => void copy()}
       title={colorTooltip(color)}
       aria-label={t("knowledge.brand.copyColorAria", { name, hex: color.hex })}
-      className="flex h-full w-full flex-col justify-start rounded-2xl border border-stroke bg-card p-3 text-left hover:border-stroke-strong hover:bg-hover"
+      className="flex h-full w-full flex-col justify-start rounded-2xl surface p-3 text-left"
     >
       <span
         className="block h-28 w-full shrink-0 rounded-xl border border-stroke"
@@ -172,7 +172,7 @@ export function FontCard({ font }: { font: BrandFont }) {
   const stack = `'${family}', system-ui, sans-serif`;
 
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-4">
+    <div className="rounded-2xl surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-2xl font-medium" style={{ fontFamily: stack }}>
@@ -236,7 +236,7 @@ function ToneCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-4">
+    <div className="rounded-2xl surface p-4">
       <h4 className="text-xs font-medium tracking-wide text-fg-muted uppercase">{title}</h4>
       <div className="mt-2">{children}</div>
     </div>
@@ -317,7 +317,7 @@ export function GuidelineCard({
   const Icon = isDo ? CircleCheckIcon : BanIcon;
 
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-4">
+    <div className="rounded-2xl surface p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Icon className={`h-5 w-5 shrink-0 ${isDo ? "text-success" : "text-danger"}`} />

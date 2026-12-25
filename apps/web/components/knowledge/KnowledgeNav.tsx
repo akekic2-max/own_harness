@@ -31,7 +31,7 @@ export function KnowledgeNav({
   return (
     <nav
       aria-label={t("knowledge.window.title")}
-      className="min-w-0 lg:sticky lg:top-4 lg:w-52 lg:shrink-0 lg:self-start lg:rounded-2xl lg:border lg:border-stroke lg:bg-card lg:p-1.5"
+      className="min-w-0 lg:sticky lg:top-4 lg:w-52 lg:shrink-0 lg:self-start lg:rounded-2xl lg:surface lg:p-1.5"
     >
       <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
         {ITEMS.map((item) => {

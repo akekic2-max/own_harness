@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { APP_COLOR, tint, windowCloseButton, windowWash } from "./ui";
 
 /** Full-screen window with banner and close button, used by the areas of the sidebar. */
 export function OverlayWindow({
@@ -39,7 +39,8 @@ export function OverlayWindow({
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
+      style={tint(APP_COLOR)}
+      className="tinted fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden text-fg"
     >
       <button
         ref={closeButton}
@@ -54,10 +55,9 @@ export function OverlayWindow({
       <div className="relative z-10 flex-1 overflow-y-auto">
         <div
           aria-hidden
-          className={`${windowBannerHeight} w-full`}
-          style={{ backgroundImage: windowBanner("var(--accent)") }}
+          className={windowWash}
         />
-        <div className="mx-auto w-full max-w-[49rem] px-6 pt-5 pb-16">{children}</div>
+        <div className="mx-auto w-full relative max-w-[49rem] px-6 pt-14 pb-16">{children}</div>
       </div>
     </div>
   );

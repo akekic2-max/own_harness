@@ -2,6 +2,7 @@
 
 import type { Agent, DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { EmptyHint } from "../EmptyHint";
 import { ChevronIcon } from "../Icons";
 import { GoalRow } from "./GoalRow";
 
@@ -19,7 +20,11 @@ export function GoalList({
   onOpen: (goal: DashboardGoal) => void;
 }) {
   const { t } = useT();
-  if (goals.length === 0) return <p className="text-sm text-fg-muted">{t("goals.empty")}</p>;
+  if (goals.length === 0) {
+    return (
+      <EmptyHint agent={agents[0]} title="Noch keine Ziele" text="Sag einem Bot in einem Satz, was er erreichen soll. Er arbeitet dann jeden Tag daran weiter und meldet sich hier." />
+    );
+  }
 
   const waiting = goals.filter((goal) => goal.waiting);
   const closed = goals.filter(isClosed);
@@ -28,7 +33,7 @@ export function GoalList({
     .sort((a, b) => Number(a.status === "paused") - Number(b.status === "paused"));
 
   const rows = (list: DashboardGoal[]) => (
-    <ul className="mt-2.5 space-y-2.5">
+    <ul className="stagger mt-2.5 space-y-2.5">
       {list.map((goal) => (
         <GoalRow
           key={`${goal.agent_id}:${goal.slug}`}

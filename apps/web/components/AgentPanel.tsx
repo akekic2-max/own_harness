@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
+import { EmptyHint } from "./EmptyHint";
 import { CloseIcon, FileIcon, PencilIcon } from "./Icons";
 
 type TFn = ReturnType<typeof useT>["t"];
@@ -164,9 +165,13 @@ export function AgentPanel(props: Props) {
           {libraryLoading && library.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
           ) : library.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t("agent.panel.empty")}</p>
+            <EmptyHint
+              agent={agent}
+              title="Noch leer"
+              text={`Texte, Bilder und Dateien von ${agent.name} erscheinen hier von selbst.`}
+            />
           ) : (
-            <ul className="grid grid-cols-2 gap-2">
+            <ul className="stagger grid grid-cols-2 gap-2.5">
               {library.map((item) => (
                 <li key={item.path}>
                   <LibraryCard agentId={agent.id} item={item} />
@@ -194,7 +199,7 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
         target="_blank"
         rel="noreferrer"
         title={item.name}
-        className="flex flex-col overflow-hidden rounded-xl border border-stroke bg-card hover:border-stroke-strong hover:bg-hover"
+        className="flex flex-col overflow-hidden rounded-xl surface"
       >
         <img
           src={href}
@@ -216,7 +221,7 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
       target="_blank"
       rel="noreferrer"
       title={item.name}
-      className="flex flex-col gap-2 rounded-xl border border-stroke bg-card p-3 hover:border-stroke-strong hover:bg-hover"
+      className="flex flex-col gap-2 rounded-xl surface p-3"
     >
       <span className="flex h-16 items-center justify-center rounded-lg bg-active text-fg-muted">
         <FileIcon className="h-7 w-7" />

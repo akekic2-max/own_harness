@@ -15,7 +15,7 @@ import { DocumentsPage } from "./knowledge/DocumentsPage";
 import { LearnedPage } from "./knowledge/LearnedPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import type { HintState } from "./knowledge/shared";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { APP_COLOR, tint, windowCloseButton, windowWash } from "./ui";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
@@ -152,14 +152,13 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     docs.filePicker.current?.click();
   }
 
-  const bannerGradient = windowBanner("var(--accent)");
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("knowledge.window.title")}
-      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-chrome text-fg"
+      style={tint(APP_COLOR)}
+      className="tinted fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden text-fg"
     >
       <button
         ref={closeButton}
@@ -184,11 +183,10 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
         <div
           aria-hidden
-          className={`${windowBannerHeight} w-full`}
-          style={{ backgroundImage: bannerGradient }}
+          className={windowWash}
         />
-        <div className="mx-auto w-full max-w-[80rem] px-6 pb-16">
-          <h1 className="mt-3 text-2xl font-semibold">{t("knowledge.window.title")}</h1>
+        <div className="mx-auto w-full relative max-w-[74rem] px-6 pt-14 pb-16">
+          <h1 className="text-3xl font-semibold">{t("knowledge.window.title")}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>
 
           <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">

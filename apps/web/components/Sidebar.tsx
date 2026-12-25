@@ -41,6 +41,7 @@ type Props = {
   onOpenKnowledge: () => void;
   goalsOpen: boolean;
   waitingGoals: number;
+  waitingAgents: string[];
   onOpenGoals: () => void;
   pendingApprovals: number;
   approvalsOpen: boolean;
@@ -264,7 +265,7 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   return `${name}: ${content}`;
 }
 
-function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: Props) {
+function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent }: Props) {
   const { t } = useT();
   const working = useContext(WorkingAgents);
   return (
@@ -272,7 +273,7 @@ function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: P
       <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
       <ul className="space-y-px">
         {agents.map((agent) => (
-          <li key={agent.id} className="group flex items-center">
+          <li key={agent.id} className="group relative flex items-center">
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
@@ -281,13 +282,19 @@ function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: P
               <Avatar agent={agent} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
-                <span className="block truncate text-xs text-fg-subtle">
-                  {agent.template.label}
-                </span>
-                {working.has(agent.id) && <span className="sr-only">{t("common.agent.working")}</span>}
+                {/* Was der Bot gerade macht; in Ruhe seine Aufgabe, außer sie steht schon im Namen. */}
+                {working.has(agent.id) ? (
+                  <span className="block truncate text-xs font-medium text-success">arbeitet gerade</span>
+                ) : waitingAgents.includes(agent.id) ? (
+                  <span className="block truncate text-xs font-medium text-warning">wartet auf dich</span>
+                ) : (
+                  <span className="block truncate text-xs text-fg-subtle">
+                    {agent.template.label === agent.name ? "bereit" : agent.template.label}
+                  </span>
+                )}
               </span>
             </button>
-            <span className="ml-0.5 flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className="absolute right-1.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
               <button
                 type="button"
                 onClick={() => onEditAgent(agent.id)}

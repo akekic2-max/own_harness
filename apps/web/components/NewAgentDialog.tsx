@@ -15,7 +15,7 @@ import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { FigurePicker } from "./FigurePicker";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { APP_COLOR, tint, windowCloseButton, windowWash } from "./ui";
 
 type Props = {
   providers: Provider[];
@@ -212,8 +212,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
-  const bannerColor = draft ? color : "var(--accent)";
-  const bannerGradient = windowBanner(bannerColor);
+  const bannerColor = draft ? color : APP_COLOR;
 
   return (
     <div
@@ -221,9 +220,11 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.new.title")}
-      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
+      style={tint(bannerColor)}
+      className="tinted fixed inset-0 z-40 animate-fade overflow-y-auto text-fg"
     >
-      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
+      <div aria-hidden className={windowWash} />
+      <div className="h-14">
         <button
           ref={closeButton}
           type="button"
@@ -554,7 +555,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-fg-muted">{label}</h2>
       </div>
-      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
+      <div className="rounded-2xl surface p-4">{children}</div>
     </section>
   );
 }

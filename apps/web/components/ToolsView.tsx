@@ -175,7 +175,7 @@ function AppCard(props: {
 }) {
   const { t } = useT();
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-stroke bg-card p-4 transition-colors hover:border-stroke-strong">
+    <div className="flex flex-col gap-3 rounded-xl surface p-4 transition-colors hover:border-stroke-strong">
       <div className="flex items-center gap-3">
         <AppIcon name={props.name} src={props.icon} />
         <span className="flex-1 text-sm font-semibold">{props.name}</span>

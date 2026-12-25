@@ -82,7 +82,7 @@ export function GoalDetail({
         <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
       )}
 
-      <dl className="overflow-hidden rounded-2xl border border-stroke bg-card">
+      <dl className="overflow-hidden rounded-2xl surface">
         <Fact label={t("goals.detail.outcome")}>
           <ExpandableText
             text={goal.desired_outcome}
@@ -117,7 +117,7 @@ export function GoalDetail({
             {t("goals.detail.notes")}
             <ChevronIcon className="h-4 w-4 -rotate-90 group-open:rotate-0" />
           </summary>
-          <div className="mt-2.5 rounded-2xl border border-stroke bg-card px-5 py-4 text-sm">
+          <div className="mt-2.5 rounded-2xl surface px-5 py-4 text-sm">
             {goal.notes && <Markdown text={goal.notes} />}
             {goal.open_notes && (
               <div className={goal.notes ? "mt-3 border-t border-stroke pt-3" : undefined}>

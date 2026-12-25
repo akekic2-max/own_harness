@@ -37,10 +37,8 @@ export function GoalRow({
       <button
         type="button"
         onClick={onOpen}
-        className={`flex w-full items-center gap-3.5 rounded-2xl border bg-card p-4 text-left hover:bg-hover ${
-          goal.waiting
-            ? "border-warning/40 hover:border-warning/70"
-            : "border-stroke hover:border-stroke-strong"
+        className={`flex w-full items-center gap-3.5 rounded-2xl surface p-4 text-left ${
+          goal.waiting ? "border-warning/50!" : ""
         } ${goal.status === "paused" ? "opacity-55" : ""}`}
       >
         <GoalAgentAvatar agent={agent} name={goal.agent_name} size="md" />

@@ -115,7 +115,7 @@ export function GoalsView({
   return (
     <>
       <header className="mb-6 flex items-center justify-between gap-4">
-        {title ? <h1 className="text-2xl leading-tight font-semibold">{title}</h1> : <span />}
+        {title ? <h1 className="text-3xl leading-tight font-semibold">{title}</h1> : <span />}
         <button
           type="button"
           onClick={() => setPage({ kind: "new" })}

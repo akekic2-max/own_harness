@@ -22,7 +22,7 @@ import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { tint, windowCloseButton, windowWash } from "./ui";
 import { GoalsView } from "./goals/GoalsView";
 import { formatGoalTimestamp } from "./goals/format";
 
@@ -278,16 +278,17 @@ export function AgentWindow(props: Props) {
     }
   }
 
-  const bannerGradient = windowBanner(agent.template.color);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.window.editLabel")}
-      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
+      style={tint(agent.template.color)}
+      className="tinted fixed inset-0 z-40 animate-fade overflow-y-auto text-fg"
     >
-      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
+      <div aria-hidden className={windowWash} />
+      <div className="h-14">
         <button
           ref={closeButton}
           type="button"
@@ -301,7 +302,7 @@ export function AgentWindow(props: Props) {
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <div className="-mt-10 w-fit">
+        <div className="w-fit">
           <Avatar agent={agent} size="xl" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold">{agent.name}</h1>
@@ -1285,7 +1286,7 @@ function Section({
           {action}
         </div>
       )}
-      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
+      <div className="rounded-2xl surface p-4">{children}</div>
     </section>
   );
 }
