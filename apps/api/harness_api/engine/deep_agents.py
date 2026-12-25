@@ -229,6 +229,9 @@ class DeepAgentsEngine:
         system_prompt = request.profile.system_prompt()
         if consult is not None:
             system_prompt = f"{system_prompt}\n\n{consult.prompt(request.profile.owner)}"
+        for server in request.mcp_servers.values():
+            if server.hint:
+                system_prompt = f"{system_prompt}\n\n## {server.name}\n\n{server.hint}"
         if gated:
             system_prompt = f"{system_prompt}\n\n{approvals.APPROVAL_PROMPT}"
         if blocked:
@@ -304,7 +307,11 @@ class DeepAgentsEngine:
         def schedule(content: object, tool: str = "") -> None:
             """Start saving newly created media without blocking the text stream."""
             refs = media.extract_tool_media(content, request.workspace)
-            created = media.created_media(refs, tool, read_only=tool in read_only_tools)
+            created = (
+                media.created_media(refs, tool, read_only=tool in read_only_tools)
+                if fills_library(tool, request.mcp_servers)
+                else []
+            )
             for ref in refs:
                 key = media.media_key(ref)
                 if not key or key in seen:
@@ -420,7 +427,19 @@ async def load_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:
         return []
     connections: dict[str, Any] = {key: adapter_connection(s.config) for key, s in servers.items()}
     client = MultiServerMCPClient(connections, tool_name_prefix=True)
-    return await client.get_tools()
+    return [tool for tool in await client.get_tools() if is_offered(tool.name, servers)]
+
+
+def app_of(tool: str, servers: dict[str, McpServer]) -> tuple[McpServer | None, str]:
+    """Return the app a prefixed tool belongs to and the tool's own name."""
+    key = max((k for k in servers if tool.startswith(f"{k}_")), key=len, default="")
+    return servers.get(key), tool.removeprefix(f"{key}_")
+
+
+def is_offered(tool: str, servers: dict[str, McpServer]) -> bool:
+    """Return whether the agent gets this tool, as its app defines it."""
+    server, name = app_of(tool, servers)
+    return server is None or not server.tools or name in server.tools
 
 
 def adapter_connection(config: dict[str, Any]) -> dict[str, Any]:
@@ -428,6 +447,13 @@ def adapter_connection(config: dict[str, Any]) -> dict[str, Any]:
     if "url" in config:
         return {"transport": "streamable_http", "url": config["url"], "headers": config["headers"]}
     return {"transport": "stdio", **config}
+
+
+# Manche Apps zeigen auch bei Modellen und Beispielen Bilder. Die hat der Bot nicht erstellt.
+def fills_library(tool: str, servers: dict[str, McpServer]) -> bool:
+    """Return whether media from this tool may go into the library, as its app defines it."""
+    server, name = app_of(tool, servers)
+    return server is None or not server.library_tools or name in server.library_tools
 
 
 def mcp_labels(servers: dict[str, McpServer], language: str | None = "de") -> dict[str, str]:

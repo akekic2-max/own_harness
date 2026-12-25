@@ -19,6 +19,28 @@
       "no_approval": ["images_generate"]
     },
     {
+      "key": "fal",
+      "name": "fal.ai",
+      "description": "Bilder und Videos mit über 1.000 KI-Modellen erstellen. fal.ai rechnet jede Erstellung einzeln ab.",
+      "url": "https://mcp.fal.ai/mcp",
+      "domain": "fal.ai",
+      "description_en": "Create images and videos with over 1,000 AI models. fal.ai charges for each creation.",
+      "key_page": "https://fal.ai/dashboard/keys",
+      "key_check": "check_account_status",
+      "tools": [
+        "recommend_model",
+        "search_models",
+        "get_model_schema",
+        "estimate_cost",
+        "run_model",
+        "submit_jobs",
+        "wait_for_jobs",
+        "cancel_job"
+      ],
+      "library_tools": ["run_model", "wait_for_jobs"],
+      "hint": "Jede Erstellung bei fal.ai kostet Geld. Wähle das Modell mit recommend_model, wenn die Person keines nennt. Frage danach mit estimate_cost den Preis ab und nenne ihn kurz im Text, bevor du run_model oder submit_jobs aufrufst. Kennt fal.ai den Preis nicht, sage das. Erstelle nur so viele Bilder oder Videos wie gewünscht. Nimm run_model für ein einzelnes Bild und submit_jobs für Videos oder mehrere Bilder, und hole die Ergebnisse mit wait_for_jobs. Läuft ein Auftrag noch, starte ihn nie neu, denn jeder Start kostet erneut. Fertige Bilder und Videos landen automatisch in deiner Bibliothek."
+    },
+    {
       "key": "notion",
       "name": "Notion",
       "description": "Seiten und Datenbanken lesen und bearbeiten",

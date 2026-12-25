@@ -38,12 +38,18 @@ class McpServer:
 
     `config` holds either `url` and `headers` (remote server) or `command`, `args` and `env`
     (local server). It contains secrets and is only handed to the engine in memory, never
-    written into the agent's folder. `no_approval` names tools that never ask for approval.
+    written into the agent's folder. `no_approval` names tools that never ask for approval,
+    `tools` the only ones the agent gets (empty: all) and `library_tools` the only ones whose
+    media goes into the library (empty: every tool that creates something). `hint` tells the
+    agent what to know before using the app.
     """
 
     name: str
     config: dict[str, Any]
     no_approval: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
+    library_tools: tuple[str, ...] = ()
+    hint: str = ""
 
 
 @dataclass(frozen=True)

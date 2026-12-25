@@ -10,7 +10,7 @@ import { Avatar } from "./Avatar";
 import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { KeyForm } from "./onboarding/KeyForm";
+import { ProviderKeyForm } from "./onboarding/KeyForm";
 import { TeamTab } from "./TeamTab";
 
 export type SettingsTab = "models" | "display" | "data" | "connection" | "team";
@@ -123,7 +123,7 @@ function ProviderKey({ provider, onSaved }: { provider: Provider; onSaved: () =>
   }
   return (
     <div className="mt-3">
-      <KeyForm
+      <ProviderKeyForm
         provider={provider}
         onSaved={() => {
           setOpen(false);
