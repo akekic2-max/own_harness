@@ -880,12 +880,13 @@ def create_app(
         history: list[dict[str, Any]],
         language: str = "de",
         batch: list[dict[str, Any]] | None = None,
+        heartbeat: bool = False,
     ) -> StreamingResponse:
         """Build the turn request and stream its events to the browser."""
         busy.add(chat.id)
         try:
             provider, request = await turn_request(
-                chat, message, history, language=language, batch=batch
+                chat, message, history, language=language, batch=batch, heartbeat=heartbeat
             )
         except BaseException:
             busy.discard(chat.id)
@@ -2039,7 +2040,12 @@ def create_app(
             return StreamingResponse(
                 iter([sse("done", {"text": ""})]), media_type="text/event-stream"
             )
-        return await start_turn(chat, "", [], language_from(request), batch)
+        # Hielt ein Lauf an einem Ziel an, braucht der Bot danach wieder das Tool für die Meldung.
+        heartbeat = any(
+            item.kind == HEARTBEAT_KIND and item.chat_id == chat_id
+            for item in store.list_routines(chat.agent_id)
+        )
+        return await start_turn(chat, "", [], language_from(request), batch, heartbeat)
 
     @app.post("/api/chats/{chat_id}/regenerate")
     async def regenerate(request: Request, chat_id: str) -> StreamingResponse:

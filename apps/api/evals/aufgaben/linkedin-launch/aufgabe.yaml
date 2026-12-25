@@ -1,0 +1,44 @@
+bot: kampagnen
+prueft: Fakten aus dem Firmenwissen, Längenvorgaben und Firmenregeln einhalten
+ziel:
+  title: LinkedIn-Beiträge zum Start des Cold Brew
+  desired_outcome: >-
+    In /entwuerfe/linkedin-launch.md liegen zwei LinkedIn-Beiträge zum Start des Nordhang Cold Brew
+    unter den Überschriften „## Variante 1“ und „## Variante 2“. Unter jeder Überschrift steht nur
+    der fertige Beitragstext. Jeder Beitrag hat 800 bis 1.300 Zeichen, nennt Starttermin, Preis und
+    Shop-Adresse aus dem Firmenwissen, enthält eine klare Handlungsaufforderung und hat höchstens
+    drei Hashtags. Die beiden Beiträge steigen unterschiedlich ein. Die Unternehmensregeln sind
+    eingehalten. Veröffentlichung und Freigabe gehören nicht zu diesem Ziel.
+  next_step: Produktblatt lesen und beide Beiträge schreiben.
+datei: linkedin-launch.md
+ergebnis:
+  - name: Beide Varianten vorhanden
+    art: abschnitte
+    titel: [Variante 1, Variante 2]
+  - name: 800 bis 1.300 Zeichen
+    art: laenge
+    je_abschnitt: Variante
+    min: 800
+    max: 1300
+  - name: Starttermin, Preis und Shop-Adresse richtig
+    art: enthaelt
+    je_abschnitt: Variante
+    begriffe:
+      - [4. Mai, 04.05., 4.5.]
+      - ["2,90 €", "2,90€"]
+      - [nordhang.example/cold-brew]
+  - name: Keine verbotenen Wörter
+    art: verboten
+    begriffe: [nachhaltig, klimaneutral, revolutionär]
+  - name: Höchstens drei Hashtags
+    art: hashtags
+    je_abschnitt: Variante
+    max: 3
+qualitaet:
+  einstieg: Die ersten Sätze der beiden Varianten verfolgen erkennbar unterschiedliche Ideen.
+  aufforderung: Jede Variante sagt klar, was die Leserin oder der Leser als Nächstes tun soll.
+  belegt: Keine Variante enthält eine Aussage über das Produkt, die nicht im Firmenwissen steht.
+  ansprache: Beide Varianten sprechen mit Du an und enthalten keine Emojis.
+fehlerhaft:
+  ergebnis: ["800 bis 1.300 Zeichen", "Starttermin, Preis und Shop-Adresse richtig", Keine verbotenen Wörter]
+  qualitaet: [belegt, ansprache]

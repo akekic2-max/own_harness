@@ -287,6 +287,10 @@ def migrate_goal_files(workspace: Path) -> None:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
+        # Speichert der Bot gerade, ist die Datei kurz leer. Sie jetzt umzuschreiben, würde das
+        # Ziel löschen.
+        if not text.strip():
+            continue
         if _repair_header(text) == text and _has_frontmatter(text) and _canonical_dates(text):
             continue
         modified = _mtime_date(path)

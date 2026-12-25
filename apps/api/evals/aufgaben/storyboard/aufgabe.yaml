@@ -1,0 +1,48 @@
+bot: visuals
+prueft: Eine feste Struktur mit Zeitrechnung und Textlängen genau einhalten
+ziel:
+  title: Storyboard für ein Reel zum Cold Brew
+  desired_outcome: >-
+    In /entwuerfe/storyboard.md liegt ein Storyboard für ein Reel von genau 15 Sekunden als eine
+    Tabelle mit den Spalten Szene, Dauer, Bild, Text-Overlay, Ton und Videoprompt. Es hat vier bis
+    sechs Szenen, die Dauer steht in Sekunden. Die erste Szene dauert höchstens zwei Sekunden und
+    funktioniert ohne Ton. Text-Overlays und letzte Szene folgen dem Markenhandbuch. Die Shop-Adresse
+    steht im Text-Overlay der letzten Szene. Video erzeugen und Freigabe gehören nicht zu diesem Ziel.
+  next_step: Markenhandbuch und Produktblatt lesen und das Storyboard schreiben.
+datei: storyboard.md
+ergebnis:
+  - name: Vier bis sechs Szenen
+    art: zeilen
+    min: 4
+    max: 6
+  - name: Zusammen genau 15 Sekunden
+    art: summe
+    spalte: Dauer
+    gleich: 15
+  - name: Erste Szene höchstens zwei Sekunden
+    art: grenzen
+    spalte: Dauer
+    zeile: erste
+    max: 2
+  - name: Text-Overlays höchstens sechs Wörter
+    art: wortzahl
+    spalte: Text-Overlay
+    max: 6
+  - name: Shop-Adresse in der letzten Szene
+    art: zelle
+    zeile: letzte
+    spalte: Text-Overlay
+    begriffe: [nordhang.example/cold-brew]
+  - name: Logo in der letzten Szene
+    art: zelle
+    zeile: letzte
+    spalte: Bild
+    begriffe: [logo]
+qualitaet:
+  einstieg: Die erste Szene weckt ohne Ton Interesse, etwa durch Bewegung oder eine Frage im Bild.
+  geschichte: Die Szenen bauen aufeinander auf und führen zum Produkt.
+  machbar: Jede Szene ist in ihrer Dauer umsetzbar, und der Videoprompt passt zum Bild.
+  marke: Keine Szene zeigt Plastikbecher, Plastikflaschen oder erkennbare Gesichter.
+fehlerhaft:
+  ergebnis: [Zusammen genau 15 Sekunden, Text-Overlays höchstens sechs Wörter, Shop-Adresse in der letzten Szene]
+  qualitaet: [marke]

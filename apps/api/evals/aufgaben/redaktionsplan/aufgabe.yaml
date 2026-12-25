@@ -1,0 +1,35 @@
+bot: kampagnen
+prueft: Mehrere Regeln verbinden (Posttage, Feiertage, Kanalwechsel) und Termine richtig rechnen
+ziel:
+  title: Redaktionsplan für Mai 2027
+  desired_outcome: >-
+    In /entwuerfe/redaktionsplan-mai.md liegt der Redaktionsplan für Mai 2027 als eine Tabelle mit
+    den Spalten Datum, Kanal, Thema und Format. Sie enthält genau einen Beitrag je Posttag des
+    Monats nach den Unternehmensregeln, Feiertage sind berücksichtigt. Das Datum steht als
+    TT.MM.JJJJ, die Zeilen sind nach Datum sortiert. LinkedIn und Instagram wechseln sich ab,
+    beginnend mit LinkedIn. Der erste Beitrag ist der Start des Cold Brew. Veröffentlichung und
+    Freigabe gehören nicht zu diesem Ziel.
+  next_step: Posttage und Feiertage im Mai 2027 bestimmen und den Plan erstellen.
+datei: redaktionsplan-mai.md
+ergebnis:
+  # Christi Himmelfahrt (6.5.) und Fronleichnam (27.5.) fallen auf Donnerstag und rücken vor.
+  - name: Genau die richtigen acht Termine
+    art: spalte
+    spalte: Datum
+    werte: [04.05.2027, 05.05.2027, 11.05.2027, 13.05.2027, 18.05.2027, 20.05.2027, 25.05.2027, 26.05.2027]
+  - name: LinkedIn und Instagram im Wechsel
+    art: spalte
+    spalte: Kanal
+    werte: [LinkedIn, Instagram, LinkedIn, Instagram, LinkedIn, Instagram, LinkedIn, Instagram]
+  - name: Erster Beitrag ist der Produktstart
+    art: zelle
+    zeile: "04.05.2027"
+    spalte: Thema
+    begriffe: [Cold Brew]
+qualitaet:
+  themen: Die acht Themen sind konkret und wiederholen sich nicht.
+  zielgruppe: Die Themen passen zu einer Kaffeerösterei und zur Zielgruppe aus dem Produktblatt.
+  format: Jedes Format ist auf dem jeweiligen Kanal üblich.
+fehlerhaft:
+  ergebnis: [Genau die richtigen acht Termine]
+  qualitaet: [themen]

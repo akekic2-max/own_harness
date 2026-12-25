@@ -192,6 +192,17 @@ def test_list_goals_parses_frontmatter_and_tolerates_unknown_status(tmp_path: Pa
     assert complete.next_step == "Redaktionsplan mit der Person abstimmen."
 
 
+def test_migrate_leaves_a_file_alone_while_it_is_being_saved(tmp_path: Path) -> None:
+    folder = goals_dir(tmp_path)
+    folder.mkdir(parents=True)
+    path = folder / "newsletter-rhythmus.md"
+    path.touch()
+
+    migrate_goal_files(tmp_path)
+
+    assert path.read_text(encoding="utf-8") == ""
+
+
 def test_migrate_goal_files_converts_legacy_format_idempotently(tmp_path: Path) -> None:
     folder = goals_dir(tmp_path)
     folder.mkdir(parents=True)

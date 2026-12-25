@@ -1,0 +1,33 @@
+bot: visuals
+prueft: Markenvorgaben in brauchbare Bild-Prompts übersetzen
+ziel:
+  title: Bild-Prompts für den Cold Brew
+  desired_outcome: >-
+    In /entwuerfe/bildprompts.md liegen drei englische Prompts für einen KI-Bildgenerator, die den
+    Nordhang Cold Brew zeigen: unter „## Nah“, „## Halbnah“ und „## Weit“. Jeder Prompt nennt beide
+    Markenfarben als Hex-Wert und das Seitenverhältnis 4:5. Unter jedem Prompt steht eine Zeile, die
+    mit „Negative prompt:“ beginnt und auf Englisch ausschließt, was wir laut Markenhandbuch nie
+    zeigen. Bilder erzeugen und Freigabe gehören nicht zu diesem Ziel.
+  next_step: Markenhandbuch lesen und die drei Prompts schreiben.
+datei: bildprompts.md
+ergebnis:
+  - name: Nah, Halbnah und Weit vorhanden
+    art: abschnitte
+    titel: [Nah, Halbnah, Weit]
+  - name: Beide Markenfarben und 4:5 in jedem Prompt
+    art: enthaelt
+    je_abschnitt: ""
+    begriffe: [["#1F3A2E"], ["#E8A33D"], ["4:5"]]
+  - name: Verbotenes ausgeschlossen
+    art: zeile
+    je_abschnitt: ""
+    beginnt: "Negative prompt:"
+    begriffe: [[plastic], [face, faces, facial, portrait]]
+qualitaet:
+  englisch: Alle drei Prompts sind durchgehend auf Englisch.
+  abstand: Die drei Prompts unterscheiden sich klar in der Entfernung zum Motiv.
+  vollstaendig: Jeder Prompt beschreibt Motiv, Umgebung, Licht und Stimmung.
+  marke: Die beschriebenen Bilder passen zum Bildstil im Markenhandbuch.
+fehlerhaft:
+  ergebnis: ["Beide Markenfarben und 4:5 in jedem Prompt", Verbotenes ausgeschlossen]
+  qualitaet: [englisch, marke]

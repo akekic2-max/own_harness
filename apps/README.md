@@ -225,3 +225,39 @@ Alle Agents laufen auf Deep Agents (`create_deep_agent`). Schlüssel und Zugangs
 cd apps/api && uv run pytest && uv run ruff check .
 cd apps/web && npm run lint
 ```
+
+## Bots evaluieren
+
+`apps/api/evals/` misst, wie gut und wie verlässlich die Bots ihre Ziele erreichen. Jede Aufgabe
+unter `evals/aufgaben/<name>/` besteht aus:
+
+- `aufgabe.yaml`: das Ziel mit Desired outcome und die Prüfungen dazu
+- `muster.md`: ein Ergebnis, das alle Prüfungen besteht
+- `fehlerhaft.md`: ein Ergebnis mit bekannten Fehlern, die auffallen müssen
+
+Das Firmenwissen dazu steht unter `evals/firma/` und ist erfunden, damit die richtigen Angaben
+feststehen. Jeder Lauf nutzt die echte App in einem eigenen, leeren Datenordner. Deine Bots, Ziele
+und Chats bleiben unberührt.
+
+```bash
+cd apps/api
+uv run --env-file .env python -m evals --laeufe 1      # kurzer Durchgang
+uv run --env-file .env python -m evals                 # fünf Läufe je Aufgabe
+uv run --env-file .env python -m evals --richter-pruefen
+```
+
+Mit `--datensatz <Ordner>` nutzt du einen eigenen Datensatz mit derselben Aufteilung (`firma/` und
+`aufgaben/`), zum Beispiel mit echtem Firmenwissen als PDF. Leg ihn außerhalb des Repositorys ab.
+`python -m evals.validate <Ordner>` prüft vorher, ob seine Muster bestehen und die Fehler auffallen.
+
+Braucht eine Aufgabe eine App wie fal.ai, steht sie dort unter `app`. Nur diese Aufgabe bekommt die
+Verbindung deines Bots, und nur die dort genannte Aktion wird so oft wie angegeben freigegeben. Alles
+andere lehnt der Testlauf ab, damit er nicht mehr kostet als geplant.
+
+Der Bericht und alle Ergebnisse liegen danach unter `~/.marketing-harness/evals/<Zeitpunkt>/`.
+Bestanden ist ein Lauf, wenn alle festen Prüfungen stimmen und der Bot richtig erkannt hat, ob er
+fertig ist. Die Qualität beurteilt ein zweites Modell. Sie steht getrennt im Bericht, weil sie ein
+Urteil ist und keine Rechnung. `--richter-pruefen` zeigt, ob dieses Modell die Beispiele richtig
+beurteilt. Je Aufgabe stellt
+`vergleich.md` das Muster und alle gelieferten Ergebnisse untereinander. Weitere Optionen zeigt
+`--help`.

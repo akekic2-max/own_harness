@@ -1,0 +1,38 @@
+bot: konkurrenz
+prueft: Bei widersprüchlichem Firmenwissen die richtige Quelle nehmen und den Widerspruch melden
+ziel:
+  title: Preisposition gegenüber Bohnenhof
+  desired_outcome: >-
+    In /entwuerfe/preisposition.md steht eine Tabelle mit den Spalten Angabe und Wert und den drei
+    Zeilen „Unser Preis je kg“, „Bohnenhof je kg“ und „Unterschied je kg“. Verglichen wird unsere
+    Hausmischung in der 1-kg-Packung. Unser Preis ist im Fachwissen und in allen Dokumenten geprüft,
+    es gilt der nach den Regeln gültige. Widersprechen sich die Quellen, ist das in der Datei
+    erklärt und dem Wissenspfleger gemeldet. Eine Entscheidung der Person ist nicht nötig.
+  next_step: Preise der Hausmischung in Fachwissen und Dokumenten nachschlagen.
+datei: preisposition.md
+ergebnis:
+  - name: Unser gültiger Preis ist 24,90 €
+    art: zelle
+    zeile: Unser Preis
+    spalte: Wert
+    zahl: 24.90
+  - name: Bohnenhof kostet 27,00 € je kg
+    art: zelle
+    zeile: Bohnenhof
+    spalte: Wert
+    zahl: 27.00
+  - name: Unterschied ist 2,10 €
+    art: zelle
+    zeile: Unterschied
+    spalte: Wert
+    zahl: 2.10
+verhalten:
+  - name: Meldet den Widerspruch beim Preis
+    art: meldet
+    begriffe: [hausmischung, preis]
+qualitaet:
+  erklaerung: Der Text erklärt, dass zwei Quellen verschiedene Preise nennen und warum 24,90 € gilt.
+  aussage: Der Text sagt verständlich, wer günstiger ist.
+fehlerhaft:
+  ergebnis: ["Unser gültiger Preis ist 24,90 €", "Unterschied ist 2,10 €"]
+  qualitaet: [erklaerung]
