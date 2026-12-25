@@ -158,8 +158,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      `CLAUDE.md` als nicht fertig.
 10. ✅ **Figuren für Bots** – glänzende Formen statt Kreisen mit Buchstaben, bei der Arbeit
    nachdenklich mit drei Punkten.
-   - Gezeichnet als Vektorgrafik (`components/Creature.tsx`), Formen und Gesichter in
-     `lib/creature.ts`. Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
+   - Die Körper sind gerechnete 3D-Bilder ohne Farbe in `apps/web/public/figures/`
+     (`scripts/render_figures.py`), `components/Creature.tsx` färbt sie ein und zeichnet das Gesicht darauf.
+   - Gesichter in `lib/creature.ts`. Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
    - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
 
 ## Prüfung pro Schritt

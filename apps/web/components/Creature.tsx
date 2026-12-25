@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { FACES, SHAPES, type Face, type Figure } from "@/lib/creature";
+import { FACES, type Face, type Figure } from "@/lib/creature";
 
 type Props = {
   figure: Figure;
@@ -13,50 +13,55 @@ const FACE_COLOR = "#fffaf0";
 const LEFT_EYE = "translate(33 50)";
 const RIGHT_EYE = "translate(67 50)";
 
-/** Glänzende Figur eines Bots als Vektorgrafik, scharf in jeder Größe. */
-export function Creature({ figure, color, working = false, className = "" }: Props) {
-  // Farbverläufe werden über ihren Namen gefunden, deshalb braucht jede Figur eigene Namen.
-  const id = useId();
-  const shape = SHAPES[figure.shape];
-  const mix = (share: number, other: string) => `color-mix(in oklab, ${color} ${share}%, ${other})`;
+/**
+ * Zahlen für den Farbfilter, der aus einem Bild von `render_figures.py` die Farbe des Bots macht.
+ *
+ * Rot, Grün und Blau im Bild sind die Anteile von Grundfarbe, hellem Ton und Weiß; was fehlt, ist
+ * der dunkle Ton. Jede Zeile rechnet einen Farbkanal aus, die letzte lässt die Deckung gleich.
+ */
+function tint(color: string): string {
+  const rows = [1, 3, 5].map((at) => {
+    const base = parseInt(color.slice(at, at + 2), 16) / 255;
+    const dark = base * 0.42;
+    const light = Math.min(base * 1.25 + 0.16, 1);
+    return [base - dark, light - dark, 1 - dark, 0, dark].map((n) => n.toFixed(3)).join(" ");
+  });
+  return [...rows, "0 0 0 1 0"].join(" ");
+}
 
+/** Glänzende 3D-Figur eines Bots: ein gerechneter Körper, darauf das Gesicht als scharfe Linien. */
+export function Creature({ figure, color, working = false, className = "" }: Props) {
+  // Der Farbfilter wird über seinen Namen gefunden, deshalb braucht jede Figur einen eigenen.
+  const filter = useId();
   return (
     <svg viewBox="0 0 100 100" aria-hidden className={`${className} shrink-0`}>
-      <defs>
-        {/* Rundung: hell links oben, dunkel am unteren Rand. */}
-        <radialGradient id={`${id}-body`} cx="36%" cy="24%" r="82%">
-          <stop offset="0%" stopColor={mix(58, "white")} />
-          <stop offset="42%" stopColor={mix(92, "white")} />
-          <stop offset="100%" stopColor={mix(56, "black")} />
-        </radialGradient>
-        {/* Licht, das von unten zurückgeworfen wird. */}
-        <radialGradient id={`${id}-bounce`} cx="60%" cy="104%" r="46%">
-          <stop offset="0%" stopColor={mix(40, "white")} stopOpacity="0.85" />
-          <stop offset="100%" stopColor={mix(40, "white")} stopOpacity="0" />
-        </radialGradient>
-        {/* Spiegelung im oberen Teil, wie bei lackierter Oberfläche. */}
-        <linearGradient id={`${id}-gloss`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="white" stopOpacity="0.75" />
-          <stop offset="42%" stopColor="white" stopOpacity="0.08" />
-          <stop offset="50%" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      <path d={shape} fill={`url(#${id}-body)`} />
-      <path d={shape} fill={`url(#${id}-bounce)`} />
-      <path d={shape} fill={`url(#${id}-gloss)`} transform="translate(9 5) scale(0.82)" />
-      <ellipse cx="33" cy="23" rx="9" ry="4.5" fill="white" opacity="0.9" transform="rotate(-32 33 23)" />
-
-      {working ? <ThinkingFace /> : <RestingFace face={FACES[figure.face]} />}
+      <filter id={filter} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+        <feColorMatrix values={tint(color)} />
+      </filter>
+      <image
+        href={`/figures/${figure.shape}.webp`}
+        width="100"
+        height="100"
+        filter={`url(#${filter})`}
+      />
+      {/* Derselbe Umriss leicht versetzt und dunkel lässt das Gesicht aufliegen statt aufgemalt wirken. */}
+      <g opacity="0.28" transform="translate(0.8 2)">
+        {working ? <ThinkingFace color="black" /> : <RestingFace face={FACES[figure.face]} color="black" />}
+      </g>
+      {working ? (
+        <ThinkingFace color={FACE_COLOR} />
+      ) : (
+        <RestingFace face={FACES[figure.face]} color={FACE_COLOR} />
+      )}
     </svg>
   );
 }
 
-function RestingFace({ face }: { face: Face }) {
+function RestingFace({ face, color }: { face: Face; color: string }) {
   // Eine geschlossene Mundlinie ist ein offener, lachender Mund und wird gefüllt.
   const openMouth = face.mouth?.endsWith("Z");
   return (
-    <g fill="none" stroke={FACE_COLOR} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
+    <g fill="none" stroke={color} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
       <path d={face.left} transform={LEFT_EYE} />
       <path d={face.right} transform={RIGHT_EYE} />
       {face.mouth && (
@@ -64,7 +69,7 @@ function RestingFace({ face }: { face: Face }) {
           d={face.mouth}
           transform="translate(50 68)"
           strokeWidth={openMouth ? 3 : 5.5}
-          fill={openMouth ? FACE_COLOR : "none"}
+          fill={openMouth ? color : "none"}
         />
       )}
     </g>
@@ -72,10 +77,10 @@ function RestingFace({ face }: { face: Face }) {
 }
 
 /** Nachdenklich: Blick nach oben, eine Augenbraue hochgezogen, der Mund leicht schief. */
-function ThinkingFace() {
+function ThinkingFace({ color }: { color: string }) {
   return (
-    <g fill="none" stroke={FACE_COLOR} strokeLinecap="round">
-      <g className="creature-look" fill={FACE_COLOR} stroke="none">
+    <g fill="none" stroke={color} strokeLinecap="round">
+      <g className="creature-look" fill={color} stroke="none">
         <g className="creature-blink">
           <ellipse rx="6.5" ry="9" transform={LEFT_EYE} />
           <ellipse rx="6.5" ry="9" transform={RIGHT_EYE} />
