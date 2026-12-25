@@ -189,6 +189,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "Your OpenCode key does not have an active Go subscription. Check the subscription "
         "or change OPENCODE_BASE_URL."
     ),
+    "Der Agent ist auf einen Fehler gestoßen: {app} antwortet nicht. "
+    "Bitte versuche es später noch einmal.": (
+        "The agent ran into an error: {app} is not responding. Please try again later."
+    ),
     "Der Agent ist auf einen Fehler gestoßen: {text}": "The agent ran into an error: {text}",
     "Keine Antwort erhalten": "No answer received",
     "Keine Antwort erhalten.": "No answer received.",

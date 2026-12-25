@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,10 @@ AUTH_ERROR_MARKERS = (
     "401",
 )
 API_KEY_HINT = "Kein gültiger API-Schlüssel. Bitte in den Einstellungen unter „Modelle“ eintragen."
+# Ohne Grenze wartet der Bot für immer, wenn eine App eine Antwort schuldig bleibt. Ein Bild oder
+# Video darf dagegen ein paar Minuten dauern.
+APP_LOAD_SECONDS = 60.0
+APP_CALL_LIMIT = timedelta(minutes=10)
 APPROVAL_GONE = "Diese Freigabe ist nicht mehr offen."
 NO_SUBSCRIPTION_HINT = (
     "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern."
@@ -427,7 +432,18 @@ async def load_mcp_tools(servers: dict[str, McpServer]) -> list[BaseTool]:
         return []
     connections: dict[str, Any] = {key: adapter_connection(s.config) for key, s in servers.items()}
     client = MultiServerMCPClient(connections, tool_name_prefix=True)
-    return [tool for tool in await client.get_tools() if is_offered(tool.name, servers)]
+
+    # Jede App hat ihre eigene Grenze, damit die Meldung die richtige App nennt.
+    async def load(key: str, server: McpServer) -> list[BaseTool]:
+        try:
+            async with asyncio.timeout(APP_LOAD_SECONDS):
+                return await client.get_tools(server_name=key)
+        except TimeoutError as error:
+            msg = f"{server.name} antwortet nicht. Bitte versuche es später noch einmal."
+            raise RuntimeError(msg) from error
+
+    loaded = await asyncio.gather(*(load(key, server) for key, server in servers.items()))
+    return [tool for tools in loaded for tool in tools if is_offered(tool.name, servers)]
 
 
 def app_of(tool: str, servers: dict[str, McpServer]) -> tuple[McpServer | None, str]:
@@ -444,9 +460,11 @@ def is_offered(tool: str, servers: dict[str, McpServer]) -> bool:
 
 def adapter_connection(config: dict[str, Any]) -> dict[str, Any]:
     """Convert a neutral server config into a langchain-mcp-adapters connection."""
+    limits = {"session_kwargs": {"read_timeout_seconds": APP_CALL_LIMIT}}
     if "url" in config:
-        return {"transport": "streamable_http", "url": config["url"], "headers": config["headers"]}
-    return {"transport": "stdio", **config}
+        remote = {"url": config["url"], "headers": config["headers"]}
+        return {"transport": "streamable_http", **remote, **limits}
+    return {"transport": "stdio", **config, **limits}
 
 
 # Manche Apps zeigen auch bei Modellen und Beispielen Bilder. Die hat der Bot nicht erstellt.
