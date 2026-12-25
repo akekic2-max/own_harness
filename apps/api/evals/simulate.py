@@ -39,6 +39,7 @@ class Outcome:
     completed: bool
     questions: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
+    images: list[str] = field(default_factory=list)
     goal: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 
@@ -79,8 +80,12 @@ def simulate(
     model: ModelRef | None = None,
     make_app: AppFactory = create_app,
     poll_seconds: float = 1.0,
+    keep: Path | None = None,
 ) -> Outcome:
-    """Give the bot the goal, let it work like in the app and return what came out."""
+    """Give the bot the goal, let it work like in the app and return what came out.
+
+    Generated images and videos are copied to `keep`, because the data folder is deleted.
+    """
     # Unter Windows hält SQLite die Dateien manchmal noch kurz offen.
     with tempfile.TemporaryDirectory(prefix="harness-eval-", ignore_cleanup_errors=True) as folder:
         data_dir = Path(folder)
@@ -98,7 +103,11 @@ def simulate(
         )
         try:
             with TestClient(make_app(own)) as client:
-                return _work(client, data_dir, task, model, poll_seconds)
+                outcome = _work(client, data_dir, task, model, poll_seconds)
+                generated = data_dir / "agents" / task.bot / "generated"
+                if keep is not None and generated.is_dir():
+                    shutil.copytree(generated, keep, dirs_exist_ok=True)
+                return outcome
         finally:
             copied_keys.unlink(missing_ok=True)
 
@@ -133,13 +142,15 @@ def _work(
         else:
             break
 
-    path = data_dir / "agents" / task.bot / "entwuerfe" / task.datei
+    workspace = data_dir / "agents" / task.bot
+    path = workspace / "entwuerfe" / task.datei
     flags = client.get("/api/knowledge/flags").json()
     return Outcome(
         text=path.read_text(encoding="utf-8") if path.is_file() else None,
         completed=goal["status"] == "completed",
         questions=questions,
         flags=[f"{flag['topic']}: {flag['description']}" for flag in flags],
+        images=sorted(item.name for item in workspace.glob("generated/*")),
         goal=goal,
         error=goal["run_error"],
     )

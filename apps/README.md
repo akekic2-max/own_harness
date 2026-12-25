@@ -248,4 +248,6 @@ Der Bericht und alle Ergebnisse liegen danach unter `~/.marketing-harness/evals/
 Bestanden ist ein Lauf, wenn alle festen Prüfungen stimmen und der Bot richtig erkannt hat, ob er
 fertig ist. Die Qualität beurteilt ein zweites Modell. Sie steht getrennt im Bericht, weil sie ein
 Urteil ist und keine Rechnung. `--richter-pruefen` zeigt, ob dieses Modell die Beispiele richtig
-beurteilt. Weitere Optionen zeigt `--help`.
+beurteilt. Je Aufgabe stellt
+`vergleich.md` das Muster und alle gelieferten Ergebnisse untereinander. Weitere Optionen zeigt
+`--help`.

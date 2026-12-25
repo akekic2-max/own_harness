@@ -1,5 +1,6 @@
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from evals.__main__ import judge_mistakes, run_once
 from evals.checks import number, run_check
-from evals.report import report
+from evals.report import comparison, report
 from evals.score import (
     ABORTED,
     BEHAVIOUR,
@@ -35,7 +36,7 @@ def call(name: str, **args: str) -> AIMessage:
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"{name}-1"}])
 
 
-def work(task: Task, model: ScriptedModel, tmp_path: Path) -> Outcome:
+def work(task: Task, model: ScriptedModel, tmp_path: Path, keep: Path | None = None) -> Outcome:
     """Run the real app with a scripted model in place of the bot's."""
 
     def make_app(settings):  # noqa: ANN001, ANN202
@@ -43,7 +44,7 @@ def work(task: Task, model: ScriptedModel, tmp_path: Path) -> Outcome:
             settings, DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
         )
 
-    return simulate(task, make_settings(tmp_path), make_app=make_app, poll_seconds=0.02)
+    return simulate(task, make_settings(tmp_path), make_app=make_app, poll_seconds=0.02, keep=keep)
 
 
 def finish(task: Task, slug: str, text: str) -> list[AIMessage]:
@@ -169,14 +170,14 @@ def test_failed_run_and_failed_judge_stay_in_the_result(tmp_path: Path) -> None:
     task = TASKS["redaktionsplan"]
     settings = make_settings(tmp_path)
 
-    def crash(*_: object) -> Outcome:
+    def crash(*_: object, **__: object) -> Outcome:
         raise RuntimeError("Netz weg")
 
     _, result = run_once(task, settings, MODEL, None, crash)
     assert (result.verdict, result.problems) == (ABORTED, {"Lauf": "Netz weg"})
 
     good = Outcome(task.example("muster"), True)
-    _, result = run_once(task, settings, MODEL, scripted("kein JSON"), lambda *_: good)
+    _, result = run_once(task, settings, MODEL, scripted("kein JSON"), lambda *_, **__: good)
     assert result.verdict == PASSED
     assert set(result.quality.values()) == {None}
 
@@ -192,6 +193,28 @@ def test_judge_is_measured_against_the_examples() -> None:
     assert judge_mistakes([task], scripted(good, good)) == [
         "preis-widerspruch, fehlerhaft, erklaerung: b"
     ]
+
+
+def test_generated_images_are_counted_and_kept(tmp_path: Path) -> None:
+    task = replace(
+        TASKS["bildprompts"], verhalten=[{"name": "Ein Bild", "art": "erzeugt", "anzahl": 1}]
+    )
+    image = call("write_file", file_path="/generated/dose.png", content="Bild")
+    script = finish(task, "bild-prompts-fur-den-cold-brew", task.example("muster"))
+
+    outcome = work(task, scripted(image, *script), tmp_path / "daten", keep=tmp_path / "bilder")
+
+    assert score(task, outcome).verdict == PASSED
+    assert (tmp_path / "bilder" / "dose.png").is_file()
+    assert score(task, replace(outcome, images=[])).verdict == BEHAVIOUR
+
+
+def test_comparison_puts_the_example_next_to_every_run() -> None:
+    runs = [("# Mein Plan", Score(TOO_EARLY, {"Termine": "falsch"})), (None, Score(NOT_DELIVERED))]
+    text = comparison(TASKS["redaktionsplan"], runs)
+    assert "> # Redaktionsplan Mai 2027" in text
+    assert "## Lauf 1: Zu früh fertig gemeldet\n\n- Termine: falsch\n\n> # Mein Plan" in text
+    assert "Keine Datei geliefert." in text
 
 
 def test_report_counts_passes_and_reliability() -> None:

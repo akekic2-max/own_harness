@@ -38,9 +38,14 @@ def result_problems(task: Task, text: str | None) -> dict[str, str]:
 
 def behaviour_problems(task: Task, outcome: Outcome) -> dict[str, str]:
     """Return the failed behaviour checks, such as a question the bot never asked."""
+    # „erzeugt“ zählt fertige Bilder und Videos, die anderen Arten suchen in Texten des Bots.
     said = {"fragt": outcome.questions, "meldet": outcome.flags}
     problems = {}
     for check in task.verhalten:
+        if check["art"] == "erzeugt":
+            if len(outcome.images) != check["anzahl"]:
+                problems[check["name"]] = f"{len(outcome.images)} statt {check['anzahl']}"
+            continue
         texts = said[check["art"]]
         if not any(term in text.casefold() for text in texts for term in check["begriffe"]):
             problems[check["name"]] = "; ".join(texts) or "Nichts dazu gemeldet"

@@ -14,7 +14,7 @@ from pathlib import Path
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from evals.judge import judge
-from evals.report import report
+from evals.report import comparison, report
 from evals.score import Score, score
 from evals.simulate import Outcome, simulate
 from evals.tasks import ROOT, Task, load_tasks
@@ -56,10 +56,11 @@ def run_once(
     model: ModelRef,
     judge_model: BaseChatModel | None,
     work: Callable[..., Outcome] = simulate,
+    keep: Path | None = None,
 ) -> tuple[Outcome, Score]:
     """Run and score one task once; failures become part of the result."""
     try:
-        outcome = work(task, settings, model)
+        outcome = work(task, settings, model, keep=keep)
     except Exception as error:  # noqa: BLE001 - reported as an aborted run
         logger.warning("Lauf von %s abgebrochen", task.id, exc_info=True)
         outcome = Outcome(None, False, error=str(error) or type(error).__name__)
@@ -127,13 +128,25 @@ def main() -> None:
 
     folder = settings.data_dir / "evals" / datetime.now().strftime("%Y-%m-%d-%H%M%S")
     scores: dict[str, list[Score]] = {task.id: [] for task in tasks}
+    texts: dict[str, list[str | None]] = {task.id: [] for task in tasks}
+
+    def run_job(job: tuple[Task, int]) -> tuple[Outcome, Score]:
+        task, number = job
+        keep = folder / task.id / f"lauf-{number}-bilder"
+        return run_once(task, settings, model, judge_model, keep=keep)
+
     jobs = [(task, number) for number in range(1, arguments.laeufe + 1) for task in tasks]
     with ThreadPoolExecutor(arguments.parallel) as pool:
-        results = pool.map(lambda job: run_once(job[0], settings, model, judge_model), jobs)
+        results = pool.map(run_job, jobs)
         for (task, number), (outcome, result) in zip(jobs, results, strict=True):
             scores[task.id].append(result)
+            texts[task.id].append(outcome.text)
             save_run(folder / task.id, number, outcome, result)
             print(f"{task.id}, Lauf {number}: {result.verdict}", flush=True)
+    for task in tasks:
+        compared = comparison(task, list(zip(texts[task.id], scores[task.id], strict=True)))
+        path = folder / task.id / "vergleich.md"
+        path.write_text(compared, encoding="utf-8", newline="\n")
     text = report(tasks, scores, _name(model), _name(judge_ref) if judge_ref else None)
     (folder / "bericht.md").write_text(text, encoding="utf-8", newline="\n")
     print(f"\n{text}\nGespeichert in {folder}")

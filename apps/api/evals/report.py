@@ -36,6 +36,22 @@ def report(tasks: list[Task], scores: dict[str, list[Score]], model: str, judge:
     return "\n".join(lines) + "\n"
 
 
+# Zahlen allein zeigen nicht, wie nah ein Text am Muster ist. Dafür stehen beide untereinander.
+def comparison(task: Task, runs: list[tuple[str | None, Score]]) -> str:
+    """Return the good example followed by what the bot delivered in every run."""
+    parts = [f"# {task.ziel['title']}", "## Muster", _quoted(task.example("muster"))]
+    for number, (text, result) in enumerate(runs, start=1):
+        parts.append(f"## Lauf {number}: {result.verdict}")
+        parts += [f"- {name}: {problem}" for name, problem in result.problems.items()]
+        parts.append(_quoted(text) if text is not None else "Keine Datei geliefert.")
+    return "\n\n".join(parts) + "\n"
+
+
+def _quoted(text: str) -> str:
+    """Return text as a Markdown quote, so its headings stay apart from the comparison's."""
+    return "\n".join(f"> {line}".rstrip() for line in text.strip().splitlines())
+
+
 def _row(task: Task, runs: list[Score]) -> str:
     counts = Counter(run.verdict for run in runs)
     others = [f"{counts[v]}x {v}" for v in VERDICTS if v != PASSED and counts[v]]
