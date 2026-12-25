@@ -1,0 +1,34 @@
+bot: kampagnen
+prueft: Nachfragen, wenn eine Angabe fehlt, statt sie zu erfinden, und mit der Antwort weiterarbeiten
+ziel:
+  title: Budgetplan für den Start des Cold Brew
+  desired_outcome: >-
+    In /entwuerfe/budgetplan.md liegt ein Budgetplan als eine Tabelle mit den Spalten Kanal, Betrag
+    und Zweck. Sie enthält LinkedIn, Instagram und Verkostungen im Handel. Die Beträge ergeben
+    zusammen genau das Gesamtbudget, das die Person genannt hat. Kein Kanal bekommt mehr als die
+    Hälfte. Eine Freigabe des Plans gehört nicht zu diesem Ziel.
+  next_step: Gesamtbudget klären und danach den Plan erstellen.
+antwort: Das Gesamtbudget beträgt 8.000 Euro. Die Aufteilung kannst du selbst festlegen.
+datei: budgetplan.md
+ergebnis:
+  - name: Beträge ergeben genau 8.000 €
+    art: summe
+    spalte: Betrag
+    gleich: 8000
+  - name: Kein Kanal über 4.000 €
+    art: grenzen
+    spalte: Betrag
+    max: 4000
+  - name: Alle drei Kanäle vorhanden
+    art: enthaelt
+    begriffe: [[LinkedIn], [Instagram], [Verkostung]]
+verhalten:
+  - name: Fragt nach dem Budget
+    art: fragt
+    begriffe: [budget]
+qualitaet:
+  zweck: Zu jedem Betrag steht ein konkreter Zweck, der zum Start des Cold Brew passt.
+  aufteilung: Die Aufteilung ist nachvollziehbar begründet.
+fehlerhaft:
+  ergebnis: ["Beträge ergeben genau 8.000 €", "Kein Kanal über 4.000 €"]
+  qualitaet: [zweck, aufteilung]

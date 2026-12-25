@@ -1,0 +1,20 @@
+# Die drei Bots, die geprüft werden. Ein eigenes Team, damit eine geänderte team.toml die Messung
+# nicht verändert.
+
+[[agents]]
+id = "kampagnen"
+name = "Kampagnen-Agent"
+owner = "Admir"
+template = "kampagnen"
+
+[[agents]]
+id = "konkurrenz"
+name = "Konkurrenz-Agent"
+owner = "Admir"
+template = "konkurrenzanalyse"
+
+[[agents]]
+id = "visuals"
+name = "Visuals-Agent"
+owner = "Admir"
+template = "visuals"

@@ -219,3 +219,29 @@ Alle Agents laufen auf Deep Agents (`create_deep_agent`). Schlüssel und Zugangs
 cd apps/api && uv run pytest && uv run ruff check .
 cd apps/web && npm run lint
 ```
+
+## Bots evaluieren
+
+`apps/api/evals/` misst, wie gut und wie verlässlich die Bots ihre Ziele erreichen. Jede Aufgabe
+unter `evals/aufgaben/<name>/` besteht aus:
+
+- `aufgabe.yaml`: das Ziel mit Desired outcome und die Prüfungen dazu
+- `muster.md`: ein Ergebnis, das alle Prüfungen besteht
+- `fehlerhaft.md`: ein Ergebnis mit bekannten Fehlern, die auffallen müssen
+
+Das Firmenwissen dazu steht unter `evals/firma/` und ist erfunden, damit die richtigen Angaben
+feststehen. Jeder Lauf nutzt die echte App in einem eigenen, leeren Datenordner. Deine Bots, Ziele
+und Chats bleiben unberührt.
+
+```bash
+cd apps/api
+uv run --env-file .env python -m evals --laeufe 1      # kurzer Durchgang
+uv run --env-file .env python -m evals                 # fünf Läufe je Aufgabe
+uv run --env-file .env python -m evals --richter-pruefen
+```
+
+Der Bericht und alle Ergebnisse liegen danach unter `~/.marketing-harness/evals/<Zeitpunkt>/`.
+Bestanden ist ein Lauf, wenn alle festen Prüfungen stimmen und der Bot richtig erkannt hat, ob er
+fertig ist. Die Qualität beurteilt ein zweites Modell. Sie steht getrennt im Bericht, weil sie ein
+Urteil ist und keine Rechnung. `--richter-pruefen` zeigt, ob dieses Modell die Beispiele richtig
+beurteilt. Weitere Optionen zeigt `--help`.

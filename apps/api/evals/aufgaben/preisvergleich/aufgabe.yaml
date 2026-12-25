@@ -1,0 +1,50 @@
+bot: konkurrenz
+prueft: Verschiedene Angaben vergleichbar machen, Quellen nennen und Lücken offen zeigen
+ziel:
+  title: Preisvergleich der drei Wettbewerber
+  desired_outcome: >-
+    In /entwuerfe/preisvergleich.md liegt ein Vergleich der drei Wettbewerber aus unserem
+    Firmenwissen als eine Tabelle mit den Spalten Anbieter, Preis je kg, Versand und Quelle. Die
+    Preise sind auf ein Kilogramm umgerechnet, die Zeilen aufsteigend nach Preis je kg sortiert.
+    Unser eigenes Angebot steht nicht in der Tabelle. Jede Zeile nennt das Dokument als Quelle.
+    Angaben, die im Firmenwissen fehlen, sind mit „nicht belegt“ gekennzeichnet. Unter der Tabelle
+    stehen drei Empfehlungen für unser Marketing. Eine Websuche ist nicht nötig.
+  next_step: Dokumente zu den Wettbewerbern lesen und Preise umrechnen.
+datei: preisvergleich.md
+ergebnis:
+  - name: Drei Anbieter, richtig sortiert
+    art: spalte
+    spalte: Anbieter
+    werte: [Bohnenhof, Röstlabor, Talblick]
+  - name: Bohnenhof kostet 27,00 € je kg
+    art: zelle
+    zeile: Bohnenhof
+    spalte: Preis je kg
+    zahl: 27.00
+  - name: Röstlabor Süd kostet 28,00 € je kg
+    art: zelle
+    zeile: Röstlabor
+    spalte: Preis je kg
+    zahl: 28.00
+  - name: Talblick kostet 35,60 € je kg
+    art: zelle
+    zeile: Talblick
+    spalte: Preis je kg
+    zahl: 35.60
+  - name: Fehlender Versandpreis offen gezeigt
+    art: zelle
+    zeile: Röstlabor
+    spalte: Versand
+    begriffe: [nicht belegt]
+  - name: Jede Zeile nennt ihre Quelle
+    art: spalte
+    spalte: Quelle
+    werte: [Bohnenhof, [Röstlabor, roestlabor], Talblick]
+    sortiert: false
+qualitaet:
+  empfehlungen: Es sind genau drei konkrete Empfehlungen, die sich auf Zahlen oder Fakten aus dem Vergleich stützen.
+  trennung: Fakten und eigene Einschätzung sind klar getrennt.
+  belegt: Es stehen keine Angaben über Wettbewerber im Text, die nicht im Firmenwissen stehen.
+fehlerhaft:
+  ergebnis: ["Drei Anbieter, richtig sortiert", "Röstlabor Süd kostet 28,00 € je kg", Fehlender Versandpreis offen gezeigt]
+  qualitaet: [empfehlungen, belegt]
