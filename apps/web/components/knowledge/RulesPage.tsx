@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
 import { Markdown } from "../Markdown";
+import { Entry } from "./Entry";
 import { SectionHead } from "./ListSection";
 import { RulesForm } from "./RulesForm";
 import { parseRules, rulesBody } from "./rules";
@@ -54,7 +55,7 @@ export function RulesPage() {
           )
         }
       />
-      <div className="mt-3">
+      <div className="mt-4">
         {editing ? (
           <RulesForm
             content={content}
@@ -65,17 +66,21 @@ export function RulesPage() {
             }}
           />
         ) : rules ? (
-          <ul className="divide-y divide-stroke">
+          <ol className="stagger space-y-3">
             {rules.map((rule, index) => (
-              <li key={index} className="py-3">
-                <div className="max-w-[46rem] wrap-anywhere">
-                  <Markdown text={rule} />
-                </div>
+              <li key={index} className="tint-card flex gap-4 rounded-2xl px-5 py-4">
+                <span
+                  aria-hidden
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pane text-xs font-semibold text-fg-muted tabular-nums"
+                >
+                  {index + 1}
+                </span>
+                <Entry text={rule} />
               </li>
             ))}
-          </ul>
+          </ol>
         ) : (
-          <div className="max-w-[46rem] wrap-anywhere">
+          <div className="prose-quiet-code max-w-[46rem] wrap-anywhere">
             <Markdown text={rulesBody(content)} />
           </div>
         )}

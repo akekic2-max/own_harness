@@ -34,7 +34,8 @@ export function KnowledgeNav({
       aria-label={t("knowledge.window.title")}
       className="-ml-1 min-w-0"
     >
-      <ul className="flex gap-1 overflow-x-auto">
+      {/* Der Innenabstand lässt Platz für den Rahmen beim Bedienen mit der Tastatur. */}
+      <ul className="-m-1 flex gap-1 overflow-x-auto p-1">
         {ITEMS.map((item) => {
           const active = section === item.key;
           const badge = item.key === "learned" && openFlags > 0 ? openFlags : null;
