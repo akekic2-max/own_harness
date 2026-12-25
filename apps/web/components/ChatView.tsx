@@ -301,7 +301,7 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
   return (
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
       <div className="relative">
-        <div aria-hidden className="glow absolute top-1/2 left-1/2 h-96 w-[44rem] max-w-[90vw] -translate-x-1/2 -translate-y-1/2" />
+        <div aria-hidden className="glow absolute top-14 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2" />
         <Avatar agent={agent} size="2xl" />
       </div>
       <div className="relative">
