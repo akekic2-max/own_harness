@@ -8,20 +8,23 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 RESULT_LIMIT = 1500
 
 
-# Die Harness speichert nach jedem Schritt. So ist auch bei einem Abbruch zu sehen, was zuletzt
-# fertig wurde.
+# Die Harness speichert nach jedem Schritt nur, was neu ist. Alle Änderungen der Reihe nach ergeben
+# den Verlauf. So ist auch bei einem Abbruch zu sehen, was zuletzt fertig wurde.
 def read_steps(path: Path) -> list[str]:
     """Return every tool call, tool result and answer of all conversations in order."""
     if not path.is_file():
         return []
-    latest: dict[tuple[str, str], list[BaseMessage]] = {}
     with SqliteSaver.from_conn_string(str(path)) as saver:
-        # Die neuesten Stände kommen zuerst und enthalten alle früheren Nachrichten.
-        for entry in saver.list(None):
-            place = entry.config["configurable"]
-            key = (place["thread_id"], place.get("checkpoint_ns", ""))
-            latest.setdefault(key, entry.checkpoint["channel_values"].get("messages", []))
-    return [step for messages in latest.values() for item in messages for step in _steps(item)]
+        entries = sorted(saver.list(None), key=lambda entry: entry.checkpoint["id"])
+    messages: dict[str, BaseMessage] = {}
+    for entry in entries:
+        for _, channel, value in entry.pending_writes or []:
+            if channel != "messages":
+                continue
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, BaseMessage):
+                    messages.setdefault(item.id or str(len(messages)), item)
+    return [step for message in messages.values() for step in _steps(message)]
 
 
 def _steps(message: BaseMessage) -> list[str]:

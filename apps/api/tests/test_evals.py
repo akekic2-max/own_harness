@@ -7,8 +7,6 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.sqlite import SqliteSaver
-from langgraph.graph import START, MessagesState, StateGraph
 
 import evals.simulate as simulation
 from evals.__main__ import judge_mistakes, run_once
@@ -25,9 +23,9 @@ from evals.score import (
     score,
 )
 from evals.simulate import Outcome, simulate
-from evals.steps import read_steps
 from evals.tasks import Task, load_tasks
 from evals.validate import mistakes
+from harness_api import main
 from harness_api.engine import deep_agents
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
@@ -252,27 +250,42 @@ def test_only_the_planned_image_is_approved(
 
     assert [entry["num_images"] for entry in created] == [1]
     assert outcome.completed
+    assert outcome.goal["last_update"]["done"] == "Datei erstellt."
     assert "geheim" not in str(outcome)
     with pytest.raises(RuntimeError, match="nicht verbunden"):
         simulate(replace(task, bot="kampagnen"), settings)
 
 
-def test_timeout_keeps_a_trace_of_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_timeout_keeps_what_was_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(simulation, "TIMEOUT_SECONDS", 0)
     outcome = work(TASKS["redaktionsplan"], scripted("Fertig."), tmp_path)
     assert "nicht fertig" in str(outcome.error)
 
-    path = tmp_path / "checkpoints.sqlite"
-    answers = iter([call("fal_run_model", prompt="desk"), AIMessage("Fertig.")])
-    graph = StateGraph(MessagesState)
-    graph.add_node("bot", lambda _: {"messages": [next(answers)]})
-    graph.add_edge(START, "bot")
-    with SqliteSaver.from_conn_string(str(path)) as saver:
-        bot = graph.compile(checkpointer=saver)
-        for _ in range(2):
-            bot.invoke({"messages": []}, {"configurable": {"thread_id": "ziel"}})
 
-    assert read_steps(path) == ["Aufruf fal_run_model: {'prompt': 'desk'}", "Antwort: Fertig."]
+def test_steps_come_from_the_saved_conversation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = TASKS["redaktionsplan"]
+    model = scripted(*finish(task, "redaktionsplan-fur-mai-2027", task.example("muster")))
+    monkeypatch.setattr(
+        main,
+        "make_engines",
+        lambda settings, saver: {
+            OPENCODE: DeepAgentsEngine(settings, saver, model_factory=lambda *_: model)
+        },
+    )
+
+    outcome = simulate(task, make_settings(tmp_path), poll_seconds=0.02)
+
+    assert outcome.completed
+    calls = [step.split(":")[0] for step in outcome.steps if step.startswith("Aufruf")]
+    assert calls == [
+        "Aufruf write_file",
+        "Aufruf read_file",
+        "Aufruf edit_file",
+        "Aufruf ziel_update",
+    ]
+    assert outcome.steps[-1] == "Antwort: Fertig."
 
 
 def test_comparison_puts_the_example_next_to_every_run() -> None:
