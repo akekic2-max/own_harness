@@ -243,7 +243,14 @@ export type Approval = {
   status: "pending" | "expired" | ApprovalDecision;
 };
 
-export type PendingApproval = { id: string; agent_id: string; chat_id: string };
+/** An open approval outside its chat: the card plus the bot, the chat and the bot's own words. */
+export type PendingApproval = Approval & {
+  agent_id: string;
+  chat_id: string;
+  chat_title: string;
+  note: string;
+  created_at: string;
+};
 
 export type Message = {
   role: "user" | "assistant";

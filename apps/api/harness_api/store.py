@@ -433,16 +433,26 @@ class Store:
                         return batch
         return None
 
-    def pending_approvals(self) -> list[dict[str, str]]:
-        """Return the open approvals of all chats, oldest first."""
+    # Der Bereich „Freigaben“ zeigt Karten außerhalb des Chats. Deshalb kommt mit, aus welchem Chat
+    # eine Anfrage stammt und was der Bot dazu geschrieben hat.
+    def pending_approvals(self) -> list[dict[str, Any]]:
+        """Return the open approval cards of all chats with their context, oldest first."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT chats.agent_id, messages.chat_id, messages.approvals FROM messages "
+                "SELECT chats.agent_id, chats.title AS chat_title, messages.chat_id, "
+                "messages.content AS note, messages.created_at, messages.approvals FROM messages "
                 "JOIN chats ON chats.id = messages.chat_id "
                 "WHERE messages.approvals IS NOT NULL ORDER BY messages.id"
             ).fetchall()
         return [
-            {"id": item["id"], "agent_id": row["agent_id"], "chat_id": row["chat_id"]}
+            {
+                **item,
+                "agent_id": row["agent_id"],
+                "chat_id": row["chat_id"],
+                "chat_title": row["chat_title"],
+                "note": row["note"],
+                "created_at": row["created_at"],
+            }
             for row in rows
             for item in json.loads(row["approvals"])
             if item["status"] == "pending"

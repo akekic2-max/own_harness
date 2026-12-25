@@ -79,6 +79,14 @@ export function useWorkspace() {
     [showChat],
   );
 
+  // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.
+  const reloadChat = useCallback(
+    (id: string) => {
+      if (shownChat.current === id && liveChat.current !== id) void openChat(id);
+    },
+    [openChat],
+  );
+
   useEffect(() => {
     if (!agentId) return;
     localStorage.setItem(LAST_AGENT, agentId);
@@ -261,6 +269,8 @@ export function useWorkspace() {
       setActivity(null);
       // Zwischendurch weg und wieder zurück: Die fertige Antwort kommt vom Server.
       if (liveChat.current === null && shownChat.current === id) void openChat(id);
+      // Ist die Antwort fertig, darf der Chat wieder neu geladen werden.
+      if (liveChat.current === id) liveChat.current = null;
     }
   }
 
@@ -310,6 +320,7 @@ export function useWorkspace() {
     selectAgent: setAgentId,
     openChat,
     openAgentChat,
+    reloadChat,
     decide,
     newChat,
     deleteChat,
