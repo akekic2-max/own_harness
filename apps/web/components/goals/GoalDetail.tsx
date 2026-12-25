@@ -76,7 +76,7 @@ export function GoalDetail({
       style={{ ...tint(agent?.template.color ?? APP_COLOR), backgroundColor: "transparent" }}
       className="tinted"
     >
-      <header className="flex items-start gap-6">
+      <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">
         {agent && <Avatar agent={agent} size="xl" />}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-fg-muted">
@@ -99,13 +99,13 @@ export function GoalDetail({
           <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
         ) : (
           <section
-            style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
-            className="grid gap-x-10 gap-y-6 rounded-3xl px-7 py-6 sm:grid-cols-2"
+            className="tint-card grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7"
           >
             <div>
               <h2 className="text-sm text-fg-muted">{t("goals.detail.state")}</h2>
+              {/* Der Stand kommt aus dem Ziel, denn dort schreibt der Bot auch nach einem Chat hinein. */}
               <ExpandableText
-                text={goal.last_update?.state || goal.current_state}
+                text={goal.current_state}
                 emptyText="–"
                 className="mt-1 leading-relaxed whitespace-pre-wrap"
                 clampClass="line-clamp-5"
@@ -152,7 +152,7 @@ export function GoalDetail({
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {!goal.working && (
-        <div className="-ml-3 flex flex-wrap items-center border-t border-stroke pt-4">
+        <div className="flex flex-wrap items-center border-t border-stroke pt-4">
           <button type="button" onClick={() => setEditing(true)} className={quiet}>
             {t("goals.detail.edit")}
           </button>

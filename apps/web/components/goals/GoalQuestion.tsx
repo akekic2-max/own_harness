@@ -36,10 +36,9 @@ export function GoalQuestion({
   return (
     <form
       onSubmit={(event) => void send(event)}
-      style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
-      className="rounded-3xl px-7 py-6"
+      className="tint-card rounded-3xl px-5 py-6 sm:px-7"
     >
-      <h2 className="text-sm text-fg-muted">{goal.agent_name} braucht deine Antwort</h2>
+      <h2 className="text-sm text-fg-muted">{t("goals.question.title", { name: goal.agent_name })}</h2>
       <div className="mt-1 text-lg leading-snug font-semibold">
         <QuestionText text={goal.last_update?.needs_user ?? ""} />
       </div>

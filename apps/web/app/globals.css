@@ -516,7 +516,7 @@ body {
   margin: 1.75em 0;
 }
 
-/* ENTWURF: Die Oberfläche nimmt die Farbe des offenen Bots an. `--tint` kommt vom Element selbst,
+/* Die Oberfläche nimmt die Farbe des offenen Bots an. `--tint` kommt vom Element selbst,
    alles andere wird daraus gemischt. So braucht eine neue Bot-Farbe keine eigenen Regeln. */
 .tinted {
   --ink: color-mix(in oklab, var(--tint) 84%, #000);
@@ -542,13 +542,13 @@ body {
   --active: color-mix(in oklab, var(--tint) 26%, transparent);
   --primary-fg: #0d0f14;
   --accent-fg: #0d0f14;
-  --wash: color-mix(in oklab, var(--tint) 30%, transparent);
+  --wash: color-mix(in oklab, var(--tint) 13%, transparent);
   --surface-line: rgb(255 255 255 / 0.08);
   --elev-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -12px rgb(0 0 0 / 0.7);
   --elev-card-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -12px rgb(0 0 0 / 0.85);
 }
 
-/* ENTWURF: Karte auf farbigem Grund. Anklickbare Karten heben sich beim Drüberfahren leicht an. */
+/* Karte auf farbigem Grund. Anklickbare Karten heben sich beim Drüberfahren leicht an. */
 @utility surface {
   border: 1px solid var(--surface-line);
   background-color: var(--raised);
@@ -560,17 +560,22 @@ a.surface:hover {
   box-shadow: var(--elev-card-hover);
 }
 
-/* ENTWURF: Weicher Farbverlauf statt des dunklen Banners. */
+/* Weicher Farbverlauf statt des dunklen Banners. */
 @utility wash {
   background-image:
     radial-gradient(60% 100% at 22% 0%, var(--wash), transparent 75%),
     linear-gradient(to bottom, color-mix(in oklab, var(--wash) 55%, transparent), transparent);
 }
 @utility glow {
-  background-image: radial-gradient(closest-side, var(--wash), transparent);
+  background-image: radial-gradient(closest-side, var(--wash), color-mix(in oklab, var(--wash) 40%, transparent) 50%, transparent);
 }
 
-/* ENTWURF: Listen blenden nacheinander ein. */
+/* Fläche in der Farbe des Bots für das eine, was gerade zählt, zum Beispiel eine offene Frage. */
+.tint-card {
+  background-color: color-mix(in oklab, var(--tint) 9%, var(--pane));
+}
+
+/* Listen blenden nacheinander ein. */
 .stagger > * {
   animation: rise-in 320ms var(--ease-out-soft) both;
 }

@@ -866,6 +866,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             "done": "Entwurf erstellt.",
             "state": "Entwurf liegt vor.",
             "needs_user": "Bitte prüfen.",
+            "answer": None,
             "source": "heartbeat",
         }
         assert set(by_slug[waiting_new["slug"]]["last_update"]) == {
@@ -874,6 +875,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             "done",
             "state",
             "needs_user",
+            "answer",
             "source",
         }
         assert by_slug[waiting_old["slug"]]["waiting"] is True
@@ -942,7 +944,15 @@ def test_goal_updates_history_and_404s(tmp_path: Path) -> None:
             "Zweiter Schritt.",
             "Erster Schritt.",
         ]
-        assert set(history[0]) == {"id", "created_at", "done", "state", "needs_user", "source"}
+        assert set(history[0]) == {
+            "id",
+            "created_at",
+            "done",
+            "state",
+            "needs_user",
+            "answer",
+            "source",
+        }
         assert history[0]["needs_user"] is None
         assert history[0]["source"] == "chat"
         assert history[1]["needs_user"] == "Freigabe."

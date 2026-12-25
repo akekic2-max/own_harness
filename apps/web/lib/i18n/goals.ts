@@ -5,29 +5,31 @@ const de = {
   "loading": "Ziele werden geladen …",
   "error": "Die Ziele konnten nicht geladen werden. {error}",
   "retry": "Erneut versuchen",
-  "empty": "Noch keine Ziele. Sag einem Bot in einem Satz, was er erreichen soll.",
+  "empty.title": "Noch keine Ziele",
+  "empty.text":
+    "Sag einem Bot in einem Satz, was er erreichen soll. Er arbeitet dann jeden Tag daran weiter und meldet sich hier.",
 
-  "group.waiting": "Braucht deine Antwort",
-  "group.running": "Läuft",
+  "summary.waiting.one": "1 wartet auf dich",
+  "summary.waiting.other": "{count} warten auf dich",
+  "summary.running": "{count} in Arbeit",
+  "summary.paused": "{count} pausiert",
+
+  "group.waiting": "Wartet auf deine Antwort",
+  "group.running": "In Arbeit",
+  "group.paused": "Pausiert",
   "group.closed": "Abgeschlossen",
-  "group.runningEmpty": "Gerade läuft kein Ziel.",
 
   "row.next": "Als Nächstes: {text}",
-  "row.done": "Zuletzt: {text}",
-  "working": "Der Bot arbeitet daran …",
+  "row.working": "Arbeitet gerade daran",
+  "row.asks": "{name} fragt:",
 
   "detail.state": "Stand jetzt",
   "detail.history": "Was bisher passiert ist",
   "detail.since": "seit {date}",
   "detail.working": "Gerade in Arbeit",
-
-  "timeline.created": "Ziel angelegt",
-  "timeline.answer": "Deine Antwort: {text}",
-  "timeline.more": "{count} frühere Schritte anzeigen",
   "detail.back": "Alle Ziele",
   "detail.missing": "Dieses Ziel ist nicht mehr verfügbar.",
   "detail.outcome": "Was erreicht werden soll",
-  "detail.done": "Zuletzt erledigt",
   "detail.next": "Als Nächstes",
   "detail.notes": "Notizen zum Projekt",
   "detail.openNotes": "Neu, wird nachts eingepflegt",
@@ -39,7 +41,11 @@ const de = {
   "detail.deleteConfirm":
     "Ziel „{title}“ endgültig löschen? Auch seine Notizen, Berichte und offenen Fragen werden gelöscht. Fertige Dateien bleiben in der Bibliothek.",
 
-  "question.title": "Braucht deine Antwort",
+  "timeline.created": "Ziel angelegt",
+  "timeline.answer": "Deine Antwort: {text}",
+  "timeline.more": "{count} frühere Schritte anzeigen",
+
+  "question.title": "{name} braucht deine Antwort",
   "question.placeholder": "Deine Antwort …",
   "question.send": "Antworten",
   "question.sending": "Sendet …",
@@ -74,29 +80,31 @@ const en: Record<keyof typeof de, string> = {
   "loading": "Loading goals …",
   "error": "Could not load goals. {error}",
   "retry": "Try again",
-  "empty": "No goals yet. Tell a bot in one sentence what it should achieve.",
+  "empty.title": "No goals yet",
+  "empty.text":
+    "Tell a bot in one sentence what it should achieve. It then keeps working on it every day and reports back here.",
 
-  "group.waiting": "Needs your answer",
+  "summary.waiting.one": "1 is waiting for you",
+  "summary.waiting.other": "{count} are waiting for you",
+  "summary.running": "{count} in progress",
+  "summary.paused": "{count} paused",
+
+  "group.waiting": "Waiting for your answer",
   "group.running": "In progress",
+  "group.paused": "Paused",
   "group.closed": "Closed",
-  "group.runningEmpty": "No goal in progress.",
 
   "row.next": "Next: {text}",
-  "row.done": "Last: {text}",
-  "working": "The bot is working on it …",
+  "row.working": "Working on it right now",
+  "row.asks": "{name} asks:",
 
   "detail.state": "Where it stands",
   "detail.history": "What happened so far",
   "detail.since": "since {date}",
   "detail.working": "In progress right now",
-
-  "timeline.created": "Goal created",
-  "timeline.answer": "Your answer: {text}",
-  "timeline.more": "Show {count} earlier steps",
   "detail.back": "All goals",
   "detail.missing": "This goal is no longer available.",
   "detail.outcome": "What should be achieved",
-  "detail.done": "Last completed",
   "detail.next": "Up next",
   "detail.notes": "Project notes",
   "detail.openNotes": "New, worked in overnight",
@@ -108,7 +116,11 @@ const en: Record<keyof typeof de, string> = {
   "detail.deleteConfirm":
     "Permanently delete the goal “{title}”? Its notes, reports and open questions are deleted too. Finished files stay in the library.",
 
-  "question.title": "Needs your answer",
+  "timeline.created": "Goal created",
+  "timeline.answer": "Your answer: {text}",
+  "timeline.more": "Show {count} earlier steps",
+
+  "question.title": "{name} needs your answer",
   "question.placeholder": "Your answer …",
   "question.send": "Answer",
   "question.sending": "Sending …",
