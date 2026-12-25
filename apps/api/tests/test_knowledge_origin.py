@@ -41,8 +41,9 @@ def test_topic_names_bots_from_recorded_sources(tmp_path: Path) -> None:
 
         change = record("Chat mit Admir, Bot Kampagnen-Agent (kampagnen), 2026-12-20")
         assert bots() == [("kampagnen", "Kampagnen-Agent")]
-        source = client.get("/api/knowledge/changes").json()[0]["source"]
-        assert source == "Chat mit Admir, Bot Kampagnen-Agent, 2026-12-20"
+        latest = client.get("/api/knowledge/changes").json()[0]
+        assert latest["source"] == "Chat mit Admir, Bot Kampagnen-Agent, 2026-12-20"
+        assert latest["agents"] == [{"id": "kampagnen", "name": "Kampagnen-Agent"}]
 
         store.mark_knowledge_change_reverted(change)
         assert bots() == []

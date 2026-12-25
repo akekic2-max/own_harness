@@ -159,11 +159,10 @@ Bereiche:
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
   Ein Klick auf eine Zeile zeigt den Text, den die Bots lesen. Löschen kann nur der Admin.
-- **Gelerntes:** Was aus Chats gelernt wurde, sortiert nach dem Bot, von dem es kommt. Den Bot nennt der
-  Curator in seinem Protokoll als `Bot <Name> (<bot-id>)`; ältere Einträge ohne diese Angabe stehen
-  unter „Ohne Angabe zum Bot“. Der Admin sieht darunter, was den Bots noch fehlt oder widerspricht, was
-  sich zuletzt geändert hat (mit „Rückgängig“) und die tägliche Prüfung durch den Curator. Ein Klick auf
-  eine Zeile öffnet die Einzelheiten.
+- **Gelerntes:** Was aus Chats gelernt wurde, eine Zeile je Thema mit dem Bot, von dem es kommt.
+  Aufgeklappt steht dort der Inhalt und für den Admin der Verlauf mit „Rückgängig“. Den Bot nennt der
+  Curator in seinem Protokoll als `Bot <Name> (<bot-id>)`; fehlt die Angabe, bleibt er weg. Der Admin
+  sieht darunter, was den Bots fehlt oder sich widerspricht, und die tägliche Prüfung durch den Curator.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den

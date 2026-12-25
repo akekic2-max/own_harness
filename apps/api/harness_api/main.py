@@ -1746,22 +1746,28 @@ def create_app(
             raise HTTPException(404, "Meldung nicht gefunden")
         return flag_json(flag, language_from(request))
 
+    # Von welchen Bots Wissen stammt, nachgeschlagen in Änderungen, Meldungen und Chats.
+    def knowledge_origin() -> KnowledgeOrigin:
+        return KnowledgeOrigin(
+            store.list_knowledge_changes(limit=1000), store.list_flags(), store.list_all_chats()
+        )
+
+    # Von fremden Bots erfährt nur der Admin.
+    def origin_bots(request: Request, bot_ids: list[str]) -> list[dict[str, str]]:
+        person, language = person_of(request), language_from(request)
+        return [
+            {"id": bot_id, "name": tr(agent_display_name(bot_id), language)}
+            for bot_id in bot_ids
+            if person.is_admin or people.may_use(person, bot_id)
+        ]
+
     # Fachwissen sind Themen-Dateien, die der Curator aus Meldungen und Chats pflegt.
     @app.get("/api/knowledge/fachwissen")
     def list_fachwissen(request: Request) -> list[dict[str, object]]:
-        person = person_of(request)
-        origin = KnowledgeOrigin(
-            store.list_knowledge_changes(limit=1000), store.list_flags(), store.list_all_chats()
-        )
+        origin = knowledge_origin()
         topics = fachwissen_overview(settings.data_dir)
         for topic in topics:
-            bots = origin.bots(topic["path"], topic.pop("text"))
-            # Von fremden Bots erfährt nur der Admin.
-            topic["agents"] = [
-                {"id": bot, "name": tr(agent_display_name(bot), language_from(request))}
-                for bot in bots
-                if person.is_admin or people.may_use(person, bot)
-            ]
+            topic["agents"] = origin_bots(request, origin.bots(topic["path"], topic.pop("text")))
         return topics
 
     # Der Text eines Themas.
@@ -1813,7 +1819,10 @@ def create_app(
         return {"status": "started"}
 
     # Eine Änderung des Curators mit Vorher und Nachher, damit die Person sie prüfen kann.
-    def change_json(change: KnowledgeChange, language: Language | str = "de") -> dict[str, object]:
+    def change_json(
+        request: Request, change: KnowledgeChange, origin: KnowledgeOrigin
+    ) -> dict[str, object]:
+        language = language_from(request)
         return {
             "id": change.id,
             "run_id": change.run_id,
@@ -1825,6 +1834,7 @@ def create_app(
             "after": change.after,
             "created_at": change.created_at,
             "reverted_at": change.reverted_at,
+            "agents": origin_bots(request, origin.named_bots(change.source)),
         }
 
     # Die letzten Änderungen am Wissen, neueste zuerst.
@@ -1833,8 +1843,9 @@ def create_app(
         request: Request,
         limit: int = Query(default=100, ge=1, le=1000),
     ) -> list[dict[str, object]]:
-        language = language_from(request)
-        return [change_json(change, language) for change in store.list_knowledge_changes(limit)]
+        origin = knowledge_origin()
+        changes = store.list_knowledge_changes(limit)
+        return [change_json(request, change, origin) for change in changes]
 
     # Macht eine Änderung des Curators rückgängig.
     @app.post("/api/knowledge/changes/{change_id}/revert")
@@ -1843,7 +1854,7 @@ def create_app(
             change = revert_knowledge_change(store, settings.data_dir, change_id)
         except RevertError as error:
             raise HTTPException(error.status_code, str(error)) from error
-        return change_json(change, language_from(request))
+        return change_json(request, change, knowledge_origin())
 
     # --- Bibliothek: fertige Dateien eines Bots ---
     # Zeigt Bilder, Videos und Dokumente aus seinem Ordner, aber keine Arbeitsnotizen.

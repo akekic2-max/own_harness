@@ -100,16 +100,12 @@ const de = {
   "documents.delete": "Löschen",
   "documents.deleteConfirm": "Dokument „{name}“ löschen?",
 
-  "learned.saved": "Gespeichertes Wissen",
+  "learned.changesHint": "Das haben die Bots aus euren Chats gelernt. Öffne einen Eintrag, um ihn zu lesen.",
   "learned.missing": "Fehlendes Wissen",
   "learned.care": "Automatische Prüfung",
   "learned.careHint": "Liest jeden Tag neue Chats und Meldungen und hält Wissen und Regeln aktuell.",
 
   "fachwissen.loadError": "Das Fachwissen konnte nicht geladen werden. {error}",
-  "fachwissen.description": "Das wissen alle Bots. Hier siehst du, von wem es stammt.",
-  "fachwissen.facts.other": "{count} Einträge",
-  "fachwissen.noBot": "Ohne Angabe zum Bot",
-  "fachwissen.facts.one": "{count} Eintrag",
   "fachwissen.empty": "Noch nichts gelernt. Sobald du im Chat etwas richtigstellst oder erklärst, steht es nach der nächsten Prüfung hier.",
   "fachwissen.emptyPage": "Diese Seite ist noch leer.",
 
@@ -141,7 +137,6 @@ const de = {
   "curator.runNow": "Jetzt prüfen",
   "curator.changes": "Zuletzt geändert",
   "curator.changesError": "Die Änderungen konnten nicht geladen werden. {error}",
-  "curator.noChanges": "Noch keine Änderungen.",
   "curator.action.created": "Neu",
   "curator.action.updated": "Geändert",
   "curator.action.deleted": "Gelöscht",
@@ -253,16 +248,12 @@ const en: Record<keyof typeof de, string> = {
   "documents.delete": "Delete",
   "documents.deleteConfirm": "Delete document “{name}”?",
 
-  "learned.saved": "Saved knowledge",
+  "learned.changesHint": "The bots learned this from your chats. Open an entry to read it.",
   "learned.missing": "Missing knowledge",
   "learned.care": "Automatic check",
   "learned.careHint": "Reads new chats and reports every day and keeps knowledge and rules up to date.",
 
   "fachwissen.loadError": "Expert knowledge could not be loaded. {error}",
-  "fachwissen.description": "All bots know this. Here you can see which bot it came from.",
-  "fachwissen.facts.other": "{count} entries",
-  "fachwissen.noBot": "Bot not recorded",
-  "fachwissen.facts.one": "{count} entry",
   "fachwissen.empty": "Nothing learned yet. Once you correct or explain something in a chat, it appears here after the next check.",
   "fachwissen.emptyPage": "This page is still empty.",
 
@@ -294,7 +285,6 @@ const en: Record<keyof typeof de, string> = {
   "curator.runNow": "Check now",
   "curator.changes": "Recent changes",
   "curator.changesError": "The changes could not be loaded. {error}",
-  "curator.noChanges": "No changes yet.",
   "curator.action.created": "New",
   "curator.action.updated": "Changed",
   "curator.action.deleted": "Deleted",

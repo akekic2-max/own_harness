@@ -38,7 +38,7 @@ class KnowledgeOrigin:
     def bots(self, path: str, text: str) -> list[str]:
         """Return the ids of the bots behind the topic at `path` with this text."""
         sources = [*self._recorded_sources(path), *_FACT_SOURCE.findall(text)]
-        return list(dict.fromkeys(bot for source in sources for bot in self._named_bots(source)))
+        return list(dict.fromkeys(bot for source in sources for bot in self.named_bots(source)))
 
     # Nur was seit dem Anlegen des Themas geändert wurde und noch gilt.
     def _recorded_sources(self, path: str) -> list[str]:
@@ -51,12 +51,14 @@ class KnowledgeOrigin:
                 break
         return sources
 
-    def _named_bots(self, source: str) -> list[str]:
+    def named_bots(self, source: str) -> list[str]:
+        """Return the ids of the bots a single source names."""
         named = [bot_id for _, bot_id in _BOT.findall(source)]
         reported = [self._flags[int(n)] for n in _FLAG.findall(source) if int(n) in self._flags]
         # Tragen Chats mehrerer Bots denselben Titel, bleibt offen, welcher gemeint ist.
         chats = [self._titles[title] for title in _QUOTED.findall(source) if title in self._titles]
-        return named + reported + [next(iter(bots)) for bots in chats if len(bots) == 1]
+        only = [next(iter(bots)) for bots in chats if len(bots) == 1]
+        return list(dict.fromkeys(named + reported + only))
 
 
 def readable_source(source: str) -> str:

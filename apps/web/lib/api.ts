@@ -422,15 +422,16 @@ export type Flag = {
   resolved_at: string | null;
 };
 
+/** Ein Bot, von dem Wissen stammt. Es gibt ihn vielleicht nicht mehr. */
+export type OriginBot = { id: string; name: string };
+
 export type FachwissenEntry = {
   path: string;
   title: string;
   updated_at: string;
   size: number;
-  /** Wie viele Stichpunkte im Thema stehen. */
-  facts: number;
   /** Bots, aus deren Chats oder Meldungen das Thema stammt. Leer, wenn es nicht gespeichert ist. */
-  agents: { id: string; name: string }[];
+  agents: OriginBot[];
 };
 
 export type FachwissenFile = { path: string; content: string };
@@ -469,6 +470,7 @@ export type KnowledgeChange = {
   after: string | null;
   created_at: string;
   reverted_at: string | null;
+  agents: OriginBot[];
 };
 
 export type StreamHandlers = {

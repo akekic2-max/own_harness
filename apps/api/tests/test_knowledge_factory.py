@@ -834,6 +834,7 @@ def test_revert_changes_created_updated_deleted_and_conflicts(
             "after",
             "created_at",
             "reverted_at",
+            "agents",
         }
         everything = client.get("/api/knowledge/changes").json()
         by_id = {item["id"]: item for item in everything}
@@ -1146,7 +1147,6 @@ def test_knowledge_factory_api_flags_fachwissen_and_curator_settings(tmp_path: P
         assert entry["path"] == "fachwissen/produkte.md"
         assert entry["title"] == "Produkte"
         assert entry["size"] == len(content.encode("utf-8"))
-        assert entry["facts"] == 1
         assert datetime.fromisoformat(entry["updated_at"])
         detail = client.get("/api/knowledge/fachwissen/produkte")
         assert detail.status_code == 200
