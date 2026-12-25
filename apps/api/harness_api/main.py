@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import uuid
+from collections import Counter
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import replace
@@ -30,6 +31,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from harness_api import oauth
 from harness_api.access import Permissions, PersonMiddleware, person_of
+from harness_api.activity import TrackedEngine
 from harness_api.agent_builder import AgentBuilder, AgentDraft, GoalAssist
 from harness_api.agent_registry import (
     ProfileRegistry,
@@ -607,9 +609,13 @@ def create_app(
     provider_source = providers or Providers(settings)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
+    working: Counter[str] = Counter()
     busy: set[str] = set()
     group_busy: set[str] = set()
     translation_failed_until: dict[str, float] = {}
+
+    def tracked(engines: Mapping[str, AgentEngine]) -> dict[str, AgentEngine]:
+        return {name: TrackedEngine(item, working) for name, item in engines.items()}
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
@@ -1025,12 +1031,12 @@ def create_app(
                 store, profile.id, settings.dreaming_time, settings.heartbeat_time
             )
         if injected:
-            holder.update(injected)
+            holder.update(tracked(injected))
             yield
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
         async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
-            holder.update(make_engines(settings, checkpointer))
+            holder.update(tracked(make_engines(settings, checkpointer)))
             task: asyncio.Task[None] | None = None
             if settings.routines_enabled:
                 task = asyncio.create_task(
@@ -1104,6 +1110,16 @@ def create_app(
             public_agent(profile, person, language)
             for profile in profiles.values()
             if people.may_use(person, profile.id)
+        ]
+
+    @app.get("/api/activity")
+    def list_working_agents(request: Request) -> list[str]:
+        """Return the ids of the person's bots that are working right now."""
+        person = person_of(request)
+        return [
+            agent_id
+            for agent_id, turns in list(working.items())
+            if turns > 0 and agent_id in profiles and people.may_use(person, agent_id)
         ]
 
     @app.post("/api/agents/builder/questions")

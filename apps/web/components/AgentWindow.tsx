@@ -289,7 +289,7 @@ export function AgentWindow(props: Props) {
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <div className="-mt-9 w-fit rounded-full shadow-pop ring-4 ring-chrome">
+        <div className="-mt-10 w-fit">
           <Avatar agent={agent} size="xl" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold">{agent.name}</h1>

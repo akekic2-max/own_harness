@@ -130,6 +130,16 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 `~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
 „Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
 
+### Figuren
+
+Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Ruhegesicht ergeben sich aus seiner ID,
+deshalb bekommt auch jeder neue Bot sofort eine und behält sie. Ein eigenes Bild (Agent-Fenster,
+„Allgemein“) ersetzt die Figur.
+
+Arbeitet ein Bot gerade, öffnet er die Augen und sieht sich um, sonst ruht er. Das gilt für Chats,
+Gruppenchats, Fragen anderer Bots und tägliche Läufe. Bei einem freigeschalteten Bot sehen es alle, die
+ihn nutzen dürfen, aber nicht, für wen er arbeitet.
+
 ## Wissen
 
 Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier

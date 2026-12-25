@@ -17,6 +17,7 @@ const de = {
   "panel.close": "Panel schließen",
   "agent.edit": "Agent bearbeiten",
   "agent.editAria": "Agent {name} bearbeiten",
+  "agent.working": "arbeitet gerade",
   "agent.toggleDetails": "Agent-Details ein-/ausblenden",
 
   "settings.title": "Einstellungen",
@@ -135,6 +136,7 @@ const en: Record<keyof typeof de, string> = {
   "panel.close": "Close panel",
   "agent.edit": "Edit agent",
   "agent.editAria": "Edit agent {name}",
+  "agent.working": "working right now",
   "agent.toggleDetails": "Show/hide agent details",
 
   "settings.title": "Settings",

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
+import { WorkingAgents } from "@/lib/useActivity";
 import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
@@ -265,6 +266,7 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
 
 function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: Props) {
   const { t } = useT();
+  const working = useContext(WorkingAgents);
   return (
     <section>
       <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
@@ -282,6 +284,7 @@ function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: P
                 <span className="block truncate text-xs text-fg-subtle">
                   {agent.template.label}
                 </span>
+                {working.has(agent.id) && <span className="sr-only">{t("common.agent.working")}</span>}
               </span>
             </button>
             <span className="ml-0.5 flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
