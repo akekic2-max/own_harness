@@ -300,23 +300,23 @@ export function AgentWindow(props: Props) {
       </button>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto grid w-full max-w-[64rem] items-start gap-x-12 gap-y-8 px-10 pt-12 pb-16 lg:grid-cols-[17rem_1fr]">
-          {/* Links bleibt der Bot stehen. So sieht man jede Änderung an Name und Figur sofort. */}
-          <aside
-            style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
-            className="flex flex-col items-center rounded-3xl px-6 pt-10 pb-8 text-center lg:sticky lg:top-12"
+        <div className="mx-auto w-full max-w-[52rem] px-10 pt-10 pb-16">
+          {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Figur sofort. */}
+          <header
+            className="relative flex flex-col items-center text-center"
           >
-            <Creature figure={figureOf(agent)} color={agent.template.color} className="h-40 w-40" />
-            <h1 className="mt-6 text-2xl leading-tight font-semibold">{nameInput || agent.name}</h1>
-            <p className="mt-2 text-sm text-balance text-fg-muted">{agent.template.tagline}</p>
-            <p className="mt-5 flex items-center gap-1.5 text-xs text-fg-muted">
+            <div aria-hidden className="glow absolute -top-16 left-1/2 h-72 w-[38rem] max-w-full -translate-x-1/2" />
+            <Creature figure={figureOf(agent)} color={agent.template.color} className="relative h-32 w-32" />
+            <h1 className="relative mt-4 text-3xl leading-tight font-semibold">{nameInput || agent.name}</h1>
+            <p className="relative mt-1.5 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
+            <p className="mt-2.5 flex items-center gap-1.5 text-xs text-fg-muted">
               <LockIcon className="h-3.5 w-3.5" />
               {t("agent.window.private")}
             </p>
-          </aside>
+          </header>
 
-          <div className="min-w-0">
-            <div className="-ml-3.5 flex flex-wrap items-center gap-0.5 pr-8">
+          <div className="mt-7">
+            <div className="flex flex-wrap items-center justify-center gap-0.5">
               {tabs.map((entry) => (
                 <button
                   key={entry.key}
@@ -332,7 +332,7 @@ export function AgentWindow(props: Props) {
               ))}
             </div>
 
-            <div className="mt-7 space-y-8">
+            <div className="mt-9 space-y-8">
           {tab === "general" && (
             <>
               <Section label={t("agent.common.name")}>
