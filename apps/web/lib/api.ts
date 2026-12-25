@@ -427,6 +427,8 @@ export type FachwissenEntry = {
   title: string;
   updated_at: string;
   size: number;
+  /** Wie viele Stichpunkte im Thema stehen. */
+  facts: number;
 };
 
 export type FachwissenFile = { path: string; content: string };

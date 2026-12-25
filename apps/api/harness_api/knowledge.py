@@ -194,7 +194,7 @@ def fachwissen_dir(data_dir: Path) -> Path:
 
 
 def fachwissen_overview(data_dir: Path) -> list[dict[str, Any]]:
-    """List the curated fachwissen topic files with title, size and modification time."""
+    """List the curated fachwissen topic files with title, size, facts and modification time."""
     folder = fachwissen_dir(data_dir)
     if not folder.is_dir():
         return []
@@ -216,6 +216,7 @@ def fachwissen_overview(data_dir: Path) -> list[dict[str, Any]]:
                 "title": heading or path.stem,
                 "updated_at": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
                 "size": stat.st_size,
+                "facts": sum(line.startswith("- ") for line in text.splitlines()),
             }
         )
     return entries
