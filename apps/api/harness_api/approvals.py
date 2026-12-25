@@ -14,19 +14,28 @@ from langchain.agents.middleware import InterruptOnConfig
 from langchain_core.tools import BaseTool
 from langgraph.types import Interrupt
 
-Decision = Literal["approved", "always", "rejected"]
-ApprovalStatus = Literal["pending", "approved", "always", "rejected", "expired"]
+Decision = Literal["approved", "always", "edited", "rejected", "responded"]
 
 REJECT_MESSAGE = (
     "Die Person hat diese Aktion abgelehnt. Sie wurde nicht ausgeführt. Versuche sie nicht "
     "erneut und auch nicht auf einem anderen Weg, außer die Person bittet ausdrücklich darum."
 )
+# Deep Agents meldet eine Antwort wie ein erfolgreiches Ergebnis. Ohne den ersten Satz könnte der
+# Bot glauben, die Aktion sei gelaufen.
+RESPOND_MESSAGE = (
+    "Die Aktion wurde nicht ausgeführt. Die Person hat stattdessen geantwortet:\n\n{answer}\n\n"
+    "Richte dich danach. Ist die Aktion danach noch gewünscht, rufe das Tool mit den angepassten "
+    "Angaben erneut auf."
+)
+INVALID_EDIT = "Eine geänderte Angabe hat nicht das richtige Format."
+EMPTY_ANSWER = "Die Antwort darf nicht leer sein."
 APPROVAL_PROMPT = (
     "## Freigaben\n\n"
     "Aktionen in verbundenen Apps, die etwas senden, veröffentlichen, ändern, löschen oder "
     "kosten, werden automatisch angehalten: Die Person sieht eine Karte mit allen Angaben und "
-    "erlaubt oder lehnt ab. Bitte deshalb nicht zusätzlich im Text um Erlaubnis, sondern rufe "
-    "das Tool mit den vollständigen, endgültigen Angaben auf, sobald die Aktion gewünscht ist."
+    "erlaubt, ändert die Angaben, lehnt ab oder antwortet dir. Bitte deshalb nicht zusätzlich im "
+    "Text um Erlaubnis, sondern rufe das Tool mit den vollständigen, endgültigen Angaben auf, "
+    "sobald die Aktion gewünscht ist."
 )
 UNAVAILABLE_PROMPT = (
     "## Freigaben\n\n"
@@ -43,7 +52,10 @@ def needs_approval(tool: BaseTool) -> bool:
 
 def interrupt_config(names: Iterable[str]) -> dict[str, bool | InterruptOnConfig]:
     """Return the Deep Agents `interrupt_on` mapping that pauses the named tools."""
-    return {name: InterruptOnConfig(allowed_decisions=["approve", "reject"]) for name in names}
+    return {
+        name: InterruptOnConfig(allowed_decisions=["approve", "edit", "reject", "respond"])
+        for name in names
+    }
 
 
 def approval_id(interrupt: Interrupt, index: int) -> str:
@@ -61,20 +73,76 @@ def paused_actions(interrupts: Iterable[Interrupt]) -> list[tuple[str, dict[str,
 
 
 def resume_value(
-    interrupts: Iterable[Interrupt], decisions: Mapping[str, bool], allowed: Collection[str]
+    interrupts: Iterable[Interrupt],
+    decided: Mapping[str, Mapping[str, Any]],
+    allowed: Collection[str],
 ) -> dict[str, Any]:
-    """Build the LangGraph resume value; anything neither decided nor allowed is rejected."""
+    """Build the LangGraph resume value from the decided cards, by approval id.
+
+    An action without a card runs if its tool is always allowed and is rejected otherwise.
+    """
     return {
         interrupt.id: {
             "decisions": [
-                {"type": "approve"}
-                if decisions.get(approval_id(interrupt, index), action["name"] in allowed)
-                else {"type": "reject", "message": REJECT_MESSAGE}
+                _decision(action, decided.get(approval_id(interrupt, index)), allowed)
                 for index, action in enumerate(interrupt.value["action_requests"])
             ]
         }
         for interrupt in interrupts
     }
+
+
+def _decision(
+    action: Mapping[str, Any], card: Mapping[str, Any] | None, allowed: Collection[str]
+) -> dict[str, Any]:
+    """Translate one decided card into the decision Deep Agents expects."""
+    if card is None:
+        status = "approved" if action["name"] in allowed else "rejected"
+    else:
+        status = card["status"]
+    if status in ("approved", "always"):
+        return {"type": "approve"}
+    if card is not None and status == "edited":
+        args = {**action["args"], **card["edits"]}
+        return {"type": "edit", "edited_action": {"name": action["name"], "args": args}}
+    if card is not None and status == "responded":
+        return {"type": "respond", "message": RESPOND_MESSAGE.format(answer=card["message"])}
+    return {"type": "reject", "message": REJECT_MESSAGE}
+
+
+# Die Prüfung läuft vor dem Speichern: Eine unbrauchbare Antwort lässt die Karte offen.
+def card_changes(
+    card: Mapping[str, Any], decision: Decision, args: Mapping[str, str], message: str
+) -> dict[str, Any]:
+    """Return what a decision changes on its card; raise ValueError if it is not usable."""
+    if decision == "responded":
+        if not message.strip():
+            raise ValueError(EMPTY_ANSWER)
+        return {"status": decision, "message": message.strip()}
+    if decision != "edited":
+        return {"status": decision}
+    fields = {arg["name"]: arg for arg in card["args"]}
+    if not args or not args.keys() <= fields.keys():
+        raise ValueError(INVALID_EDIT)
+    edits = {name: _parse_edit(fields[name], text) for name, text in args.items()}
+    shown = [
+        {**arg, "value": readable_value(edits[arg["name"]])} if arg["name"] in edits else arg
+        for arg in card["args"]
+    ]
+    return {"status": decision, "edits": edits, "args": shown}
+
+
+def _parse_edit(field: Mapping[str, Any], text: str) -> object:
+    """Return an edited text in the type the argument had before."""
+    if not field.get("json"):
+        return text
+    try:
+        return json.loads(text)
+    except ValueError:
+        # Ein leeres Feld („null“) sagt nichts über seine Art, deshalb ist dort auch Text erlaubt.
+        if field["value"] == "null":
+            return text
+        raise ValueError(INVALID_EDIT) from None
 
 
 def approval_card(
@@ -97,7 +165,8 @@ def approval_card(
         "app": app_names.get(key, ""),
         "action": title if isinstance(title, str) and title else readable_name(short),
         "args": [
-            {"name": arg, "value": readable_value(value)} for arg, value in action["args"].items()
+            {"name": arg, "value": readable_value(value), "json": not isinstance(value, str)}
+            for arg, value in action["args"].items()
         ],
         "status": "pending",
     }

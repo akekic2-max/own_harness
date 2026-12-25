@@ -231,7 +231,11 @@ export type Consult = {
   status: ConsultStatus;
 };
 
-export type ApprovalDecision = "approved" | "always" | "rejected";
+/** What the person decides: changed details come as text, `message` goes to the bot. */
+export type ApprovalDecision =
+  | { decision: "approved" | "always" | "rejected" }
+  | { decision: "edited"; args: Record<string, string> }
+  | { decision: "responded"; message: string };
 
 /** An app action the bot paused on until the person decides. */
 export type Approval = {
@@ -239,11 +243,23 @@ export type Approval = {
   tool: string;
   app: string;
   action: string;
-  args: { name: string; value: string }[];
-  status: "pending" | "expired" | ApprovalDecision;
+  /** `json` marks values that are not plain text, e.g. numbers and lists. */
+  args: { name: string; value: string; json?: boolean }[];
+  status: "pending" | "expired" | ApprovalDecision["decision"];
+  /** The person's answer to the bot. */
+  message?: string;
+  /** Paid orders at fal.ai that are still open. */
+  warning?: string;
 };
 
-export type PendingApproval = { id: string; agent_id: string; chat_id: string };
+/** An open approval outside its chat: the card plus the bot, the chat and the bot's own words. */
+export type PendingApproval = Approval & {
+  agent_id: string;
+  chat_id: string;
+  chat_title: string;
+  note: string;
+  created_at: string;
+};
 
 export type Message = {
   role: "user" | "assistant";
@@ -504,6 +520,7 @@ export const api = {
   groupMessages: (groupId: string) =>
     request<GroupMessage[]>(`/api/groups/${groupId}/messages`),
   catalog: () => request<CatalogTool[]>("/api/tools"),
+  workingAgents: () => request<string[]>("/api/activity"),
   pendingApprovals: () => request<PendingApproval[]>("/api/approvals"),
   disallowTool: (agentId: string, tool: string) =>
     request<void>(`/api/agents/${agentId}/allowed-tools/${encodeURIComponent(tool)}`, {
@@ -676,14 +693,14 @@ function json(method: string, body: unknown): RequestInit {
 export type TurnInput =
   | { content: string; files: string[] }
   | { regenerate: true }
-  | { approvalId: string; decision: ApprovalDecision };
+  | { approvalId: string; answer: ApprovalDecision };
 
 function turnRequest(input: TurnInput): { path: string; body?: string } {
   if ("regenerate" in input) return { path: "regenerate" };
   if ("approvalId" in input) {
     return {
       path: `approvals/${encodeURIComponent(input.approvalId)}`,
-      body: JSON.stringify({ decision: input.decision }),
+      body: JSON.stringify(input.answer),
     };
   }
   return { path: "messages", body: JSON.stringify(input) };

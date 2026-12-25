@@ -54,11 +54,14 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "Reasoning effort is not supported by this model"
     ),
     # Approvals
-    "Achtung, noch offene Bestellung": "Warning, an order is still open",
     "Diese Freigabe ist nicht mehr offen.": "This approval is no longer open.",
     "Nach einer Freigabe kann die Antwort nicht neu erzeugt werden.": (
         "The answer cannot be regenerated after an approval."
     ),
+    "Eine geänderte Angabe hat nicht das richtige Format.": (
+        "One of the changed details does not have the right format."
+    ),
+    "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
     # Files and uploads
     "Datei konnte nicht gelesen werden": "The file could not be read",

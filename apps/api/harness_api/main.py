@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import uuid
+from collections import Counter
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import replace
@@ -30,6 +31,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from harness_api import oauth
 from harness_api.access import Permissions, PersonMiddleware, person_of
+from harness_api.activity import TrackedEngine
 from harness_api.agent_builder import AgentBuilder, AgentDraft, GoalAssist
 from harness_api.agent_registry import (
     ProfileRegistry,
@@ -39,7 +41,7 @@ from harness_api.agent_registry import (
     save_custom_agent_ui_translation,
 )
 from harness_api.app_keys import accepts_key
-from harness_api.approvals import Decision
+from harness_api.approvals import Decision, card_changes
 from harness_api.brand import (
     BrandProfileBuilder,
     load_brand_profile,
@@ -162,9 +164,14 @@ class SendMessage(BaseModel):
 
 
 class ApprovalDecision(BaseModel):
-    """The person's answer on an approval card; `always` also allows the tool from now on."""
+    """The person's answer on an approval card; `always` also allows the tool from now on.
+
+    `edited` brings the changed arguments as text in `args`, `responded` a `message` for the bot.
+    """
 
     decision: Decision
+    args: dict[str, str] = Field(default_factory=dict)
+    message: str = Field(default="", max_length=20_000)
 
 
 class ModelChoice(BaseModel):
@@ -399,7 +406,7 @@ IMAGE_SUFFIXES = {
     ".apng",
 }
 # Only these are assets for the library; plain text, Markdown and data files are
-# the agent's working notes and stay hidden.
+# the agent's working notes and stay hidden, except for finished drafts.
 DOCUMENT_SUFFIXES = {
     ".pdf",
     ".doc",
@@ -446,7 +453,7 @@ def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str
 
 
 def with_history(message: str, history: list[dict[str, Any]]) -> str:
-    """Prefix a message with the chat so far, for a fresh session after a model switch."""
+    """Prefix a message with the chat so far, for a fresh thread after a model switch."""
     lines: list[str] = []
     for item in history:
         if item["error"] and not item["content"]:
@@ -517,9 +524,13 @@ def mentioned_files(workspace: Path, text: str) -> list[str]:
     return found
 
 
-def file_kind(path: Path) -> str:
-    """Classify a library file as image, document, media or other."""
-    suffix = path.suffix.lower()
+# Fertige Texte legt der Bot als Markdown unter „entwuerfe“ ab. Nur dort zählt Markdown als
+# Dokument, damit seine Notizen an anderen Stellen verborgen bleiben.
+def file_kind(rel: Path) -> str:
+    """Classify a workspace-relative library file as image, document, media or other."""
+    suffix = rel.suffix.lower()
+    if suffix == ".md" and rel.parts[0] == "entwuerfe":
+        return "document"
     if suffix in IMAGE_SUFFIXES:
         return "image"
     if suffix in DOCUMENT_SUFFIXES:
@@ -609,9 +620,13 @@ def create_app(
     provider_source = providers or Providers(settings)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
+    working: Counter[str] = Counter()
     busy: set[str] = set()
     group_busy: set[str] = set()
     translation_failed_until: dict[str, float] = {}
+
+    def tracked(engines: Mapping[str, AgentEngine]) -> dict[str, AgentEngine]:
+        return {name: TrackedEngine(item, working) for name, item in engines.items()}
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
@@ -723,7 +738,7 @@ def create_app(
     async def turn_request_for(
         profile: AgentProfile,
         message: str,
-        session_id: str,
+        thread_id: str,
         resume: bool,
         *,
         person: Person | None = None,
@@ -753,7 +768,7 @@ def create_app(
         request = TurnRequest(
             profile=profile,
             workspace=workspace,
-            session_id=session_id,
+            thread_id=thread_id,
             resume=resume,
             message=message,
             mcp_servers=servers,
@@ -768,11 +783,7 @@ def create_app(
             language=language,
             allowed_tools=allowed,
             can_approve=can_approve,
-            decisions=(
-                {item["id"]: item["status"] in ("approved", "always") for item in batch}
-                if batch
-                else None
-            ),
+            decisions={item["id"]: item for item in batch} if batch else None,
             paused_tools=frozenset(item["tool"] for item in batch or ()),
             orders=orders,
         )
@@ -841,14 +852,14 @@ def create_app(
         choice = model_choice(profile.id)
         provider = choice["provider"] or OPENCODE
         if chat.started and chat.engine != provider:
-            store.reset_session(chat.id, force=True)
+            store.reset_thread(chat.id, force=True)
             chat = chat_or_404(chat.id)
         if not chat.started:
             message = with_history(message, history)
         return await turn_request_for(
             profile,
             message,
-            chat.session_id,
+            chat.thread_id,
             chat.started,
             person=person,
             heartbeat=heartbeat,
@@ -1035,12 +1046,12 @@ def create_app(
                 store, profile.id, settings.dreaming_time, settings.heartbeat_time
             )
         if injected:
-            holder.update(injected)
+            holder.update(tracked(injected))
             yield
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
         async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
-            holder.update(make_engines(settings, checkpointer))
+            holder.update(tracked(make_engines(settings, checkpointer)))
             collector = FalCollector(store, settings.data_dir, mcp_servers)
             tasks = [asyncio.create_task(collector.run())]
             if settings.routines_enabled:
@@ -1117,6 +1128,16 @@ def create_app(
             public_agent(profile, person, language)
             for profile in profiles.values()
             if people.may_use(person, profile.id)
+        ]
+
+    @app.get("/api/activity")
+    def list_working_agents(request: Request) -> list[str]:
+        """Return the ids of the person's bots that are working right now."""
+        person = person_of(request)
+        return [
+            agent_id
+            for agent_id, turns in list(working.items())
+            if turns > 0 and agent_id in profiles and people.may_use(person, agent_id)
         ]
 
     @app.post("/api/agents/builder/questions")
@@ -1715,7 +1736,7 @@ def create_app(
             if not path.is_file():
                 continue
             rel = path.relative_to(workspace)
-            if library_excluded(rel) or file_kind(path) == "other":
+            if library_excluded(rel) or file_kind(rel) == "other":
                 continue
             try:
                 stat = path.stat()
@@ -1731,7 +1752,7 @@ def create_app(
                         "size": stat.st_size,
                         "modified": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
                         "source": "upload" if posix.startswith("uploads/") else "agent",
-                        "kind": file_kind(path),
+                        "kind": file_kind(rel),
                     },
                 )
             )
@@ -1756,9 +1777,10 @@ def create_app(
             or not candidate.is_file()
         ):
             raise HTTPException(404, "Datei nicht gefunden")
-        if library_excluded(candidate.relative_to(workspace)):
+        rel = candidate.relative_to(workspace)
+        if library_excluded(rel):
             raise HTTPException(404, "Datei nicht gefunden")
-        kind = file_kind(candidate)
+        kind = file_kind(rel)
         media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
         inline = kind == "image" or (kind == "media" and media_type.startswith("video/"))
         return FileResponse(
@@ -2039,10 +2061,11 @@ def create_app(
         return await start_turn(chat, engine_text, history, language_from(request))
 
     @app.get("/api/approvals")
-    def list_pending_approvals(request: Request) -> list[dict[str, str]]:
+    def list_pending_approvals(request: Request) -> list[dict[str, Any]]:
         person = person_of(request)
+        language = language_from(request)
         return [
-            item
+            {**item, "chat_title": localize_chat_title(item["chat_title"], language)}
             for item in store.pending_approvals()
             if item["agent_id"] in profiles and permissions.sees_chat(person, item["chat_id"])
         ]
@@ -2058,11 +2081,24 @@ def create_app(
         # „Immer“ gilt für alle, die den Bot nutzen, und bleibt deshalb beim Besitzer.
         if body.decision == "always" and people.bot_owner(chat.agent_id) != person_of(request):
             raise HTTPException(403, "Das darf nur, wem der Bot gehört.")
-        batch = store.decide_approval(chat_id, approval_id, body.decision)
+        card = next(
+            (
+                item
+                for item in store.pending_approvals()
+                if item["chat_id"] == chat_id and item["id"] == approval_id
+            ),
+            None,
+        )
+        if card is None:
+            raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
+        try:
+            changes = card_changes(card, body.decision, body.args, body.message)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        batch = store.decide_approval(chat_id, approval_id, changes)
         if batch is None:
             raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
         if body.decision == "always":
-            card = next(item for item in batch if item["id"] == approval_id)
             store.allow_tool(chat.agent_id, card["tool"], card["app_key"], card["action"])
         if any(item["status"] == "pending" for item in batch):
             return StreamingResponse(
@@ -2172,8 +2208,8 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
-                if event.kind == "session":
-                    store.set_session(chat_id, event.text)
+                if event.kind == "thread":
+                    store.set_thread(chat_id, event.text)
                     continue
                 if event.kind == "media":
                     item = media_item(event)
@@ -2183,7 +2219,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
                     continue
                 if event.kind == "approval" and event.data:
                     approvals.append(event.data)
-                    # The paused session must survive even if the client leaves right now.
+                    # The paused thread must survive even if the client leaves right now.
                     store.mark_started(chat_id, provider)
                     yield sse("approval", event.data)
                     continue
@@ -2213,7 +2249,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
             approvals=approvals or None,
         )
         if error is not None and not request.resume:
-            store.reset_session(chat_id)
+            store.reset_thread(chat_id)
         busy.discard(chat_id)
 
 
@@ -2232,7 +2268,7 @@ async def _stream_group_bot(
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
-                if event.kind == "session":
+                if event.kind == "thread":
                     continue
                 if event.kind == "media":
                     item = media_item(event)

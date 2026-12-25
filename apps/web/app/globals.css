@@ -273,6 +273,40 @@ body {
   }
 }
 
+/* Gesicht eines Bots, der gerade arbeitet: Er sieht sich um und blinzelt. */
+.creature-look {
+  animation: creature-look 5s ease-in-out infinite;
+}
+.creature-blink {
+  transform-origin: 50px 52px;
+  animation: creature-blink 3.4s linear infinite;
+}
+@keyframes creature-look {
+  0%,
+  30%,
+  100% {
+    transform: translate(3px, -2px);
+  }
+  40%,
+  60% {
+    transform: translate(-5px, 0);
+  }
+  70%,
+  90% {
+    transform: translate(5px, 2px);
+  }
+}
+@keyframes creature-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96.5% {
+    transform: scaleY(0.1);
+  }
+}
+
 /* Shared controls. Buttons keep their display so callers can still lay them out. */
 @utility btn-primary {
   flex-shrink: 0;

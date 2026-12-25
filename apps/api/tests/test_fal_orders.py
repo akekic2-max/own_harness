@@ -210,8 +210,10 @@ def test_open_order_asks_again_despite_always(tmp_path: Path, fal: type[FakeFal]
     model = scripted(order("Dose im Schnee"))
     text = talk(tmp_path, fal, model)
     assert "event: approval" in text
-    assert "noch offene Bestellung" in text
-    assert "Dose am Strand" in text
+    card = json.loads(text.split("event: approval\ndata: ")[1].splitlines()[0])
+    assert "Dose am Strand" in card["warning"]
+    # Der Hinweis ist keine Angabe, sonst ginge er beim Ändern der Karte an fal.ai.
+    assert [arg["name"] for arg in card["args"]] == ["requests"]
     assert fal.calls == ["submit_jobs"]
     assert "Dose am Strand" in str(model.prompts[0][0].content)
     assert "auftrag-1" in str(model.prompts[0][0].content)

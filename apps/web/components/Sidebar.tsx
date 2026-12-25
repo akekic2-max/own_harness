@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
+import { WorkingAgents } from "@/lib/useActivity";
 import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
@@ -42,7 +43,8 @@ type Props = {
   waitingGoals: number;
   onOpenGoals: () => void;
   pendingApprovals: number;
-  onOpenApproval: () => void;
+  approvalsOpen: boolean;
+  onOpenApprovals: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
   onNewAgent: () => void;
@@ -94,22 +96,23 @@ export function Sidebar(props: Props) {
             </span>
           )}
         </button>
-        {props.pendingApprovals > 0 && (
-          <button
-            type="button"
-            onClick={props.onOpenApproval}
-            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
-          >
-            <CheckIcon />
-            <span className="min-w-0 flex-1 truncate">{t("common.sidebar.approvals")}</span>
+        <button
+          type="button"
+          onClick={props.onOpenApprovals}
+          aria-current={props.approvalsOpen ? "page" : undefined}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+        >
+          <CheckIcon />
+          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.approvals")}</span>
+          {props.pendingApprovals > 0 && (
             <span
               aria-label={t("common.sidebar.approvals.count", { count: props.pendingApprovals })}
               className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
             >
               {props.pendingApprovals > 99 ? "99+" : props.pendingApprovals}
             </span>
-          </button>
-        )}
+          )}
+        </button>
       </div>
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
@@ -263,6 +266,7 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
 
 function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: Props) {
   const { t } = useT();
+  const working = useContext(WorkingAgents);
   return (
     <section>
       <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
@@ -280,6 +284,7 @@ function AgentList({ agents, agentId, groupOpen, onSelectAgent, onEditAgent }: P
                 <span className="block truncate text-xs text-fg-subtle">
                   {agent.template.label}
                 </span>
+                {working.has(agent.id) && <span className="sr-only">{t("common.agent.working")}</span>}
               </span>
             </button>
             <span className="ml-0.5 flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">

@@ -281,21 +281,21 @@ class AgentBuilder:
 
         Args:
             settings: Supplies `builder_model` and the saved provider keys.
-            model_factory: Builds a chat model for a model id, session id and effort;
+            model_factory: Builds a chat model for a model id, thread id and effort;
                 tests inject a fake model here.
 
         """
         self.settings = settings
         self.model_factory = model_factory or (
-            lambda model_id, session_id, effort: chat_model(
-                settings, ModelRef(helper_model(settings).provider, model_id), session_id, effort
+            lambda model_id, thread_id, effort: chat_model(
+                settings, ModelRef(helper_model(settings).provider, model_id), thread_id, effort
             )
         )
 
     def _model(self) -> BaseChatModel:
-        """Build a builder chat model with its own builder session id."""
-        session = f"agent-builder-{uuid.uuid4().hex}"
-        return self.model_factory(helper_model(self.settings).model, session, None)
+        """Build a builder chat model with its own builder thread id."""
+        thread_id = f"agent-builder-{uuid.uuid4().hex}"
+        return self.model_factory(helper_model(self.settings).model, thread_id, None)
 
     def _complete(
         self,

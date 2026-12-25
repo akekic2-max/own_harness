@@ -35,7 +35,7 @@ class Outbox:
     def tools(self) -> list[BaseTool]:
         def make(name: str, metadata: dict[str, Any] | None) -> BaseTool:
             async def call(to: str = "", details: dict[str, Any] | None = None) -> str:
-                self.ran.append((name, {"to": to}))
+                self.ran.append((name, {"to": to, "details": details} if details else {"to": to}))
                 return f"ok {name}"
 
             return StructuredTool.from_function(
@@ -103,8 +103,12 @@ def send(client: TestClient, chat_id: str, text: str = "Los") -> list[tuple[str,
     return events(client.post(f"/api/chats/{chat_id}/messages", json={"content": text}))
 
 
-def decide(client: TestClient, chat_id: str, card: dict[str, Any], decision: str) -> Any:
-    return client.post(f"/api/chats/{chat_id}/approvals/{card['id']}", json={"decision": decision})
+def decide(
+    client: TestClient, chat_id: str, card: dict[str, Any], decision: str, **more: Any
+) -> Any:
+    return client.post(
+        f"/api/chats/{chat_id}/approvals/{card['id']}", json={"decision": decision, **more}
+    )
 
 
 def cards(stream: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
@@ -137,16 +141,19 @@ def test_action_waits_for_the_person_and_runs_once_after_approval(
     (card,) = cards(stream)
     assert (card["app"], card["action"], card["status"]) == ("Mail", "Send email", "pending")
     assert card["args"] == [
-        {"name": "to", "value": "kunde@x.de"},
-        {"name": "details", "value": '{\n  "betreff": "Hallo"\n}'},
+        {"name": "to", "value": "kunde@x.de", "json": False},
+        {"name": "details", "value": '{\n  "betreff": "Hallo"\n}', "json": True},
     ]
     assert stream[-1][0] == "done"
-    assert client.get("/api/approvals").json() == [
-        {"id": card["id"], "agent_id": "kampagnen", "chat_id": chat}
-    ]
+    # Der Bereich „Freigaben“ zeigt dieselbe Karte, dazu Bot, Chat und was der Bot dazu schrieb.
+    (waiting,) = client.get("/api/approvals").json()
+    assert {key: waiting[key] for key in card} == card
+    assert (waiting["agent_id"], waiting["chat_id"]) == ("kampagnen", chat)
+    assert (waiting["chat_title"], waiting["note"]) == ("Los", "Ich sende.")
+    assert waiting["created_at"]
 
     resumed = events(decide(client, chat, card, "approved"))
-    assert outbox.ran == [(SEND, {"to": "kunde@x.de"})]
+    assert outbox.ran == [(SEND, {"to": "kunde@x.de", "details": {"betreff": "Hallo"}})]
     assert text(resumed) == "Gesendet."
     assert not any(kind == "activity" for kind, _ in resumed)
     assert client.get("/api/approvals").json() == []
@@ -170,6 +177,75 @@ def test_rejected_action_never_runs_and_the_bot_is_told(
     assert text(events(decide(client, chat, card, "rejected"))) == "Verstanden."
     assert outbox.ran == []
     assert "abgelehnt" in str(model.prompts[-1][-1].content)
+
+
+def test_edited_action_runs_with_the_changed_values(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    send_call = call(SEND, "c1", to="a@x.de", details={"betreff": "Hallo", "anzahl": 3})
+    model.replies = iter([asks(send_call), AIMessage(content="Gesendet.")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    changes = {"details": '{"betreff": "Servus", "anzahl": 4}'}
+    assert text(events(decide(client, chat, card, "edited", args=changes))) == "Gesendet."
+    assert outbox.ran == [(SEND, {"to": "a@x.de", "details": {"betreff": "Servus", "anzahl": 4}})]
+
+    # Der Bot erfährt, womit die Aktion wirklich lief, und die Karte zeigt es ebenfalls.
+    assert "Servus" in str(model.prompts[-1][-1].content)
+    stored = client.get(f"/api/chats/{chat}/messages").json()[1]["approvals"][0]
+    assert stored["status"] == "edited"
+    assert "Servus" in stored["args"][1]["value"]
+
+
+def test_answer_reaches_the_bot_without_running_the_action(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Mache ich.")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    answer = decide(client, chat, card, "responded", message="Bitte kürzer schreiben.")
+    assert text(events(answer)) == "Mache ich."
+    assert outbox.ran == []
+    told = str(model.prompts[-1][-1].content)
+    assert "Bitte kürzer schreiben." in told
+    assert "nicht ausgeführt" in told
+    stored = client.get(f"/api/chats/{chat}/messages").json()[1]["approvals"][0]
+    assert (stored["status"], stored["message"]) == ("responded", "Bitte kürzer schreiben.")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"decision": "edited"},
+        {"decision": "edited", "args": {"details": "{kaputt"}},
+        {"decision": "edited", "args": {"bcc": "fremd@x.de"}},
+        {"decision": "responded", "message": "  "},
+    ],
+)
+def test_unusable_answer_leaves_the_card_open(
+    client: TestClient, model: ScriptedModel, outbox: Outbox, answer: dict[str, Any]
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="a", details={"betreff": "Hallo"}))])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    assert decide(client, chat, card, **answer).status_code == 422
+    assert [item["id"] for item in client.get("/api/approvals").json()] == [card["id"]]
+    assert outbox.ran == []
+
+
+def test_mixed_batch_gives_every_action_its_own_answer(
+    client: TestClient, model: ScriptedModel, outbox: Outbox
+) -> None:
+    batch = asks(*(call(SEND, f"c{n}", to=to) for n, to in enumerate("abcd")))
+    model.replies = iter([batch, AIMessage(content="Fertig.")])
+    chat = new_chat(client)
+    first, second, third, fourth = cards(send(client, chat))
+    decide(client, chat, second, "edited", args={"to": "neu"})
+    decide(client, chat, third, "responded", message="Später.")
+    decide(client, chat, fourth, "rejected")
+    assert text(events(decide(client, chat, first, "approved"))) == "Fertig."
+    # Aktionen einer Antwort laufen gleichzeitig, ihre Reihenfolge ist deshalb offen.
+    assert sorted(args["to"] for _, args in outbox.ran) == ["a", "neu"]
 
 
 def test_read_only_tools_run_directly_and_unmarked_tools_ask(
@@ -350,6 +426,26 @@ def test_existing_database_gets_the_approvals_column(settings: Settings) -> None
     assert Store(path).list_messages("c")[0]["approvals"] is None
 
 
+def test_chat_from_before_the_thread_id_rename_keeps_its_open_card(
+    client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="kunde@x.de")), AIMessage(content="Gesendet.")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    store = app.state.store
+    before = store.get_chat(chat)
+
+    # Datenbank in den alten Stand versetzen und wie beim Neustart zweimal öffnen.
+    with closing(sqlite3.connect(store.path)) as db, db:
+        db.execute("ALTER TABLE chats RENAME COLUMN thread_id TO session_id")
+    Store(store.path)
+    Store(store.path)
+
+    assert store.get_chat(chat) == before
+    assert text(events(decide(client, chat, card, "approved"))) == "Gesendet."
+    assert outbox.ran == [(SEND, {"to": "kunde@x.de"})]
+
+
 def test_open_calls_are_answered_before_the_next_prompt(
     client: TestClient, model: ScriptedModel, outbox: Outbox
 ) -> None:
@@ -367,7 +463,7 @@ def test_card_of_an_own_routine_can_be_approved(
     body = {"name": "Versand", "prompt": "Sende den Bericht.", "time": "09:00"}
     routine = client.post("/api/agents/kampagnen/routines", json=body).json()
     runner = app.state.routines
-    # Zweimal, weil jeder Lauf mit einer frischen Sitzung beginnt.
+    # Zweimal, weil jeder Lauf mit einem frischen Thread beginnt.
     for run in (1, 2):
         model.replies = iter([asks(call(SEND, f"c{run}", to="a")), AIMessage(content="Gesendet.")])
         client.portal.call(runner.run_routine, app.state.store.get_routine(routine["id"]))

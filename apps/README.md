@@ -130,6 +130,16 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 `~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
 „Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
 
+### Figuren
+
+Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Ruhegesicht ergeben sich aus seiner ID,
+deshalb bekommt auch jeder neue Bot sofort eine und behält sie. Ein eigenes Bild (Agent-Fenster,
+„Allgemein“) ersetzt die Figur.
+
+Arbeitet ein Bot gerade, öffnet er die Augen und sieht sich um, sonst ruht er. Das gilt für Chats,
+Gruppenchats, Fragen anderer Bots und tägliche Läufe. Bei einem freigeschalteten Bot sehen es alle, die
+ihn nutzen dürfen, aber nicht, für wen er arbeitet.
+
 ## Wissen
 
 Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
@@ -197,8 +207,19 @@ Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat 
 ### Freigaben
 
 Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
-ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Die Aktion läuft erst, wenn du
-sie erlaubst. Offene Karten zählt „Freigaben“ in der Sidebar, auch die aus täglichen Routinen.
+ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vier Möglichkeiten:
+
+- **Erlauben:** Die Aktion läuft wie vorgeschlagen.
+- **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
+  Agent erfährt, was du geändert hast.
+- **Ablehnen:** Die Aktion läuft nicht, und der Agent versucht es nicht erneut.
+- **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
+  Beispiel mit einem neuen Vorschlag.
+
+„Freigaben“ in der Sidebar zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
+täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
+in den Chat springen. Nach einer Entscheidung arbeitet der Bot weiter, auch wenn du das Fenster
+schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 
 - **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
   Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von

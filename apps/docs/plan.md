@@ -140,6 +140,10 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Umgesetzt: `interrupt_on` für alle App-Tools ohne `readOnlyHint`, auch in Subagents und
      Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps verbinden“ widerrufbar;
      Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
+   - „Freigaben“ in der Sidebar öffnet ein Fenster mit allen offenen Anfragen aller Bots, nach Chat
+     gruppiert, mit denselben Karten wie im Chat. Kein Verlauf.
+   - Die Karte bietet alle vier Entscheidungen von Deep Agents: Erlauben, Bearbeiten, Ablehnen,
+     Antworten.
 6. ✅ **Gruppenchats** – @-Erwähnungen und `frage_bot`.
 7. ✅ **„Wissen“ mit vier Bereichen** – Marke, Regeln, Dokumente, Gelerntes statt elf Seiten. Übersicht
    und reine Info-Seiten entfallen.
@@ -155,6 +159,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      nach Abbruch oder Neustart, nichts wird unbemerkt doppelt bestellt.
    - Offen: eine echte Bestellung über `submit_jobs`. Bis dahin gilt sie nach der Test-Regel in
      `CLAUDE.md` als nicht fertig.
+10. ✅ **Figuren für Bots** – glänzende Formen statt Kreisen mit Buchstaben, offene Augen bei der Arbeit.
+   - Gezeichnet als Vektorgrafik (`components/Creature.tsx`), Aussehen aus der ID (`lib/creature.ts`).
+   - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
 
 ## Prüfung pro Schritt
 

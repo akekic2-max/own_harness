@@ -11,7 +11,7 @@ from harness_api.consult import ConsultService
 from harness_api.fal_orders import OrderBook
 from harness_api.profiles import AgentProfile
 
-EventKind = Literal["text", "activity", "session", "done", "error", "media", "consult", "approval"]
+EventKind = Literal["text", "activity", "thread", "done", "error", "media", "consult", "approval"]
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class EngineEvent:
     """One piece of a streamed agent answer.
 
     `text` carries a chunk of the answer, `activity` a short German status line such as
-    "Liest eine Datei", `session` an engine-assigned session id (stored so the next turn
+    "Liest eine Datei", `thread` an engine-assigned thread id (stored so the next turn
     can resume it), `media` a saved library image or video in `data` (`path`, `kind`,
     `name`), `consult` the status of a `frage_bot` call in `data` (`id`, `agent_id`, `name`,
     `question`, `status`, and once finished `answer`), `approval` an app action in `data` that
@@ -58,7 +58,8 @@ class TurnRequest:
     """Everything an engine needs to run one turn of a chat.
 
     `allowed_tools` are app tools the person always allows. `decisions` maps approval ids to
-    allow (`True`) or reject and continues a paused turn instead of sending `message`;
+    their decided cards (see `approvals.card_changes`) and continues a paused turn instead of
+    sending `message`;
     `paused_tools` names the tools that turn is paused on. With `can_approve=False` nobody can
     answer a card, so tools that need one are not offered. `orders` remembers what the bot orders
     at fal.ai.
@@ -66,7 +67,7 @@ class TurnRequest:
 
     profile: AgentProfile
     workspace: Path
-    session_id: str
+    thread_id: str
     resume: bool
     message: str
     mcp_servers: dict[str, McpServer] = field(default_factory=dict)
@@ -79,7 +80,7 @@ class TurnRequest:
     language: str = "de"
     allowed_tools: frozenset[str] = frozenset()
     can_approve: bool = True
-    decisions: Mapping[str, bool] | None = None
+    decisions: Mapping[str, Mapping[str, Any]] | None = None
     paused_tools: frozenset[str] = frozenset()
     orders: OrderBook | None = None
 

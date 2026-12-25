@@ -249,11 +249,11 @@ def test_dreaming_with_note_runs_turn_in_own_chat(
     assert DREAMING_PROMPT in str(model.prompts[0][-1].content)
 
     # Every run starts a fresh engine thread in the same chat.
-    first_session = runner.store.get_chat(chat.id).session_id
+    first_thread = runner.store.get_chat(chat.id).thread_id
     second = run_now(client, result)
     assert second.chat_id == chat.id
     second_chat = runner.store.get_chat(chat.id)
-    assert second_chat.session_id != first_session
+    assert second_chat.thread_id != first_thread
     assert second_chat.title == "Routine: Dreaming"
     assert len(client.get(f"/api/chats/{chat.id}/messages").json()) == 4
     assert len(model.prompts) == 2

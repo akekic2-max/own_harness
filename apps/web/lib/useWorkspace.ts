@@ -16,6 +16,7 @@ import {
   type TurnInput,
   type Upload,
 } from "./api";
+import { decidedApproval } from "./approvals";
 import { useT, type MessageKey } from "./i18n";
 
 /** The bot that opens on the next start. */
@@ -77,6 +78,14 @@ export function useWorkspace() {
       if (shownChat.current === id) setMessages(list);
     },
     [showChat],
+  );
+
+  // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.
+  const reloadChat = useCallback(
+    (id: string) => {
+      if (shownChat.current === id && liveChat.current !== id) void openChat(id);
+    },
+    [openChat],
   );
 
   useEffect(() => {
@@ -150,7 +159,7 @@ export function useWorkspace() {
   }, [chatId, streaming, t]);
 
   const decide = useCallback(
-    async (approvalId: string, decision: ApprovalDecision) => {
+    async (approvalId: string, answer: ApprovalDecision) => {
       if (!chatId || !agentId || streaming) return;
       const batch = messages.find((m) => m.approvals?.some((a) => a.id === approvalId))?.approvals;
       // The bot continues only after the last open card of the batch.
@@ -158,13 +167,13 @@ export function useWorkspace() {
       setMessages((list) => {
         const decided = list.map((m) => ({
           ...m,
-          approvals: m.approvals?.map((a) => (a.id === approvalId ? { ...a, status: decision } : a)),
+          approvals: m.approvals?.map((a) => (a.id === approvalId ? decidedApproval(a, answer) : a)),
         }));
         return last
           ? [...decided, { role: "assistant", content: "", error: null }]
           : decided;
       });
-      await runTurn(chatId, { approvalId, decision });
+      await runTurn(chatId, { approvalId, answer });
       await refreshChats(agentId);
     },
     [agentId, chatId, messages, streaming, refreshChats, t],
@@ -261,6 +270,8 @@ export function useWorkspace() {
       setActivity(null);
       // Zwischendurch weg und wieder zurück: Die fertige Antwort kommt vom Server.
       if (liveChat.current === null && shownChat.current === id) void openChat(id);
+      // Ist die Antwort fertig, darf der Chat wieder neu geladen werden.
+      if (liveChat.current === id) liveChat.current = null;
     }
   }
 
@@ -310,6 +321,7 @@ export function useWorkspace() {
     selectAgent: setAgentId,
     openChat,
     openAgentChat,
+    reloadChat,
     decide,
     newChat,
     deleteChat,
