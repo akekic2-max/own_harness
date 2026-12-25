@@ -814,6 +814,11 @@ class Store:
                 latest[key] = _goal_update(row)
         return latest
 
+    def delete_goal_updates(self, agent_id: str, slug: str) -> None:
+        """Delete the reports, questions and answers of one goal."""
+        with self._connect() as db:
+            db.execute("DELETE FROM goal_updates WHERE agent_id = ? AND slug = ?", (agent_id, slug))
+
     # Die Antwort steht direkt an der Frage. So gilt die Frage sofort als beantwortet, und die
     # Antwort geht nicht verloren, falls der nächste Lauf scheitert.
     def answer_goal_update(self, update_id: int, answer: str) -> None:

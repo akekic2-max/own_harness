@@ -103,6 +103,7 @@ export function GoalsView({
             goal={goal}
             agent={agents.find((agent) => agent.id === goal.agent_id)}
             onChanged={load}
+            onDeleted={() => setPage({ kind: "list" })}
           />
         ) : (
           <p className="text-sm text-fg-muted">{t("goals.detail.missing")}</p>

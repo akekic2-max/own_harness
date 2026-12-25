@@ -18,10 +18,12 @@ export function GoalDetail({
   goal,
   agent,
   onChanged,
+  onDeleted,
 }: {
   goal: DashboardGoal;
   agent?: Agent;
   onChanged: () => Promise<void>;
+  onDeleted: () => void;
 }) {
   const { t } = useT();
   const [editing, setEditing] = useState(false);
@@ -40,6 +42,14 @@ export function GoalDetail({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function remove() {
+    if (!window.confirm(t("goals.detail.deleteConfirm", { title: goal.title }))) return;
+    await act(async () => {
+      await api.deleteGoal(goal.agent_id, goal.slug);
+      onDeleted();
+    });
   }
 
   if (editing) {
@@ -153,6 +163,14 @@ export function GoalDetail({
               {goal.status === "active" ? t("goals.detail.pause") : t("goals.detail.resume")}
             </button>
           )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void remove()}
+            className="btn-danger sm:ml-auto"
+          >
+            {t("goals.detail.delete")}
+          </button>
         </div>
       )}
       {problem && !goal.working && (

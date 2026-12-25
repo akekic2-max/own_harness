@@ -266,6 +266,11 @@ def list_goals(workspace: Path) -> list[Goal]:
     return goals
 
 
+def delete_goal(workspace: Path, slug: str) -> None:
+    """Delete one goal file."""
+    (goals_dir(workspace) / f"{slug}.md").unlink(missing_ok=True)
+
+
 def goal_paths(workspace: Path) -> list[str]:
     """Return the virtual memory paths of all existing goal files, sorted."""
     folder = goals_dir(workspace)

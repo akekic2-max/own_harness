@@ -194,3 +194,53 @@ def test_goal_links_only_existing_visible_files(tmp_path: Path) -> None:
             state="Fertig.",
         )
         assert goal(client, slug)["result_files"] == ["entwuerfe/plan-märz.md"]
+
+
+def test_deleting_a_goal_removes_its_notes_but_keeps_finished_files(tmp_path: Path) -> None:
+    with make_client(tmp_path, scripted()) as client:
+        slug = add_goal(client, "Messe")
+        other = add_goal(client, "Newsletter")
+        ask(client, slug)
+        workspace = tmp_path / "agents" / "kampagnen"
+        buffers = workspace / "memories" / "user" / "projects"
+        buffers.mkdir(parents=True, exist_ok=True)
+        for name in (slug, other):
+            (buffers / f"{name}.md").write_text("# Projekt\n\n- Notiz\n", encoding="utf-8")
+        draft = workspace / "entwuerfe" / "plan.md"
+        draft.parent.mkdir(exist_ok=True)
+        draft.write_text("# Plan", encoding="utf-8")
+
+        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+
+        assert [item["slug"] for item in client.get("/api/goals").json()] == [other]
+        assert [path.stem for path in buffers.glob("*.md")] == [other]
+        assert draft.is_file()
+        assert client.delete(f"{GOALS}/{slug}").status_code == 404
+        # Ein neues Ziel mit gleichem Namen beginnt ohne die alte Frage.
+        assert add_goal(client, "Messe") == slug
+        assert goal(client, slug)["last_update"] is None
+
+
+def test_goal_cannot_be_deleted_while_the_bot_works_on_goals(tmp_path: Path) -> None:
+    with make_client(tmp_path, scripted()) as client:
+        slug = add_goal(client, "Messe")
+        app: Any = client.app
+        runner = app.state.routines
+        runner.goal_runs.add(("kampagnen", slug))
+        assert client.delete(f"{GOALS}/{slug}").status_code == 409
+        runner.goal_runs.clear()
+
+        for routine in store_of(client).list_routines("kampagnen"):
+            runner.running.add(routine.id)
+            assert client.delete(f"{GOALS}/{slug}").status_code == 409, routine.kind
+            runner.running.clear()
+
+        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+
+
+def test_delete_goal_never_leaves_the_goal_folder(tmp_path: Path) -> None:
+    with make_client(tmp_path, scripted()) as client:
+        memory = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "AGENTS.md"
+        add_goal(client, "Messe")
+        assert client.delete(f"{GOALS}/..%2FAGENTS").status_code == 404
+        assert memory.is_file()
