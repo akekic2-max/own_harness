@@ -14,8 +14,11 @@ function split(content: string): { heading: string; body: string } {
 export const rulesBody = (content: string) => split(content).body;
 
 /** One entry per rule, or null if the text is more than a plain list and must be shown as it is. */
-export function parseRules(content: string): string[] | null {
-  const lines = rulesBody(content).split("\n").filter((line) => line.trim());
+export const parseRules = (content: string) => parseList(rulesBody(content));
+
+/** The items of a plain list, or null for any other text. */
+export function parseList(text: string): string[] | null {
+  const lines = text.split("\n").filter((line) => line.trim());
   return lines.every((line) => /^[-*] /.test(line)) ? lines.map((line) => line.slice(2).trim()) : null;
 }
 

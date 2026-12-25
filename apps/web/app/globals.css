@@ -473,6 +473,13 @@ body {
   margin-bottom: 0.3em;
 }
 /* Inline code is a quiet chip, not text wrapped in backticks. */
+/* Dateinamen in Regeln und Wissen sollen nicht mehr auffallen als der Satz, in dem sie stehen. */
+.prose-quiet-code .prose :not(pre) > code {
+  padding: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
 .prose :not(pre) > code {
   border-radius: 0.375rem;
   background-color: var(--active);

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, type KnowledgeChange } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { SourceLine } from "./Entry";
 import { diffLines, type DiffKind } from "./diff";
 
 const DIFF: Record<DiffKind, { sign: string; color: string }> = {
@@ -42,11 +43,7 @@ export function ChangeDetails({
 
   return (
     <div className="space-y-3">
-      {change.source && (
-        <p className="text-xs wrap-anywhere text-fg-subtle">
-          {t("knowledge.shared.source", { source: change.source })}
-        </p>
-      )}
+      {change.source && <SourceLine source={change.source} />}
       <div className="max-h-80 overflow-auto rounded-xl border border-stroke py-2 text-sm leading-relaxed">
         {lines.length === 0 && (
           <p className="px-4 text-fg-muted">{t("knowledge.curator.noLines")}</p>

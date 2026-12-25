@@ -4,6 +4,8 @@ import { useCallback } from "react";
 import { api, type FachwissenEntry } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Markdown } from "../Markdown";
+import { Entry } from "./Entry";
+import { parseList } from "./rules";
 import { useLoaded } from "./useLoaded";
 
 /** Der Text eines Themas. Er wird erst beim Öffnen geladen. */
@@ -21,29 +23,15 @@ export function TopicText({ topic }: { topic: FachwissenEntry }) {
   // Der Titel steht schon in der Zeile darüber.
   const text = data.content.replace(/^\s*# .*\n?/, "").trim();
   if (!text) return <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.emptyPage")}</p>;
-  const facts = parseFacts(text);
+  const facts = parseList(text);
   if (!facts) return <Markdown text={text} />;
   return (
-    <ul className="max-w-[46rem] space-y-3">
+    <ul className="space-y-4">
       {facts.map((fact, index) => (
         <li key={index} className="border-l-2 border-stroke pl-4">
-          <Markdown text={fact.text} />
-          {fact.source && <p className="text-xs wrap-anywhere text-fg-subtle">{fact.source}</p>}
+          <Entry text={fact} />
         </li>
       ))}
     </ul>
   );
-}
-
-/**
- * Splits lines like "- Fact (Quelle: chat, date)" so that the source does not get in the way while
- * reading. Any other text gives null and is shown as it is.
- */
-function parseFacts(text: string): { text: string; source: string | null }[] | null {
-  const lines = text.split("\n").filter((line) => line.trim());
-  if (!lines.every((line) => line.startsWith("- "))) return null;
-  return lines.map((line) => {
-    const match = /^- (.+?)\s*\((Quelle: .+)\)\.?\s*$/.exec(line);
-    return match ? { text: match[1], source: match[2] } : { text: line.slice(2), source: null };
-  });
 }
