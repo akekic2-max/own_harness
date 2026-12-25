@@ -5,12 +5,42 @@ import { useT } from "@/lib/i18n";
 import { ChevronIcon } from "../Icons";
 import { ErrorCard } from "./shared";
 
-/** Bausteine für „Gelerntes“. Themen, Meldungen und Änderungen sehen dadurch gleich aus. */
+/** Bausteine für die Listen im Fenster „Wissen“. Alle Reiter sehen dadurch gleich aus. */
+
+/** Heading with a count, a short explanation and, on the right, what one can do here. */
+export function SectionHead({
+  title,
+  count = 0,
+  hint,
+  action,
+}: {
+  title: string;
+  count?: number;
+  hint?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <h2 className="flex items-baseline gap-2 text-base font-semibold">
+          {title}
+          {count > 0 && (
+            <span className="text-sm font-normal text-fg-subtle tabular-nums">{count}</span>
+          )}
+        </h2>
+        {hint && <p className="mt-0.5 text-sm text-fg-muted">{hint}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
 
 /** A titled list that starts short. Loading, errors and "nothing here" look the same everywhere. */
-export function LearnedSection<Item>({
+export function ListSection<Item>({
   title,
   hint,
+  action,
+  tools,
   items,
   error,
   onRetry,
@@ -21,6 +51,9 @@ export function LearnedSection<Item>({
 }: {
   title: string;
   hint?: string;
+  action?: ReactNode;
+  /** Search or filters above the list. */
+  tools?: ReactNode;
   items: Item[] | null;
   error: string | null;
   onRetry: () => void;
@@ -37,13 +70,8 @@ export function LearnedSection<Item>({
   const hidden = (items?.length ?? 0) - shown.length;
   return (
     <section>
-      <h2 className="flex items-baseline gap-2 text-base font-semibold">
-        {title}
-        {items && items.length > 0 && (
-          <span className="text-sm font-normal text-fg-subtle tabular-nums">{items.length}</span>
-        )}
-      </h2>
-      {hint && <p className="mt-0.5 text-sm text-fg-muted">{hint}</p>}
+      <SectionHead title={title} count={items?.length} hint={hint} action={action} />
+      {tools}
       {error && <div className="mt-3"><ErrorCard onRetry={onRetry}>{error}</ErrorCard></div>}
       {!items && !error && <p className="mt-3 text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>}
       {items?.length === 0 && <p className="mt-3 text-sm text-fg-subtle">{empty}</p>}
@@ -51,7 +79,7 @@ export function LearnedSection<Item>({
       <div className="-mx-3 mt-1 flex flex-wrap gap-1 empty:hidden">
         {hidden > 0 && (
           <button type="button" onClick={() => setAll(true)} className={quietButton}>
-            {t("knowledge.learned.showAll", { count: items?.length ?? 0 })}
+            {t("knowledge.shared.showAll", { count: items?.length ?? 0 })}
           </button>
         )}
         {footer}
@@ -64,7 +92,7 @@ export const quietButton =
   "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50";
 
 /** One row: a title and, if needed, one line about it. A click opens the rest right below. */
-export function LearnedRow({
+export function ListRow({
   icon,
   title,
   line,

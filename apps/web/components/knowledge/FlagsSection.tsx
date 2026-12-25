@@ -5,7 +5,7 @@ import { api, type Agent, type Flag, type FlagKind } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { formatGoalRelative } from "../goals/format";
-import { LearnedRow, LearnedSection, quietButton } from "./LearnedList";
+import { ListRow, ListSection, quietButton } from "./ListSection";
 import { useLoaded } from "./useLoaded";
 
 /** Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. */
@@ -31,7 +31,7 @@ export function FlagsSection(props: Props) {
   const open = useLoaded(loadOpen, props.version);
   return (
     <>
-      <LearnedSection
+      <ListSection
         title={t("knowledge.learned.flags")}
         hint={open.data?.length ? t("knowledge.flags.hint") : undefined}
         items={open.data}
@@ -47,7 +47,7 @@ export function FlagsSection(props: Props) {
         }
       >
         {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
-      </LearnedSection>
+      </ListSection>
       {showClosed && <ClosedFlags {...props} />}
     </>
   );
@@ -58,7 +58,7 @@ function ClosedFlags(props: Props) {
   const { t } = useT();
   const closed = useLoaded(loadClosed, props.version);
   return (
-    <LearnedSection
+    <ListSection
       title={t("knowledge.flags.closed")}
       items={closed.data}
       error={closed.error && t("knowledge.flags.loadError", { error: closed.error })}
@@ -66,7 +66,7 @@ function ClosedFlags(props: Props) {
       empty={t("knowledge.flags.empty.closed")}
     >
       {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
-    </LearnedSection>
+    </ListSection>
   );
 }
 
@@ -87,7 +87,7 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
     { label: t("knowledge.flags.curatorNote"), text: flag.curator_note },
   ].filter((entry) => entry.text);
   return (
-    <LearnedRow
+    <ListRow
       icon={agent && <Avatar agent={agent} size="md" />}
       title={flag.topic}
       line={
@@ -110,7 +110,7 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
           {flag.status !== "erledigt" && <FlagAction flag={flag} onChanged={onChanged} />}
         </div>
       )}
-    </LearnedRow>
+    </ListRow>
   );
 }
 

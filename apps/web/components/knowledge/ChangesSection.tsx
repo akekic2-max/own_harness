@@ -5,7 +5,7 @@ import { api, type FachwissenEntry, type KnowledgeChange } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { formatGoalRelative } from "../goals/format";
 import { diffLines, type DiffKind } from "./diff";
-import { LearnedRow, LearnedSection } from "./LearnedList";
+import { ListRow, ListSection } from "./ListSection";
 import { useLoaded } from "./useLoaded";
 
 const ACTIONS: Record<KnowledgeChange["action"], { label: MessageKey; color: string }> = {
@@ -43,7 +43,7 @@ export function ChangesSection({
   }
 
   return (
-    <LearnedSection
+    <ListSection
       title={t("knowledge.curator.changes")}
       items={changes.data}
       error={changes.error && t("knowledge.curator.changesError", { error: changes.error })}
@@ -54,7 +54,7 @@ export function ChangesSection({
       {(change) => {
         const action = ACTIONS[change.action];
         return (
-          <LearnedRow
+          <ListRow
             key={change.id}
             title={titleOf(change)}
             line={
@@ -69,10 +69,10 @@ export function ChangesSection({
             meta={formatGoalRelative(change.created_at, locale)}
           >
             {() => <Change change={change} title={titleOf(change)} onChanged={onChanged} />}
-          </LearnedRow>
+          </ListRow>
         );
       }}
-    </LearnedSection>
+    </ListSection>
   );
 }
 

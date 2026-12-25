@@ -5,14 +5,14 @@ import { api, type FachwissenEntry } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { formatGoalRelative } from "../goals/format";
 import { Markdown } from "../Markdown";
-import { LearnedRow, LearnedSection } from "./LearnedList";
+import { ListRow, ListSection } from "./ListSection";
 import { useLoaded } from "./useLoaded";
 
 /** Everything the bots know about the company, one row per topic, the latest first. */
 export function TopicsSection({ topics }: { topics: ReturnType<typeof useLoaded<FachwissenEntry[]>> }) {
   const { t, locale } = useT();
   return (
-    <LearnedSection
+    <ListSection
       title={t("knowledge.learned.facts")}
       hint={t("knowledge.fachwissen.description")}
       items={topics.data}
@@ -21,7 +21,7 @@ export function TopicsSection({ topics }: { topics: ReturnType<typeof useLoaded<
       empty={t("knowledge.fachwissen.empty")}
     >
       {(topic) => (
-        <LearnedRow
+        <ListRow
           key={topic.path}
           title={topic.title}
           meta={[
@@ -32,9 +32,9 @@ export function TopicsSection({ topics }: { topics: ReturnType<typeof useLoaded<
           ].join(" · ")}
         >
           {() => <Topic topic={topic} />}
-        </LearnedRow>
+        </ListRow>
       )}
-    </LearnedSection>
+    </ListSection>
   );
 }
 

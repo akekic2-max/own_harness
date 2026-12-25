@@ -153,10 +153,12 @@ Bereiche:
   liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
   Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
-  `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen.
+  `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen. Der Admin ändert
+  sie Zeile für Zeile oder, etwa mit Überschriften, als Text.
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
+  Ein Klick auf eine Zeile zeigt den Text, den die Bots lesen. Löschen kann nur der Admin.
 - **Gelerntes:** Was die Bots aus Chats gelernt haben, nach Themen. Der Admin sieht darunter, was den
   Bots noch fehlt oder widerspricht, was sich zuletzt geändert hat (mit „Rückgängig“) und die tägliche
   Prüfung durch den Curator. Ein Klick auf eine Zeile öffnet die Einzelheiten.

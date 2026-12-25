@@ -1,68 +1,85 @@
 "use client";
 
+import { useState } from "react";
+import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { SectionBlock, StatusText, primaryButton, type HintState } from "./shared";
+import { EmptyHint } from "../EmptyHint";
+import { Markdown } from "../Markdown";
+import { SectionHead } from "./ListSection";
+import { RulesForm } from "./RulesForm";
+import { parseRules, rulesBody } from "./rules";
+import { EditButton, ErrorCard } from "./shared";
+import { useLoaded } from "./useLoaded";
 
-export type RulesPageProps = {
-  rules: string;
-  loading: boolean;
-  saving: boolean;
-  hint: HintState;
-  onRulesChange: (value: string) => void;
-  onSave: () => void;
-};
-
-/** Feste Regeln für alle Bots. Lesen kann sie jeder, ändern nur der Admin. */
-export function RulesPage({
-  rules,
-  loading,
-  saving,
-  hint,
-  onRulesChange,
-  onSave,
-}: RulesPageProps) {
+/** The rules every bot follows. Everyone can read them, only the admin changes them. */
+export function RulesPage() {
   const { t } = useT();
   const { is_admin: canEdit } = useMe();
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
-      <SectionBlock label={t("knowledge.rules.title")}>
-        <div className="space-y-3">
-          <p className="text-sm text-fg-muted">{t("knowledge.rules.description")}</p>
-          <textarea
-            value={rules}
-            onChange={(event) => onRulesChange(event.target.value)}
-            rows={14}
-            disabled={loading}
-            readOnly={!canEdit}
-            aria-label={t("knowledge.rules.title")}
-            spellCheck={false}
-            className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
-          />
-          <div className="flex items-center gap-3">
-            {canEdit && (
-              <button
-                type="button"
-                onClick={onSave}
-                disabled={saving || loading}
-                className={primaryButton}
-              >
-                {saving ? t("knowledge.rules.saving") : t("knowledge.shared.save")}
-              </button>
-            )}
-            <StatusText hint={hint} />
-          </div>
-        </div>
-      </SectionBlock>
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const { data, error, retry } = useLoaded(api.knowledgeRules, version);
 
-      <aside className="h-fit rounded-2xl surface p-4 lg:mt-7">
-        <h2 className="text-sm font-medium">{t("knowledge.rules.tipsTitle")}</h2>
-        <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-fg-muted">
-          <li>{t("knowledge.rules.tipBullets")}</li>
-          <li>{t("knowledge.rules.tipPerLine")}</li>
-          <li>{t("knowledge.rules.tipConcrete")}</li>
-        </ul>
-      </aside>
-    </div>
+  if (error) {
+    return <ErrorCard onRetry={retry}>{t("knowledge.rules.loadError", { error })}</ErrorCard>;
+  }
+  if (!data) return <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>;
+
+  const { content } = data;
+  const rules = parseRules(content);
+  const empty = !rulesBody(content);
+
+  if (empty && !editing) {
+    return (
+      <EmptyHint title={t("knowledge.rules.emptyTitle")} text={t("knowledge.rules.empty")}>
+        {canEdit && (
+          <button type="button" onClick={() => setEditing(true)} className="btn-primary">
+            {t("knowledge.rules.first")}
+          </button>
+        )}
+      </EmptyHint>
+    );
+  }
+
+  return (
+    <section>
+      <SectionHead
+        title={t("knowledge.rules.title")}
+        count={rules?.length}
+        hint={t("knowledge.rules.description")}
+        action={
+          canEdit &&
+          !editing && (
+            <EditButton name={t("knowledge.rules.title")} onClick={() => setEditing(true)} />
+          )
+        }
+      />
+      <div className="mt-3">
+        {editing ? (
+          <RulesForm
+            content={content}
+            onClose={() => setEditing(false)}
+            onSaved={() => {
+              setVersion((value) => value + 1);
+              setEditing(false);
+            }}
+          />
+        ) : rules ? (
+          <ul className="divide-y divide-stroke">
+            {rules.map((rule, index) => (
+              <li key={index} className="py-3">
+                <div className="max-w-[46rem] wrap-anywhere">
+                  <Markdown text={rule} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="max-w-[46rem] wrap-anywhere">
+            <Markdown text={rulesBody(content)} />
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
