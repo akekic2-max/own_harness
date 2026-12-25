@@ -68,12 +68,12 @@ def goal_buffers(workspace: Path) -> list[Path]:
 def clear_goal_buffers(workspace: Path, before: list[str], day: str) -> None:
     """Empty the buffers of all goals after their notes were worked in."""
     known = [*before, *kept_texts(workspace)]
-    known_words = [_words(text) for text in known]
+    known_words = [_all_words(text) for text in known]
     for path in goal_buffers(workspace):
         left = [
             note
             for note in project_notes(path)
-            if note not in known and not any(_words(note) <= words for words in known_words)
+            if note not in known and not any(_all_words(note) <= words for words in known_words)
         ]
         reset_project_buffer(path, left, day)
 
@@ -142,13 +142,19 @@ def _shares_name(words: set[str], names: set[str]) -> bool:
     return any(word in name or name in word for word in words for name in names)
 
 
+# „immer“ und „nie“ oder „Rot“ und „Blau“ machen den Unterschied: Vor dem Löschen zählt jedes Wort.
+def _all_words(entry: str) -> set[str]:
+    """Return every word of an entry without its date, source and origin."""
+    note = entry.split(" | ", 4)[-1]
+    return set(_WORD.findall(_ORIGIN.sub(" ", note).casefold()))
+
+
 def _words(entry: str) -> set[str]:
     """Return the telling words of an entry, shortened so that endings do not matter."""
-    note = entry.split(" | ", 4)[-1]
-    words = _WORD.findall(_ORIGIN.sub(" ", note).casefold())
+    words = _all_words(entry)
     telling = {word[:_STEM_LENGTH] for word in words if len(word) > 3 or word.isdigit()}
     # Hat eine Notiz nur kurze Wörter („CTA: Buy“), zählen diese. Sonst ginge sie still verloren.
-    return telling or set(words)
+    return telling or words
 
 
 def _covered(words: set[str], current: list[set[str]]) -> bool:
