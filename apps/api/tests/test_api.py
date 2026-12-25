@@ -331,6 +331,34 @@ def test_library_lists_only_assets(client: TestClient, tmp_path: Path) -> None:
     assert by_path["plan.docx"]["kind"] == "document"
 
 
+# Fertige Texte legt der Bot unter „entwuerfe“ ab. Gedächtnis, Ziele und Notizen sind auch
+# Markdown, gehören aber nicht in die Bibliothek.
+def test_library_lists_finished_drafts_but_no_internal_notes(
+    client: TestClient, tmp_path: Path
+) -> None:
+    client.post("/api/agents/kampagnen/chats")
+    workspace = tmp_path / "agents" / "kampagnen"
+    for name in (
+        "entwuerfe/anzeige.md",
+        "entwuerfe/herbst/plan.md",
+        "entwuerfe/daten.json",
+        "notizen.md",
+        "memories/user/goals/ziel.md",
+        "memories/user/entwuerfe/notiz.md",
+        "skills/texten/SKILL.md",
+    ):
+        path = workspace / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("Text", encoding="utf-8")
+
+    items = client.get("/api/agents/kampagnen/library").json()
+
+    assert {item["path"]: item["kind"] for item in items} == {
+        "entwuerfe/anzeige.md": "document",
+        "entwuerfe/herbst/plan.md": "document",
+    }
+
+
 def test_library_file_download_and_traversal(client: TestClient, tmp_path: Path) -> None:
     chat = client.post("/api/agents/visuals/chats").json()
     client.post(
