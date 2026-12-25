@@ -94,6 +94,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     # Article / MCP connection
     "Unter dieser Adresse antwortet kein MCP-Server.": ("No MCP server responds at this address."),
     "{name} ist gerade nicht erreichbar.": "{name} is currently unreachable.",
+    "{name} verbindest du unten in der Liste mit einem Schlüssel.": (
+        "Connect {name} with a key in the list below."
+    ),
     "Bitte einen Namen für die App angeben": "Please enter a name for the app",
     # OAuth
     "Diese App bietet keine Anmeldung per MCP an.": "This app does not offer sign-in via MCP.",

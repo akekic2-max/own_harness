@@ -178,6 +178,12 @@ Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die g
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
+**fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick auf der
+Kachel auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
+trag ihn dort ein. Er wird bei fal.ai geprüft und gilt nur für diesen Agent. fal.ai rechnet jede
+Erstellung einzeln ab, deshalb fragt der Agent davor mit einer Freigabe-Karte. „Immer“ erlaubt danach
+jedes Modell bei fal.ai ohne Nachfrage, auch teure Videomodelle.
+
 Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert. Treffer einer Suche und Vorschaubilder vorhandener Dateien, zum Beispiel aus Canva, werden nicht gespeichert.
 
 ### Freigaben

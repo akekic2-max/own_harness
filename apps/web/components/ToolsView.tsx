@@ -5,6 +5,7 @@ import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
 import { finishAppLogin } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { KeyForm } from "./onboarding/KeyForm";
 
 export function ToolsView({ agent }: { agent: Agent }) {
   const { t, language } = useT();
@@ -13,6 +14,8 @@ export function ToolsView({ agent }: { agent: Agent }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The app whose key is being entered. */
+  const [keyApp, setKeyApp] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setConnections(await api.connections(agent.id));
@@ -45,6 +48,12 @@ export function ToolsView({ agent }: { agent: Agent }) {
       setBusy(null);
       setError((err as Error).message);
     }
+  }
+
+  async function connectWithKey(app: string, key: string) {
+    await api.connectWithKey(agent.id, app, key);
+    setKeyApp(null);
+    await refresh();
   }
 
   async function disconnect(key: string) {
@@ -103,8 +112,14 @@ export function ToolsView({ agent }: { agent: Agent }) {
               <Button variant="ghost" onClick={() => disconnect(tool.key)}>
                 {t("common.tools.disconnect")}
               </Button>
+            ) : keyApp === tool.key ? (
+              <KeyForm
+                name={tool.name}
+                keyPage={tool.key_page}
+                onSave={(key) => connectWithKey(tool.key, key)}
+              />
             ) : (
-              <Button onClick={() => connect(tool.url)}>
+              <Button onClick={() => (tool.key_page ? setKeyApp(tool.key) : connect(tool.url))}>
                 {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
               </Button>
             )}

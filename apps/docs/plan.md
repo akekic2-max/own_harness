@@ -147,6 +147,11 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Umgesetzt: Knopf unter der letzten Antwort, Prüfen und Ändern, Löschen im Reiter „Skills“.
    - Offen: Test mit echtem KI-Modell (braucht einen API-Schlüssel). Bis dahin gilt die Funktion
      nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+9. **fal.ai verbinden** – Bilder und Videos, die der Bot in seiner Bibliothek ablegt.
+   - Umgesetzt: Kachel mit Schlüsselfeld, Prüfung des Schlüssels bei fal.ai, Preis im Text und
+     Freigabe-Karte vor jeder Erstellung.
+   - Offen: Test mit echtem Schlüssel. Bis dahin gilt die Funktion nach der Test-Regel in
+     `CLAUDE.md` als nicht fertig.
 
 ## Prüfung pro Schritt
 
