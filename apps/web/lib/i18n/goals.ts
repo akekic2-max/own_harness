@@ -16,6 +16,14 @@ const de = {
   "row.done": "Zuletzt: {text}",
   "working": "Der Bot arbeitet daran …",
 
+  "detail.state": "Stand jetzt",
+  "detail.history": "Was bisher passiert ist",
+  "detail.since": "seit {date}",
+  "detail.working": "Gerade in Arbeit",
+
+  "timeline.created": "Ziel angelegt",
+  "timeline.answer": "Deine Antwort: {text}",
+  "timeline.more": "{count} frühere Schritte anzeigen",
   "detail.back": "Alle Ziele",
   "detail.missing": "Dieses Ziel ist nicht mehr verfügbar.",
   "detail.outcome": "Was erreicht werden soll",
@@ -77,6 +85,14 @@ const en: Record<keyof typeof de, string> = {
   "row.done": "Last: {text}",
   "working": "The bot is working on it …",
 
+  "detail.state": "Where it stands",
+  "detail.history": "What happened so far",
+  "detail.since": "since {date}",
+  "detail.working": "In progress right now",
+
+  "timeline.created": "Goal created",
+  "timeline.answer": "Your answer: {text}",
+  "timeline.more": "Show {count} earlier steps",
   "detail.back": "All goals",
   "detail.missing": "This goal is no longer available.",
   "detail.outcome": "What should be achieved",

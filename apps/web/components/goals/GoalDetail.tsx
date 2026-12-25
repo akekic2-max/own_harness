@@ -7,13 +7,13 @@ import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
 import { APP_COLOR, tint } from "../ui";
-import { formatGoalRelative } from "./format";
+import { formatGoalDate } from "./format";
 import { GoalForm } from "./GoalForm";
 import { GoalQuestion } from "./GoalQuestion";
 import { GoalStatusBadge } from "./GoalStatusBadge";
-import { ResultFiles } from "./ResultFiles";
+import { GoalTimeline } from "./GoalTimeline";
 
-/** One goal: the open question, what is wanted, what was done last and what comes next. */
+/** One goal: what is wanted, where it stands, what comes next and everything done so far. */
 export function GoalDetail({
   goal,
   agent,
@@ -68,77 +68,77 @@ export function GoalDetail({
 
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
+  const hasNotes = Boolean(goal.notes || goal.open_notes);
   const quiet = "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg";
   return (
-    // ENTWURF: Das geöffnete Ziel trägt die Farbe seines Bots.
+    // Das geöffnete Ziel trägt die Farbe seines Bots.
     <article
       style={{ ...tint(agent?.template.color ?? APP_COLOR), backgroundColor: "transparent" }}
       className="tinted"
     >
-      <header className="flex items-center gap-6">
+      <header className="flex items-start gap-6">
         {agent && <Avatar agent={agent} size="xl" />}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-fg-muted">
-            {goal.agent_name}
+            {goal.agent_name} · {t("goals.detail.since", { date: formatGoalDate(goal.created, locale) })}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
           </p>
           <h1 className="mt-1 text-3xl leading-tight font-semibold text-balance">{goal.title}</h1>
+          {/* Das Ziel selbst steht direkt unter dem Titel, denn daran misst man alles Weitere. */}
+          <ExpandableText
+            text={goal.desired_outcome}
+            className="mt-2 max-w-[42rem] text-lg leading-snug text-balance whitespace-pre-wrap text-fg-muted"
+            clampClass="line-clamp-3"
+          />
         </div>
       </header>
 
-      {/* Oben steht immer das eine, was jetzt zählt: die Frage, die laufende Arbeit oder der nächste Schritt. */}
+      {/* Zuerst das eine, was jetzt zählt: die Frage oder der Stand mit dem nächsten Schritt. */}
       <div className="mt-8">
         {asks ? (
           <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
         ) : (
           <section
             style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
-            className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-3xl px-7 py-6"
+            className="grid gap-x-10 gap-y-6 rounded-3xl px-7 py-6 sm:grid-cols-2"
           >
-            <div className="min-w-0 flex-1">
+            <div>
+              <h2 className="text-sm text-fg-muted">{t("goals.detail.state")}</h2>
+              <ExpandableText
+                text={goal.last_update?.state || goal.current_state}
+                emptyText="–"
+                className="mt-1 leading-relaxed whitespace-pre-wrap"
+                clampClass="line-clamp-5"
+              />
+            </div>
+            <div className="flex flex-col items-start">
               <h2 className="text-sm text-fg-muted">
-                {goal.working ? "Gerade in Arbeit" : t("goals.detail.next")}
+                {goal.working ? t("goals.detail.working") : t("goals.detail.next")}
               </h2>
               <p className="mt-1 text-lg leading-snug font-semibold">{goal.next_step || "–"}</p>
+              {goal.status === "active" && !goal.working && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void act(() => api.runGoal(goal.agent_id, goal.slug))}
+                  className="btn-primary mt-4"
+                >
+                  {t("goals.detail.run")}
+                </button>
+              )}
             </div>
-            {goal.status === "active" && !goal.working && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void act(() => api.runGoal(goal.agent_id, goal.slug))}
-                className="btn-primary"
-              >
-                {t("goals.detail.run")}
-              </button>
-            )}
           </section>
         )}
       </div>
 
-      <dl className="mt-4 divide-y divide-stroke">
-        {/* Ohne Bericht aus einem Lauf steht hier der Stand, den der Bot im Chat gepflegt hat. */}
-        <Fact
-          label={t("goals.detail.done")}
-          note={goal.last_update ? formatGoalRelative(goal.last_update.created_at, locale) : undefined}
-        >
-          <ExpandableText
-            text={goal.last_update?.done || goal.current_state}
-            emptyText="–"
-            className="whitespace-pre-wrap"
-            clampClass="line-clamp-4"
-          />
-          <ResultFiles key={goal.last_update?.id} agentId={goal.agent_id} paths={goal.result_files} />
-        </Fact>
-        <Fact label={t("goals.detail.outcome")}>
-          <ExpandableText
-            text={goal.desired_outcome}
-            emptyText="–"
-            className="whitespace-pre-wrap"
-            clampClass="line-clamp-3"
-          />
-        </Fact>
-        {(goal.notes || goal.open_notes) && (
-          <Fact label={t("goals.detail.notes")}>
+      <div className={`mt-10 mb-8 grid gap-x-12 gap-y-10 ${hasNotes ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+        <section>
+          <h2 className="mb-4 text-base font-semibold">{t("goals.detail.history")}</h2>
+          <GoalTimeline goal={goal} />
+        </section>
+        {hasNotes && (
+          <section>
+            <h2 className="mb-4 text-base font-semibold">{t("goals.detail.notes")}</h2>
             {goal.notes && <Markdown text={goal.notes} />}
             {goal.open_notes && (
               <div className={goal.notes ? "mt-4" : undefined}>
@@ -146,9 +146,9 @@ export function GoalDetail({
                 <Markdown text={goal.open_notes} />
               </div>
             )}
-          </Fact>
+          </section>
         )}
-      </dl>
+      </div>
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {!goal.working && (
@@ -188,18 +188,5 @@ export function GoalDetail({
         </p>
       )}
     </article>
-  );
-}
-
-/** Eine Zeile: links die Beschriftung, rechts der Text. */
-function Fact({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-x-8 gap-y-1 py-6 sm:grid-cols-[11rem_minmax(0,1fr)]">
-      <dt className="text-sm leading-6 text-fg-muted">
-        {label}
-        {note && <span className="block text-xs text-fg-subtle">{note}</span>}
-      </dt>
-      <dd className="min-w-0 text-[0.9375rem] leading-6">{children}</dd>
-    </div>
   );
 }

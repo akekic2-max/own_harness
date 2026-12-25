@@ -74,7 +74,7 @@ function QuestionText({ text }: { text: string }) {
   return (
     <>
       {intro && <p className="whitespace-pre-wrap">{intro}</p>}
-      <ul className="list-disc space-y-1 pl-5 marker:text-warning [p+&]:mt-1.5">
+      <ul className="list-disc space-y-1 pl-5 marker:text-accent [p+&]:mt-1.5">
         {items.map((item, index) => (
           <li key={index} className="pl-0.5">
             {item}

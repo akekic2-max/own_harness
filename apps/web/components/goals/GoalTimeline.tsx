@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, type DashboardGoal, type GoalUpdate } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import { formatGoalDate, formatGoalRelative } from "./format";
+import { ResultFiles } from "./ResultFiles";
+
+const FIRST_STEPS = 4;
+
+/** What the bot did for this goal so far, newest first, down to the day the goal was created. */
+export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
+  const { t, locale } = useT();
+  const [updates, setUpdates] = useState<GoalUpdate[]>(goal.last_update ? [goal.last_update] : []);
+  const [all, setAll] = useState(false);
+
+  // Der letzte Schritt ist schon da. Schlägt das Nachladen fehl, bleibt wenigstens er stehen.
+  const latestId = goal.last_update?.id;
+  useEffect(() => {
+    let active = true;
+    api
+      .goalUpdates(goal.agent_id, goal.slug)
+      .then((list) => active && setUpdates(list))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [goal.agent_id, goal.slug, latestId]);
+
+  const steps = updates.filter((update) => update.done);
+  // Für einen einzigen weiteren Schritt lohnt sich kein Knopf.
+  const shown = all || steps.length <= FIRST_STEPS + 1 ? steps : steps.slice(0, FIRST_STEPS);
+  const hidden = steps.length - shown.length;
+  return (
+    <ol>
+      {shown.map((update, index) => (
+        <Step key={update.id} when={formatGoalRelative(update.created_at, locale)} latest={index === 0}>
+          <p className="whitespace-pre-wrap">{update.done}</p>
+          {update.id === latestId && (
+            <ResultFiles agentId={goal.agent_id} paths={goal.result_files} />
+          )}
+          {update.answer && (
+            <p className="mt-1 text-fg-muted">{t("goals.timeline.answer", { text: update.answer })}</p>
+          )}
+        </Step>
+      ))}
+      {hidden > 0 && (
+        <Step>
+          <button type="button" onClick={() => setAll(true)} className="font-medium text-accent hover:underline">
+            {t("goals.timeline.more", { count: String(hidden) })}
+          </button>
+        </Step>
+      )}
+      <Step when={formatGoalDate(goal.created, locale)} last>
+        <p className="text-fg-muted">{t("goals.timeline.created")}</p>
+      </Step>
+    </ol>
+  );
+}
+
+/** Ein Punkt auf der Linie. Der neueste ist gefüllt, damit man sofort sieht, wo es weitergeht. */
+function Step({
+  when,
+  latest = false,
+  last = false,
+  children,
+}: {
+  when?: string;
+  latest?: boolean;
+  last?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className={`relative pl-7 text-[0.9375rem] leading-6 ${last ? "" : "pb-6"}`}>
+      {!last && <span aria-hidden className="absolute top-3 -bottom-3 left-[5px] w-px bg-stroke-strong" />}
+      <span
+        aria-hidden
+        className={`absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full border-2 ${
+          latest ? "border-(--tint) bg-(--tint)" : "border-stroke-strong bg-pane"
+        }`}
+      />
+      {when && <p className="text-xs leading-6 text-fg-subtle">{when}</p>}
+      {children}
+    </li>
+  );
+}
