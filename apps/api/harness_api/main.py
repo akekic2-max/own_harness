@@ -92,6 +92,7 @@ from harness_api.knowledge import (
     write_bot_memory,
     write_rules,
 )
+from harness_api.knowledge_origin import DELETED_BOT, KnowledgeOrigin, readable_source
 from harness_api.model_access import OPENCODE
 from harness_api.people import People, Person
 from harness_api.people_routes import people_router
@@ -710,7 +711,7 @@ def create_app(
     def agent_display_name(agent_id: str) -> str:
         profile = profiles.get(agent_id)
         if profile is None:
-            return agent_id
+            return DELETED_BOT
         return store.agent_settings(profile.id).name or profile.name
 
     # Einen freigeschalteten Bot nutzen mehrere. Jede Person sieht nur ihre eigenen Chats mit ihm.
@@ -1711,11 +1712,11 @@ def create_app(
         return {"content": text}
 
     # Meldungen kommen von den Bots über das Tool wissen_melden (flagging.py).
-    def flag_json(flag: KnowledgeFlag) -> dict[str, object]:
+    def flag_json(flag: KnowledgeFlag, language: Language | str = "de") -> dict[str, object]:
         return {
             "id": flag.id,
             "agent_id": flag.agent_id,
-            "agent_name": agent_display_name(flag.agent_id),
+            "agent_name": tr(agent_display_name(flag.agent_id), language),
             "kind": flag.kind,
             "topic": flag.topic,
             "description": flag.description,
@@ -1730,22 +1731,38 @@ def create_app(
     # Alle Meldungen oder nur die mit einem Status.
     @app.get("/api/knowledge/flags")
     def list_knowledge_flags(
+        request: Request,
         status: str | None = Query(default=None, pattern=r"^(offen|erledigt|verworfen)$"),
     ) -> list[dict[str, object]]:
-        return [flag_json(flag) for flag in store.list_flags(status)]
+        return [flag_json(flag, language_from(request)) for flag in store.list_flags(status)]
 
     # Der Admin verwirft eine Meldung oder öffnet sie wieder. „Erledigt“ setzt nur der Curator.
     @app.patch("/api/knowledge/flags/{flag_id}")
-    def update_knowledge_flag(flag_id: int, body: FlagUpdate) -> dict[str, object]:
+    def update_knowledge_flag(
+        request: Request, flag_id: int, body: FlagUpdate
+    ) -> dict[str, object]:
         flag = store.set_flag_status(flag_id, body.status)
         if flag is None:
             raise HTTPException(404, "Meldung nicht gefunden")
-        return flag_json(flag)
+        return flag_json(flag, language_from(request))
 
     # Fachwissen sind Themen-Dateien, die der Curator aus Meldungen und Chats pflegt.
     @app.get("/api/knowledge/fachwissen")
-    def list_fachwissen() -> list[dict[str, object]]:
-        return fachwissen_overview(settings.data_dir)
+    def list_fachwissen(request: Request) -> list[dict[str, object]]:
+        person = person_of(request)
+        origin = KnowledgeOrigin(
+            store.list_knowledge_changes(limit=1000), store.list_flags(), store.list_all_chats()
+        )
+        topics = fachwissen_overview(settings.data_dir)
+        for topic in topics:
+            bots = origin.bots(topic["path"], topic.pop("text"))
+            # Von fremden Bots erfährt nur der Admin.
+            topic["agents"] = [
+                {"id": bot, "name": tr(agent_display_name(bot), language_from(request))}
+                for bot in bots
+                if person.is_admin or people.may_use(person, bot)
+            ]
+        return topics
 
     # Der Text eines Themas.
     @app.get("/api/knowledge/fachwissen/{name}")
@@ -1803,7 +1820,7 @@ def create_app(
             "path": change.path,
             "action": change.action,
             "reason": tr(change.reason, language),
-            "source": tr(change.source, language),
+            "source": tr(readable_source(change.source), language),
             "before": change.before,
             "after": change.after,
             "created_at": change.created_at,

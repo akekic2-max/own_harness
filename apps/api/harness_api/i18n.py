@@ -96,6 +96,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Der Curator läuft gerade.": "The curator is currently running.",
     "Nichts Neues – kein Lauf nötig.": "Nothing new – no run needed.",
     "ohne Angabe": "not specified",
+    "Gelöschter Bot": "Deleted bot",
     "Die Datei wurde seitdem geändert.": "The file has changed since then.",
     "Die Änderung wurde bereits rückgängig gemacht.": "The change has already been reverted.",
     # Article / MCP connection

@@ -100,7 +100,7 @@ const de = {
   "documents.delete": "Löschen",
   "documents.deleteConfirm": "Dokument „{name}“ löschen?",
 
-  "learned.facts": "Was die Bots wissen",
+  "learned.byBot": "Was von welchem Bot kommt",
   "learned.flags": "Noch offen",
   "learned.care": "Automatische Prüfung",
   "learned.careHint": "Liest jeden Tag neue Chats und Meldungen und hält Wissen und Regeln aktuell.",
@@ -108,6 +108,7 @@ const de = {
   "fachwissen.loadError": "Das Fachwissen konnte nicht geladen werden. {error}",
   "fachwissen.description": "Aus euren Chats gelernt. Gilt vor den Dokumenten.",
   "fachwissen.facts.other": "{count} Einträge",
+  "fachwissen.noBot": "Ohne Angabe zum Bot",
   "fachwissen.facts.one": "{count} Eintrag",
   "fachwissen.empty": "Noch nichts gelernt. Sobald du im Chat etwas richtigstellst oder erklärst, steht es nach der nächsten Prüfung hier.",
   "fachwissen.emptyPage": "Diese Seite ist noch leer.",
@@ -251,7 +252,7 @@ const en: Record<keyof typeof de, string> = {
   "documents.delete": "Delete",
   "documents.deleteConfirm": "Delete document “{name}”?",
 
-  "learned.facts": "What the bots know",
+  "learned.byBot": "What came from which bot",
   "learned.flags": "Still open",
   "learned.care": "Automatic check",
   "learned.careHint": "Reads new chats and reports every day and keeps knowledge and rules up to date.",
@@ -259,6 +260,7 @@ const en: Record<keyof typeof de, string> = {
   "fachwissen.loadError": "Expert knowledge could not be loaded. {error}",
   "fachwissen.description": "Learned from your chats. Takes precedence over the documents.",
   "fachwissen.facts.other": "{count} entries",
+  "fachwissen.noBot": "Bot not recorded",
   "fachwissen.facts.one": "{count} entry",
   "fachwissen.empty": "Nothing learned yet. Once you correct or explain something in a chat, it appears here after the next check.",
   "fachwissen.emptyPage": "This page is still empty.",

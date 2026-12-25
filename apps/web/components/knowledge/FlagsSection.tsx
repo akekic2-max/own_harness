@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { api, type Agent, type Flag, type FlagKind } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
-import { Avatar } from "../Avatar";
 import { formatGoalRelative } from "../goals/format";
+import { BotIcon } from "./BotIcon";
 import { ListRow, ListSection, quietButton } from "./ListSection";
 import { useLoaded } from "./useLoaded";
 
@@ -73,7 +73,6 @@ function ClosedFlags(props: Props) {
 /** Eine Meldung. Aufgeklappt stehen Beschreibung, Vorschlag und Quelle da. */
 function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
   const { t, locale } = useT();
-  const agent = agents.find((entry) => entry.id === flag.agent_id);
   const kind = KINDS[flag.kind];
   const state = {
     offen: { label: t(kind.label), color: kind.color },
@@ -88,7 +87,7 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
   ].filter((entry) => entry.text);
   return (
     <ListRow
-      icon={agent && <Avatar agent={agent} size="md" />}
+      icon={<BotIcon agent={agents.find((entry) => entry.id === flag.agent_id)} />}
       title={flag.topic}
       line={
         <>

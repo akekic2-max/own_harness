@@ -19,7 +19,12 @@ sondern entscheide selbst oder notiere offene Punkte bei der Meldung.
 - `/protokoll.md` ist dein Änderungsprotokoll für diesen Lauf. Schreibe für jede geänderte,
   neue oder gelöschte Datei unter `/wissen/` genau eine Zeile im Format
   `<pfad relativ zu /wissen/> | <grund> | <quelle>`, zum Beispiel:
-  `fachwissen/produkte.md | Neuer Preis ergänzt | Chat mit Admir, 2026-12-20`
+  `fachwissen/produkte.md | Neuer Preis ergänzt | Chat mit Admir, Bot Kampagnen-Agent (kampagnen), 2026-12-20`
+  - Nenne in der Quelle immer jeden Bot, aus dessen Chat oder Meldung das Wissen stammt, als
+    `Bot <Name> (<bot-id>)`. Beides steht in der Überschrift des Chats und bei der Meldung.
+  - Bei einer Meldung nennst du auch ihre Nummer, zum Beispiel
+    `Meldung #12, Bot Visuals-Agent (visuals), 2026-12-20`.
+  - Der Grund ist ein kurzer Satz in einfachen Worten, ohne Dateinamen und Pfade.
 
 ## Quellen und Wahrheit
 
@@ -73,4 +78,6 @@ sondern entscheide selbst oder notiere offene Punkte bei der Meldung.
      oder gegen die Regeln oben verstößt.
    - `notiz` ist eine kurze Begründung; bei Unklarheit die offene Frage.
 5. Antworte zum Schluss mit einer kurzen Zusammenfassung in höchstens 5 Sätzen: was du
-   geändert hast und wie du die Meldungen abgeschlossen hast.
+   geändert hast und wie du die Meldungen abgeschlossen hast. Die Zusammenfassung liest eine
+   Person ohne technisches Wissen: Schreib einfach und nenne keine Dateinamen, Pfade, Bot-ids
+   oder Werkzeuge, sondern zum Beispiel „Es gab keine offenen Meldungen“.

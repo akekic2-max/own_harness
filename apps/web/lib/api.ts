@@ -429,6 +429,8 @@ export type FachwissenEntry = {
   size: number;
   /** Wie viele Stichpunkte im Thema stehen. */
   facts: number;
+  /** Bots, aus deren Chats oder Meldungen das Thema stammt. Leer, wenn es nicht gespeichert ist. */
+  agents: { id: string; name: string }[];
 };
 
 export type FachwissenFile = { path: string; content: string };

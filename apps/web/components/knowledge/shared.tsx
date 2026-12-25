@@ -32,7 +32,7 @@ export function TypeTile({ name }: { name: string }) {
   const { t } = useT();
   const kind = documentKind(name);
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-hover text-2xs font-semibold text-fg-muted">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-hover text-2xs font-semibold text-fg-muted">
       {kind ? TYPE_LABELS[kind] : t("knowledge.shared.type.file")}
     </span>
   );

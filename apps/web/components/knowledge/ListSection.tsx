@@ -97,16 +97,18 @@ export function ListRow({
   title,
   line,
   meta,
+  startOpen = false,
   children,
 }: {
   icon?: ReactNode;
   title: string;
   line?: ReactNode;
   meta: string;
+  startOpen?: boolean;
   /** Built only while the row is open. */
   children: () => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <li>
       <button
@@ -125,7 +127,7 @@ export function ListRow({
           className={`h-4 w-4 shrink-0 text-fg-subtle transition-transform ${open ? "" : "-rotate-90"}`}
         />
       </button>
-      {open && <div className={`animate-fade pt-2 pb-5 ${icon ? "sm:pl-14" : ""}`}>{children()}</div>}
+      {open && <div className={`animate-fade pt-2 pb-5 ${icon ? "sm:pl-13" : ""}`}>{children()}</div>}
     </li>
   );
 }

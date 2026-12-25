@@ -1141,6 +1141,7 @@ def test_knowledge_factory_api_flags_fachwissen_and_curator_settings(tmp_path: P
         (folder / "produkte.md").write_text(content, encoding="utf-8", newline="\n")
         listed = client.get("/api/knowledge/fachwissen").json()
         assert len(listed) == 1
+        assert listed[0]["agents"] == []
         entry = listed[0]
         assert entry["path"] == "fachwissen/produkte.md"
         assert entry["title"] == "Produkte"
