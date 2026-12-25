@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from evals.steps import read_steps
 from evals.tasks import ROOT, Task
 from harness_api.brand import brand_markdown_path
 from harness_api.config import Settings
@@ -36,7 +37,10 @@ AppFactory = Callable[[Settings], FastAPI]
 
 @dataclass(frozen=True)
 class Outcome:
-    """What the bot left behind: its file, the goal's status and what it reported."""
+    """What the bot left behind: its file, the goal's status and what it reported.
+
+    `steps` lists every tool call with its result, to find out where a run got stuck.
+    """
 
     text: str | None
     completed: bool
@@ -45,6 +49,7 @@ class Outcome:
     images: list[str] = field(default_factory=list)
     goal: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
+    steps: list[str] = field(default_factory=list)
 
 
 # Der Richter liest denselben Text wie der Bot, auch bei PDFs.
@@ -132,13 +137,17 @@ def simulate(
                     app.state.store.save_connection(task.bot, task.app["key"], app_values)
                 try:
                     outcome = _work(client, data_dir, task, model, poll_seconds)
+                except TimeoutError as error:
+                    # Bilder und Schritte bleiben erhalten, damit sich die Ursache finden lässt.
+                    images = _images(data_dir, task)
+                    outcome = Outcome(None, False, images=images, error=str(error))
                 finally:
                     if task.app:
                         app.state.store.delete_connection(task.bot, task.app["key"])
                 generated = data_dir / "agents" / task.bot / "generated"
                 if keep is not None and generated.is_dir():
                     shutil.copytree(generated, keep, dirs_exist_ok=True)
-                return outcome
+                return replace(outcome, steps=read_steps(data_dir / "checkpoints.sqlite"))
         finally:
             copied_keys.unlink(missing_ok=True)
 
@@ -184,10 +193,16 @@ def _work(
         completed=goal["status"] == "completed",
         questions=questions,
         flags=[f"{flag['topic']}: {flag['description']}" for flag in flags],
-        images=sorted(item.name for item in workspace.glob("generated/*")),
+        images=_images(data_dir, task),
         goal=goal,
         error=goal["run_error"],
     )
+
+
+def _images(data_dir: Path, task: Task) -> list[str]:
+    """Return the names of the images and videos the bot created."""
+    folder = data_dir / "agents" / task.bot / "generated"
+    return sorted(item.name for item in folder.glob("*"))
 
 
 # Die Testperson erlaubt nur, was in der Aufgabe steht. Alles andere lehnt sie ab, damit ein Lauf

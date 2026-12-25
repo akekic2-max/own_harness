@@ -7,7 +7,10 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import START, MessagesState, StateGraph
 
+import evals.simulate as simulation
 from evals.__main__ import judge_mistakes, run_once
 from evals.checks import number, run_check
 from evals.report import comparison, report
@@ -22,6 +25,7 @@ from evals.score import (
     score,
 )
 from evals.simulate import Outcome, simulate
+from evals.steps import read_steps
 from evals.tasks import Task, load_tasks
 from evals.validate import mistakes
 from harness_api.engine import deep_agents
@@ -251,6 +255,24 @@ def test_only_the_planned_image_is_approved(
     assert "geheim" not in str(outcome)
     with pytest.raises(RuntimeError, match="nicht verbunden"):
         simulate(replace(task, bot="kampagnen"), settings)
+
+
+def test_timeout_keeps_a_trace_of_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(simulation, "TIMEOUT_SECONDS", 0)
+    outcome = work(TASKS["redaktionsplan"], scripted("Fertig."), tmp_path)
+    assert "nicht fertig" in str(outcome.error)
+
+    path = tmp_path / "checkpoints.sqlite"
+    answers = iter([call("fal_run_model", prompt="desk"), AIMessage("Fertig.")])
+    graph = StateGraph(MessagesState)
+    graph.add_node("bot", lambda _: {"messages": [next(answers)]})
+    graph.add_edge(START, "bot")
+    with SqliteSaver.from_conn_string(str(path)) as saver:
+        bot = graph.compile(checkpointer=saver)
+        for _ in range(2):
+            bot.invoke({"messages": []}, {"configurable": {"thread_id": "ziel"}})
+
+    assert read_steps(path) == ["Aufruf fal_run_model: {'prompt': 'desk'}", "Antwort: Fertig."]
 
 
 def test_comparison_puts_the_example_next_to_every_run() -> None:
