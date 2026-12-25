@@ -1,42 +1,29 @@
 /** Legt fest, wie die Figur eines Bots aussieht. Gezeichnet wird sie in `components/Creature.tsx`. */
 
-// Umrisse in einem Feld von 100 × 100. Sie unterscheiden sich so stark, dass man sie auch in der
-// kleinsten Größe (20 Pixel) auseinanderhält.
-export const SHAPES = {
-  ball: "M50 6a44 44 0 1 1 0 88a44 44 0 1 1 0-88Z",
-  cushion: "M50 8C85 8 92 15 92 50S85 92 50 92 8 85 8 50 15 8 50 8Z",
-  mountain:
-    "M50 7C62 7 69 17 77 33C87 53 97 66 93 79C89 92 70 92 50 92S11 92 7 79C3 66 13 53 23 33C31 17 38 7 50 7Z",
-  egg: "M62 9C86 13 98 34 94 56C90 80 67 93 44 91C19 89 3 71 7 50C11 27 36 5 62 9Z",
-  clover:
-    "M50 14.6A25 25 0 0 1 85.4 50A25 25 0 0 1 50 85.4A25 25 0 0 1 14.6 50A25 25 0 0 1 50 14.6Z",
-  bell: "M50 7C77 7 91 27 91 53V79C91 89 85 92 76 92H24C15 92 9 89 9 79V53C9 27 23 7 50 7Z",
-};
+// Zu jeder Form gibt es je Farbe ein Bild in `public/figures/`, gerechnet von
+// `scripts/render_figures.py`, zu jedem Gesicht eines für alle Farben. Die Reihenfolge bleibt so,
+// weil Bots ohne eigene Auswahl ihre Form darüber bekommen.
+export const SHAPE_KEYS = ["ball", "cushion", "mountain", "egg", "clover", "bell"] as const;
 
-/** Linien um den Nullpunkt; wo Augen und Mund sitzen, bestimmt die Zeichnung. */
-export type Face = { left: string; right: string; mouth?: string };
+// Gesichter in Ruhe. Jedes soll freundlich oder entspannt wirken, keines traurig oder böse.
+export const FACE_KEYS = ["calm", "happy", "relaxed", "friendly", "wink", "beaming"] as const;
 
-const OPEN_EYE = "M0-3V3";
-const SMILING_EYE = "M-7 3Q0-7 7 3";
-const SMILE = "M-8-2Q0 7 8-2";
+// Farben zur Auswahl, dieselben wie PALETTE in `harness_api/agent_builder.py`. Eine neue Farbe
+// braucht auch neue Bilder.
+export const BOT_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#c026d3",
+  "#dc2626",
+  "#d97706",
+  "#0891b2",
+  "#7c3aed",
+  "#db2777",
+];
 
-// Gesichter in Ruhe. Jedes soll freundlich oder entspannt wirken, keines traurig oder böse. Deshalb
-// hängen Augen nie schräg nach außen, und neutrale Augen bekommen einen lächelnden Mund.
-export const FACES = {
-  calm: { left: "M-6 0H6", right: "M-6 0H6", mouth: SMILE },
-  happy: { left: SMILING_EYE, right: SMILING_EYE },
-  relaxed: { left: "M-7-3Q0 6 7-3", right: "M-7-3Q0 6 7-3", mouth: SMILE },
-  friendly: { left: OPEN_EYE, right: OPEN_EYE, mouth: SMILE },
-  wink: { left: OPEN_EYE, right: SMILING_EYE, mouth: SMILE },
-  beaming: { left: SMILING_EYE, right: SMILING_EYE, mouth: "M-9-3H9Q7 7 0 7T-9-3Z" },
-} satisfies Record<string, Face>;
-
-export type ShapeKey = keyof typeof SHAPES;
-export type FaceKey = keyof typeof FACES;
+export type ShapeKey = (typeof SHAPE_KEYS)[number];
+export type FaceKey = (typeof FACE_KEYS)[number];
 export type Figure = { shape: ShapeKey; face: FaceKey };
-
-export const SHAPE_KEYS = Object.keys(SHAPES) as ShapeKey[];
-export const FACE_KEYS = Object.keys(FACES) as FaceKey[];
 
 /** So wird eine Figur gespeichert. */
 export const figureText = ({ shape, face }: Figure) => `${shape}-${face}`;
@@ -62,8 +49,9 @@ function figureFor(text: string): Figure {
 /** Die gewählte Figur eines Bots; ohne gültige Auswahl folgt sie aus seiner ID. */
 export function figureOf(agent: { id: string; figure: string | null }): Figure {
   const [shape, face] = (agent.figure ?? "").split("-");
-  if (shape in SHAPES && face in FACES) return { shape: shape as ShapeKey, face: face as FaceKey };
-  return figureFor(agent.id);
+  const knownShape = SHAPE_KEYS.find((key) => key === shape);
+  const knownFace = FACE_KEYS.find((key) => key === face);
+  return knownShape && knownFace ? { shape: knownShape, face: knownFace } : figureFor(agent.id);
 }
 
 export const randomFigure = () => figureFor(String(Math.random()));

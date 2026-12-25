@@ -132,9 +132,9 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 
 ### Figuren
 
-Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Gesicht wählst du beim Anlegen und später im
+Jeder Bot hat eine glänzende 3D-Figur in seiner Farbe. Form und Gesicht wählst du beim Anlegen und später im
 Agent-Fenster unter „Allgemein“. Ohne Auswahl ergeben sie sich aus seiner ID. Ein eigenes Bild ersetzt
-die Figur.
+die Figur. Neue Formen, Farben oder Gesichter rendert `uv run scripts/render_figures.py` in `apps/web`.
 
 Arbeitet ein Bot gerade, wirkt er nachdenklich und zeigt drei bewegte Punkte, auch auf einem eigenen Bild.
 Sonst ruht er. Das gilt für Chats,
