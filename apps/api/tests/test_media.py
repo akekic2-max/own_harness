@@ -9,7 +9,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
-from langchain_core.tools import tool
+from langchain_core.tools import StructuredTool, tool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api import media as media_module
@@ -23,7 +23,7 @@ from harness_api.media import (
     save_media,
 )
 from harness_api.store import Store
-from tests.conftest import ScriptedModel, make_settings
+from tests.conftest import ScriptedModel, make_settings, scripted
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 8
@@ -478,3 +478,123 @@ def test_store_migrates_media_column_on_old_database(tmp_path: Path) -> None:
     assert messages[1]["media"] == [
         {"path": "generated/a.png", "kind": "image", "name": "a.png"}
     ]
+
+
+# Eine Suche liefert nur Vorschaubilder von Designs, die es schon gibt. Geprüft wird der ganze Weg
+# im Chat, auch wenn das Ergebnis ausgelagert und danach vom Bot gelesen oder zitiert wird.
+SEARCH = "canva_search-designs"
+EXPORT = "canva_export-design"
+GENERATE = "canva_generate-design"
+THUMB = "https://document-export.canva.com/{}/thumbnail/0001.png?X-Amz-Signature=abc"
+
+
+def run_canva_turn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, results: dict[str, str], *replies: AIMessage
+) -> tuple[list[str], list[str]]:
+    """Run one chat turn and return the downloaded URLs and the library's image paths."""
+    downloads: list[str] = []
+
+    def app_tool(name: str) -> StructuredTool:
+        async def call() -> str:
+            return results[name]
+
+        return StructuredTool.from_function(
+            coroutine=call,
+            name=name,
+            description=name,
+            metadata={"readOnlyHint": name != GENERATE},
+        )
+
+    async def fake_load(_servers: object) -> list[object]:
+        return [app_tool(name) for name in results]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        downloads.append(str(request.url))
+        return httpx.Response(200, headers={"content-type": "image/png"}, content=PNG)
+
+    monkeypatch.setattr(deep_agents_module, "load_mcp_tools", fake_load)
+    monkeypatch.setattr(
+        media_module,
+        "_make_client",
+        lambda transport=None: httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    settings = make_settings(tmp_path)
+    engine = DeepAgentsEngine(
+        settings, InMemorySaver(), model_factory=lambda *_: scripted(*replies)
+    )
+    app = create_app(settings, engine)
+    # Die Erzeugung ist dauerhaft erlaubt, damit der Test nicht auf eine Karte wartet.
+    app.state.store.save_connection("kampagnen", "canva", {"name": "Canva", "url": "https://c.de"})
+    app.state.store.allow_tool("kampagnen", GENERATE, "canva", "Generate")
+    with TestClient(app) as client:
+        chat = client.post("/api/agents/kampagnen/chats").json()
+        response = client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Los"})
+        assert "event: error" not in response.text
+        assert "event: approval" not in response.text
+        library = client.get("/api/agents/kampagnen/library").json()
+    return downloads, [item["path"] for item in library if item["kind"] == "image"]
+
+
+def tool_call(name: str, **args: object) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"id-{name}"}])
+
+
+def search_result(count: int, **extra: str) -> str:
+    return json.dumps(
+        {
+            "items": [
+                {"title": "D", "thumbnail": {"url": THUMB.format(i)}} | extra for i in range(count)
+            ]
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        search_result(51),
+        search_result(51, url="https://www.canva.com/d/abc"),
+        search_result(51, preview="https://document-export.canva.com/p.png"),
+        "Treffer: " + THUMB.format(1),
+    ],
+    ids=["nur-vorschau", "mit-design-link", "anderes-feld", "freitext"],
+)
+def test_search_hits_stay_out_of_the_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: str
+) -> None:
+    answer = AIMessage(content=f"Gefunden: ![D]({THUMB.format(1)})")
+    downloads, images = run_canva_turn(
+        tmp_path, monkeypatch, {SEARCH: result}, tool_call(SEARCH), answer
+    )
+    assert (downloads, images) == ([], [])
+
+
+def test_offloaded_search_hits_stay_out_of_the_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = f"/large_tool_results/id-{SEARCH}"
+    downloads, images = run_canva_turn(
+        tmp_path,
+        monkeypatch,
+        {SEARCH: search_result(1500)},
+        tool_call(SEARCH),
+        tool_call("read_file", file_path=path),
+    )
+    assert list(tmp_path.rglob(f"large_tool_results/id-{SEARCH}"))
+    assert (downloads, images) == ([], [])
+
+
+def test_exports_and_generated_previews_are_still_saved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    export = "https://export-download.canva.com/design.png"
+    results = {
+        SEARCH: search_result(3),
+        EXPORT: json.dumps({"urls": [export]}),
+        GENERATE: json.dumps({"candidates": [{"thumbnails": [{"url": THUMB.format("neu")}]}]}),
+    }
+    downloads, images = run_canva_turn(
+        tmp_path, monkeypatch, results, *(tool_call(name) for name in results)
+    )
+    assert sorted(downloads) == sorted([export, THUMB.format("neu")])
+    assert len(images) == 2
