@@ -306,6 +306,7 @@ export function Workspace() {
               refreshWaitingGoals();
             }}
             onRename={(name) => ws.updateAgent(agent.id, { name })}
+            onFigureChange={(figure) => ws.updateAgent(agent.id, { figure })}
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}

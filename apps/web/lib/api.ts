@@ -28,6 +28,8 @@ export type Agent = {
   id: string;
   name: string;
   avatar_url: string | null;
+  /** Gewählte Figur als „form-gesicht“; ohne Auswahl folgt sie aus der ID. */
+  figure: string | null;
   owner: string;
   custom: boolean;
   /** Whether the bot is the person's own; shared bots can be used but not changed. */
@@ -158,6 +160,7 @@ export type NewAgentPayload = {
   instructions: string;
   goals: GoalDraft[];
   model?: ModelChoice;
+  figure: string;
 };
 
 export type LibraryItem = {
@@ -540,7 +543,7 @@ export const api = {
     request<Provider[]>(`/api/providers${refresh ? "?refresh=true" : ""}`),
   setModel: (agentId: string, choice: ModelChoice) =>
     request<ModelChoice>(`/api/agents/${agentId}/model`, json("PUT", choice)),
-  updateAgent: (agentId: string, patch: { name: string }) =>
+  updateAgent: (agentId: string, patch: { name?: string; figure?: string }) =>
     request<Agent>(`/api/agents/${agentId}`, json("PATCH", patch)),
   uploadAvatar: async (agentId: string, file: File) =>
     request<Agent>(

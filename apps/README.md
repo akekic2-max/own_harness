@@ -132,11 +132,12 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 
 ### Figuren
 
-Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Ruhegesicht ergeben sich aus seiner ID,
-deshalb bekommt auch jeder neue Bot sofort eine und behält sie. Ein eigenes Bild (Agent-Fenster,
-„Allgemein“) ersetzt die Figur.
+Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Gesicht wählst du beim Anlegen und später im
+Agent-Fenster unter „Allgemein“. Ohne Auswahl ergeben sie sich aus seiner ID. Ein eigenes Bild ersetzt
+die Figur.
 
-Arbeitet ein Bot gerade, öffnet er die Augen und sieht sich um, sonst ruht er. Das gilt für Chats,
+Arbeitet ein Bot gerade, wirkt er nachdenklich und zeigt drei bewegte Punkte, auch auf einem eigenen Bild.
+Sonst ruht er. Das gilt für Chats,
 Gruppenchats, Fragen anderer Bots und tägliche Läufe. Bei einem freigeschalteten Bot sehen es alle, die
 ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 

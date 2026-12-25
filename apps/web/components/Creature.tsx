@@ -1,23 +1,23 @@
 import { useId } from "react";
-import { lookOf } from "@/lib/creature";
+import { FACES, SHAPES, type Face, type Figure } from "@/lib/creature";
 
 type Props = {
-  agentId: string;
+  figure: Figure;
   color: string;
-  /** Der Bot arbeitet gerade: offene Augen, die sich umsehen. */
-  working: boolean;
+  /** Der Bot arbeitet gerade: Er blickt nachdenklich nach oben. */
+  working?: boolean;
   className?: string;
 };
 
-const EYE_COLOR = "#fffaf0";
-const LEFT_EYE = "translate(33 52)";
-const RIGHT_EYE = "translate(67 52)";
+const FACE_COLOR = "#fffaf0";
+const LEFT_EYE = "translate(33 50)";
+const RIGHT_EYE = "translate(67 50)";
 
 /** Glänzende Figur eines Bots als Vektorgrafik, scharf in jeder Größe. */
-export function Creature({ agentId, color, working, className = "" }: Props) {
+export function Creature({ figure, color, working = false, className = "" }: Props) {
   // Farbverläufe werden über ihren Namen gefunden, deshalb braucht jede Figur eigene Namen.
   const id = useId();
-  const { shape, restingEyes } = lookOf(agentId);
+  const shape = SHAPES[figure.shape];
   const mix = (share: number, other: string) => `color-mix(in oklab, ${color} ${share}%, ${other})`;
 
   return (
@@ -47,19 +47,43 @@ export function Creature({ agentId, color, working, className = "" }: Props) {
       <path d={shape} fill={`url(#${id}-gloss)`} transform="translate(9 5) scale(0.82)" />
       <ellipse cx="33" cy="23" rx="9" ry="4.5" fill="white" opacity="0.9" transform="rotate(-32 33 23)" />
 
-      {working ? (
-        <g className="creature-look" fill={EYE_COLOR}>
-          <g className="creature-blink">
-            <rect x="-6.5" y="-13" width="13" height="26" rx="6.5" transform={LEFT_EYE} />
-            <rect x="-6.5" y="-13" width="13" height="26" rx="6.5" transform={RIGHT_EYE} />
-          </g>
-        </g>
-      ) : (
-        <g fill="none" stroke={EYE_COLOR} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d={restingEyes[0]} transform={LEFT_EYE} />
-          <path d={restingEyes[1]} transform={RIGHT_EYE} />
-        </g>
-      )}
+      {working ? <ThinkingFace /> : <RestingFace face={FACES[figure.face]} />}
     </svg>
+  );
+}
+
+function RestingFace({ face }: { face: Face }) {
+  // Eine geschlossene Mundlinie ist ein offener, lachender Mund und wird gefüllt.
+  const openMouth = face.mouth?.endsWith("Z");
+  return (
+    <g fill="none" stroke={FACE_COLOR} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d={face.left} transform={LEFT_EYE} />
+      <path d={face.right} transform={RIGHT_EYE} />
+      {face.mouth && (
+        <path
+          d={face.mouth}
+          transform="translate(50 68)"
+          strokeWidth={openMouth ? 3 : 5.5}
+          fill={openMouth ? FACE_COLOR : "none"}
+        />
+      )}
+    </g>
+  );
+}
+
+/** Nachdenklich: Blick nach oben, eine Augenbraue hochgezogen, der Mund leicht schief. */
+function ThinkingFace() {
+  return (
+    <g fill="none" stroke={FACE_COLOR} strokeLinecap="round">
+      <g className="creature-look" fill={FACE_COLOR} stroke="none">
+        <g className="creature-blink">
+          <ellipse rx="6.5" ry="9" transform={LEFT_EYE} />
+          <ellipse rx="6.5" ry="9" transform={RIGHT_EYE} />
+        </g>
+      </g>
+      <path d="M-8 1Q0-3 8 1" transform="translate(32 33)" strokeWidth="5" />
+      <path d="M-8 2Q1-6 9 0" transform="translate(68 27)" strokeWidth="5" />
+      <path d="M-6 1L6-2" transform="translate(48 69)" strokeWidth="5" />
+    </g>
   );
 }

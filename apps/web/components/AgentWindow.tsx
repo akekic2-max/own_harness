@@ -14,7 +14,9 @@ import {
 } from "@/lib/api";
 import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { figureOf, figureText } from "@/lib/creature";
 import { Avatar } from "./Avatar";
+import { FigurePicker } from "./FigurePicker";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
@@ -31,6 +33,7 @@ type Props = {
   onRename: (name: string) => Promise<unknown>;
   onUploadAvatar: (file: File) => Promise<unknown>;
   onRemoveAvatar: () => Promise<unknown>;
+  onFigureChange: (figure: string) => Promise<unknown>;
   onModelChange: (choice: ModelChoice) => void;
   onOpenTools: () => void;
   onOpenKnowledge: () => void;
@@ -195,6 +198,15 @@ export function AgentWindow(props: Props) {
       setAvatarHint({ text: (error as Error).message, error: true });
     } finally {
       setAvatarSaving(false);
+    }
+  }
+
+  async function changeFigure(figure: string) {
+    setAvatarHint(null);
+    try {
+      await props.onFigureChange(figure);
+    } catch (error) {
+      setAvatarHint({ text: (error as Error).message, error: true });
     }
   }
 
@@ -368,6 +380,14 @@ export function AgentWindow(props: Props) {
                     </div>
                   </div>
                   <p className="text-xs text-fg-muted">{t("agent.general.imageHint")}</p>
+                  {/* Ein eigenes Bild verdeckt die Figur, dann gibt es nichts zu wählen. */}
+                  {!agent.avatar_url && (
+                    <FigurePicker
+                      figure={figureOf(agent)}
+                      color={agent.template.color}
+                      onChange={(figure) => void changeFigure(figureText(figure))}
+                    />
+                  )}
                   <StatusText hint={avatarHint} />
                 </div>
               </Section>

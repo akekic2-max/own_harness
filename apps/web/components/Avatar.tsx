@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Agent } from "@/lib/api";
 import { fileUrl } from "@/lib/connection";
+import { figureOf } from "@/lib/creature";
 import { useIsWorking } from "@/lib/useActivity";
 import { Creature } from "./Creature";
 
@@ -21,19 +22,47 @@ export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [agent.avatar_url]);
   const working = useIsWorking(agent.id);
-  const box = SIZES[size];
-  if (agent.avatar_url && !failed) {
-    return (
-      <img
-        src={fileUrl(agent.avatar_url)}
-        alt=""
-        aria-hidden
-        onError={() => setFailed(true)}
-        className={`${box} shrink-0 rounded-full object-cover shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]`}
-      />
-    );
-  }
-  return <Creature agentId={agent.id} color={agent.template.color} working={working} className={box} />;
+  const image = agent.avatar_url && !failed ? agent.avatar_url : null;
+  return (
+    <span aria-hidden className={`${SIZES[size]} relative inline-block shrink-0`}>
+      {image ? (
+        <img
+          src={fileUrl(image)}
+          alt=""
+          onError={() => setFailed(true)}
+          className="h-full w-full rounded-full object-cover shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
+        />
+      ) : (
+        <Creature
+          figure={figureOf(agent)}
+          color={agent.template.color}
+          working={working}
+          className="h-full w-full"
+        />
+      )}
+      {working && <WorkingDots />}
+    </span>
+  );
+}
+
+/** Drei hüpfende Punkte am unteren Rand. Sie liegen über Figur und Bild und wachsen mit. */
+function WorkingDots() {
+  return (
+    <svg viewBox="0 0 60 26" className="absolute -bottom-[14%] left-1/2 w-[62%] -translate-x-1/2">
+      <rect x="1" y="1" width="58" height="24" rx="12" fill="#1d1d1f" stroke="white" strokeOpacity="0.22" />
+      {[15, 30, 45].map((x, index) => (
+        <circle
+          key={x}
+          className="creature-dot"
+          style={{ animationDelay: `${index * 160}ms` }}
+          cx={x}
+          cy="13"
+          r="5"
+          fill="white"
+        />
+      ))}
+    </svg>
+  );
 }
 
 /** Overlapping avatars of a group's members, with a "+N" bubble when there are more than `max`. */
