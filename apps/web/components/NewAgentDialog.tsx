@@ -9,7 +9,7 @@ import {
   type NewAgentPayload,
   type Provider,
 } from "@/lib/api";
-import { figureText, randomFigure } from "@/lib/creature";
+import { BOT_COLORS, figureText, randomFigure } from "@/lib/creature";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
@@ -25,18 +25,6 @@ type Props = {
 
 type Step = 1 | 2 | 3;
 type Busy = "questions" | "draft" | "create" | null;
-
-// Kept in sync with PALETTE in harness_api/agent_builder.py.
-const PALETTE = [
-  "#2563eb",
-  "#16a34a",
-  "#c026d3",
-  "#dc2626",
-  "#d97706",
-  "#0891b2",
-  "#7c3aed",
-  "#db2777",
-];
 
 const EXAMPLES: { labelKey: MessageKey; textKey: MessageKey }[] = [
   {
@@ -78,7 +66,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [draft, setDraft] = useState<AgentDraft | null>(null);
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
-  const [color, setColor] = useState(PALETTE[0]);
+  const [color, setColor] = useState(BOT_COLORS[0]);
   // Vorauswahl per Zufall, damit nicht jeder neue Bot gleich aussieht.
   const [figure, setFigure] = useState(randomFigure);
   const [instructions, setInstructions] = useState("");
@@ -378,7 +366,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   <div className="space-y-1.5">
                     <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.new.color")}</span>
                     <div className="flex flex-wrap gap-2">
-                      {PALETTE.map((swatch) => (
+                      {BOT_COLORS.map((swatch) => (
                         <button
                           key={swatch}
                           type="button"

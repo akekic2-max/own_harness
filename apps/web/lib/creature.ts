@@ -1,32 +1,29 @@
 /** Legt fest, wie die Figur eines Bots aussieht. Gezeichnet wird sie in `components/Creature.tsx`. */
 
-// Zu jeder Form gehört ein Bild in `public/figures/`, gerechnet von `scripts/render_figures.py`. Die
-// Reihenfolge bleibt so, weil Bots ohne eigene Auswahl ihre Form darüber bekommen.
+// Zu jeder Form gibt es je Farbe ein Bild in `public/figures/`, gerechnet von
+// `scripts/render_figures.py`, zu jedem Gesicht eines für alle Farben. Die Reihenfolge bleibt so,
+// weil Bots ohne eigene Auswahl ihre Form darüber bekommen.
 export const SHAPE_KEYS = ["ball", "cushion", "mountain", "egg", "clover", "bell"] as const;
 
-/** Linien um den Nullpunkt; wo Augen und Mund sitzen, bestimmt die Zeichnung. */
-export type Face = { left: string; right: string; mouth?: string };
+// Gesichter in Ruhe. Jedes soll freundlich oder entspannt wirken, keines traurig oder böse.
+export const FACE_KEYS = ["calm", "happy", "relaxed", "friendly", "wink", "beaming"] as const;
 
-const OPEN_EYE = "M0-3V3";
-const SMILING_EYE = "M-7 3Q0-7 7 3";
-const SMILE = "M-8-2Q0 7 8-2";
-
-// Gesichter in Ruhe. Jedes soll freundlich oder entspannt wirken, keines traurig oder böse. Deshalb
-// hängen Augen nie schräg nach außen, und neutrale Augen bekommen einen lächelnden Mund.
-export const FACES = {
-  calm: { left: "M-6 0H6", right: "M-6 0H6", mouth: SMILE },
-  happy: { left: SMILING_EYE, right: SMILING_EYE },
-  relaxed: { left: "M-7-3Q0 6 7-3", right: "M-7-3Q0 6 7-3", mouth: SMILE },
-  friendly: { left: OPEN_EYE, right: OPEN_EYE, mouth: SMILE },
-  wink: { left: OPEN_EYE, right: SMILING_EYE, mouth: SMILE },
-  beaming: { left: SMILING_EYE, right: SMILING_EYE, mouth: "M-9-3H9Q7 7 0 7T-9-3Z" },
-} satisfies Record<string, Face>;
+// Farben zur Auswahl, dieselben wie PALETTE in `harness_api/agent_builder.py`. Eine neue Farbe
+// braucht auch neue Bilder.
+export const BOT_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#c026d3",
+  "#dc2626",
+  "#d97706",
+  "#0891b2",
+  "#7c3aed",
+  "#db2777",
+];
 
 export type ShapeKey = (typeof SHAPE_KEYS)[number];
-export type FaceKey = keyof typeof FACES;
+export type FaceKey = (typeof FACE_KEYS)[number];
 export type Figure = { shape: ShapeKey; face: FaceKey };
-
-export const FACE_KEYS = Object.keys(FACES) as FaceKey[];
 
 /** So wird eine Figur gespeichert. */
 export const figureText = ({ shape, face }: Figure) => `${shape}-${face}`;
@@ -52,8 +49,9 @@ function figureFor(text: string): Figure {
 /** Die gewählte Figur eines Bots; ohne gültige Auswahl folgt sie aus seiner ID. */
 export function figureOf(agent: { id: string; figure: string | null }): Figure {
   const [shape, face] = (agent.figure ?? "").split("-");
-  const known = SHAPE_KEYS.find((key) => key === shape);
-  return known && face in FACES ? { shape: known, face: face as FaceKey } : figureFor(agent.id);
+  const knownShape = SHAPE_KEYS.find((key) => key === shape);
+  const knownFace = FACE_KEYS.find((key) => key === face);
+  return knownShape && knownFace ? { shape: knownShape, face: knownFace } : figureFor(agent.id);
 }
 
 export const randomFigure = () => figureFor(String(Math.random()));
