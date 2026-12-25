@@ -481,6 +481,7 @@ def test_heartbeat_runs_with_fake_model_updating_goal_and_storing_update(
                 "done": update.done,
                 "state": update.state,
                 "needs_user": update.needs_user,
+                "answer": None,
                 "source": "heartbeat",
             }
         ]
