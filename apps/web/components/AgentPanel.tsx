@@ -166,8 +166,8 @@ export function AgentPanel(props: Props) {
             <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
           ) : library.length === 0 ? (
             <EmptyHint
-              title="Noch leer"
-              text={`Texte, Bilder und Dateien von ${agent.name} erscheinen hier von selbst.`}
+              title={t("agent.panel.empty.title")}
+              text={t("agent.panel.empty.text", { name: agent.name })}
             />
           ) : (
             <ul className="stagger grid grid-cols-2 gap-2.5">

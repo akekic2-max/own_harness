@@ -265,6 +265,22 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   return `${name}: ${content}`;
 }
 
+/** Was der Bot gerade macht. In Ruhe steht hier seine Aufgabe, außer sie ist schon sein Name. */
+function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boolean; waiting: boolean }) {
+  const { t } = useT();
+  const line = "block truncate text-xs";
+  if (working)
+    return <span className={`${line} font-medium text-success`}>{t("common.agent.working")}</span>;
+  if (waiting)
+    return <span className={`${line} font-medium text-warning`}>{t("common.agent.waiting")}</span>;
+  const { label } = agent.template;
+  return (
+    <span className={`${line} text-fg-subtle`}>
+      {label === agent.name ? t("common.agent.ready") : label}
+    </span>
+  );
+}
+
 function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent }: Props) {
   const { t } = useT();
   const working = useContext(WorkingAgents);
@@ -282,16 +298,11 @@ function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, o
               <Avatar agent={agent} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
-                {/* Was der Bot gerade macht; in Ruhe seine Aufgabe, außer sie steht schon im Namen. */}
-                {working.has(agent.id) ? (
-                  <span className="block truncate text-xs font-medium text-success">arbeitet gerade</span>
-                ) : waitingAgents.includes(agent.id) ? (
-                  <span className="block truncate text-xs font-medium text-warning">wartet auf dich</span>
-                ) : (
-                  <span className="block truncate text-xs text-fg-subtle">
-                    {agent.template.label === agent.name ? "bereit" : agent.template.label}
-                  </span>
-                )}
+                <AgentStatus
+                  agent={agent}
+                  working={working.has(agent.id)}
+                  waiting={waitingAgents.includes(agent.id)}
+                />
               </span>
             </button>
             <span className="absolute right-1.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">

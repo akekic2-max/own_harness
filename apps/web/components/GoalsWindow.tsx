@@ -9,16 +9,16 @@ import { OverlayWindow } from "./OverlayWindow";
 export function GoalsWindow({
   agents,
   onClose,
-  onWaitingCount,
+  onWaiting,
 }: {
   agents: Agent[];
   onClose: () => void;
-  onWaitingCount: (count: number) => void;
+  onWaiting: (agentIds: string[]) => void;
 }) {
   const { t } = useT();
   return (
     <OverlayWindow label={t("goals.window.title")} onClose={onClose}>
-      <GoalsView agents={agents} title={t("goals.window.title")} onWaitingCount={onWaitingCount} />
+      <GoalsView agents={agents} title={t("goals.window.title")} onWaiting={onWaiting} />
     </OverlayWindow>
   );
 }

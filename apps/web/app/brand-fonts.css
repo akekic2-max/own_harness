@@ -1,0 +1,20 @@
+/* Schriften der Marke Yaasa, damit die Seite „Wissen & Marke“ sie auch ohne Installation zeigt.
+   Geladen wird eine Schrift erst, wenn sie wirklich vorkommt. */
+@import "@fontsource/oswald/latin-400.css";
+@import "@fontsource/oswald/latin-600.css";
+@import "@fontsource/lato/latin-400.css";
+@import "@fontsource/lato/latin-700.css";
+
+/* Das Markenhandbuch schreibt „CooperHewitt“ in einem Wort, das Paket mit Leerzeichen. */
+@font-face {
+  font-family: "CooperHewitt";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/cooper-hewitt/files/cooper-hewitt-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "CooperHewitt";
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/cooper-hewitt/files/cooper-hewitt-latin-600-normal.woff2") format("woff2");
+}

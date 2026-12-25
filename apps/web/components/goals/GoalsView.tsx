@@ -21,11 +21,12 @@ type Page = { kind: "list" } | { kind: "new" } | { kind: "goal"; agentId: string
 export function GoalsView({
   agents,
   title,
-  onWaitingCount,
+  onWaiting,
 }: {
   agents: Agent[];
   title?: string;
-  onWaitingCount?: (count: number) => void;
+  /** Reports which bot each waiting goal belongs to, one entry per goal. */
+  onWaiting?: (agentIds: string[]) => void;
 }) {
   const { t, language } = useT();
   const [all, setAll] = useState<DashboardGoal[] | null>(null);
@@ -60,8 +61,8 @@ export function GoalsView({
   }, [working, load]);
 
   useEffect(() => {
-    if (goals) onWaitingCount?.(goals.filter((goal) => goal.waiting).length);
-  }, [goals, onWaitingCount]);
+    if (goals) onWaiting?.(goals.filter((goal) => goal.waiting).map((goal) => goal.agent_id));
+  }, [goals, onWaiting]);
 
   const problem = error && (
     <div role="alert" className="mb-4 text-sm text-danger">

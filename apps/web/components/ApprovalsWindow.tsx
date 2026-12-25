@@ -35,10 +35,7 @@ export function ApprovalsWindow(props: Props) {
         </p>
       )}
       {chats.length === 0 && !props.loadFailed && (
-        <EmptyHint
-          title={t("chat.approvals.empty")}
-          text={t("chat.approvals.emptyHint")}
-        />
+        <EmptyHint title={t("chat.approvals.empty")} text={t("chat.approvals.emptyHint")} />
       )}
       <div className="space-y-10">
         {chats.map((items) => (

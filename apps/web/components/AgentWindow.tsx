@@ -16,14 +16,13 @@ import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { figureOf, figureText } from "@/lib/creature";
 import { Avatar } from "./Avatar";
-import { Creature } from "./Creature";
 import { FigurePicker } from "./FigurePicker";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { tint, windowCloseButton, windowPane } from "./ui";
+import { OverlayWindow } from "./OverlayWindow";
 import { GoalsView } from "./goals/GoalsView";
 import { formatGoalTimestamp } from "./goals/format";
 
@@ -92,23 +91,6 @@ export function AgentWindow(props: Props) {
   const [memoryHint, setMemoryHint] = useState<HintState>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteHint, setDeleteHint] = useState<HintState>(null);
-
-  const closeButton = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      previous?.focus();
-    };
-  }, []);
 
   useEffect(() => {
     setNameInput(agent.name);
@@ -279,60 +261,43 @@ export function AgentWindow(props: Props) {
     }
   }
 
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("agent.window.editLabel")}
-      style={{ ...tint(agent.template.color), backgroundColor: "var(--pane)" }}
-      className={windowPane}
+    <OverlayWindow
+      label={t("agent.window.editLabel")}
+      onClose={onClose}
+      color={agent.template.color}
+      width="max-w-[52rem]"
     >
-      <button
-        ref={closeButton}
-        type="button"
-        onClick={onClose}
-        aria-label={t("agent.common.close")}
-        title={t("agent.common.close")}
-        className={`absolute! ${windowCloseButton}`}
-      >
-        <CloseIcon />
-      </button>
+      {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Bild sofort. */}
+      <header className="flex flex-col items-center text-center">
+        <Avatar agent={agent} size="2xl" />
+        <h1 className="mt-4 text-3xl leading-tight font-semibold">{nameInput || agent.name}</h1>
+        <p className="mt-1.5 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
+        {agent.owned && (
+          <p className="mt-2.5 flex items-center gap-1.5 text-xs text-fg-muted">
+            <LockIcon className="h-3.5 w-3.5" />
+            {t("agent.window.private")}
+          </p>
+        )}
+      </header>
 
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[52rem] px-10 pt-10 pb-16">
-          {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Figur sofort. */}
-          <header
-            className="relative flex flex-col items-center text-center"
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-0.5">
+        {tabs.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => setTab(entry.key)}
+            aria-pressed={tab === entry.key}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
+              tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
+            }`}
           >
-            <div aria-hidden className="glow absolute -top-16 left-1/2 h-72 w-[38rem] max-w-full -translate-x-1/2" />
-            <Creature figure={figureOf(agent)} color={agent.template.color} className="relative h-32 w-32" />
-            <h1 className="relative mt-4 text-3xl leading-tight font-semibold">{nameInput || agent.name}</h1>
-            <p className="relative mt-1.5 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
-            <p className="mt-2.5 flex items-center gap-1.5 text-xs text-fg-muted">
-              <LockIcon className="h-3.5 w-3.5" />
-              {t("agent.window.private")}
-            </p>
-          </header>
+            {t(entry.labelKey)}
+          </button>
+        ))}
+      </div>
 
-          <div className="mt-7">
-            <div className="flex flex-wrap items-center justify-center gap-0.5">
-              {tabs.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setTab(entry.key)}
-                  aria-pressed={tab === entry.key}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
-                    tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
-                  }`}
-                >
-                  {t(entry.labelKey)}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-9 space-y-8">
+      <div className="mt-9 space-y-8">
           {tab === "general" && (
             <>
               <Section label={t("agent.common.name")}>
@@ -424,10 +389,7 @@ export function AgentWindow(props: Props) {
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      props.onOpenTools();
-                      onClose();
-                    }}
+                    onClick={props.onOpenTools}
                     className="text-sm font-medium text-accent hover:underline"
                   >
                     {t("agent.general.connectApps")}
@@ -442,10 +404,7 @@ export function AgentWindow(props: Props) {
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      props.onOpenKnowledge();
-                      onClose();
-                    }}
+                    onClick={props.onOpenKnowledge}
                     className="text-sm font-medium text-accent hover:underline"
                   >
                     {t("agent.general.openKnowledge")}
@@ -553,11 +512,8 @@ export function AgentWindow(props: Props) {
               </Section>
             </>
           )}
-            </div>
-          </div>
-        </div>
       </div>
-    </div>
+    </OverlayWindow>
   );
 }
 

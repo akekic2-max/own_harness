@@ -18,6 +18,8 @@ const de = {
   "agent.edit": "Agent bearbeiten",
   "agent.editAria": "Agent {name} bearbeiten",
   "agent.working": "arbeitet gerade",
+  "agent.waiting": "wartet auf dich",
+  "agent.ready": "bereit",
   "agent.toggleDetails": "Agent-Details ein-/ausblenden",
 
   "settings.title": "Einstellungen",
@@ -137,6 +139,8 @@ const en: Record<keyof typeof de, string> = {
   "agent.edit": "Edit agent",
   "agent.editAria": "Edit agent {name}",
   "agent.working": "working right now",
+  "agent.waiting": "waiting for you",
+  "agent.ready": "ready",
   "agent.toggleDetails": "Show/hide agent details",
 
   "settings.title": "Settings",

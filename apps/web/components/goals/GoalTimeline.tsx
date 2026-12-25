@@ -15,7 +15,9 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   const [all, setAll] = useState(false);
 
   // Der letzte Schritt ist schon da. Schlägt das Nachladen fehl, bleibt wenigstens er stehen.
+  // Neu geladen wird nach jedem neuen Schritt und sobald eine Frage beantwortet ist.
   const latestId = goal.last_update?.id;
+  const latestAnswer = goal.last_update?.answer;
   useEffect(() => {
     let active = true;
     api
@@ -25,7 +27,7 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
     return () => {
       active = false;
     };
-  }, [goal.agent_id, goal.slug, latestId]);
+  }, [goal.agent_id, goal.slug, latestId, latestAnswer]);
 
   const steps = updates.filter((update) => update.done);
   // Für einen einzigen weiteren Schritt lohnt sich kein Knopf.
