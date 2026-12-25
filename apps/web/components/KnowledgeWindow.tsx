@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type BrandProfile } from "@/lib/api";
+import { api, type Agent, type BrandProfile } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import {
@@ -20,7 +20,7 @@ import { OverlayWindow } from "./OverlayWindow";
  * Fenster „Wissen“. Marke, Regeln und Dokumente lädt dieses Fenster selbst, damit ihr Stand beim
  * Wechsel der Bereiche erhalten bleibt.
  */
-export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
+export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose: () => void }) {
   const { t, language } = useT();
   const { is_admin: isAdmin } = useMe();
   const [section, setSection] = useState<SectionKey>("brand");
@@ -168,7 +168,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         )}
         {section === "documents" && <DocumentsPage docs={docs} />}
         {section === "learned" && (
-          <LearnedPage onOpenFlags={setOpenFlags} onFlagsChanged={refreshOpenFlags} />
+          <LearnedPage agents={agents} onFlagsChanged={refreshOpenFlags} />
         )}
       </div>
     </OverlayWindow>

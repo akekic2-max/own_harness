@@ -324,7 +324,7 @@ export function Workspace() {
             onOpenKnowledge={() => showArea("knowledge")}
           />
         )}
-        {area === "knowledge" && <KnowledgeWindow onClose={closeArea} />}
+        {area === "knowledge" && <KnowledgeWindow agents={ws.agents} onClose={closeArea} />}
         {area === "goals" && (
           <GoalsWindow agents={ws.agents} onClose={closeArea} onWaiting={setWaitingGoals} />
         )}

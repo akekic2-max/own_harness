@@ -157,8 +157,9 @@ Bereiche:
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
-- **Gelerntes:** Fachwissen, das die Bots gesammelt haben. Der Admin sieht hier auch offene Meldungen
-  der Bots und die nächtliche Pflege durch den Curator.
+- **Gelerntes:** Was die Bots aus Chats gelernt haben, nach Themen. Der Admin sieht darunter, was den
+  Bots noch fehlt oder widerspricht, was sich zuletzt geändert hat (mit „Rückgängig“) und die tägliche
+  Prüfung durch den Curator. Ein Klick auf eine Zeile öffnet die Einzelheiten.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den

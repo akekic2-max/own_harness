@@ -1,44 +1,40 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { api, type Agent } from "@/lib/api";
 import { useMe } from "@/lib/me";
-import { CuratorPage } from "./CuratorPage";
-import { FachwissenPage } from "./FachwissenPage";
-import { FlagsPage } from "./FlagsPage";
+import { CareSection } from "./CareSection";
+import { ChangesSection } from "./ChangesSection";
+import { FlagsSection } from "./FlagsSection";
+import { TopicsSection } from "./TopicsSection";
+import { useLoaded } from "./useLoaded";
 
-/** What the bots learned about the company, and for the admin how it is maintained. */
-export function LearnedPage({
-  onOpenFlags,
-  onFlagsChanged,
-}: {
-  onOpenFlags: (count: number) => void;
-  onFlagsChanged: () => void;
-}) {
-  const { t } = useT();
-  const me = useMe();
+const loadTopics = async () =>
+  (await api.fachwissen()).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+
+/**
+ * What the bots learned about the company. The knowledge comes first, below it what is still open,
+ * what changed and how it is kept up to date.
+ */
+export function LearnedPage({ agents, onFlagsChanged }: { agents: Agent[]; onFlagsChanged: () => void }) {
+  const { is_admin: isAdmin } = useMe();
+  // Jede Änderung kann Themen, Meldungen und Verlauf betreffen, darum lädt alles gemeinsam neu.
   const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setVersion((value) => value + 1);
+    onFlagsChanged();
+  }, [onFlagsChanged]);
+  const topics = useLoaded(loadTopics, version);
 
   return (
     <div className="space-y-10">
-      <section>
-        <h2 className="mb-1 text-base font-semibold">{t("knowledge.learned.facts")}</h2>
-        <FachwissenPage refreshKey={version} />
-      </section>
-
+      <TopicsSection topics={topics} />
       {/* Meldungen und Pflege stammen aus Chats und sind deshalb Sache des Admins. */}
-      {me.is_admin && (
+      {isAdmin && (
         <>
-          <section>
-            <h2 className="mb-3 text-base font-semibold">{t("knowledge.learned.flags")}</h2>
-            <FlagsPage refreshKey={version} onChanged={onFlagsChanged} />
-          </section>
-          <section>
-            <h2 className="mb-1 text-base font-semibold">{t("knowledge.learned.care")}</h2>
-            <p className="mb-4 text-sm text-fg-muted">{t("knowledge.learned.careHint")}</p>
-            <CuratorPage onOpenFlags={onOpenFlags} onKnowledgeChanged={reload} />
-          </section>
+          <FlagsSection agents={agents} version={version} onChanged={reload} />
+          <ChangesSection topics={topics.data ?? []} version={version} onChanged={reload} />
+          <CareSection onFinished={reload} />
         </>
       )}
     </div>
