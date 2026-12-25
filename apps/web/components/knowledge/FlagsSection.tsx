@@ -32,8 +32,8 @@ export function FlagsSection(props: Props) {
   return (
     <>
       <ListSection
-        title={t("knowledge.learned.flags")}
-        hint={open.data?.length ? t("knowledge.flags.hint") : undefined}
+        title={t("knowledge.learned.missing")}
+        hint={t("knowledge.flags.hint")}
         items={open.data}
         error={open.error && t("knowledge.flags.loadError", { error: open.error })}
         onRetry={open.retry}

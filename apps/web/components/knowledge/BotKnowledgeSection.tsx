@@ -22,7 +22,7 @@ export function BotKnowledgeSection({
   const { t, locale } = useT();
   return (
     <ListSection
-      title={t("knowledge.learned.byBot")}
+      title={t("knowledge.learned.saved")}
       hint={t("knowledge.fachwissen.description")}
       items={topics.data && groupByBot(topics.data, agents, t("knowledge.fachwissen.noBot"))}
       error={topics.error && t("knowledge.fachwissen.loadError", { error: topics.error })}
