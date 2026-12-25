@@ -1,4 +1,4 @@
-/** Shared look of the full-window overlays (bot, new bot, knowledge, goals). */
+/** Shared look of the full-window overlays (bot, new bot, knowledge, goals, approvals). */
 
 /**
  * Banner behind a window header: a dark band in the given colour with a diagonal light streak.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
 import { AgentWindow } from "@/components/AgentWindow";
+import { ApprovalsWindow } from "@/components/ApprovalsWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
@@ -16,8 +17,9 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
-import { api, type PendingApproval } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
@@ -32,7 +34,7 @@ export function Workspace() {
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [waitingGoals, setWaitingGoals] = useState(0);
-  const [approvals, setApprovals] = useState<PendingApproval[]>([]);
+  const [approvalsOpen, setApprovalsOpen] = useState(false);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -41,6 +43,7 @@ export function Workspace() {
   const { providers, checking, refresh } = useProviders();
   const { t, language } = useT();
   const panelOpen = prefs.panelOpen;
+  const approvals = useApprovals(`${ws.streaming}-${ws.chatId}`, ws.reloadChat);
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
     setToolsOpen(false);
@@ -64,20 +67,12 @@ export function Workspace() {
     refreshWaitingGoals();
   }, [refreshWaitingGoals]);
 
-  // Routines pause in the background, so open approvals are polled as well.
-  useEffect(() => {
-    if (ws.streaming) return;
-    const load = () =>
-      api
-        .pendingApprovals()
-        .then(setApprovals)
-        .catch(() => {
-          // Keep the last known list when the request fails.
-        });
-    void load();
-    const timer = setInterval(() => void load(), 30_000);
-    return () => clearInterval(timer);
-  }, [ws.streaming, ws.chatId]);
+  // Der Chat dahinter zeigt sonst noch die Karte, über die gerade entschieden wurde.
+  const closeApprovals = () => {
+    setApprovalsOpen(false);
+    if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
+    approvals.clearFinished();
+  };
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
@@ -159,14 +154,12 @@ export function Workspace() {
             setKnowledgeOpen(false);
             setGoalsOpen(true);
           }}
-          pendingApprovals={approvals.length}
-          onOpenApproval={() => {
-            groups.close();
+          pendingApprovals={approvals.open.length}
+          approvalsOpen={approvalsOpen}
+          onOpenApprovals={() => {
             setMenuOpen(false);
-            setToolsOpen(false);
-            // Repeated clicks walk through the waiting chats.
-            const next = approvals.find((item) => item.chat_id !== ws.chatId) ?? approvals[0];
-            if (next) ws.openAgentChat(next.agent_id, next.chat_id);
+            void approvals.load();
+            setApprovalsOpen(true);
           }}
           onOpenSettings={() => {
             setMenuOpen(false);
@@ -334,6 +327,23 @@ export function Workspace() {
             refreshWaitingGoals();
           }}
           onWaitingCount={setWaitingGoals}
+        />
+      )}
+      {approvalsOpen && (
+        <ApprovalsWindow
+          agents={ws.agents}
+          open={approvals.open}
+          decided={approvals.decided}
+          runs={approvals.runs}
+          loadFailed={approvals.loadFailed}
+          onDecide={(item, decision) => void approvals.decide(item, decision)}
+          onOpenChat={(agentId, chatId) => {
+            closeApprovals();
+            groups.close();
+            setToolsOpen(false);
+            ws.openAgentChat(agentId, chatId);
+          }}
+          onClose={closeApprovals}
         />
       )}
       {newAgentOpen && (

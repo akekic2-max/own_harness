@@ -2026,10 +2026,11 @@ def create_app(
         return await start_turn(chat, engine_text, history, language_from(request))
 
     @app.get("/api/approvals")
-    def list_pending_approvals(request: Request) -> list[dict[str, str]]:
+    def list_pending_approvals(request: Request) -> list[dict[str, Any]]:
         person = person_of(request)
+        language = language_from(request)
         return [
-            item
+            {**item, "chat_title": localize_chat_title(item["chat_title"], language)}
             for item in store.pending_approvals()
             if item["agent_id"] in profiles and permissions.sees_chat(person, item["chat_id"])
         ]
