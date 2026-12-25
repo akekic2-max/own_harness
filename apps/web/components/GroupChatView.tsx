@@ -50,7 +50,7 @@ export function GroupChatView(props: Props) {
           onClick={props.onTogglePanel}
           className="flex min-w-0 items-center gap-2 text-sm font-medium"
         >
-          <AvatarStack agents={members} size="xs" max={3} ringClassName="ring-pane" />
+          <AvatarStack agents={members} size="xs" max={3} />
           <span className="truncate">{group.title}</span>
         </button>
       </header>
@@ -63,7 +63,7 @@ export function GroupChatView(props: Props) {
           onClick={props.onTogglePanel}
           className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong"
         >
-          <AvatarStack agents={members} size="xs" max={4} ringClassName="ring-pane" />
+          <AvatarStack agents={members} size="xs" max={4} />
           <span className="truncate">{group.title}</span>
           <ChevronIcon
             className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${
@@ -127,7 +127,7 @@ function EmptyState({ group, members }: { group: Group; members: Agent[] }) {
   const { t } = useT();
   return (
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) flex-col items-center justify-center gap-5 px-4 text-center">
-      <AvatarStack agents={members} size="md" max={5} ringClassName="ring-pane" />
+      <AvatarStack agents={members} size="md" max={5} />
       <div>
         <h1 className="text-3xl font-semibold">{group.title}</h1>
         <p className="mt-2 text-fg-muted">{t("chat.group.emptyHint")}</p>

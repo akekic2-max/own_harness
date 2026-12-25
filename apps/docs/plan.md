@@ -156,6 +156,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Freigabe-Karte vor jeder Erstellung.
    - Offen: Test mit echtem Schlüssel. Bis dahin gilt die Funktion nach der Test-Regel in
      `CLAUDE.md` als nicht fertig.
+10. ✅ **Figuren für Bots** – glänzende Formen statt Kreisen mit Buchstaben, offene Augen bei der Arbeit.
+   - Gezeichnet als Vektorgrafik (`components/Creature.tsx`), Aussehen aus der ID (`lib/creature.ts`).
+   - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
 
 ## Prüfung pro Schritt
 

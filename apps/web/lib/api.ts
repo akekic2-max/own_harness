@@ -518,6 +518,7 @@ export const api = {
   groupMessages: (groupId: string) =>
     request<GroupMessage[]>(`/api/groups/${groupId}/messages`),
   catalog: () => request<CatalogTool[]>("/api/tools"),
+  workingAgents: () => request<string[]>("/api/activity"),
   pendingApprovals: () => request<PendingApproval[]>("/api/approvals"),
   disallowTool: (agentId: string, tool: string) =>
     request<void>(`/api/agents/${agentId}/allowed-tools/${encodeURIComponent(tool)}`, {
