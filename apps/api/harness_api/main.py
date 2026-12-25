@@ -59,6 +59,8 @@ from harness_api.curator import (
 )
 from harness_api.engine import AgentEngine, EngineEvent, McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine, ModelFactory
+from harness_api.fal_collector import FalCollector
+from harness_api.fal_orders import APP_KEY, ORDER_TOOL, OrderBook
 from harness_api.flagging import build_flag_tool
 from harness_api.goal_updates import build_goal_update_tool
 from harness_api.goals import (
@@ -741,13 +743,20 @@ def create_app(
         can_consult = person is not None and consulted_by is None
         consult = consult_service_for(profile, person) if can_consult else None
         workspace = prepare_workspace(settings.data_dir, profile)
+        servers = await mcp_servers(profile.id)
+        orders = OrderBook(store, profile.id) if APP_KEY in servers else None
+        allowed = frozenset(item["tool"] for item in store.allowed_tools(profile.id))
+        # Solange eine Bestellung offen ist, gilt „Immer“ nicht: Sonst könnte ein täglicher Lauf
+        # dasselbe Bild unbemerkt ein zweites Mal bestellen.
+        if orders is not None and orders.open():
+            allowed -= {ORDER_TOOL}
         request = TurnRequest(
             profile=profile,
             workspace=workspace,
             session_id=session_id,
             resume=resume,
             message=message,
-            mcp_servers=await mcp_servers(profile.id),
+            mcp_servers=servers,
             model=choice["model"] or None,
             effort=choice["effort"],
             consult=consult,
@@ -757,7 +766,7 @@ def create_app(
                 build_goal_update_tool(profile.id, store, workspace) if heartbeat else None
             ),
             language=language,
-            allowed_tools=frozenset(item["tool"] for item in store.allowed_tools(profile.id)),
+            allowed_tools=allowed,
             can_approve=can_approve,
             decisions=(
                 {item["id"]: item["status"] in ("approved", "always") for item in batch}
@@ -765,6 +774,7 @@ def create_app(
                 else None
             ),
             paused_tools=frozenset(item["tool"] for item in batch or ()),
+            orders=orders,
         )
         return provider, request
 
@@ -1031,15 +1041,18 @@ def create_app(
         path = str(settings.data_dir / "checkpoints.sqlite")
         async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
             holder.update(make_engines(settings, checkpointer))
-            task: asyncio.Task[None] | None = None
+            collector = FalCollector(store, settings.data_dir, mcp_servers)
+            tasks = [asyncio.create_task(collector.run())]
             if settings.routines_enabled:
-                task = asyncio.create_task(
-                    run_scheduler(runner, settings.routine_interval, curator=curator_runner)
+                tasks.append(
+                    asyncio.create_task(
+                        run_scheduler(runner, settings.routine_interval, curator=curator_runner)
+                    )
                 )
             try:
                 yield
             finally:
-                if task is not None:
+                for task in tasks:
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task

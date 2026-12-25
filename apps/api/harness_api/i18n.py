@@ -54,6 +54,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "Reasoning effort is not supported by this model"
     ),
     # Approvals
+    "Achtung, noch offene Bestellung": "Warning, an order is still open",
     "Diese Freigabe ist nicht mehr offen.": "This approval is no longer open.",
     "Nach einer Freigabe kann die Antwort nicht neu erzeugt werden.": (
         "The answer cannot be regenerated after an approval."

@@ -36,6 +36,7 @@ from harness_api.consult import (
     is_failure_text,
 )
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
+from harness_api.fal_orders import ORDER_TOOL, OrderBook
 from harness_api.goals import goal_paths
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
@@ -237,6 +238,8 @@ class DeepAgentsEngine:
         for server in request.mcp_servers.values():
             if server.hint:
                 system_prompt = f"{system_prompt}\n\n## {server.name}\n\n{server.hint}"
+        if request.orders is not None and (ordered := request.orders.prompt()):
+            system_prompt = f"{system_prompt}\n\n{ordered}"
         if gated:
             system_prompt = f"{system_prompt}\n\n{approvals.APPROVAL_PROMPT}"
         if blocked:
@@ -341,6 +344,8 @@ class DeepAgentsEngine:
 
         try:
             mcp_tools = await load_mcp_tools(request.mcp_servers)
+            if request.orders is not None:
+                mcp_tools = request.orders.protect(mcp_tools)
             read_only_tools.update(
                 tool.name for tool in mcp_tools if not approvals.needs_approval(tool)
             )
@@ -389,6 +394,9 @@ class DeepAgentsEngine:
                     for identifier, action in approvals.paused_actions(interrupts)
                     if action["name"] not in request.allowed_tools
                 ]
+                for card in cards:
+                    if card["tool"] == ORDER_TOOL and request.orders is not None:
+                        card["args"] += open_order_note(request.orders, language)
                 if interrupts and not cards:
                     turn_input = Command(
                         resume=approvals.resume_value(interrupts, {}, request.allowed_tools)
@@ -410,6 +418,13 @@ class DeepAgentsEngine:
             for task in pending:
                 task.cancel()
         yield EngineEvent("done")
+
+
+def open_order_note(orders: OrderBook, language: str | None) -> list[dict[str, str]]:
+    """Return the card's extra line when an earlier fal.ai order is still open."""
+    warning = orders.warning()
+    name = tr("Achtung, noch offene Bestellung", language)
+    return [{"name": name, "value": warning}] if warning else []
 
 
 def _task_result(task: asyncio.Task[media.SavedMedia | None]) -> media.SavedMedia | None:

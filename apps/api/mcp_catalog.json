@@ -32,13 +32,12 @@
         "search_models",
         "get_model_schema",
         "estimate_cost",
-        "run_model",
         "submit_jobs",
         "wait_for_jobs",
         "cancel_job"
       ],
-      "library_tools": ["run_model", "wait_for_jobs"],
-      "hint": "Jede Erstellung bei fal.ai kostet Geld. Wähle das Modell mit recommend_model, wenn die Person keines nennt. Frage danach mit estimate_cost den Preis ab und nenne ihn kurz im Text, bevor du run_model oder submit_jobs aufrufst. Kennt fal.ai den Preis nicht, sage das. Erstelle nur so viele Bilder oder Videos wie gewünscht. Nimm run_model für ein einzelnes Bild und submit_jobs für Videos oder mehrere Bilder, und hole die Ergebnisse mit wait_for_jobs. Läuft ein Auftrag noch, starte ihn nie neu, denn jeder Start kostet erneut. Fertige Bilder und Videos landen automatisch in deiner Bibliothek."
+      "library_tools": ["wait_for_jobs"],
+      "hint": "Jede Erstellung bei fal.ai kostet Geld. Wähle das Modell mit recommend_model, wenn die Person keines nennt. Frage danach mit estimate_cost den Preis ab und nenne ihn kurz im Text, bevor du submit_jobs aufrufst. Kennt fal.ai den Preis nicht, sage das. Erstelle nur so viele Bilder oder Videos wie gewünscht. Bestelle immer mit submit_jobs, auch ein einzelnes Bild und auch, wenn recommend_model run_model nennt: requests ist eine Liste mit index, endpoint_id, input und, falls genannt, decision_id. Hole die Ergebnisse mit wait_for_jobs. Läuft ein Auftrag noch, starte ihn nie neu, denn jeder Start kostet erneut. Dauert er länger als etwa drei Minuten, beende deine Antwort und sage, dass das Ergebnis von selbst in die Bibliothek kommt. Fertige Bilder und Videos landen automatisch dort."
     },
     {
       "key": "notion",

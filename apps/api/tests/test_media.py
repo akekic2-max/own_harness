@@ -207,9 +207,7 @@ def test_save_media_downloads_image_with_mock_transport(tmp_path: Path) -> None:
 def test_save_media_follows_redirect(tmp_path: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "cdn.example.com":
-            return httpx.Response(
-                302, headers={"location": "https://media.example.com/final.webp"}
-            )
+            return httpx.Response(302, headers={"location": "https://media.example.com/final.webp"})
         return httpx.Response(
             200, headers={"content-type": "image/webp"}, content=b"RIFF\x00\x00\x00\x00WEBP"
         )
@@ -475,9 +473,7 @@ def test_store_migrates_media_column_on_old_database(tmp_path: Path) -> None:
     )
     messages = store.list_messages(chat.id)
     assert messages[0]["media"] is None
-    assert messages[1]["media"] == [
-        {"path": "generated/a.png", "kind": "image", "name": "a.png"}
-    ]
+    assert messages[1]["media"] == [{"path": "generated/a.png", "kind": "image", "name": "a.png"}]
 
 
 # Eine Suche liefert nur Vorschaubilder von Designs, die es schon gibt. Geprüft wird der ganze Weg
@@ -510,7 +506,9 @@ def run_canva_turn(
 
     def handler(request: httpx.Request) -> httpx.Response:
         downloads.append(str(request.url))
-        return httpx.Response(200, headers={"content-type": "image/png"}, content=PNG)
+        # Jede Adresse liefert ein eigenes Bild, denn gleiche Bilder werden nur einmal abgelegt.
+        image = PNG + str(request.url).encode()
+        return httpx.Response(200, headers={"content-type": "image/png"}, content=image)
 
     monkeypatch.setattr(deep_agents_module, "load_mcp_tools", fake_load)
     monkeypatch.setattr(
