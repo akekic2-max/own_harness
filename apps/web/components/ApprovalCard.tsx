@@ -6,6 +6,7 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { EditForm, RespondForm } from "./ApprovalForms";
 import { CheckIcon, ChevronIcon } from "./Icons";
 
+/** Was nach der Entscheidung auf der zugeklappten Karte steht. */
 const RESULT: Record<Exclude<Approval["status"], "pending">, MessageKey> = {
   approved: "chat.approval.approved",
   always: "chat.approval.always",
@@ -142,6 +143,7 @@ export function ApprovalCard({
   );
 }
 
+/** Alle Angaben der Aktion, damit man sieht, was genau passieren würde. */
 function Details({ approval }: { approval: Approval }) {
   const { t } = useT();
   if (approval.args.length === 0) {

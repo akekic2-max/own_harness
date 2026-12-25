@@ -1,5 +1,9 @@
 type IconProps = { className?: string };
 
+/**
+ * Alle Symbole der App. Der gemeinsame Rahmen sorgt für gleiche Größe und Strichstärke. Die Farbe
+ * kommt vom Text daneben.
+ */
 function Svg({ className, children }: IconProps & { children: React.ReactNode }) {
   return (
     <svg

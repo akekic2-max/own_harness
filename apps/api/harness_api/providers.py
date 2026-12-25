@@ -114,6 +114,7 @@ class Providers:
             return url
         raise KeyRejectedError
 
+    # Der Stand eines Anbieters: Schlüssel vorhanden, erreichbar und welche Modelle er hat.
     async def _check(self, provider: str) -> ProviderInfo:
         label, description = LABELS[provider]
         key = self.access.key(provider)
@@ -133,6 +134,8 @@ class Providers:
             info.hint = NETWORK_HINT
         return info
 
+    # Jeder Anbieter liefert seine Modelle in einem eigenen Format. Ein neuer Anbieter kommt hier
+    # dazu.
     async def _models(self, provider: str, key: str | None) -> list[Model]:
         if provider == ANTHROPIC:
             headers = {"x-api-key": key or "", "anthropic-version": "2023-06-01"}

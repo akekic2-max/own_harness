@@ -53,6 +53,10 @@ type Props = {
 
 type Translate = (key: MessageKey, vars?: Vars) => string;
 
+/**
+ * Leiste links: neuer Bot und die gemeinsamen Bereiche, darunter Bots, Gruppenchats und Chats,
+ * unten das Profil. Sie zeigt nur an und meldet Klicks. Die Daten kommen aus Workspace.
+ */
 export function Sidebar(props: Props) {
   const { t } = useT();
   return (
@@ -123,6 +127,7 @@ export function Sidebar(props: Props) {
   );
 }
 
+/** Liste der Gruppenchats. */
 function GroupList(props: Props) {
   const { t } = useT();
   const { agents, groups, groupId, onNewGroup } = props;
@@ -161,6 +166,7 @@ function GroupList(props: Props) {
   );
 }
 
+/** Ein Gruppenchat. Doppelklick benennt ihn um. */
 function GroupItem(props: {
   group: Group;
   agents: Agent[];
@@ -173,10 +179,12 @@ function GroupItem(props: {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(props.group.title);
 
+  // Ändert sich der Titel von außen, zieht das Feld nach, aber nie während man tippt.
   useEffect(() => {
     if (!editing) setTitle(props.group.title);
   }, [props.group.title, editing]);
 
+  // Enter und Verlassen des Feldes speichern, Escape verwirft.
   function finish(save: boolean) {
     setEditing(false);
     const trimmed = title.trim();
@@ -255,6 +263,7 @@ function GroupItem(props: {
   );
 }
 
+/** Die letzte Nachricht mit Namen davor, als eine Zeile. */
 function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   const last = group.last_message;
   if (!last) return "";
@@ -281,6 +290,7 @@ function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boole
   );
 }
 
+/** Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. */
 function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent }: Props) {
   const { t } = useT();
   const working = useContext(WorkingAgents);
@@ -326,6 +336,7 @@ function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, o
 const actionButton =
   "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg";
 
+/** Chats des gewählten Bots mit Suche. Strg+K springt in das Suchfeld. */
 function ChatList(props: Props) {
   const { t } = useT();
   const { agentId, chats, chatId, onSelectChat, onNewChat } = props;
@@ -390,6 +401,7 @@ function ChatList(props: Props) {
   );
 }
 
+/** Ein Chat. Doppelklick benennt ihn um. */
 function ChatItem(props: {
   chat: Chat;
   current: boolean;
@@ -461,6 +473,7 @@ function ChatItem(props: {
   );
 }
 
+/** Unten: eigener Name mit Einstellungen und daneben „Apps verbinden“. */
 function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
   const { t } = useT();
   const { name: owner } = useMe();
@@ -489,6 +502,7 @@ function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
   );
 }
 
+/** Knopf mit Symbol. Seine Beschriftung erscheint beim Darüberfahren. */
 function IconButton(props: {
   label: string;
   onClick: () => void;

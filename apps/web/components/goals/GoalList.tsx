@@ -51,6 +51,7 @@ export function GoalList({ goals, agents, onOpen }: Props) {
   );
 }
 
+/** Eine Gruppe der Liste mit Überschrift. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>

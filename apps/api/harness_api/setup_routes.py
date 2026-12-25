@@ -55,6 +55,7 @@ def setup_router(
             "team": people.admin_hash is not None,
         }
 
+    # Gespeichert wird erst, wenn der Anbieter den Schlüssel angenommen hat.
     @router.put("/api/providers/{provider}/key")
     async def save_key(request: Request, provider: str, body: ProviderKey) -> dict[str, object]:
         if provider not in LABELS:

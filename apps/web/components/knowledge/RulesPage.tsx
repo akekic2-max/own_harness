@@ -13,6 +13,7 @@ export type RulesPageProps = {
   onSave: () => void;
 };
 
+/** Feste Regeln für alle Bots. Lesen kann sie jeder, ändern nur der Admin. */
 export function RulesPage({
   rules,
   loading,

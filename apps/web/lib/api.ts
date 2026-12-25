@@ -2,6 +2,10 @@ import { connection, fileUrl } from "./connection";
 import { translate } from "./i18n";
 import { loadPreferences } from "./preferences";
 
+/**
+ * Ab hier: die Daten, wie der Server sie schickt. Ändert sich dort ein Feld, muss es auch hier
+ * geändert werden.
+ */
 export type Template = {
   key: string;
   label: string;
@@ -458,6 +462,7 @@ function callAgent(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${url}${path}`, { ...init, headers });
 }
 
+/** Eine normale Anfrage. Fehler kommen als Ausnahme mit einem Text, den man anzeigen kann. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await callAgent(path, init);
   if (!response.ok) {
@@ -466,6 +471,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
 async function errorText(response: Response): Promise<string> {
   const fallback = () =>
     translate(loadPreferences().language, "common.api.error", { status: response.status });
@@ -477,6 +483,7 @@ async function errorText(response: Response): Promise<string> {
   }
 }
 
+/** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
   setup: () => request<Setup>("/api/setup"),
   saveProviderKey: (provider: string, key: string) =>
@@ -681,6 +688,10 @@ export const api = {
     })),
 };
 
+/**
+ * Dateien gehen als Text an den Server. Das läuft in Stücken, weil der Browser bei großen Dateien
+ * sonst abbricht.
+ */
 async function toBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
@@ -690,6 +701,7 @@ async function toBase64(file: File): Promise<string> {
   return btoa(binary);
 }
 
+/** Bausteine für eine Anfrage mit Inhalt. */
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
@@ -700,6 +712,10 @@ export type TurnInput =
   | { regenerate: true }
   | { approvalId: string; answer: ApprovalDecision };
 
+/**
+ * Neue Nachricht, neu erzeugen und Freigabe haben eigene Adressen, liefern aber alle eine laufende
+ * Antwort.
+ */
 function turnRequest(input: TurnInput): { path: string; body?: string } {
   if ("regenerate" in input) return { path: "regenerate" };
   if ("approvalId" in input) {

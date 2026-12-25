@@ -51,6 +51,7 @@ class GoalInput(BaseModel):
     desired_outcome: str = Field(min_length=1, max_length=1000)
     next_step: str = Field(min_length=1, max_length=500)
 
+    # Diese Prüfungen räumen Eingaben auf, bevor daraus eine Ziel-Datei wird.
     @field_validator("title")
     @classmethod
     def _one_line(cls, value: str) -> str:
@@ -90,6 +91,7 @@ class GoalUpdate(BaseModel):
     current_state: str | None = Field(default=None, max_length=1000)
     next_step: str | None = Field(default=None, min_length=1, max_length=500)
 
+    # Beim Ändern gelten dieselben Regeln. „None“ heißt hier: Das Feld bleibt, wie es ist.
     @field_validator("title")
     @classmethod
     def _one_line(cls, value: str | None) -> str | None:
@@ -101,6 +103,7 @@ class GoalUpdate(BaseModel):
             raise ValueError(msg)
         return cleaned
 
+    # Einen unbekannten Status könnte die Oberfläche nicht anzeigen.
     @field_validator("status")
     @classmethod
     def _known_status(cls, value: str | None) -> str | None:

@@ -79,6 +79,7 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (wi
   );
 }
 
+/** Leiste rechts neben dem Chat mit der Bibliothek des Bots. */
 export function AgentPanel(props: Props) {
   const { agent, streaming, uploadTick, onClose } = props;
   const { t } = useT();
@@ -89,6 +90,7 @@ export function AgentPanel(props: Props) {
   const [libraryTick, setLibraryTick] = useState(0);
   const wasStreaming = useRef(streaming);
 
+  // Nach jeder Antwort neu laden, denn der Bot kann dabei Dateien erstellt haben.
   useEffect(() => {
     if (wasStreaming.current && !streaming) setLibraryTick((n) => n + 1);
     wasStreaming.current = streaming;
@@ -184,6 +186,7 @@ export function AgentPanel(props: Props) {
   );
 }
 
+/** Eine Datei der Bibliothek: Bilder als Vorschau, alles andere mit Symbol und Namen. */
 function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) {
   const { t, locale } = useT();
   const href = api.libraryFileUrl(agentId, item.path);
@@ -241,6 +244,7 @@ function formatSize(bytes: number, locale: string): string {
   return `${number.format(bytes / (1024 * 1024))} MB`;
 }
 
+/** Wie lange etwas her ist, z. B. „vor 5 Min.“. Ab einer Woche steht das Datum da. */
 function relativeDate(iso: string, t: TFn, locale: string): string {
   const time = new Date(iso).getTime();
   if (Number.isNaN(time)) return "";

@@ -1,3 +1,4 @@
+/** Eine Zeile, die mit „-“, „*“, „•“ oder einer Nummer beginnt. */
 const BULLET_LINE = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/;
 // "(1) …, (2) …" inside one sentence, as bots write it when they ask for several decisions.
 const NUMBERED_ITEM = /\s*\((\d+)\)\s*/;

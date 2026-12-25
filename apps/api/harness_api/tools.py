@@ -130,6 +130,7 @@ async def fetch_icon(domain: str, target: Path, icon_url: str | None = None) -> 
     return None
 
 
+# Ablegen, damit das Logo beim nächsten Mal nicht wieder aus dem Netz kommt.
 def _store_icon(target: Path, data: bytes, content_type: str) -> Path:
     file = target.with_name(f"{target.name}.{_suffix(content_type)}")
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -154,6 +155,7 @@ def declared_icons(html: str, base_url: str) -> list[str]:
     return [url for _, url in sorted(icons, key=lambda item: -item[0])]
 
 
+# Ist die Seite nicht erreichbar, gibt es keine Treffer. Dann folgen die üblichen Pfade.
 async def _declared_icons(client: httpx.AsyncClient, page_url: str) -> list[str]:
     try:
         response = await client.get(page_url, headers={"accept": "text/html"})
@@ -168,6 +170,8 @@ def _suffix(content_type: str) -> str:
     return _SUFFIXES.get(content_type.split(";")[0].strip(), "ico")
 
 
+# Manche Seiten schicken statt des Logos eine Fehlerseite. Deshalb zählt nur, was wirklich ein Bild
+# ist.
 async def _download(client: httpx.AsyncClient, url: str) -> tuple[bytes, str] | None:
     try:
         response = await client.get(url)

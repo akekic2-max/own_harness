@@ -18,6 +18,7 @@ const ITEMS: {
   { key: "learned", labelKey: "knowledge.nav.learned", Icon: FachwissenIcon },
 ];
 
+/** Auswahl der Bereiche im Fenster „Wissen“, mit der Zahl offener Meldungen. */
 export function KnowledgeNav({
   section,
   onSelect,

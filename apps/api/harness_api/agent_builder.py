@@ -139,6 +139,8 @@ class GoalDraft(BaseModel):
     desired_outcome: str = Field(min_length=1, max_length=1000)
     next_step: str = Field(min_length=1, max_length=500)
 
+    # Diese Prüfungen gelten für Antworten der KI. Ist eine ungültig, wird die KI noch einmal
+    # gefragt.
     @field_validator("title")
     @classmethod
     def _one_line(cls, value: str) -> str:
@@ -148,6 +150,7 @@ class GoalDraft(BaseModel):
             raise ValueError(msg)
         return cleaned
 
+    # Ein Ziel ohne Ergebnis oder nächsten Schritt nützt dem Bot nichts.
     @field_validator("desired_outcome", "next_step")
     @classmethod
     def _not_blank(cls, value: str) -> str:
@@ -164,6 +167,7 @@ class GoalAssist(BaseModel):
     questions: list[str] = Field(default_factory=list, max_length=3)
     draft: GoalDraft | None = None
 
+    # Rückfragen müssen kurz sein, damit man sie schnell beantwortet.
     @field_validator("questions")
     @classmethod
     def _clean_questions(cls, values: list[str]) -> list[str]:
@@ -173,6 +177,7 @@ class GoalAssist(BaseModel):
             raise ValueError(msg)
         return cleaned
 
+    # Die KI fragt entweder nach oder liefert den Entwurf, nie beides.
     @model_validator(mode="after")
     def _questions_or_draft(self) -> Self:
         if self.draft is None and not self.questions:
@@ -196,6 +201,7 @@ class AgentDraft(BaseModel):
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(min_length=1, max_length=3)
 
+    # Name und Kurzbeschreibung stehen in der Seitenleiste auf einer Zeile.
     @field_validator("name", "tagline", "tagline_en")
     @classmethod
     def _one_line(cls, value: str) -> str:
@@ -205,6 +211,7 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return cleaned
 
+    # Nur Farben, die auch die Oberfläche anbietet.
     @field_validator("color")
     @classmethod
     def _palette_color(cls, value: str) -> str:
@@ -214,6 +221,7 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return color
 
+    # Vorschläge stehen als Knöpfe im leeren Chat, deshalb kurz und einzeilig.
     @field_validator("suggestions", "suggestions_en")
     @classmethod
     def _clean_suggestions(cls, values: list[str]) -> list[str]:
@@ -223,6 +231,7 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return cleaned
 
+    # Ohne Anweisungen hätte der Bot keine Aufgabe.
     @field_validator("instructions")
     @classmethod
     def _markdown(cls, value: str) -> str:
@@ -239,6 +248,7 @@ class AgentUiTranslation(BaseModel):
     tagline_en: str = Field(min_length=1, max_length=120)
     suggestions_en: list[str] = Field(min_length=3, max_length=3)
 
+    # Für die englische Fassung gelten dieselben Regeln wie für die deutsche.
     @field_validator("tagline_en")
     @classmethod
     def _one_line(cls, value: str) -> str:
@@ -263,6 +273,7 @@ class _QuestionList(BaseModel):
 
     questions: list[str] = Field(min_length=MIN_QUESTIONS, max_length=MAX_QUESTIONS)
 
+    # Wie bei den Rückfragen zu einem Ziel: kurz und nicht leer.
     @field_validator("questions")
     @classmethod
     def _clean(cls, values: list[str]) -> list[str]:

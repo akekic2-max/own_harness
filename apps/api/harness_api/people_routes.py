@@ -27,12 +27,14 @@ def people_router(
     """Build the routes; `Permissions` lets only the admin in."""
     router = APIRouter(prefix="/api/people")
 
+    # Holt eine Person aus dem Team oder meldet, dass es sie nicht gibt.
     def member_or_404(person_id: str) -> Person:
         for person in people.members():
             if person.id == person_id:
                 return person
         raise HTTPException(404, "Person nicht gefunden")
 
+    # „active“ heißt: Die Person hat einen gültigen Zugangscode und ist nicht gesperrt.
     @router.get("")
     def list_people() -> list[dict[str, object]]:
         return [
@@ -40,6 +42,7 @@ def people_router(
             for item in people.members()
         ]
 
+    # Nur diese Antwort enthält den Zugangscode, später lässt er sich nicht mehr anzeigen.
     @router.post("", status_code=201)
     def invite(body: NewPerson) -> dict[str, str]:
         name = " ".join(body.name.split())
@@ -51,11 +54,13 @@ def people_router(
         person, code = people.invite(name)
         return {"id": person.id, "name": person.name, "code": code}
 
+    # Ersetzt einen verlorenen Code und hebt eine Sperre auf. Der alte gilt sofort nicht mehr.
     @router.post("/{person_id}/code")
     def new_code(person_id: str) -> dict[str, str]:
         person = member_or_404(person_id)
         return {"id": person.id, "name": person.name, "code": people.new_code(person_id)}
 
+    # Sperrt den Zugang. Bots und Chats der Person bleiben erhalten.
     @router.delete("/{person_id}", status_code=204)
     def lock(person_id: str) -> None:
         member_or_404(person_id)
@@ -75,6 +80,7 @@ def people_router(
             for agent_id in profiles
         ]
 
+    # Legt fest, wer den Bot außer dem Besitzer nutzen darf. Die Liste ersetzt die bisherige.
     @router.put("/bots/{bot_id}", status_code=204)
     def share(bot_id: str, body: SharedWith) -> None:
         if bot_id not in profiles:

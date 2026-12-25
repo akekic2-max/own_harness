@@ -97,6 +97,7 @@ function Voice({ profile }: { profile: BrandProfile }) {
   );
 }
 
+/** Die Liste „So schreiben wir“ oder „Das vermeiden wir“. Ohne Einträge fehlt sie ganz. */
 function Rules({ title, color, items }: { title: string; color: string; items: string[] }) {
   if (items.length === 0) return null;
   return (

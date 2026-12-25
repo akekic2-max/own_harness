@@ -27,6 +27,7 @@ export function useProviders() {
   return { providers, checking, refresh };
 }
 
+/** Anbieter und Modell in einer Zeile, ohne gewähltes Modell mit „Standard“. */
 export function modelLabel(providers: Provider[], provider: string, model: string): string {
   const entry = providers.find((p) => p.key === provider);
   const name = entry?.label ?? provider;

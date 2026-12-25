@@ -23,6 +23,10 @@ type Props = {
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
+/**
+ * Eingabefeld des Chats mit Anhängen, Modellwahl und Senden. Das Gegenstück für Gruppen ist
+ * GroupComposer.
+ */
 export function Composer(props: Props) {
   const { agentName, streaming, onSend, onStop } = props;
   const { prefs } = usePreferences();
@@ -34,6 +38,7 @@ export function Composer(props: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
+  // Das Feld wächst mit dem Text, bis zu einer festen Höhe.
   useEffect(() => {
     const box = input.current;
     if (!box) return;
@@ -41,6 +46,7 @@ export function Composer(props: Props) {
     box.style.height = `${Math.min(box.scrollHeight, 240)}px`;
   }, [text]);
 
+  // Beim Wechsel des Bots verschwinden Anhänge, denn sie liegen im Ordner des alten Bots.
   useEffect(() => {
     input.current?.focus();
     setFiles([]);
@@ -54,6 +60,7 @@ export function Composer(props: Props) {
     setFiles([]);
   }
 
+  // Je nach Einstellung sendet Enter oder Strg+Enter. Escape stoppt die Antwort.
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       const ctrl = event.ctrlKey || event.metaKey;
@@ -65,6 +72,7 @@ export function Composer(props: Props) {
     if (event.key === "Escape" && streaming) onStop();
   }
 
+  // Dateien werden gleich beim Anhängen hochgeladen. Eine fehlerhafte hält die anderen nicht auf.
   async function addFiles(list: FileList | null) {
     setUploadError(null);
     for (const file of Array.from(list ?? [])) {
@@ -190,6 +198,7 @@ export function Composer(props: Props) {
   );
 }
 
+/** Runder Knopf für Senden und Stoppen. */
 function RoundButton(props: {
   label: string;
   onClick: () => void;

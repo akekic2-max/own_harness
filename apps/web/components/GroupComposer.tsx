@@ -15,11 +15,13 @@ type Props = {
   onStop: () => void;
 };
 
+/** Ein angefangenes „@“: wo es im Text steht und was schon dahinter getippt ist. */
 type Mention = { start: number; query: string };
 
 // An open @token directly before the caret: start of text or after whitespace / "(".
 const MENTION_TOKEN = /(?:^|[\s(])@([^\s@]*)$/;
 
+/** Eingabefeld im Gruppenchat. Nach „@“ erscheint eine Liste der Bots, die man ansprechen kann. */
 export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }: Props) {
   const { prefs } = usePreferences();
   const { t } = useT();
@@ -27,8 +29,10 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
   const [mention, setMention] = useState<Mention | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
+  // Schließt jemand die Liste mit Escape, bleibt sie für genau dieses „@“ zu.
   const suppressed = useRef<string | null>(null);
 
+  // Sucht im Namen und im @-Kürzel, das statt Leerzeichen Bindestriche hat.
   const matches = useMemo(() => {
     if (!mention) return [];
     const query = mention.query.toLowerCase();
@@ -45,6 +49,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
     input.current?.focus();
   }, []);
 
+  // Das Feld wächst mit dem Text, bis zu einer festen Höhe.
   useEffect(() => {
     const box = input.current;
     if (!box) return;
@@ -56,10 +61,12 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
     setActive(0);
   }, [mention?.start, mention?.query]);
 
+  // Wird die Liste kürzer, darf die Markierung nicht hinter ihrem Ende stehen.
   useEffect(() => {
     setActive((index) => (matches.length === 0 ? 0 : Math.min(index, matches.length - 1)));
   }, [matches.length]);
 
+  // Prüft nach jeder Eingabe, ob der Cursor gerade hinter einem „@“ steht.
   function detect(box: HTMLTextAreaElement) {
     const caret = box.selectionStart ?? box.value.length;
     const match = MENTION_TOKEN.exec(box.value.slice(0, caret));
@@ -81,6 +88,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
     );
   }
 
+  // Ersetzt das Getippte durch das Kürzel des Bots und setzt den Cursor dahinter.
   function insert(agent: Agent) {
     if (!mention) return;
     const box = input.current;
@@ -110,6 +118,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
     suppressed.current = null;
   }
 
+  // Ist die Liste offen, steuern die Tasten zuerst sie und erst danach das Senden.
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (open) {
       if (event.key === "ArrowDown") {
@@ -232,6 +241,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
   );
 }
 
+/** Runder Knopf für Senden und Stoppen. */
 function RoundButton(props: {
   label: string;
   onClick: () => void;

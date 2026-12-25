@@ -75,6 +75,7 @@ export function ColorBand({ colors }: { colors: BrandColor[] }) {
   );
 }
 
+/** Eine Farbe im breiten Band, mit Name, Rolle und Wert. */
 function BandColor({ color }: { color: BrandColor }) {
   const { name, label, button } = useCopyColor(color);
   return (
@@ -103,6 +104,7 @@ export function SideColors({ colors }: { colors: BrandColor[] }) {
   );
 }
 
+/** Eine Nebenfarbe als kleiner Punkt. */
 function SideColor({ color }: { color: BrandColor }) {
   const { name, label, button } = useCopyColor(color);
   return (

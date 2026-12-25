@@ -57,11 +57,13 @@ class ModelAccess:
         """Store the model every bot uses unless it has its own."""
         self._write({**self._read(), "default_model": vars(choice)})
 
+    # Die Datei enthält die Schlüssel der Anbieter. Fehlt sie, ist noch keiner eingetragen.
     def _read(self) -> dict[str, Any]:
         if not self.path.is_file():
             return {}
         return json.loads(self.path.read_text(encoding="utf-8"))
 
+    # Nur der Benutzer, unter dem der Agent läuft, darf diese Datei lesen.
     def _write(self, data: dict[str, Any]) -> None:
         write_private(self.path, json.dumps(data, indent=2))
 

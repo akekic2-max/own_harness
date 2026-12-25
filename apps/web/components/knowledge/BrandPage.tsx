@@ -69,6 +69,7 @@ export function BrandPage(props: Props) {
   );
 }
 
+/** Ob die Dokumente gar nichts zur Marke hergeben. Das Datum allein zählt nicht als Inhalt. */
 function isEmpty({ tone, ...profile }: BrandProfile): boolean {
   const texts = [
     profile.brand_name,
@@ -83,6 +84,7 @@ function isEmpty({ tone, ...profile }: BrandProfile): boolean {
   return !texts.some(Boolean) && !lists.some((list) => list?.length);
 }
 
+/** Graue Platzhalter, solange das Profil lädt. So springt die Seite danach nicht. */
 function BrandSkeleton() {
   const { t } = useT();
   return (

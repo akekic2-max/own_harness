@@ -68,6 +68,8 @@ KNOWLEDGE_SECTION = (
 STANDARD_SECTIONS = (*STANDARD_SECTIONS, KNOWLEDGE_SECTION)
 
 
+# Ergänzt nur Abschnitte, deren Überschrift noch fehlt. So bleibt stehen, was die Person geändert
+# hat.
 def _append_sections(instructions: str, sections: tuple[tuple[str, str], ...]) -> str:
     text = instructions.rstrip()
     present = {line.strip() for line in text.splitlines()}

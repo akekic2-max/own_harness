@@ -732,6 +732,7 @@ class BrandProfileBuilder:
         thread_id = f"brand-profile-{uuid.uuid4().hex}"
         return factory(helper.model, thread_id, None)
 
+    # Ohne Schlüssel kann keine KI die Dokumente auslesen.
     def _has_key(self) -> bool:
         return bool(ModelAccess(self.settings).key(helper_model(self.settings).provider))
 
@@ -925,6 +926,8 @@ def localize_brand_profile(profile: dict[str, Any], language: str = "de") -> dic
     if language != "en":
         return profile
 
+    # Übersetzt nur die Rolle einer Farbe oder Schrift. Namen und Werte bleiben, wie sie im
+    # Dokument stehen.
     def roles(items: object) -> list[dict[str, Any]]:
         localized: list[dict[str, Any]] = []
         for item in items if isinstance(items, list) else []:

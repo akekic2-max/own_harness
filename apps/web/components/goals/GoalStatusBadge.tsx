@@ -19,6 +19,7 @@ const GOAL_STATUS_STYLES: Record<GoalStatus, string> = {
 
 export const GOAL_STATUS_ORDER: GoalStatus[] = ["active", "paused", "completed", "abandoned"];
 
+/** Kleines Schild mit dem Status eines Ziels. Einen unbekannten zeigt es unverändert. */
 export function GoalStatusBadge({ status }: { status: GoalStatus }) {
   const { t } = useT();
   const labelKey = GOAL_STATUS_LABELS[status];

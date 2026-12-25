@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { useT } from "./i18n";
 
+/** Eine Nachricht auf dem Bildschirm. „pending“ heißt: Der Bot schreibt noch daran. */
 export type GroupViewMessage = {
   key: string;
   role: "user" | "assistant";
@@ -22,6 +23,7 @@ export type GroupViewMessage = {
   pending: boolean;
 };
 
+/** Macht aus einer gespeicherten Nachricht eine für den Bildschirm, mit dem Namen des Bots. */
 function toView(message: GroupMessage, agents: Agent[]): GroupViewMessage {
   return {
     key: `m-${message.id}`,
@@ -48,6 +50,7 @@ export function useGroups(agents: Agent[]) {
   const [limitReached, setLimitReached] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
+  // Eine laufende Antwort soll immer den aktuellen Stand sehen, nicht den vom Absenden.
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
   const groupIdRef = useRef<string | null>(null);
@@ -71,6 +74,8 @@ export function useGroups(agents: Agent[]) {
     setGroupId(id);
   }, []);
 
+  // Öffnet einen Gruppenchat. Kommt die Antwort erst nach einem weiteren Wechsel, wird sie
+  // verworfen.
   const open = useCallback(
     async (id: string) => {
       abort.current?.abort();
@@ -138,6 +143,8 @@ export function useGroups(agents: Agent[]) {
     [close],
   );
 
+  // Schickt eine Nachricht. Mehrere Bots antworten nacheinander, jeder bekommt eine eigene
+  // Nachricht. Wechselt man den Chat, landet nichts davon im falschen.
   const send = useCallback(
     async (content: string) => {
       const target = groupIdRef.current;
@@ -160,6 +167,7 @@ export function useGroups(agents: Agent[]) {
         },
       ]);
 
+      // Welcher Bot gerade in welche Nachricht schreibt.
       const cards = new Map<string, string>();
       const controller = new AbortController();
       abort.current = controller;

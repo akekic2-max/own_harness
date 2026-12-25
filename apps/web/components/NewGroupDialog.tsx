@@ -23,6 +23,7 @@ const MAX_BOTS = 8;
 const MIN_BOTS = 2;
 const MAX_TITLE = 80;
 
+/** Neuer Gruppenchat: Bots auswählen und einen Titel vergeben. */
 export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
   const { t } = useT();
   const [selected, setSelected] = useState<string[]>([]);
@@ -47,6 +48,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
     };
   }, []);
 
+  // Der Titel besteht aus den Namen der Bots, bis die Person selbst einen eingibt.
   function toggle(id: string) {
     const next = selected.includes(id)
       ? selected.filter((value) => value !== id)

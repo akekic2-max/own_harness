@@ -24,6 +24,7 @@ class SkillDraft(BaseModel):
     def _one_line(cls, value: str) -> str:
         return " ".join(re.sub(r"-{3,}", "–", value).split())
 
+    # Ein Skill braucht alle drei Teile, sonst weiß der Bot nicht, wann und wie er ihn nutzt.
     @field_validator("title", "description", "steps")
     @classmethod
     def _not_blank(cls, value: str) -> str:

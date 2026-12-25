@@ -22,6 +22,8 @@ export function ConnectStep(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(props.initialError);
 
+  // Die Verbindung wird erst gespeichert und dann geprüft, weil jede Anfrage die gespeicherte
+  // Adresse nutzt. Klappt es nicht, wird sie wieder gelöscht.
   async function connect(event: FormEvent) {
     event.preventDefault();
     const url = place === "device" ? LOCAL_URL : agentUrl(address);

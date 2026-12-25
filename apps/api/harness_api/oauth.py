@@ -60,6 +60,8 @@ def _well_known(base: str, suffix: str) -> list[str]:
     return [f"{root}{path}", root] if path else [root]
 
 
+# Apps legen ihre Angaben zur Anmeldung an verschiedenen Orten ab. Die erste brauchbare Antwort
+# zählt.
 async def _first_json(client: httpx.AsyncClient, urls: list[str]) -> dict[str, Any] | None:
     for url in urls:
         try:
@@ -97,6 +99,7 @@ async def discover(server_url: str) -> dict[str, Any]:
     return metadata
 
 
+# Fragt die App ohne Anmeldung an. In ihrer Absage steht oft, wo die Anmeldung beschrieben ist.
 async def _resource_metadata(client: httpx.AsyncClient, server_url: str) -> dict[str, Any] | None:
     response = await client.post(
         server_url, json=INIT_REQUEST, headers={"Accept": "application/json, text/event-stream"}
@@ -176,6 +179,7 @@ async def refresh(values: dict[str, Any]) -> dict[str, Any]:
     return {**values, **token_values(tokens, keep_refresh=values["refresh_token"])}
 
 
+# Gemeinsamer Aufruf für das erste Anmelden und das spätere Erneuern.
 async def _token_request(
     endpoint: str, client_info: dict[str, Any], form: dict[str, str]
 ) -> dict[str, Any]:

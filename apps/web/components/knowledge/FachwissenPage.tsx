@@ -14,10 +14,15 @@ function topicName(entry: FachwissenEntry): string {
   return file.replace(/\.md$/i, "");
 }
 
+/** Titel des Themas, sonst der Name seiner Datei. */
 function topicTitle(entry: FachwissenEntry): string {
   return entry.title.trim() !== "" ? entry.title : topicName(entry);
 }
 
+/**
+ * Was die Bots gelernt haben, links nach Themen und rechts der Text. Nur zum Lesen, gepflegt wird
+ * es vom Curator.
+ */
 export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
   const { t, locale, language } = useT();
   const [entries, setEntries] = useState<FachwissenEntry[] | null>(null);
@@ -51,6 +56,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
 
   const selectedEntry = entries?.find((entry) => entry.path === selected) ?? null;
 
+  // Den Text erst beim Öffnen laden und dann behalten.
   useEffect(() => {
     if (!selectedEntry) return;
     const path = selectedEntry.path;

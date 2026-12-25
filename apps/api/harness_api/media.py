@@ -184,11 +184,13 @@ def is_public_https_url(url: str) -> bool:
     return "." in host or ":" in host
 
 
+# Der Dateityp ohne Zusätze, z. B. „image/png; charset=…“ als „image/png“.
 def _normalize_mime(mime: str) -> str:
     normalized = mime.split(";", 1)[0].strip().lower()
     return "image/jpeg" if normalized == "image/jpg" else normalized
 
 
+# Bild, Video oder nichts von beidem, nach dem Dateityp.
 def _kind_from_mime(mime: str | None) -> Kind | None:
     if not mime:
         return None
@@ -199,6 +201,7 @@ def _kind_from_mime(mime: str | None) -> Kind | None:
     return None
 
 
+# Nennt die App keinen Typ, hilft die Endung in der Adresse.
 def _kind_from_url(url: str) -> Kind | None:
     try:
         path = urlsplit(url).path.lower()
@@ -211,10 +214,12 @@ def _kind_from_url(url: str) -> Kind | None:
     return None
 
 
+# Jede App schreibt ihre Felder anders. So gelten „image_url“ und „imageUrl“ als dasselbe.
 def _norm_key(key: str) -> str:
     return re.sub(r"[^a-z0-9]", "", key.lower())
 
 
+# Der erste gefüllte Text unter mehreren möglichen Feldnamen.
 def _first_str(mapping: dict[object, object], keys: tuple[str, ...]) -> str | None:
     lowered = {key.lower().replace("_", ""): key for key in mapping if isinstance(key, str)}
     for candidate in keys:
@@ -226,6 +231,7 @@ def _first_str(mapping: dict[object, object], keys: tuple[str, ...]) -> str | No
     return None
 
 
+# Entfernt Satzzeichen, die beim Herauslösen aus einem Text an der Adresse hängen bleiben.
 def _clean_url(raw: str) -> str:
     url = raw.strip().strip("<>").strip()
     url = url.rstrip(".,;:!?*'\"`")
@@ -235,6 +241,7 @@ def _clean_url(raw: str) -> str:
 class _Collector:
     """Collect unique media references, preferring full-size items over thumbnails."""
 
+    # Gesammelt wird nach Inhalt oder Adresse, damit jedes Bild nur einmal vorkommt.
     def __init__(self) -> None:
         self._items: dict[str, MediaRef] = {}
 
@@ -256,10 +263,12 @@ class _Collector:
         return list(self._items.values())
 
 
+# Ohne die kleinen Vorschaubilder. Sie zählen nur, wenn es das große Bild nicht gibt.
 def _full_size(refs: list[MediaRef]) -> list[MediaRef]:
     return [ref for ref in refs if not ref.thumbnail]
 
 
+# Welche mitgeschickten Daten gespeichert werden dürfen, und mit welcher Endung.
 def _inline_media_type(mime: str) -> tuple[Kind, str] | None:
     if mime in INLINE_IMAGE_EXTENSIONS:
         return "image", INLINE_IMAGE_EXTENSIONS[mime]
@@ -302,6 +311,9 @@ def _inline_ref(raw: str, mime: str | None, *, name: str | None = None) -> Media
     return MediaRef(data=data, mime=normalized, kind=kind, name=name)
 
 
+# Nimmt eine Adresse auf, wenn sie öffentlich ist und nach Bild oder Video aussieht. „allow_any“
+# gilt für Felder wie „url“, deren Inhalt auch ohne Endung ein Bild sein kann. Den Typ zeigt dann
+# das Herunterladen.
 def _add_url(
     raw: str,
     collector: _Collector,
@@ -323,6 +335,8 @@ def _add_url(
     )
 
 
+# Der Inhalt eines Adress-Felds: eingebettete Daten, eine einzelne Adresse oder ein Text mit
+# Adressen.
 def _handle_url_value(
     value: str,
     collector: _Collector,
@@ -350,6 +364,7 @@ def _handle_url_value(
     _walk_string(text, collector, thumbnail=thumbnail, allow_any=True)
 
 
+# Ein Adress-Feld enthält je nach App einen Text, eine Liste oder ein weiteres Objekt.
 def _walk_url_field(
     value: object,
     collector: _Collector,
@@ -407,6 +422,8 @@ def _walk_string(
         _add_url(match.group(0), collector, thumbnail=thumbnail, allow_any=allow_any)
 
 
+# Apps haben kein gemeinsames Format für Ergebnisse. Deshalb wird die Antwort ganz durchsucht,
+# statt je App einen eigenen Leser zu bauen. Das hält diese Datei unabhängig von einzelnen Apps.
 def _walk_dict(
     mapping: dict[object, object], collector: _Collector, *, thumbnail: bool = False
 ) -> None:
@@ -445,6 +462,7 @@ def _walk_dict(
             _walk_content(value, collector, thumbnail=child_thumb)
 
 
+# Geht Text, Listen und Objekte durch, so tief sie auch verschachtelt sind.
 def _walk_content(value: object, collector: _Collector, *, thumbnail: bool = False) -> None:
     if isinstance(value, str):
         _walk_string(value, collector, thumbnail=thumbnail)
@@ -472,6 +490,7 @@ def extract_media(content: object) -> list[MediaRef]:
     return _full_size(refs) or refs
 
 
+# Alle Texte einer Antwort, aber ohne eingebettete Bilddaten, denn die sind riesig.
 def _iter_text(value: object) -> Iterator[str]:
     if isinstance(value, str):
         yield value
@@ -524,6 +543,7 @@ def created_media(refs: list[MediaRef], tool: str, *, read_only: bool) -> list[M
     return full_size if full_size or read_only else refs
 
 
+# Die passende Dateiendung. Ist der Typ unbekannt, wird ein üblicher angenommen.
 def _extension_for(mime: str, kind: Kind) -> str:
     table = IMAGE_EXTENSIONS if kind == "image" else VIDEO_EXTENSIONS
     if mime in table:
@@ -535,6 +555,8 @@ def _extension_for(mime: str, kind: Kind) -> str:
     return "png" if kind == "image" else "mp4"
 
 
+# Prüft den Typ, den der Server beim Herunterladen meldet. SVG bleibt draußen, weil es Skripte
+# enthalten kann.
 def _download_media_type(content_type: str) -> tuple[Kind, str, str] | None:
     mime = _normalize_mime(content_type)
     if not mime:
@@ -563,6 +585,7 @@ def _generated_target(workspace: Path, digest: str, extension: str) -> Path:
     return target
 
 
+# Speichert Bilder, die die App direkt mitschickt statt als Adresse.
 def _save_inline(ref: MediaRef, workspace: Path) -> SavedMedia | None:
     if ref.data is None or not ref.mime:
         return None
@@ -592,6 +615,9 @@ def _make_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.Asy
     )
 
 
+# Lädt eine Datei in die Bibliothek. Jede Weiterleitung wird neu geprüft, damit keine Adresse ins
+# eigene Netz führt. Geschrieben wird zuerst in eine Zwischendatei, damit nie eine halbe Datei
+# erscheint. Scheitert etwas, fehlt nur das Bild und der Chat läuft weiter.
 async def _download_media(
     url: str,
     workspace: Path,

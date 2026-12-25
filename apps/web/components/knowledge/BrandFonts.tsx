@@ -46,6 +46,7 @@ export function BrandFonts({ fonts, className }: { fonts: BrandFont[]; className
   );
 }
 
+/** Eine Schrift in ihrem eigenen Aussehen. Fehlt sie auf dem Gerät, steht das dabei. */
 function FontName({ font }: { font: BrandFont }) {
   const { t } = useT();
   const [available, setAvailable] = useState(true);

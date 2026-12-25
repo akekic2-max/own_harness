@@ -94,6 +94,7 @@ export function RespondForm({
   );
 }
 
+/** Gemeinsamer Rahmen für „Bearbeiten“ und „Antworten“: Absenden, Abbrechen und Fehler. */
 function AnswerForm(props: {
   submitLabel: string;
   hint: string;

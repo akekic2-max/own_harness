@@ -16,6 +16,10 @@ import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import type { HintState } from "./knowledge/shared";
 import { OverlayWindow } from "./OverlayWindow";
 
+/**
+ * Fenster „Wissen“. Marke, Regeln und Dokumente lädt dieses Fenster selbst, damit ihr Stand beim
+ * Wechsel der Bereiche erhalten bleibt.
+ */
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
   const { is_admin: isAdmin } = useMe();
@@ -116,6 +120,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     }
   }
 
+  // Ohne Dokumente gibt es kein Markenprofil. Dieser Weg führt direkt zur Dateiauswahl.
   function uploadFromBrand() {
     setSection("documents");
     docs.filePicker.current?.click();

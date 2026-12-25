@@ -57,6 +57,10 @@ const fieldInput =
 const MAX_GOALS = 5;
 const emptyGoal = (): GoalDraft => ({ title: "", desired_outcome: "", next_step: "" });
 
+/**
+ * Neuer Bot in drei Schritten: beschreiben, Rückfragen beantworten, Entwurf prüfen. Gespeichert
+ * wird erst ganz am Ende.
+ */
 export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const { t } = useT();
   const [step, setStep] = useState<Step>(1);
@@ -84,6 +88,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  // Escape schließt den Dialog. Die Tab-Taste bleibt darin, damit man nicht unbemerkt dahinter
+  // landet.
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus();
@@ -116,6 +122,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     };
   }, []);
 
+  // Schritt 1 zu 2: Die KI stellt Rückfragen. Ein älterer Entwurf passt danach nicht mehr.
   async function loadQuestions() {
     if (description.trim().length < 20 || busy !== null) return;
     setBusy("questions");
@@ -133,6 +140,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
+  // Schritt 2 zu 3: Aus den Antworten wird ein Entwurf, den man noch ändern kann.
   async function loadDraft() {
     if (busy !== null) return;
     setBusy("draft");
@@ -173,6 +181,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     setGoals((list) => (list.length >= MAX_GOALS ? list : [...list, emptyGoal()]));
   }
 
+  // Ganz leere Ziele werden weggelassen. Halb ausgefüllte sind ein Fehler, damit nichts verloren
+  // geht.
   async function createAgent() {
     if (!draft || busy !== null) return;
     const trimmedName = name.trim();
@@ -547,6 +557,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   );
 }
 
+/** Abschnitt mit Überschrift. */
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section>
@@ -558,6 +569,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
+/** Fehlermeldung, die auch Vorleseprogramme sofort melden. */
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
   return (
