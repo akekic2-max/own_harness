@@ -53,6 +53,12 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Denkaufwand wird von diesem Modell nicht unterstützt": (
         "Reasoning effort is not supported by this model"
     ),
+    # Approvals
+    "Diese Freigabe ist nicht mehr offen.": "This approval is no longer open.",
+    "Nach einer Freigabe kann die Antwort nicht neu erzeugt werden.": (
+        "The answer cannot be regenerated after an approval."
+    ),
+    "Wartet auf deine Freigabe.": "Waiting for your approval.",
     # Files and uploads
     "Datei konnte nicht gelesen werden": "The file could not be read",
     "Das Bild ist größer als 2 MB": "The image is larger than 2 MB",

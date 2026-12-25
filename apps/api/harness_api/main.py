@@ -36,6 +36,7 @@ from harness_api.agent_registry import (
     load_custom_agents,
     save_custom_agent_ui_translation,
 )
+from harness_api.approvals import Decision
 from harness_api.brand import (
     BrandProfileBuilder,
     load_brand_profile,
@@ -128,6 +129,12 @@ class SendMessage(BaseModel):
 
     content: str = Field(min_length=1, max_length=20_000)
     files: list[str] = Field(default_factory=list, max_length=10)
+
+
+class ApprovalDecision(BaseModel):
+    """The person's answer on an approval card; `always` also allows the tool from now on."""
+
+    decision: Decision
 
 
 class ModelChoice(BaseModel):
@@ -645,7 +652,11 @@ def create_app(
                 except Exception:  # noqa: BLE001 - a broken app must not block the chat
                     logger.warning("Could not refresh token for %s", key, exc_info=True)
                     continue
-            servers[key] = McpServer(values.get("name", key), server_config(values))
+            servers[key] = McpServer(
+                values.get("name", key),
+                server_config(values),
+                tuple(catalog[key].no_approval) if key in catalog else (),
+            )
         return servers
 
     async def turn_request_for(
@@ -658,8 +669,13 @@ def create_app(
         consulted_by: str | None = None,
         heartbeat: bool = False,
         language: str = "de",
+        can_approve: bool = False,
+        batch: list[dict[str, Any]] | None = None,
     ) -> tuple[str, TurnRequest]:
-        """Build the provider and engine request for one turn of an agent profile."""
+        """Build the provider and engine request for one turn of an agent profile.
+
+        `batch` holds the decided approvals of a paused turn, which then continues.
+        """
         choice = model_choice(profile.id)
         provider = choice["provider"] or PROVIDER_KEY
         consult = consult_service_for(profile) if allow_consult and consulted_by is None else None
@@ -680,6 +696,14 @@ def create_app(
                 build_goal_update_tool(profile.id, store, workspace) if heartbeat else None
             ),
             language=language,
+            allowed_tools=frozenset(item["tool"] for item in store.allowed_tools(profile.id)),
+            can_approve=can_approve,
+            decisions=(
+                {item["id"]: item["status"] in ("approved", "always") for item in batch}
+                if batch
+                else None
+            ),
+            paused_tools=frozenset(item["tool"] for item in batch or ()),
         )
         return provider, request
 
@@ -735,6 +759,7 @@ def create_app(
         *,
         heartbeat: bool = False,
         language: str = "de",
+        batch: list[dict[str, Any]] | None = None,
     ) -> tuple[str, TurnRequest]:
         """Build the engine request for one chat turn, including a model-switch reset."""
         profile = profile_or_404(chat.agent_id)
@@ -752,6 +777,8 @@ def create_app(
             chat.started,
             heartbeat=heartbeat,
             language=language,
+            can_approve=True,
+            batch=batch,
         )
 
     async def fresh_turn_request(
@@ -786,12 +813,18 @@ def create_app(
         return str(last.get("content") or ""), str(error) if error else None
 
     async def start_turn(
-        chat: Chat, message: str, history: list[dict[str, Any]], language: str = "de"
+        chat: Chat,
+        message: str,
+        history: list[dict[str, Any]],
+        language: str = "de",
+        batch: list[dict[str, Any]] | None = None,
     ) -> StreamingResponse:
         """Build the turn request and stream its events to the browser."""
         busy.add(chat.id)
         try:
-            provider, request = await turn_request(chat, message, history, language=language)
+            provider, request = await turn_request(
+                chat, message, history, language=language, batch=batch
+            )
         except BaseException:
             busy.discard(chat.id)
             raise
@@ -1693,12 +1726,27 @@ def create_app(
         return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
 
     @app.get("/api/agents/{agent_id}/tools")
-    def list_connections(agent_id: str) -> list[dict[str, str]]:
+    def list_connections(agent_id: str) -> list[dict[str, Any]]:
         profile_or_404(agent_id)
+        allowed = store.allowed_tools(agent_id)
         return [
-            {"key": key, "name": values.get("name", key)}
+            {
+                "key": key,
+                "name": values.get("name", key),
+                "allowed": [
+                    {"tool": item["tool"], "action": item["action"]}
+                    for item in allowed
+                    if item["app_key"] == key
+                ],
+            }
             for key, values in store.connections(agent_id).items()
         ]
+
+    @app.delete("/api/agents/{agent_id}/allowed-tools/{tool}", status_code=204)
+    def disallow_tool(agent_id: str, tool: str) -> None:
+        """Make the agent ask again before using one app tool."""
+        profile_or_404(agent_id)
+        store.disallow_tool(agent_id, tool)
 
     @app.post("/api/agents/{agent_id}/tools/{key}/connect")
     async def connect_app(agent_id: str, key: str) -> dict[str, str]:
@@ -1801,11 +1849,40 @@ def create_app(
         store.add_message(chat_id, "user", shown)
         return await start_turn(chat, engine_text, history, language_from(request))
 
+    @app.get("/api/approvals")
+    def list_pending_approvals() -> list[dict[str, str]]:
+        return [item for item in store.pending_approvals() if item["agent_id"] in profiles]
+
+    @app.post("/api/chats/{chat_id}/approvals/{approval_id}")
+    async def decide_approval(
+        request: Request, chat_id: str, approval_id: str, body: ApprovalDecision
+    ) -> StreamingResponse:
+        """Store one decision; the turn continues once its whole batch is decided."""
+        chat = chat_or_404(chat_id)
+        if chat_id in busy:
+            raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        batch = store.decide_approval(chat_id, approval_id, body.decision)
+        if batch is None:
+            raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
+        if body.decision == "always":
+            card = next(item for item in batch if item["id"] == approval_id)
+            store.allow_tool(chat.agent_id, card["tool"], card["app_key"], card["action"])
+        if any(item["status"] == "pending" for item in batch):
+            return StreamingResponse(
+                iter([sse("done", {"text": ""})]), media_type="text/event-stream"
+            )
+        return await start_turn(chat, "", [], language_from(request), batch)
+
     @app.post("/api/chats/{chat_id}/regenerate")
     async def regenerate(request: Request, chat_id: str) -> StreamingResponse:
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        messages = store.list_messages(chat_id)
+        if any(item["approvals"] for item in messages[-2:]):
+            raise HTTPException(
+                409, "Nach einer Freigabe kann die Antwort nicht neu erzeugt werden."
+            )
         question = store.drop_last_answer(chat_id)
         if question is None:
             raise HTTPException(409, "Es gibt keine Antwort zum Neu-Erzeugen")
@@ -1877,6 +1954,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
     answer: list[str] = []
     media: list[dict[str, str]] = []
     consults: list[dict[str, str]] = []
+    approvals: list[dict[str, Any]] = []
     error: str | None = "Abgebrochen"
     try:
         async with aclosing(engine.run(request)) as events:
@@ -1889,6 +1967,12 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
                     if item is not None:
                         media.append(item)
                         yield sse("media", item)
+                    continue
+                if event.kind == "approval" and event.data:
+                    approvals.append(event.data)
+                    # The paused session must survive even if the client leaves right now.
+                    store.mark_started(chat_id, provider)
+                    yield sse("approval", event.data)
                     continue
                 if event.kind == "consult":
                     data = event.data or {}
@@ -1913,6 +1997,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
             error,
             media or None,
             consults=consults or None,
+            approvals=approvals or None,
         )
         if error is not None and not request.resume:
             store.reset_session(chat_id)

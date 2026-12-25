@@ -2,6 +2,7 @@
 
 Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents; die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
+Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
 
 ## Belege
 
@@ -111,10 +112,13 @@ Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
    - Gemeinsame Klassen `btn-primary/-secondary/-danger`, `focus-field`, `scrim`; Fenster-Banner
      und Schließen-Knopf in `components/ui.ts`.
    - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).
-5. **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
-6. **Gruppenchats** – eigener Plan (Backend).
+5. ✅ **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
+   - Umgesetzt: `interrupt_on` für alle App-Tools ohne `readOnlyHint`, auch in Subagents und
+     Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps verbinden“ widerrufbar;
+     Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
+6. ✅ **Gruppenchats** – @-Erwähnungen und `frage_bot`.
 
 ## Prüfung pro Schritt
 
 `npm run lint`, `npm run build`, Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
-Backend-Tests (`uv run pytest`) wenn API berührt.
+Backend-Tests (`uv run pytest`) wenn API berührt. Für Tools gilt die Test-Regel in `CLAUDE.md`.

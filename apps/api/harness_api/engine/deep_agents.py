@@ -20,12 +20,13 @@ from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
-from langgraph.types import Checkpointer
+from langgraph.types import Checkpointer, Command
 
-from harness_api import media
+from harness_api import approvals, media
 from harness_api.config import Settings
 from harness_api.consult import (
     CONSULT_TOOL_NAME,
@@ -64,6 +65,7 @@ AUTH_ERROR_MARKERS = (
     "401",
 )
 API_KEY_HINT = "Kein gültiger API-Schlüssel. Bitte OPENCODE_API_KEY in apps/api/.env setzen."
+APPROVAL_GONE = "Diese Freigabe ist nicht mehr offen."
 NO_SUBSCRIPTION_HINT = (
     "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern."
 )
@@ -103,8 +105,6 @@ def activity_labels(language: str | None = "de") -> dict[str, str]:
 KNOWN_TOOLS: dict[str, dict[str, Any]] = {}
 
 ModelFactory = Callable[[str, str, str | None], BaseChatModel]
-
-logger = logging.getLogger(__name__)
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +222,21 @@ class DeepAgentsEngine:
                 FilesystemPermission(operations=["write"], paths=["/memories/**"], mode="deny"),
             ]
         consult = request.consult if request.consulted_by is None else None
+        exempt = {
+            f"{key}_{name}"
+            for key, server in request.mcp_servers.items()
+            for name in server.no_approval
+        }
+        gated = [
+            tool.name
+            for tool in mcp_tools
+            if tool.name not in exempt and approvals.needs_approval(tool)
+        ]
+        blocked: list[str] = []
+        if not request.can_approve:
+            blocked = [name for name in gated if name not in request.allowed_tools]
+            mcp_tools = [tool for tool in mcp_tools if tool.name not in blocked]
+            gated = []
         tools: list[Any] = [*resolve_tools(config.get("tools", [])), *mcp_tools]
         if request.flags is not None:
             tools.append(request.flags)
@@ -232,6 +247,11 @@ class DeepAgentsEngine:
         system_prompt = request.profile.system_prompt()
         if consult is not None:
             system_prompt = f"{system_prompt}\n\n{consult.prompt(request.profile.owner)}"
+        if gated:
+            system_prompt = f"{system_prompt}\n\n{approvals.APPROVAL_PROMPT}"
+        if blocked:
+            unavailable = approvals.UNAVAILABLE_PROMPT.format(tools=", ".join(blocked))
+            system_prompt = f"{system_prompt}\n\n{unavailable}"
         backend = agent_backend(request.workspace, self.settings.data_dir)
         return create_deep_agent(
             model=model,
@@ -252,6 +272,9 @@ class DeepAgentsEngine:
                 )
                 for info in list_subagents(request.workspace)
             ],
+            # Always-allowed tools pause too and are answered in `run`: the set of paused tools
+            # must not change between a pause and its resume.
+            interrupt_on=approvals.interrupt_config({*gated, *request.paused_tools}) or None,
             checkpointer=self.checkpointer,
             name=request.profile.id,
         )
@@ -315,22 +338,50 @@ class DeepAgentsEngine:
         try:
             mcp_tools = await load_mcp_tools(request.mcp_servers)
             agent = self.build_agent(request, mcp_tools)
-            stream = agent.astream(
-                {"messages": [{"role": "user", "content": request.message}]},
-                {"configurable": {"thread_id": request.session_id}},
-                stream_mode="messages",
-            )
-            async for chunk, metadata in stream:
-                if isinstance(chunk, ToolMessage) and "|" not in metadata.get("checkpoint_ns", ""):
-                    schedule(chunk.content)
-                for event in tracker.events(chunk, metadata):
-                    yield event
-                for event in events_from_chunk(chunk, metadata, labels, language):
-                    if event.kind == "text":
-                        answer.append(event.text)
-                    yield event
-                for event in completed_events():
-                    yield event
+            thread: RunnableConfig = {"configurable": {"thread_id": request.session_id}}
+            turn_input: Any = {"messages": [{"role": "user", "content": request.message}]}
+            if request.decisions is not None:
+                interrupts = (await agent.aget_state(thread)).interrupts
+                if not interrupts:
+                    yield EngineEvent("error", tr(APPROVAL_GONE, language))
+                    return
+                turn_input = Command(
+                    resume=approvals.resume_value(
+                        interrupts, request.decisions, request.allowed_tools
+                    )
+                )
+            cards: list[dict[str, Any]] = []
+            while turn_input is not None:
+                stream = agent.astream(turn_input, thread, stream_mode="messages")
+                async for chunk, metadata in stream:
+                    if isinstance(chunk, ToolMessage) and "|" not in metadata.get(
+                        "checkpoint_ns", ""
+                    ):
+                        schedule(chunk.content)
+                    for event in tracker.events(chunk, metadata):
+                        yield event
+                    for event in events_from_chunk(chunk, metadata, labels, language):
+                        if event.kind == "text":
+                            answer.append(event.text)
+                        yield event
+                    for event in completed_events():
+                        yield event
+                turn_input = None
+                interrupts = (await agent.aget_state(thread)).interrupts
+                cards = [
+                    approvals.approval_card(
+                        identifier,
+                        action,
+                        {key: server.name for key, server in request.mcp_servers.items()},
+                        mcp_tools,
+                    )
+                    for identifier, action in approvals.paused_actions(interrupts)
+                    if action["name"] not in request.allowed_tools
+                ]
+                if interrupts and not cards:
+                    turn_input = Command(
+                        resume=approvals.resume_value(interrupts, {}, request.allowed_tools)
+                    )
             schedule("".join(answer))
             while pending:
                 done, _ = await asyncio.wait(set(pending), return_when=asyncio.FIRST_COMPLETED)
@@ -339,6 +390,8 @@ class DeepAgentsEngine:
                     saved = _task_result(task)
                     if saved is not None:
                         yield _media_event(saved)
+            for card in cards:
+                yield EngineEvent("approval", data=card)
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
             yield EngineEvent("error", describe_error(error, language))
             return

@@ -35,8 +35,8 @@ HEARTBEAT_PROMPT_TEMPLATE = (
     "1) Erledige den Next step, wenn du ihn ohne die Person schaffst (interne Arbeit wie "
     "Recherche im Firmenwissen, Entwürfe, Pläne, Auswertungen). Lege Ergebnisse als Datei unter "
     "/entwuerfe/<name>.md ab (nicht unter /memories/), damit sie in deiner Bibliothek erscheinen, "
-    "und nenne den Pfad. Veröffentliche, versende oder buche nichts und löse keine "
-    "Aktion mit Wirkung nach außen aus. 2) Brauchst du eine Entscheidung, Freigabe oder "
+    "und nenne den Pfad. Versende, veröffentliche, buche oder ändere in dieser Phase nichts in "
+    "verbundenen Apps. 2) Brauchst du eine Entscheidung, Freigabe oder "
     "Information der Person, erledige nichts Weiteres an diesem Ziel und setze Next step auf "
     "das, worauf du wartest. 3) Aktualisiere Current state, Next step und updated in der "
     "Zieldatei; updated enthält nur das Datum ({heute}) ohne weiteren Text, das Format der Datei "
@@ -51,12 +51,16 @@ HEARTBEAT_PROMPT_TEMPLATE = (
     "auch wenn sich sonst nichts geändert hat. "
     "'braucht_dich' nennt ausschließlich die offenen Entscheidungen oder Freigaben, "
     "jede in einer eigenen Zeile, die mit '- ' beginnt, ohne Einleitung und ohne Schlusssatz. "
+    "5) Erst wenn alle Ziele gemeldet sind: Ist eine fertige Aktion in einer verbundenen App der "
+    "nächste sinnvolle Schritt, rufe das Tool mit den endgültigen Angaben auf. Braucht sie eine "
+    "Freigabe, wird sie automatisch angehalten, bis die Person entscheidet. "
     "Schließe mit einer kurzen Zusammenfassung für die Person."
 )
 DREAMING_DELETE_ERROR = "Die Dreaming-Routine kann nur deaktiviert werden."
 HEARTBEAT_DELETE_ERROR = "Die Heartbeat-Routine kann nur deaktiviert werden."
 EMPTY_BUFFER_MESSAGE = "Buffer leer – nichts zu verdichten."
 NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
+WAITING_MESSAGE = "Wartet auf deine Freigabe."
 MESSAGE_LIMIT = 300
 BUFFER_HEADER_LINE = "# Memory Buffer"
 BUFFER_DATE_PREFIX = "Zuletzt verdichtet:"
@@ -268,6 +272,9 @@ class RoutineRunner:
             return routine
         if routine.kind != HEARTBEAT_KIND:
             self.store.reset_session(chat.id, force=True)
+            # Neu laden, sonst liefe die Routine in der alten Sitzung und ihre Freigabe-Karte
+            # gehörte zu einer anderen als der im Chat gespeicherten.
+            chat = self.store.get_chat(chat.id) or chat
         self.store.add_message(chat.id, "user", message)
         answer, error = await self.execute_turn(chat, message, routine.kind == HEARTBEAT_KIND)
         if routine.kind == HEARTBEAT_KIND:
@@ -275,6 +282,8 @@ class RoutineRunner:
             goals_module.normalize_goal_files(workspace)
         if error:
             return self._record(routine, "error", error)
+        if any(item["chat_id"] == chat.id for item in self.store.pending_approvals()):
+            return self._record(routine, "ok", WAITING_MESSAGE)
         return self._record(routine, "ok", answer)
 
     def _routine_chat(self, routine: Routine) -> Chat:

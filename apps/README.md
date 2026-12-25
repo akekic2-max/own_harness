@@ -3,6 +3,9 @@
 Eine Weboberfläche, in der jedes Teammitglied mit seinem eigenen KI-Agent arbeitet.
 Eigener Code liegt nur unter `apps/`; `libs/` und `examples/` stammen aus Deep Agents und bleiben unverändert.
 
+Die App läuft vorerst nur lokal. Die täglichen Routinen (Dreaming 03:00, Kurator 04:00, Heartbeat
+08:00) laufen deshalb nur, solange das Backend auf deinem PC gestartet ist.
+
 ## Voraussetzungen
 
 - Ein API-Schlüssel für die OpenCode-API (`OPENCODE_API_KEY` in `apps/api/.env`; OpenCode Go oder
@@ -37,14 +40,14 @@ Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd ru
 
 Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 
-- `apps/api/agents/<vorlage>/AGENTS.md`: Anweisungen (für den Agent schreibgeschützt)
+- `apps/api/agents/<vorlage>/instructions.md`: Anweisungen (für den Agent schreibgeschützt)
 - `apps/api/agents/<vorlage>/skills/<name>/SKILL.md`: Arbeitsabläufe
 - `apps/api/agents/<vorlage>/subagents/<name>/`: Subagents (z. B. `web-recherche`)
 - `apps/api/team.toml`: wer welchen Agent mit welcher Vorlage hat
 
 Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort liegen die
-Anweisungen in `AGENTS.md` (schreibgeschützt); was der Agent über dich gelernt hat, steht in
-`~/.marketing-harness/users/<owner>/user_memory.md`. Wenn du eine Vorlage änderst, lösche diesen
+Anweisungen in `instructions.md` (schreibgeschützt); was der Agent über dich gelernt hat, steht in
+`memories/user/AGENTS.md` im selben Ordner. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
 
 ## Neuer Bot
@@ -53,11 +56,11 @@ Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen oder einen Beispiel-Vorschlag antippen).
 2. Rückfragen beantworten; leere Felder bedeuten, dass die KI sinnvolle Annahmen trifft.
-3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `AGENTS.md`), dann
+3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `instructions.md`), dann
    „Bot erstellen“.
 
 Fragen und Entwurf erzeugt `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
-`apps/api/.env`). Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `AGENTS.md`,
+`apps/api/.env`). Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
 `~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
 „Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
@@ -76,11 +79,9 @@ Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für 
   Die Übersicht zeigt Farbkarten und Schriftmuster; „Neu auslesen“ aktualisiert das Profil,
   ebenso jeder Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 
-Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie
-dein persönliches Gedächtnis unter `/nutzer/user_memory.md`. Neues Gelerntes schreibt er nur in
-dein Gedächtnis; die alten Dateien unter `memories/gelernt.md` werden beim ersten Start einmalig
-dorthin übernommen. Unter „Daten“ in den Einstellungen setzt „Gedächtnis zurücksetzen“ beides
-zurück (Agent-Ordner und dein Gedächtnis).
+Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
+eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
+Einstellungen unter „Daten“ zurück.
 
 ## Tools anbinden
 
@@ -92,6 +93,22 @@ Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
 `apps/api/mcp_catalog.json`.
 
 Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert.
+
+### Freigaben
+
+Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
+ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Die Aktion läuft erst, wenn du
+sie erlaubst. Offene Karten zählt „Freigaben“ in der Sidebar, auch die aus täglichen Routinen.
+
+- **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
+  Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von
+  Magnific). Fehlt die Markierung, fragt der Agent vorsichtshalber.
+- **Immer** erlaubt genau diese Aktion für genau diesen Agent dauerhaft. Die Liste steht unter „Apps
+  verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
+  Beim Trennen der App wird sie gelöscht.
+- **Neue Nachricht statt Entscheidung:** Offene Karten verfallen, nichts davon wird ausgeführt.
+- **Gruppenchats und Fragen zwischen Bots** haben keine Karten. Dort stehen nur Tools ohne Karte und
+  dauerhaft erlaubte Aktionen zur Verfügung.
 
 ## Modelle und Einstellungen
 

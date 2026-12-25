@@ -15,7 +15,8 @@
       "url": "https://mcp.magnific.com",
       "domain": "magnific.com",
       "icon": "https://media.magnific.com/magnific-favicons/apple-touch-icon.png?w=180&v=2",
-      "description_en": "Create, edit and upscale images, videos and graphics"
+      "description_en": "Create, edit and upscale images, videos and graphics",
+      "no_approval": ["images_generate"]
     },
     {
       "key": "notion",

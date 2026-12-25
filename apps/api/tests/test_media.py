@@ -339,6 +339,7 @@ def test_media_from_tool_result_streams_persists_and_lists(
     async def fake_load(_servers: object) -> list[object]:
         return [generate_visual]
 
+    monkeypatch.setattr(generate_visual, "metadata", {"readOnlyHint": True})
     monkeypatch.setattr(deep_agents_module, "load_mcp_tools", fake_load)
 
     def handler(request: httpx.Request) -> httpx.Response:
