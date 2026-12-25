@@ -28,6 +28,7 @@ const de = {
   "window.private": "Nur für dich",
 
   "general.nameRequired": "Bitte einen Namen eingeben.",
+  "figure.hidden": "Entferne das Bild, um eine Figur mit Form und Gesicht zu wählen.",
   "figure.shape": "Form",
   "figure.face": "Gesicht",
   "figure.hint": "So sieht der Bot in Ruhe aus. Arbeitet er, wirkt er nachdenklich und zeigt drei Punkte.",
@@ -210,6 +211,7 @@ const en: Record<keyof typeof de, string> = {
   "window.private": "Only for you",
 
   "general.nameRequired": "Please enter a name.",
+  "figure.hidden": "Remove the image to choose a figure with shape and face.",
   "figure.shape": "Shape",
   "figure.face": "Face",
   "figure.hint": "This is how the bot looks at rest. While working it looks thoughtful and shows three dots.",

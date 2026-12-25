@@ -380,8 +380,10 @@ export function AgentWindow(props: Props) {
                     </div>
                   </div>
                   <p className="text-xs text-fg-muted">{t("agent.general.imageHint")}</p>
-                  {/* Ein eigenes Bild verdeckt die Figur, dann gibt es nichts zu wählen. */}
-                  {!agent.avatar_url && (
+                  {/* Ein eigenes Bild verdeckt die Figur. Der Hinweis zeigt, wie man zur Auswahl kommt. */}
+                  {agent.avatar_url ? (
+                    <p className="text-xs text-fg-muted">{t("agent.figure.hidden")}</p>
+                  ) : (
                     <FigurePicker
                       figure={figureOf(agent)}
                       color={agent.template.color}
