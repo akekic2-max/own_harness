@@ -1,9 +1,11 @@
 "use client";
 
-import type { BrandProfile } from "@/lib/api";
+import { useState } from "react";
+import type { BrandChanges, BrandProfile } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
-import { BrandBoard } from "./BrandBoard";
+import { BrandSheet } from "./BrandSheet";
 import {
   ErrorCard,
   RefreshButton,
@@ -11,6 +13,7 @@ import {
   formatDate,
   formatNumber,
   primaryButton,
+  secondaryButton,
 } from "./shared";
 
 type Props = {
@@ -22,12 +25,15 @@ type Props = {
   onRefresh: () => void;
   onRetry: () => void;
   onUploadDocument: () => void;
+  onEdit: (changes: BrandChanges) => Promise<void>;
 };
 
-/** Everything the documents say about the brand, or what is needed to get there. */
+/** The brand profile, or the two ways to get one: upload a document or write it yourself. */
 export function BrandPage(props: Props) {
   const { profile, error, documentCount, refreshing, onRefresh } = props;
   const { t, locale } = useT();
+  const { is_admin: canEdit } = useMe();
+  const [writing, setWriting] = useState(false);
   if (error) {
     return (
       <ErrorCard onRetry={props.onRetry}>{t("knowledge.brand.loadError", { error })}</ErrorCard>
@@ -35,15 +41,19 @@ export function BrandPage(props: Props) {
   }
   if (!profile) return <BrandSkeleton />;
 
-  // Ohne Inhalt hilft nur ein Dokument. Eine leere Tafel würde davon ablenken.
-  if (isEmpty(profile)) {
+  if (isEmpty(profile) && !writing) {
     return (
       <>
         <EmptyHint title={t("knowledge.brand.emptyTitle")} text={t("knowledge.brand.empty")}>
           <button type="button" onClick={props.onUploadDocument} className={primaryButton}>
             {t("knowledge.brand.uploadDocument")}
           </button>
-          {documentCount > 0 && <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />}
+          {canEdit && (
+            <button type="button" onClick={() => setWriting(true)} className={secondaryButton}>
+              {t("knowledge.brand.createSelf")}
+            </button>
+          )}
+          {canEdit && documentCount > 0 && <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />}
         </EmptyHint>
         <RefreshError error={props.refreshError} />
       </>
@@ -59,12 +69,15 @@ export function BrandPage(props: Props) {
   return (
     <>
       <RefreshError error={props.refreshError} />
-      <BrandBoard profile={profile} refreshing={refreshing} onRefresh={onRefresh} />
-      <p className="mt-4 px-2 text-sm text-fg-subtle">
-        {profile.updated_at
-          ? t("knowledge.brand.asOf", { source, date: formatDate(profile.updated_at, locale) })
-          : source}
-      </p>
+      <BrandSheet profile={profile} canEdit={canEdit} onEdit={props.onEdit} />
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-stroke pt-4">
+        <p className="text-sm text-fg-subtle">
+          {profile.updated_at
+            ? t("knowledge.brand.asOf", { source, date: formatDate(profile.updated_at, locale) })
+            : source}
+        </p>
+        {canEdit && documentCount > 0 && <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />}
+      </div>
     </>
   );
 }
@@ -88,12 +101,10 @@ function isEmpty({ tone, ...profile }: BrandProfile): boolean {
 function BrandSkeleton() {
   const { t } = useT();
   return (
-    <div className="animate-pulse space-y-3" role="status" aria-label={t("knowledge.brand.loading")}>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="h-72 rounded-3xl bg-card lg:col-span-2" />
-        <div className="h-72 rounded-3xl bg-card" />
-      </div>
-      <div className="h-32 rounded-3xl bg-card" />
+    <div className="animate-pulse space-y-8" role="status" aria-label={t("knowledge.brand.loading")}>
+      <div className="h-20 max-w-xl rounded-3xl bg-card" />
+      <div className="h-40 rounded-3xl bg-card" />
+      <div className="h-28 rounded-3xl bg-card" />
     </div>
   );
 }

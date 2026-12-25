@@ -5,8 +5,9 @@ import type { BrandFont } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 /** The brand's own font, or the font of the app when it is not available. */
-export const fontOf = (font?: BrandFont) =>
-  font ? { fontFamily: `"${font.family.replace(/["\\]/g, "")}", var(--font-sans)` } : undefined;
+const fontOf = (font: BrandFont) => ({
+  fontFamily: `"${font.family.replace(/["\\]/g, "")}", var(--font-sans)`,
+});
 
 /** Whether text in this font really looks different from the browser's replacement. */
 async function isAvailable(font: BrandFont): Promise<boolean> {
@@ -24,25 +25,16 @@ async function isAvailable(font: BrandFont): Promise<boolean> {
   );
 }
 
-/** The brand's fonts: the first one large, the others below it. */
-export function BrandFonts({ fonts, className }: { fonts: BrandFont[]; className: string }) {
-  const [first, ...others] = fonts;
+/** The brand's fonts side by side, each name written in its own font. */
+export function BrandFonts({ fonts }: { fonts: BrandFont[] }) {
   return (
-    <section className={`flex flex-col justify-between gap-5 ${className}`}>
-      <div>
-        <p aria-hidden className="mb-4 text-8xl leading-none font-semibold" style={fontOf(first)}>
-          Aa
-        </p>
-        <FontName font={first} />
-      </div>
-      {others.length > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          {others.map((font) => (
-            <FontName key={font.family} font={font} />
-          ))}
-        </div>
-      )}
-    </section>
+    <ul className="flex flex-wrap gap-x-12 gap-y-5">
+      {fonts.map((font, index) => (
+        <li key={index} className="max-w-full">
+          <FontName font={font} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -64,7 +56,7 @@ function FontName({ font }: { font: BrandFont }) {
   return (
     <div className="min-w-0">
       <p
-        className="truncate text-lg leading-tight"
+        className="truncate text-2xl leading-snug"
         style={fontOf(font)}
         title={[font.family, ...font.weights].join(" · ")}
       >

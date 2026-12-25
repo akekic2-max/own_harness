@@ -379,7 +379,29 @@ export type BrandProfile = {
   notes: string;
   updated_at: string | null;
   generated_by: "ki" | "automatisch" | null;
+  /** Felder mit eigenen Angaben. Sie bleiben, auch wenn die Dokumente neu gelesen werden. */
+  edited: BrandField[];
 };
+
+/** Alles, was man am Markenprofil selbst ändern kann. */
+export type BrandValues = {
+  brand_name: string;
+  description: string;
+  brief: string;
+  audience: string;
+  positioning: string;
+  notes: string;
+  colors: Pick<BrandColor, "hex" | "name" | "role">[];
+  fonts: Pick<BrandFont, "family" | "role">[];
+  tone_summary: string;
+  traits: string[];
+  do: string[];
+  dont: string[];
+  examples: BrandToneExample[];
+};
+export type BrandField = keyof BrandValues;
+/** `null` verwirft die eigene Angabe, dann gilt wieder das Dokument. */
+export type BrandChanges = { [Field in BrandField]?: BrandValues[Field] | null };
 
 export type FlagKind = "fehlt" | "falsch" | "widerspruch";
 
@@ -629,6 +651,8 @@ export const api = {
   clearMemory: (agentId: string) =>
     request<void>(`/api/agents/${agentId}/memory`, { method: "DELETE" }),
   knowledgeBrand: () => request<BrandProfile>("/api/knowledge/brand"),
+  editKnowledgeBrand: (changes: BrandChanges) =>
+    request<BrandProfile>("/api/knowledge/brand", json("PATCH", changes)),
   refreshKnowledgeBrand: () =>
     request<BrandProfile>("/api/knowledge/brand/refresh", { method: "POST" }),
   knowledgeRules: () => request<{ content: string }>("/api/knowledge/rules"),
