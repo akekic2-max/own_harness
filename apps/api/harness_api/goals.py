@@ -14,7 +14,7 @@ GOAL_STATUSES = ("active", "paused", "completed", "abandoned")
 DEFAULT_STATUS = "active"
 NEW_GOAL_STATE = "Noch nicht begonnen."
 BERLIN = ZoneInfo("Europe/Berlin")
-_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
+_SLUG_RE = re.compile(r"^[a-z0-9_-]+$")
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",
     "abschlusskriterium": "desired_outcome",
@@ -22,6 +22,8 @@ _SECTION_KEYS = {
     "aktueller stand": "current_state",
     "next step": "next_step",
     "nächster schritt": "next_step",
+    "notes": "notes",
+    "notizen": "notes",
 }
 _ISO_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LEGACY_STATUS_RE = re.compile(r"^Status:\s*(\S+)\s*$", flags=re.IGNORECASE | re.MULTILINE)
@@ -39,6 +41,7 @@ class Goal:
     desired_outcome: str
     current_state: str
     next_step: str
+    notes: str = ""
 
 
 class GoalInput(BaseModel):
@@ -145,6 +148,8 @@ def goals_dir(workspace: Path) -> Path:
 
 def render_goal(goal: Goal) -> str:
     """Render one goal in the canonical Markdown format with YAML frontmatter."""
+    # Die Notizen sind der Buffer des Projekts. Ohne Notizen bleibt der Abschnitt weg.
+    notes = f"\n## Notes\n{goal.notes}\n" if goal.notes else ""
     return (
         "---\n"
         f"status: {goal.status}\n"
@@ -155,6 +160,7 @@ def render_goal(goal: Goal) -> str:
         f"## Desired outcome\n{goal.desired_outcome}\n\n"
         f"## Current state\n{goal.current_state}\n\n"
         f"## Next step\n{goal.next_step}\n"
+        f"{notes}"
     )
 
 
@@ -281,7 +287,7 @@ def migrate_goal_files(workspace: Path) -> None:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        if _has_frontmatter(text) and _canonical_dates(text):
+        if _repair_header(text) == text and _has_frontmatter(text) and _canonical_dates(text):
             continue
         modified = _mtime_date(path)
         goal = _parse_goal(path.stem, text, modified)
@@ -317,9 +323,19 @@ def _path_sort_key(path: Path) -> tuple[str, int]:
     return (stem, 0)
 
 
+# Bots schreiben das Ende des Dateikopfs manchmal in die letzte Zeile: „updated: 2026-12-23---“.
+# Ohne Reparatur wären Status und Anlagedatum nicht mehr lesbar.
+_GLUED_HEADER_END = re.compile(r"\A(---\n(?:\w+:[^\n]*\n)*\w+:[^\n]*?)[ \t]*---[ \t]*(?=\n|\Z)")
+
+
+def _repair_header(text: str) -> str:
+    """Put a glued closing line of the frontmatter back on its own line."""
+    return _GLUED_HEADER_END.sub(r"\1\n---", text, count=1)
+
+
 def _has_frontmatter(text: str) -> bool:
     """Return whether the text starts with a closed YAML frontmatter block."""
-    lines = text.splitlines()
+    lines = _repair_header(text).splitlines()
     if not lines or lines[0].strip() != "---":
         return False
     return any(line.strip() == "---" for line in lines[1:])
@@ -327,6 +343,7 @@ def _has_frontmatter(text: str) -> bool:
 
 def _split_frontmatter(text: str) -> tuple[dict[str, object], str]:
     """Split a goal file into its YAML frontmatter mapping and Markdown body."""
+    text = _repair_header(text)
     lines = text.splitlines()
     if lines and lines[0].strip() == "---":
         closing = next(
@@ -334,7 +351,9 @@ def _split_frontmatter(text: str) -> tuple[dict[str, object], str]:
         )
         if closing is not None:
             try:
-                data = yaml.safe_load("\n".join(lines[1:closing]))
+                # Alles als Text lesen: Ein unmögliches Datum wie 2026-02-30 darf nicht dazu führen,
+                # dass sich kein Ziel mehr öffnen lässt.
+                data = yaml.load("\n".join(lines[1:closing]), Loader=yaml.BaseLoader)
             except yaml.YAMLError:
                 data = {}
             meta = data if isinstance(data, dict) else {}
@@ -382,9 +401,12 @@ def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
     current: str | None = None
     for line in lines:
         if line.startswith("## "):
-            current = _SECTION_KEYS.get(line[3:].strip().casefold())
-            if current:
-                sections[current] = []
+            # Eigene Abschnitte des Bots wandern unter die Notizen, damit beim Speichern nichts
+            # verloren geht. Aus demselben Grund zählt ein doppelter Abschnitt weiter.
+            heading = line[3:].strip()
+            current = _SECTION_KEYS.get(heading.casefold(), "own")
+            own_heading = [f"### {heading}"] if current == "own" else []
+            sections.setdefault(current, []).extend(own_heading)
             continue
         if current is not None:
             sections[current].append(line)
@@ -400,5 +422,6 @@ def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
         updated=_date_or_none(meta.get("updated")) or fallback_date,
         desired_outcome=section("desired_outcome"),
         current_state=section("current_state") or NEW_GOAL_STATE,
+        notes="\n\n".join(filter(None, (section("notes"), section("own")))),
         next_step=section("next_step"),
     )

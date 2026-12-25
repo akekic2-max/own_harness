@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS goal_updates (
     needs_user TEXT,
     source TEXT NOT NULL,
     routine_run_at TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    answer TEXT
 );
 CREATE INDEX IF NOT EXISTS goal_updates_by_goal ON goal_updates(agent_id, slug, id);
 CREATE TABLE IF NOT EXISTS group_chats (
@@ -222,6 +223,12 @@ class GoalUpdateRecord:
     source: str
     routine_run_at: str | None
     created_at: str
+    answer: str | None = None
+
+    @property
+    def open_question(self) -> str | None:
+        """Return what the bot still needs from the person, or None once it is answered."""
+        return self.needs_user if self.answer is None else None
 
 
 @dataclass(frozen=True)
@@ -306,6 +313,9 @@ class Store:
                 db.execute("ALTER TABLE messages ADD COLUMN consults TEXT")
             if "approvals" not in message_columns:
                 db.execute("ALTER TABLE messages ADD COLUMN approvals TEXT")
+            goal_columns = {row["name"] for row in db.execute("PRAGMA table_info(goal_updates)")}
+            if "answer" not in goal_columns:
+                db.execute("ALTER TABLE goal_updates ADD COLUMN answer TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -804,6 +814,13 @@ class Store:
                 latest[key] = _goal_update(row)
         return latest
 
+    # Die Antwort steht direkt an der Frage. So gilt die Frage sofort als beantwortet, und die
+    # Antwort geht nicht verloren, falls der nächste Lauf scheitert.
+    def answer_goal_update(self, update_id: int, answer: str) -> None:
+        """Store the person's answer to the question of one goal update."""
+        with self._connect() as db:
+            db.execute("UPDATE goal_updates SET answer = ? WHERE id = ?", (answer, update_id))
+
     def drop_last_answer(self, chat_id: str) -> str | None:
         """Remove the last answer and return the user message it answered."""
         with self._connect() as db:
@@ -1188,6 +1205,7 @@ def _goal_update(row: sqlite3.Row) -> GoalUpdateRecord:
         source=row["source"],
         routine_run_at=row["routine_run_at"],
         created_at=row["created_at"],
+        answer=row["answer"],
     )
 
 

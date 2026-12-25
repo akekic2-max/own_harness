@@ -349,6 +349,7 @@ def test_engine_protects_instructions_for_agent_and_subagents(
         "/wissen/organization_memory.md",
         "/wissen/markenprofil.md",
         "/memories/user/AGENTS.md",
+        "/memories/user/buffer.md",
     ]
     backend = captured["backend"]
     assert isinstance(backend, CompositeBackend)
@@ -610,6 +611,7 @@ def test_build_agent_memory_includes_goal_files(
         "/wissen/organization_memory.md",
         "/wissen/markenprofil.md",
         "/memories/user/AGENTS.md",
+        "/memories/user/buffer.md",
         "/memories/user/goals/newsletter-rhythmus.md",
         "/memories/user/goals/reichweite-steigern.md",
     ]

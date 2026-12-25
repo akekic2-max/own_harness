@@ -104,6 +104,28 @@ Die App läuft vorerst nur lokal; ein Server ist im Moment kein Thema.
      ein Update (getan, Stand, braucht dich) über Tool `ziel_update`.
    - Dashboard „Ziele“ in der Sidebar: alle Ziele aller Bots nach Status (wartet auf dich, aktiv,
      pausiert, erledigt), Detail mit Verlauf der Updates. Kein Prozentwert.
+4h. ✅ **Ziele vereinfacht** – ersetzt die Oberfläche aus 4d und 4f, Zieldateien bleiben unverändert.
+   - Anlegen mit einem Satz: Die KI fragt bei Bedarf nach und schlägt das Ziel vor, der Nutzer prüft es.
+   - Übersicht in drei Gruppen: „Braucht deine Antwort“, „Läuft“ (pausierte ausgegraut),
+     „Abgeschlossen“. Dieselbe Ansicht steht im Reiter „Ziele“ des Agent-Fensters.
+   - Zieldetail: was erreicht werden soll, zuletzt erledigt mit Dateien, als Nächstes, Frage mit
+     Antwortfeld. Knöpfe „Jetzt daran arbeiten“, „Bearbeiten“, „Pausieren“.
+   - Antwort und „Jetzt daran arbeiten“ starten einen Lauf nur für dieses Ziel im Heartbeat-Chat.
+     Der tägliche Lauf um 08:00 bleibt davon unberührt.
+   - Bewusst weggelassen: Enddatum, Prozentwerte, Unterziele, Prioritäten.
+4i. ✅ **Projektwissen am Ziel** – das Ziel ist das Projekt.
+   - Jedes Projekt hat einen eigenen Buffer `memories/user/projects/<slug>.md` (Name wie das Ziel).
+     Der Bot hält dort beim Arbeiten sofort Erledigtes, Entscheidungen und Vorgaben fest.
+   - Dreaming pflegt den Projekt-Buffer nachts ins Ziel ein (Current state, Next step und Abschnitt
+     `## Notes`). Danach leert der Code den Buffer. Das ersetzt die Regel aus 4d, dass Dreaming keine Ziele schreibt.
+   - `AGENTS.md` enthält nur, was unabhängig von Projekten gilt. `buffer.md` ist der Buffer dafür.
+     Alte Projekteinträge aus `AGENTS.md` ziehen beim nächsten Dreaming ins Ziel um.
+   - Die App zeigt Notizen und noch nicht Eingepflegtes eingeklappt am Ziel.
+   - Absicherung (`dreaming.py`): Nach jedem Dreaming prüft der Code, ob Einträge verschwunden sind.
+     Fehlende bekommt der Bot einmal zurück, ebenso Zeilen in `AGENTS.md`, die ein Projekt nennen.
+     Was dann noch fehlt, steht in `archiv.md`.
+   - Projekt ohne Ziel: Die Notizen bleiben im Projekt-Buffer, der Bot fragt im Chat, ob er ein Ziel
+     anlegen soll.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.

@@ -13,6 +13,7 @@ from harness_api.standard_instructions import (
     BUFFER_HEADING,
     GOALS_HEADING,
     KNOWLEDGE_HEADING,
+    with_current_sections,
     with_section,
 )
 
@@ -89,6 +90,7 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     install_standard_skills(workspace)
     ensure_buffer(workspace)
     ensure_knowledge_section(workspace)
+    refresh_standard_sections(workspace)
     ensure_knowledge(data_dir)
     return workspace
 
@@ -112,6 +114,17 @@ def ensure_knowledge_section(workspace: Path) -> None:
     """
     for heading, marker_name in BACKFILLED_SECTIONS:
         _backfill_section(workspace, heading, marker_name)
+
+
+def refresh_standard_sections(workspace: Path) -> None:
+    """Bring unchanged standard sections in a bot's instructions.md up to date."""
+    path = workspace / "instructions.md"
+    if not path.is_file():
+        return
+    current = path.read_text(encoding="utf-8")
+    updated = with_current_sections(current)
+    if updated != current:
+        path.write_text(updated, encoding="utf-8", newline="\n")
 
 
 def _backfill_section(workspace: Path, heading: str, marker_name: str) -> None:

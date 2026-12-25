@@ -27,6 +27,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.types import Checkpointer, Command
 
 from harness_api import approvals, media
+from harness_api.buffers import project_buffer_paths
 from harness_api.config import Settings
 from harness_api.consult import (
     CONSULT_TOOL_NAME,
@@ -47,6 +48,8 @@ MEMORY_PATHS = [
     "/wissen/organization_memory.md",
     "/wissen/markenprofil.md",
     "/memories/user/AGENTS.md",
+    # So kennt der Bot auch die Notizen von heute.
+    "/memories/user/buffer.md",
 ]
 PROTECTED_PATHS = [
     "/instructions.md",
@@ -258,7 +261,11 @@ class DeepAgentsEngine:
             tools=tools,
             system_prompt=system_prompt,
             backend=backend,
-            memory=[*MEMORY_PATHS, *goal_paths(request.workspace)],
+            memory=[
+                *MEMORY_PATHS,
+                *goal_paths(request.workspace),
+                *project_buffer_paths(request.workspace),
+            ],
             permissions=permissions,
             skills=["/skills/"],
             subagents=[
