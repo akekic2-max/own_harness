@@ -3,43 +3,11 @@
 import { useCallback } from "react";
 import { api, type FachwissenEntry } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { formatGoalRelative } from "../goals/format";
 import { Markdown } from "../Markdown";
-import { LearnedRow, LearnedSection } from "./LearnedList";
 import { useLoaded } from "./useLoaded";
 
-/** Everything the bots know about the company, one row per topic, the latest first. */
-export function TopicsSection({ topics }: { topics: ReturnType<typeof useLoaded<FachwissenEntry[]>> }) {
-  const { t, locale } = useT();
-  return (
-    <LearnedSection
-      title={t("knowledge.learned.facts")}
-      hint={t("knowledge.fachwissen.description")}
-      items={topics.data}
-      error={topics.error && t("knowledge.fachwissen.loadError", { error: topics.error })}
-      onRetry={topics.retry}
-      empty={t("knowledge.fachwissen.empty")}
-    >
-      {(topic) => (
-        <LearnedRow
-          key={topic.path}
-          title={topic.title}
-          meta={[
-            t(topic.facts === 1 ? "knowledge.fachwissen.facts.one" : "knowledge.fachwissen.facts.other", {
-              count: topic.facts,
-            }),
-            formatGoalRelative(topic.updated_at, locale),
-          ].join(" · ")}
-        >
-          {() => <Topic topic={topic} />}
-        </LearnedRow>
-      )}
-    </LearnedSection>
-  );
-}
-
 /** Der Text eines Themas. Er wird erst beim Öffnen geladen. */
-function Topic({ topic }: { topic: FachwissenEntry }) {
+export function TopicText({ topic }: { topic: FachwissenEntry }) {
   const { t } = useT();
   const { path, updated_at } = topic;
   const load = useCallback(

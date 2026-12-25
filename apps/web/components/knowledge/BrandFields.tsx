@@ -97,11 +97,13 @@ export function LineFields({
   label,
   hideLabel,
   lines,
+  maxLength = 300,
   onChange,
 }: {
   label: string;
   hideLabel?: boolean;
   lines: string[];
+  maxLength?: number;
   onChange: (lines: string[]) => void;
 }) {
   return (
@@ -118,8 +120,8 @@ export function LineFields({
               if (line.trim()) add();
             }}
             rows={1}
-            maxLength={300}
-            autoFocus={isNew}
+            maxLength={maxLength}
+            autoFocus={isNew || (lines.length === 1 && !line)}
             aria-label={label}
             className={`${field} field-sizing-content flex-1 resize-none`}
           />

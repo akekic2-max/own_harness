@@ -7,7 +7,6 @@ import { documentKind } from "./shared";
 
 export type UploadTask = { key: number; name: string; error: string | null };
 export type DocFilter = "all" | "pdf" | "docx" | "text";
-export type DocumentTextState = { content?: string; error?: string };
 
 /** „Text“ fasst TXT und MD zusammen. */
 function matchesFilter(doc: KnowledgeDocument, filter: DocFilter): boolean {
@@ -20,26 +19,20 @@ function matchesFilter(doc: KnowledgeDocument, filter: DocFilter): boolean {
 export function useKnowledgeDocuments({ active }: { active: boolean }) {
   const { t, language } = useT();
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
-  const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
   const [uploads, setUploads] = useState<UploadTask[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [openText, setOpenText] = useState<string | null>(null);
-  const [texts, setTexts] = useState<Record<string, DocumentTextState>>({});
   const [docQuery, setDocQuery] = useState("");
   const [docFilter, setDocFilter] = useState<DocFilter>("all");
   const filePicker = useRef<HTMLInputElement>(null);
   const uploadCounter = useRef(0);
 
   const loadDocuments = useCallback(async () => {
-    setDocumentsLoading(true);
     try {
       setDocuments(await api.knowledgeDocuments());
       setDocumentsError(null);
     } catch (error) {
       setDocumentsError((error as Error).message);
-    } finally {
-      setDocumentsLoading(false);
     }
   }, [language]);
 
@@ -78,37 +71,11 @@ export function useKnowledgeDocuments({ active }: { active: boolean }) {
     void uploadFiles(files);
   }
 
-  // Klappt den Text eines Dokuments auf oder zu. Geladen wird er nur beim ersten Mal.
-  async function toggleText(doc: KnowledgeDocument) {
-    if (openText === doc.id) {
-      setOpenText(null);
-      return;
-    }
-    setOpenText(doc.id);
-    if (texts[doc.id]?.content !== undefined) return;
-    setTexts((current) => ({ ...current, [doc.id]: {} }));
-    try {
-      const data = await api.knowledgeDocumentText(doc.id);
-      setTexts((current) => ({ ...current, [doc.id]: { content: data.content } }));
-    } catch (error) {
-      setTexts((current) => ({
-        ...current,
-        [doc.id]: { error: (error as Error).message },
-      }));
-    }
-  }
-
   async function removeDocument(doc: KnowledgeDocument) {
     if (!window.confirm(t("knowledge.documents.deleteConfirm", { name: doc.name }))) return;
     setDocumentsError(null);
     try {
       await api.deleteKnowledgeDocument(doc.id);
-      if (openText === doc.id) setOpenText(null);
-      setTexts((current) => {
-        const next = { ...current };
-        delete next[doc.id];
-        return next;
-      });
       await loadDocuments();
     } catch (error) {
       setDocumentsError((error as Error).message);
@@ -124,12 +91,10 @@ export function useKnowledgeDocuments({ active }: { active: boolean }) {
 
   return {
     documents,
-    documentsLoading,
+    loadDocuments,
     documentsError,
     uploads,
     uploading,
-    openText,
-    texts,
     docQuery,
     setDocQuery,
     docFilter,
@@ -138,7 +103,6 @@ export function useKnowledgeDocuments({ active }: { active: boolean }) {
     filePicker,
     chooseFiles,
     uploadFiles,
-    toggleText,
     removeDocument,
   };
 }

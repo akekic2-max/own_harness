@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { BrandChanges, BrandField, BrandValues } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { PencilIcon } from "../Icons";
+import { EditButton } from "./shared";
 
 /**
  * One part of the brand page: shows its content and turns into a form when someone edits it.
@@ -72,10 +72,10 @@ export function BrandSection({
         {form(draft, (patch) => setDraft({ ...draft, ...patch }))}
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" disabled={saving} className="btn-primary">
-            {saving ? t("knowledge.brand.saving") : t("knowledge.shared.save")}
+            {saving ? t("knowledge.shared.saving") : t("knowledge.shared.save")}
           </button>
           <button type="button" onClick={() => setDraft(null)} disabled={saving} className="btn-secondary">
-            {t("knowledge.brand.cancel")}
+            {t("knowledge.shared.cancel")}
           </button>
           {own && (
             <button
@@ -103,17 +103,7 @@ export function BrandSection({
       <div className="mb-2 flex min-h-8 items-center gap-3">
         {plainTitle ?? <h3 className="text-base font-semibold">{title}</h3>}
         {own && <span className="text-xs text-fg-subtle">{t("knowledge.brand.own")}</span>}
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => setDraft(values)}
-            aria-label={t("knowledge.brand.editAria", { name: title })}
-            className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
-          >
-            <PencilIcon className="h-3.5 w-3.5" />
-            {t("knowledge.brand.edit")}
-          </button>
-        )}
+        {canEdit && <EditButton name={title} onClick={() => setDraft(values)} />}
       </div>
       {hasContent(children) || plainTitle ? (
         children

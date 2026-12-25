@@ -1,215 +1,152 @@
 "use client";
 
-import { api } from "@/lib/api";
+import { useCallback, useState } from "react";
+import { api, type KnowledgeDocument } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { SearchIcon } from "../Icons";
-import {
-  SectionBlock,
-  TypeBadge,
-  documentKind,
-  formatDate,
-  formatSize,
-  secondaryButton,
-} from "./shared";
-import type { DocFilter, KnowledgeDocumentsState } from "./useKnowledgeDocuments";
+import { useMe } from "@/lib/me";
+import { EmptyHint } from "../EmptyHint";
+import { formatGoalRelative } from "../goals/format";
+import { DocumentFilters } from "./DocumentFilters";
+import { ListRow, ListSection } from "./ListSection";
+import { TypeTile, formatSize } from "./shared";
+import type { KnowledgeDocumentsState, UploadTask } from "./useKnowledgeDocuments";
+import { useLoaded } from "./useLoaded";
 
-/**
- * Dokumente hochladen, suchen, lesen und löschen. Die Logik dazu steht in useKnowledgeDocuments.
- */
+/** Ab so vielen Dokumenten lohnen sich Suche und Filter. */
+const SEARCH_FROM = 6;
+
+/** Upload, find, read and delete documents. The logic is in useKnowledgeDocuments. */
 export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
   const { t, locale } = useT();
-  const docFilters: { key: DocFilter; label: string }[] = [
-    { key: "all", label: t("knowledge.documents.filter.all") },
-    { key: "pdf", label: "PDF" },
-    { key: "docx", label: "Word" },
-    { key: "text", label: "Text" },
-  ];
-  const {
-    documents,
-    documentsLoading,
-    documentsError,
-    uploads,
-    uploading,
-    openText,
-    texts,
-    docQuery,
-    setDocQuery,
-    docFilter,
-    setDocFilter,
-    filteredDocuments,
-    filePicker,
-    uploadFiles,
-    toggleText,
-    removeDocument,
-  } = docs;
+  const [dragging, setDragging] = useState(false);
+  const { documents, uploading } = docs;
+  const searching = docs.docQuery !== "" || docs.docFilter !== "all";
+
+  const upload = (
+    <button
+      type="button"
+      onClick={() => docs.filePicker.current?.click()}
+      disabled={uploading}
+      className={`${documents?.length === 0 ? "btn-primary" : "btn-secondary"} shrink-0`}
+    >
+      {uploading ? t("knowledge.documents.uploading") : t("knowledge.documents.add")}
+    </button>
+  );
 
   return (
-    <SectionBlock label={t("knowledge.nav.documents")}>
-      <div className="space-y-3">
-        <div
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            void uploadFiles(Array.from(event.dataTransfer.files));
-          }}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stroke bg-pane px-3 py-2"
+    // Dateien darf man überall auf der Seite fallen lassen.
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        void docs.uploadFiles(Array.from(event.dataTransfer.files));
+      }}
+      className={`min-h-[45vh] rounded-2xl outline-offset-8 ${
+        dragging ? "outline-2 outline-stroke-strong outline-dashed" : ""
+      }`}
+    >
+      {documents?.length === 0 && !docs.documentsError ? (
+        <>
+          <EmptyHint title={t("knowledge.documents.emptyTitle")} text={t("knowledge.documents.empty")}>
+            {upload}
+          </EmptyHint>
+          <Uploads uploads={docs.uploads} />
+        </>
+      ) : (
+        <ListSection
+          title={t("knowledge.nav.documents")}
+          hint={t("knowledge.documents.description")}
+          action={upload}
+          tools={
+            <>
+              <Uploads uploads={docs.uploads} />
+              {((documents?.length ?? 0) >= SEARCH_FROM || searching) && <DocumentFilters docs={docs} />}
+            </>
+          }
+          items={documents && docs.filteredDocuments}
+          error={docs.documentsError}
+          onRetry={() => void docs.loadDocuments()}
+          empty={t("knowledge.documents.noneFound")}
+          firstRows={10}
         >
-          <p className="text-xs text-fg-muted">{t("knowledge.documents.dropHint")}</p>
-          <button
-            type="button"
-            onClick={() => filePicker.current?.click()}
-            disabled={uploading}
-            className={secondaryButton}
-          >
-            {uploading ? t("knowledge.shared.loading") : t("knowledge.documents.chooseFiles")}
-          </button>
-        </div>
-
-        {uploads.length > 0 && (
-          <ul className="space-y-1">
-            {uploads.map((task) => (
-              <li key={task.key} className="flex items-center gap-2 text-sm text-fg-muted">
-                <span className="min-w-0 truncate">{task.name}</span>
-                <span
-                  className={
-                    task.error ? "text-danger" : "text-fg-muted"
-                  }
-                >
-                  {task.error
-                    ? t("knowledge.documents.failed", { error: task.error })
-                    : t("knowledge.documents.uploading")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[12rem] flex-1">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-fg-muted" />
-              <input
-                value={docQuery}
-                onChange={(event) => setDocQuery(event.target.value)}
-                placeholder={t("knowledge.documents.search")}
-                aria-label={t("knowledge.documents.search")}
-                className="w-full rounded-lg border border-stroke bg-field py-1.5 pr-3 pl-8 text-sm focus-field"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              {docFilters.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  onClick={() => setDocFilter(entry.key)}
-                  aria-pressed={docFilter === entry.key}
-                  className={`rounded-full px-2.5 py-1 text-xs ${
-                    docFilter === entry.key
-                      ? "bg-active text-fg"
-                      : "text-fg-muted hover:bg-hover hover:text-fg"
-                  }`}
-                >
-                  {entry.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {documents && (
-            <p className="text-xs text-fg-muted">
-              {t(
-                filteredDocuments.length === 1
-                  ? "knowledge.documents.count.one"
-                  : "knowledge.documents.count.other",
-                { count: filteredDocuments.length },
-              )}
-            </p>
+          {(doc) => (
+            <ListRow
+              key={doc.id}
+              icon={<TypeTile name={doc.name} />}
+              title={doc.name}
+              line={[
+                formatSize(doc.size, locale),
+                doc.pages &&
+                  t(doc.pages === 1 ? "knowledge.shared.pages.one" : "knowledge.shared.pages.other", {
+                    count: doc.pages,
+                  }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              meta={formatGoalRelative(doc.uploaded_at, locale)}
+            >
+              {() => <DocumentDetails doc={doc} onDelete={() => void docs.removeDocument(doc)} />}
+            </ListRow>
           )}
-        </div>
+        </ListSection>
+      )}
+    </div>
+  );
+}
 
-        {documentsError && (
-          <p className="text-sm text-danger">{documentsError}</p>
-        )}
-        {documentsLoading && !documents && (
-          <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
-        )}
-        {documents?.length === 0 && (
-          <p className="text-sm text-fg-muted">{t("knowledge.documents.empty")}</p>
-        )}
-        {documents && documents.length > 0 && filteredDocuments.length === 0 && (
-          <p className="text-sm text-fg-muted">{t("knowledge.documents.noneFound")}</p>
-        )}
-        {filteredDocuments.length > 0 && (
-          <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
-            {filteredDocuments.map((doc) => {
-              const expanded = openText === doc.id;
-              const textState = texts[doc.id];
-              return (
-                <li key={doc.id}>
-                  <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                    <TypeBadge kind={documentKind(doc.name)} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{doc.name}</p>
-                      <p className="text-xs text-fg-muted">
-                        {formatSize(doc.size, locale)} · {formatDate(doc.uploaded_at, locale)}
-                        {doc.pages
-                          ? ` · ${t(
-                              doc.pages === 1
-                                ? "knowledge.shared.pages.one"
-                                : "knowledge.shared.pages.other",
-                              { count: doc.pages },
-                            )}`
-                          : ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-3 text-sm">
-                      <button
-                        type="button"
-                        onClick={() => void toggleText(doc)}
-                        aria-expanded={expanded}
-                        className="text-fg-muted hover:text-fg"
-                      >
-                        {expanded
-                          ? t("knowledge.documents.hideText")
-                          : t("knowledge.documents.showText")}
-                      </button>
-                      <a
-                        href={api.knowledgeDocumentFileUrl(doc.id)}
-                        download={doc.name}
-                        className="text-fg-muted hover:text-fg"
-                      >
-                        {t("knowledge.documents.download")}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => void removeDocument(doc)}
-                        aria-label={t("knowledge.documents.deleteAria", { name: doc.name })}
-                        className="text-fg-muted hover:text-danger"
-                      >
-                        {t("knowledge.documents.delete")}
-                      </button>
-                    </div>
-                  </div>
-                  {expanded && (
-                    <div className="border-t border-stroke bg-pane px-4 py-3">
-                      {textState?.content !== undefined ? (
-                        <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed">
-                          {textState.content}
-                        </pre>
-                      ) : textState?.error ? (
-                        <p className="text-sm text-danger">
-                          {textState.error}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+/** Dateien, die gerade hochladen oder nicht angenommen wurden. */
+function Uploads({ uploads }: { uploads: UploadTask[] }) {
+  const { t } = useT();
+  if (uploads.length === 0) return null;
+  return (
+    <ul className="mt-3 space-y-1 text-sm" role="status">
+      {uploads.map((task) => (
+        <li key={task.key} className="wrap-anywhere">
+          <span className="font-medium">{task.name}</span>{" "}
+          <span className={task.error ? "text-danger" : "text-fg-muted"}>
+            {task.error
+              ? t("knowledge.documents.failed", { error: task.error })
+              : t("knowledge.documents.uploading")}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the bots read in this document. It loads only when the row opens. */
+function DocumentDetails({ doc, onDelete }: { doc: KnowledgeDocument; onDelete: () => void }) {
+  const { t } = useT();
+  const { is_admin: canDelete } = useMe();
+  const load = useCallback(() => api.knowledgeDocumentText(doc.id), [doc.id]);
+  const { data, error } = useLoaded(load, 0);
+  return (
+    <>
+      {error ? (
+        <p className="text-sm text-danger">{error}</p>
+      ) : (
+        <div className="max-h-80 max-w-[46rem] overflow-auto rounded-xl border border-stroke px-4 py-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+          {/* Der Dateiname am Anfang steht schon in der Zeile darüber. */}
+          {data ? data.content.replace(/^# .*\n+/, "") : t("knowledge.shared.loading")}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={api.knowledgeDocumentFileUrl(doc.id)} download={doc.name} className="btn-secondary">
+          {t("knowledge.documents.download")}
+        </a>
+        {canDelete && (
+          <button type="button" onClick={onDelete} className="btn-secondary">
+            {t("knowledge.documents.delete")}
+          </button>
         )}
       </div>
-    </SectionBlock>
+    </>
   );
 }

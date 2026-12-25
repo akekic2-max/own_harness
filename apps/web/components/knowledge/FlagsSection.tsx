@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { api, type Agent, type Flag, type FlagKind } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
-import { Avatar } from "../Avatar";
 import { formatGoalRelative } from "../goals/format";
-import { LearnedRow, LearnedSection, quietButton } from "./LearnedList";
+import { BotIcon } from "./BotIcon";
+import { ListRow, ListSection, quietButton } from "./ListSection";
 import { useLoaded } from "./useLoaded";
 
 /** Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. */
@@ -31,9 +31,9 @@ export function FlagsSection(props: Props) {
   const open = useLoaded(loadOpen, props.version);
   return (
     <>
-      <LearnedSection
-        title={t("knowledge.learned.flags")}
-        hint={open.data?.length ? t("knowledge.flags.hint") : undefined}
+      <ListSection
+        title={t("knowledge.learned.missing")}
+        hint={t("knowledge.flags.hint")}
         items={open.data}
         error={open.error && t("knowledge.flags.loadError", { error: open.error })}
         onRetry={open.retry}
@@ -47,7 +47,7 @@ export function FlagsSection(props: Props) {
         }
       >
         {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
-      </LearnedSection>
+      </ListSection>
       {showClosed && <ClosedFlags {...props} />}
     </>
   );
@@ -58,7 +58,7 @@ function ClosedFlags(props: Props) {
   const { t } = useT();
   const closed = useLoaded(loadClosed, props.version);
   return (
-    <LearnedSection
+    <ListSection
       title={t("knowledge.flags.closed")}
       items={closed.data}
       error={closed.error && t("knowledge.flags.loadError", { error: closed.error })}
@@ -66,14 +66,13 @@ function ClosedFlags(props: Props) {
       empty={t("knowledge.flags.empty.closed")}
     >
       {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
-    </LearnedSection>
+    </ListSection>
   );
 }
 
 /** Eine Meldung. Aufgeklappt stehen Beschreibung, Vorschlag und Quelle da. */
 function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
   const { t, locale } = useT();
-  const agent = agents.find((entry) => entry.id === flag.agent_id);
   const kind = KINDS[flag.kind];
   const state = {
     offen: { label: t(kind.label), color: kind.color },
@@ -87,8 +86,8 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
     { label: t("knowledge.flags.curatorNote"), text: flag.curator_note },
   ].filter((entry) => entry.text);
   return (
-    <LearnedRow
-      icon={agent && <Avatar agent={agent} size="md" />}
+    <ListRow
+      icon={<BotIcon agent={agents.find((entry) => entry.id === flag.agent_id)} />}
       title={flag.topic}
       line={
         <>
@@ -110,7 +109,7 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
           {flag.status !== "erledigt" && <FlagAction flag={flag} onChanged={onChanged} />}
         </div>
       )}
-    </LearnedRow>
+    </ListRow>
   );
 }
 

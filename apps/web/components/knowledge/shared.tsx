@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
-import { RefreshIcon } from "../Icons";
+import { PencilIcon, RefreshIcon } from "../Icons";
 
 export type DocumentKind = "pdf" | "docx" | "txt" | "md";
-
-export type HintState = { text: string; error: boolean } | null;
 
 export const primaryButton =
   "btn-primary";
@@ -20,13 +18,6 @@ const TYPE_LABELS: Record<DocumentKind, string> = {
   md: "MD",
 };
 
-const TYPE_BADGE: Record<DocumentKind, string> = {
-  pdf: "bg-danger/15 text-danger",
-  docx: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  txt: "bg-success/15 text-success",
-  md: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
-};
-
 /** Dokumenttyp nach der Dateiendung. Andere Typen nimmt das Wissen nicht an. */
 export function documentKind(name: string): DocumentKind | null {
   const suffix = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
@@ -36,21 +27,13 @@ export function documentKind(name: string): DocumentKind | null {
   return null;
 }
 
-/** Kleines Schild mit dem Dokumenttyp. */
-export function TypeBadge({ kind }: { kind: DocumentKind | null }) {
+/** Kachel mit dem Dokumenttyp. Sie steht in der Zeile dort, wo sonst die Figur eines Bots ist. */
+export function TypeTile({ name }: { name: string }) {
   const { t } = useT();
-  if (!kind) {
-    return (
-      <span className="inline-flex shrink-0 items-center rounded-full bg-hover px-1.5 py-0.5 text-2xs font-semibold tracking-wide text-fg-muted uppercase">
-        {t("knowledge.shared.type.file")}
-      </span>
-    );
-  }
+  const kind = documentKind(name);
   return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-2xs font-semibold tracking-wide uppercase ${TYPE_BADGE[kind]}`}
-    >
-      {TYPE_LABELS[kind]}
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-hover text-2xs font-semibold text-fg-muted">
+      {kind ? TYPE_LABELS[kind] : t("knowledge.shared.type.file")}
     </span>
   );
 }
@@ -170,21 +153,19 @@ export function ErrorCard({
   );
 }
 
-/** Abschnitt mit Überschrift und Rahmen. */
-export function SectionBlock({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+/** Leiser Knopf „Ändern“ rechts neben einer Überschrift. */
+export function EditButton({ name, onClick }: { name: string; onClick: () => void }) {
+  const { t } = useT();
   return (
-    <section>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm text-fg-muted">{label}</h2>
-      </div>
-      <div className="rounded-2xl surface px-4 py-3.5">{children}</div>
-    </section>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={t("knowledge.shared.editAria", { name })}
+      className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+    >
+      <PencilIcon className="h-3.5 w-3.5" />
+      {t("knowledge.shared.edit")}
+    </button>
   );
 }
 
@@ -212,19 +193,6 @@ export function RefreshError({ error }: { error: string | null }) {
   return (
     <p className="mt-2 text-xs text-danger" role="alert">
       {t("knowledge.shared.refreshError", { error })}
-    </p>
-  );
-}
-
-/** Rückmeldung nach dem Speichern, Fehler in Rot. */
-export function StatusText({ hint }: { hint: HintState }) {
-  if (!hint) return null;
-  return (
-    <p
-      role="status"
-      className={`text-xs ${hint.error ? "text-danger" : "text-fg-muted"}`}
-    >
-      {hint.text}
     </p>
   );
 }

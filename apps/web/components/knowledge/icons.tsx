@@ -62,3 +62,10 @@ export const BanIcon = (props: IconProps) => (
     <path d="m5.7 5.7 12.6 12.6" />
   </Glyph>
 );
+
+export const UnknownBotIcon = (props: IconProps) => (
+  <Glyph {...props}>
+    <rect x="5" y="8" width="14" height="11" rx="3" />
+    <path d="M12 8V4.5M9.5 13v1M14.5 13v1" />
+  </Glyph>
+);
