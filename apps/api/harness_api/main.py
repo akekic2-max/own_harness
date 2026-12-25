@@ -404,7 +404,7 @@ IMAGE_SUFFIXES = {
     ".apng",
 }
 # Only these are assets for the library; plain text, Markdown and data files are
-# the agent's working notes and stay hidden.
+# the agent's working notes and stay hidden, except for finished drafts.
 DOCUMENT_SUFFIXES = {
     ".pdf",
     ".doc",
@@ -522,9 +522,13 @@ def mentioned_files(workspace: Path, text: str) -> list[str]:
     return found
 
 
-def file_kind(path: Path) -> str:
-    """Classify a library file as image, document, media or other."""
-    suffix = path.suffix.lower()
+# Fertige Texte legt der Bot als Markdown unter „entwuerfe“ ab. Nur dort zählt Markdown als
+# Dokument, damit seine Notizen an anderen Stellen verborgen bleiben.
+def file_kind(rel: Path) -> str:
+    """Classify a workspace-relative library file as image, document, media or other."""
+    suffix = rel.suffix.lower()
+    if suffix == ".md" and rel.parts[0] == "entwuerfe":
+        return "document"
     if suffix in IMAGE_SUFFIXES:
         return "image"
     if suffix in DOCUMENT_SUFFIXES:
@@ -1719,7 +1723,7 @@ def create_app(
             if not path.is_file():
                 continue
             rel = path.relative_to(workspace)
-            if library_excluded(rel) or file_kind(path) == "other":
+            if library_excluded(rel) or file_kind(rel) == "other":
                 continue
             try:
                 stat = path.stat()
@@ -1735,7 +1739,7 @@ def create_app(
                         "size": stat.st_size,
                         "modified": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
                         "source": "upload" if posix.startswith("uploads/") else "agent",
-                        "kind": file_kind(path),
+                        "kind": file_kind(rel),
                     },
                 )
             )
@@ -1760,9 +1764,10 @@ def create_app(
             or not candidate.is_file()
         ):
             raise HTTPException(404, "Datei nicht gefunden")
-        if library_excluded(candidate.relative_to(workspace)):
+        rel = candidate.relative_to(workspace)
+        if library_excluded(rel):
             raise HTTPException(404, "Datei nicht gefunden")
-        kind = file_kind(candidate)
+        kind = file_kind(rel)
         media_type = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
         inline = kind == "image" or (kind == "media" and media_type.startswith("video/"))
         return FileResponse(
