@@ -39,7 +39,7 @@ from harness_api.agent_registry import (
     save_custom_agent_ui_translation,
 )
 from harness_api.app_keys import accepts_key
-from harness_api.approvals import Decision
+from harness_api.approvals import Decision, card_changes
 from harness_api.brand import (
     BrandProfileBuilder,
     load_brand_profile,
@@ -160,9 +160,14 @@ class SendMessage(BaseModel):
 
 
 class ApprovalDecision(BaseModel):
-    """The person's answer on an approval card; `always` also allows the tool from now on."""
+    """The person's answer on an approval card; `always` also allows the tool from now on.
+
+    `edited` brings the changed arguments as text in `args`, `responded` a `message` for the bot.
+    """
 
     decision: Decision
+    args: dict[str, str] = Field(default_factory=dict)
+    message: str = Field(default="", max_length=20_000)
 
 
 class ModelChoice(BaseModel):
@@ -759,11 +764,7 @@ def create_app(
             language=language,
             allowed_tools=frozenset(item["tool"] for item in store.allowed_tools(profile.id)),
             can_approve=can_approve,
-            decisions=(
-                {item["id"]: item["status"] in ("approved", "always") for item in batch}
-                if batch
-                else None
-            ),
+            decisions={item["id"]: item for item in batch} if batch else None,
             paused_tools=frozenset(item["tool"] for item in batch or ()),
         )
         return provider, request
@@ -2046,11 +2047,24 @@ def create_app(
         # „Immer“ gilt für alle, die den Bot nutzen, und bleibt deshalb beim Besitzer.
         if body.decision == "always" and people.bot_owner(chat.agent_id) != person_of(request):
             raise HTTPException(403, "Das darf nur, wem der Bot gehört.")
-        batch = store.decide_approval(chat_id, approval_id, body.decision)
+        card = next(
+            (
+                item
+                for item in store.pending_approvals()
+                if item["chat_id"] == chat_id and item["id"] == approval_id
+            ),
+            None,
+        )
+        if card is None:
+            raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
+        try:
+            changes = card_changes(card, body.decision, body.args, body.message)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        batch = store.decide_approval(chat_id, approval_id, changes)
         if batch is None:
             raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
         if body.decision == "always":
-            card = next(item for item in batch if item["id"] == approval_id)
             store.allow_tool(chat.agent_id, card["tool"], card["app_key"], card["action"])
         if any(item["status"] == "pending" for item in batch):
             return StreamingResponse(

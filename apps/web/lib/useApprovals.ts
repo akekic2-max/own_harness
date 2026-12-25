@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { decidedApproval } from "./approvals";
 import { api, streamMessage, type ApprovalDecision, type PendingApproval } from "./api";
 
 const POLL_MS = 30_000;
@@ -42,15 +43,15 @@ export function useApprovals(refreshKey: string, onSettled: (chatId: string) => 
 
   // Die Antwort des Bots läuft hier und nicht im Fenster: Bricht die Verbindung ab, bricht auch der
   // Bot ab. So darf man das Fenster gleich nach dem Klick schließen.
-  async function decide(item: PendingApproval, decision: ApprovalDecision) {
+  async function decide(item: PendingApproval, answer: ApprovalDecision) {
     const setRun = (run: ApprovalRun) => setRuns((all) => ({ ...all, [item.chat_id]: run }));
-    setDecided((list) => [...list, { ...item, status: decision }]);
+    setDecided((list) => [...list, decidedApproval(item, answer)]);
     setRun({ state: "running" });
     let result: ApprovalRun = { state: "done" };
     try {
       await streamMessage(
         item.chat_id,
-        { approvalId: item.id, decision },
+        { approvalId: item.id, answer },
         { onText: () => {}, onActivity: () => {} },
         new AbortController().signal,
       );
@@ -72,7 +73,7 @@ export function useApprovals(refreshKey: string, onSettled: (chatId: string) => 
     const stored = messages.flatMap((m) => m.approvals ?? []).find((a) => a.id === item.id);
     if (!stored) return;
     setDecided((list) =>
-      list.map((entry) => (entry.id === item.id ? { ...entry, status: stored.status } : entry)),
+      list.map((entry) => (entry.id === item.id ? { ...entry, ...stored } : entry)),
     );
   }
 
