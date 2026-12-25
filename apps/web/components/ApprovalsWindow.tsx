@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import type { ApprovalRun } from "@/lib/useApprovals";
 import { ApprovalCard } from "./ApprovalCard";
 import { Avatar } from "./Avatar";
+import { EmptyHint } from "./EmptyHint";
 import { formatGoalRelative } from "./goals/format";
 import { StatusLine } from "./goals/StatusLine";
 import { OverlayWindow } from "./OverlayWindow";
@@ -27,17 +28,14 @@ export function ApprovalsWindow(props: Props) {
   const chats = groupByChat([...props.decided, ...props.open]);
   return (
     <OverlayWindow label={t("chat.approvals.title")} onClose={props.onClose}>
-      <h1 className="mb-6 text-2xl leading-tight font-semibold">{t("chat.approvals.title")}</h1>
+      <h1 className="mb-6 text-3xl leading-tight font-semibold">{t("chat.approvals.title")}</h1>
       {props.loadFailed && (
         <p role="alert" className="mb-4 text-sm text-danger">
           {t("chat.approvals.loadError")}
         </p>
       )}
       {chats.length === 0 && !props.loadFailed && (
-        <div className="space-y-1 text-sm">
-          <p className="font-medium">{t("chat.approvals.empty")}</p>
-          <p className="text-fg-muted">{t("chat.approvals.emptyHint")}</p>
-        </div>
+        <EmptyHint title={t("chat.approvals.empty")} text={t("chat.approvals.emptyHint")} />
       )}
       <div className="space-y-10">
         {chats.map((items) => (

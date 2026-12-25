@@ -1295,6 +1295,7 @@ def create_app(
             "done": update.done,
             "state": update.state,
             "needs_user": update.needs_user,
+            "answer": update.answer,
             "source": update.source,
         }
 

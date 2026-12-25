@@ -162,6 +162,14 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      (`scripts/render_figures.py`), `components/Creature.tsx` legt sie übereinander.
    - Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
    - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
+11. ✅ **Neue Optik** – die Oberfläche nimmt die Farbe des offenen Bots an.
+   - `.tinted` in `globals.css` mischt alle Töne aus einer Farbe (`--tint`). Bereiche für alle Bots
+     bleiben neutral grau.
+   - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
+   - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
+   - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.
+   - Die Marke ist eine Tafel in ihren eigenen Farben und Schriften. Die Schriften von Yaasa
+     (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
 
 ## Prüfung pro Schritt
 

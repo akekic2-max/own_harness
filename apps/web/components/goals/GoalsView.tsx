@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { ChevronIcon, PlusIcon } from "../Icons";
 import { GoalDetail } from "./GoalDetail";
 import { GoalList } from "./GoalList";
+import { GoalsSummary } from "./GoalsSummary";
 import { NewGoal } from "./NewGoal";
 import { StatusLine } from "./StatusLine";
 
@@ -20,11 +21,12 @@ type Page = { kind: "list" } | { kind: "new" } | { kind: "goal"; agentId: string
 export function GoalsView({
   agents,
   title,
-  onWaitingCount,
+  onWaiting,
 }: {
   agents: Agent[];
   title?: string;
-  onWaitingCount?: (count: number) => void;
+  /** Reports which bot each waiting goal belongs to, one entry per goal. */
+  onWaiting?: (agentIds: string[]) => void;
 }) {
   const { t, language } = useT();
   const [all, setAll] = useState<DashboardGoal[] | null>(null);
@@ -59,8 +61,8 @@ export function GoalsView({
   }, [working, load]);
 
   useEffect(() => {
-    if (goals) onWaitingCount?.(goals.filter((goal) => goal.waiting).length);
-  }, [goals, onWaitingCount]);
+    if (goals) onWaiting?.(goals.filter((goal) => goal.waiting).map((goal) => goal.agent_id));
+  }, [goals, onWaiting]);
 
   const problem = error && (
     <div role="alert" className="mb-4 text-sm text-danger">
@@ -114,8 +116,15 @@ export function GoalsView({
 
   return (
     <>
-      <header className="mb-6 flex items-center justify-between gap-4">
-        {title ? <h1 className="text-2xl leading-tight font-semibold">{title}</h1> : <span />}
+      <header className="mb-8 flex items-start justify-between gap-4">
+        {title ? (
+          <div>
+            <h1 className="text-3xl leading-tight font-semibold">{title}</h1>
+            <GoalsSummary goals={goals} />
+          </div>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={() => setPage({ kind: "new" })}
