@@ -22,7 +22,7 @@ export function GoalList({
   const { t } = useT();
   if (goals.length === 0) {
     return (
-      <EmptyHint agent={agents[0]} title="Noch keine Ziele" text="Sag einem Bot in einem Satz, was er erreichen soll. Er arbeitet dann jeden Tag daran weiter und meldet sich hier." />
+      <EmptyHint title="Noch keine Ziele" text="Sag einem Bot in einem Satz, was er erreichen soll. Er arbeitet dann jeden Tag daran weiter und meldet sich hier." />
     );
   }
 

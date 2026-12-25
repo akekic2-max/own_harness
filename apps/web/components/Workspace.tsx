@@ -85,27 +85,35 @@ export function Workspace() {
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
   const agent = ws.agent;
+  const areaOpen = goalsOpen || knowledgeOpen || approvalsOpen;
+  const closeAreas = () => {
+    setGoalsOpen(false);
+    setKnowledgeOpen(false);
+    setApprovalsOpen(false);
+  };
   const activeGroup = toolsOpen ? null : groups.group;
 
   return (
     <WorkingAgents value={working}>
-      <div className="tinted flex h-dvh transition-colors duration-300" style={tint(activeGroup ? APP_COLOR : agent.template.color)}>
+      <div className="tinted flex h-dvh transition-colors duration-300" style={tint(activeGroup || areaOpen ? APP_COLOR : agent.template.color)}>
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
           <Sidebar
             agents={ws.agents}
             agentId={ws.agentId}
             chats={ws.chats}
-            chatId={ws.chatId}
+            chatId={areaOpen ? null : ws.chatId}
             groups={groups.groups}
             groupId={groups.groupId}
-            groupOpen={Boolean(activeGroup)}
+            groupOpen={Boolean(activeGroup) || areaOpen}
             onSelectAgent={(id) => {
               setMenuOpen(false);
               groups.close();
+              closeAreas();
               ws.selectAgent(id);
             }}
             onSelectChat={(id) => {
               groups.close();
+              closeAreas();
               close(ws.openChat)(id);
             }}
             onNewChat={() => {
@@ -153,6 +161,7 @@ export function Workspace() {
               setMenuOpen(false);
               setAgentWindowOpen(false);
               setGoalsOpen(false);
+              setApprovalsOpen(false);
               setKnowledgeOpen(true);
             }}
             goalsOpen={goalsOpen}
@@ -162,12 +171,14 @@ export function Workspace() {
               setMenuOpen(false);
               setAgentWindowOpen(false);
               setKnowledgeOpen(false);
+              setApprovalsOpen(false);
               setGoalsOpen(true);
             }}
             pendingApprovals={approvals.open.length}
             approvalsOpen={approvalsOpen}
             onOpenApprovals={() => {
               setMenuOpen(false);
+              closeAreas();
               void approvals.load();
               setApprovalsOpen(true);
             }}

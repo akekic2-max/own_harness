@@ -5,6 +5,8 @@ import { api, type Agent, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { ChevronIcon, PlusIcon } from "../Icons";
 import { GoalDetail } from "./GoalDetail";
+import { GoalsBoard, GoalsCalm, goalsSummary } from "../prototype/GoalsDraft";
+import { showsVariantB } from "../ui";
 import { GoalList } from "./GoalList";
 import { NewGoal } from "./NewGoal";
 import { StatusLine } from "./StatusLine";
@@ -112,10 +114,20 @@ export function GoalsView({
     );
   }
 
+  // Das Bot-Fenster und die leere Übersicht behalten die einfache Liste.
+  const Overview =
+    !title || goals.length === 0 ? GoalList : showsVariantB() ? GoalsBoard : GoalsCalm;
   return (
     <>
-      <header className="mb-6 flex items-center justify-between gap-4">
-        {title ? <h1 className="text-3xl leading-tight font-semibold">{title}</h1> : <span />}
+      <header className="mb-8 flex items-start justify-between gap-4">
+        {title ? (
+          <div>
+            <h1 className="text-3xl leading-tight font-semibold">{title}</h1>
+            <p className="mt-1 text-sm text-fg-muted">{goalsSummary(goals)}</p>
+          </div>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={() => setPage({ kind: "new" })}
@@ -126,7 +138,7 @@ export function GoalsView({
         </button>
       </header>
       {problem}
-      <GoalList
+      <Overview
         goals={goals}
         agents={agents}
         onOpen={(goal) => setPage({ kind: "goal", agentId: goal.agent_id, slug: goal.slug })}

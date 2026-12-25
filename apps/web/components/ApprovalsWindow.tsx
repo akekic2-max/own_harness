@@ -36,7 +36,6 @@ export function ApprovalsWindow(props: Props) {
       )}
       {chats.length === 0 && !props.loadFailed && (
         <EmptyHint
-          agent={props.agents[0]}
           title={t("chat.approvals.empty")}
           text={t("chat.approvals.emptyHint")}
         />

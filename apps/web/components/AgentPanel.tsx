@@ -166,7 +166,6 @@ export function AgentPanel(props: Props) {
             <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
           ) : library.length === 0 ? (
             <EmptyHint
-              agent={agent}
               title="Noch leer"
               text={`Texte, Bilder und Dateien von ${agent.name} erscheinen hier von selbst.`}
             />

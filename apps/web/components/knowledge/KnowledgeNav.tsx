@@ -31,9 +31,9 @@ export function KnowledgeNav({
   return (
     <nav
       aria-label={t("knowledge.window.title")}
-      className="min-w-0 lg:sticky lg:top-4 lg:w-52 lg:shrink-0 lg:self-start lg:rounded-2xl lg:surface lg:p-1.5"
+      className="-ml-1 min-w-0"
     >
-      <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
+      <ul className="flex gap-1 overflow-x-auto">
         {ITEMS.map((item) => {
           const active = section === item.key;
           const badge = item.key === "learned" && openFlags > 0 ? openFlags : null;
@@ -43,14 +43,14 @@ export function KnowledgeNav({
                 type="button"
                 onClick={() => onSelect(item.key)}
                 aria-current={active ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-lg lg:border-0 lg:px-2.5 lg:py-0 ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${
                   active
-                    ? "border-transparent bg-active text-fg"
-                    : "border-stroke bg-card text-fg-muted hover:bg-hover hover:text-fg lg:bg-transparent lg:hover:bg-hover"
+                    ? "bg-active text-fg"
+                    : "text-fg-muted hover:bg-hover hover:text-fg"
                 }`}
               >
                 <item.Icon className="h-4 w-4 shrink-0" />
-                <span className="text-left lg:min-w-0 lg:flex-1 lg:truncate">
+                <span className="text-left">
                   {t(item.labelKey)}
                 </span>
                 {badge !== null && (

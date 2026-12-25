@@ -9,13 +9,14 @@ import {
   KnowledgeNav,
   type SectionKey,
 } from "./knowledge/KnowledgeNav";
+import { BrandBoard, BrandCalm } from "./prototype/BrandDraft";
 import { BrandPage } from "./knowledge/BrandPage";
 import { RulesPage } from "./knowledge/RulesPage";
 import { DocumentsPage } from "./knowledge/DocumentsPage";
 import { LearnedPage } from "./knowledge/LearnedPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import type { HintState } from "./knowledge/shared";
-import { APP_COLOR, tint, windowCloseButton, windowWash } from "./ui";
+import { APP_COLOR, showsVariantB, tint, windowCloseButton, windowPane } from "./ui";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
@@ -152,13 +153,15 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     docs.filePicker.current?.click();
   }
 
+  const Brand = showsVariantB() ? BrandBoard : BrandCalm;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("knowledge.window.title")}
-      style={tint(APP_COLOR)}
-      className="tinted fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden text-fg"
+      style={{ ...tint(APP_COLOR), backgroundColor: "var(--pane)" }}
+      className={windowPane}
     >
       <button
         ref={closeButton}
@@ -166,7 +169,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         aria-label={t("knowledge.window.close")}
         title={t("knowledge.window.close")}
-        className={`${windowCloseButton} z-20`}
+        className={`absolute! ${windowCloseButton}`}
       >
         <CloseIcon />
       </button>
@@ -181,30 +184,33 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
       />
 
       <div ref={scroller} className="relative z-10 flex-1 overflow-y-auto">
-        <div
-          aria-hidden
-          className={windowWash}
-        />
-        <div className="mx-auto w-full relative max-w-[74rem] px-6 pt-14 pb-16">
+        <div className="mx-auto w-full relative max-w-[64rem] px-10 pt-12 pb-16">
           <h1 className="text-3xl font-semibold">{t("knowledge.window.title")}</h1>
           <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>
 
-          <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="mt-6 space-y-9">
             <KnowledgeNav section={section} onSelect={selectSection} openFlags={openFlags} />
 
-            <div className="min-w-0 flex-1 lg:max-w-[60rem]">
-              {section === "brand" && (
-                <BrandPage
-                  profile={profile}
-                  error={profileError}
-                  documentCount={docs.documents?.length ?? 0}
-                  refreshing={refreshing}
-                  refreshError={refreshError}
-                  onRefresh={() => void refreshBrand()}
-                  onRetry={() => setProfileAttempt((value) => value + 1)}
-                  onUploadDocument={uploadFromBrand}
-                />
-              )}
+            <div className="min-w-0">
+              {section === "brand" &&
+                (profile?.brand_name ? (
+                  <Brand
+                    profile={profile}
+                    documentCount={docs.documents?.length ?? 0}
+                    onRefresh={() => void refreshBrand()}
+                  />
+                ) : (
+                  <BrandPage
+                    profile={profile}
+                    error={profileError}
+                    documentCount={docs.documents?.length ?? 0}
+                    refreshing={refreshing}
+                    refreshError={refreshError}
+                    onRefresh={() => void refreshBrand()}
+                    onRetry={() => setProfileAttempt((value) => value + 1)}
+                    onUploadDocument={uploadFromBrand}
+                  />
+                ))}
 
               {section === "rules" && (
                 <RulesPage
