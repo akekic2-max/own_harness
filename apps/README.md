@@ -192,8 +192,14 @@ Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat 
 ### Freigaben
 
 Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
-ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Die Aktion läuft erst, wenn du
-sie erlaubst.
+ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vier Möglichkeiten:
+
+- **Erlauben:** Die Aktion läuft wie vorgeschlagen.
+- **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
+  Agent erfährt, was du geändert hast.
+- **Ablehnen:** Die Aktion läuft nicht, und der Agent versucht es nicht erneut.
+- **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
+  Beispiel mit einem neuen Vorschlag.
 
 „Freigaben“ in der Sidebar zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder

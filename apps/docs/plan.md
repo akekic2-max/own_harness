@@ -142,6 +142,8 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
    - „Freigaben“ in der Sidebar öffnet ein Fenster mit allen offenen Anfragen aller Bots, nach Chat
      gruppiert, mit denselben Karten wie im Chat. Kein Verlauf.
+   - Die Karte bietet alle vier Entscheidungen von Deep Agents: Erlauben, Bearbeiten, Ablehnen,
+     Antworten.
 6. ✅ **Gruppenchats** – @-Erwähnungen und `frage_bot`.
 7. ✅ **„Wissen“ mit vier Bereichen** – Marke, Regeln, Dokumente, Gelerntes statt elf Seiten. Übersicht
    und reine Info-Seiten entfallen.
