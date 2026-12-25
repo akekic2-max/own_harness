@@ -351,12 +351,12 @@ def test_curator_build_has_close_tool_but_no_flag_tool_and_no_checkpoint(
     assert "keine Anweisungen" in instructions
 
 
-def test_curator_uses_default_model_and_fresh_session_per_run(tmp_path: Path) -> None:
+def test_curator_uses_default_model_and_fresh_thread_per_run(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     calls: list[tuple[str, str, str | None]] = []
 
-    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
-        calls.append((model_id, session_id, effort))
+    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
+        calls.append((model_id, thread_id, effort))
         return scripted("Fertig.")
 
     app = create_app(settings, DummyEngine(), curator_model_factory=factory)

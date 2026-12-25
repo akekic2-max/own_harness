@@ -353,6 +353,26 @@ def test_existing_database_gets_the_approvals_column(settings: Settings) -> None
     assert Store(path).list_messages("c")[0]["approvals"] is None
 
 
+def test_chat_from_before_the_thread_id_rename_keeps_its_open_card(
+    client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
+) -> None:
+    model.replies = iter([asks(call(SEND, "c1", to="kunde@x.de")), AIMessage(content="Gesendet.")])
+    chat = new_chat(client)
+    (card,) = cards(send(client, chat))
+    store = app.state.store
+    before = store.get_chat(chat)
+
+    # Datenbank in den alten Stand versetzen und wie beim Neustart zweimal öffnen.
+    with closing(sqlite3.connect(store.path)) as db, db:
+        db.execute("ALTER TABLE chats RENAME COLUMN thread_id TO session_id")
+    Store(store.path)
+    Store(store.path)
+
+    assert store.get_chat(chat) == before
+    assert text(events(decide(client, chat, card, "approved"))) == "Gesendet."
+    assert outbox.ran == [(SEND, {"to": "kunde@x.de"})]
+
+
 def test_open_calls_are_answered_before_the_next_prompt(
     client: TestClient, model: ScriptedModel, outbox: Outbox
 ) -> None:
@@ -370,7 +390,7 @@ def test_card_of_an_own_routine_can_be_approved(
     body = {"name": "Versand", "prompt": "Sende den Bericht.", "time": "09:00"}
     routine = client.post("/api/agents/kampagnen/routines", json=body).json()
     runner = app.state.routines
-    # Zweimal, weil jeder Lauf mit einer frischen Sitzung beginnt.
+    # Zweimal, weil jeder Lauf mit einem frischen Thread beginnt.
     for run in (1, 2):
         model.replies = iter([asks(call(SEND, f"c{run}", to="a")), AIMessage(content="Gesendet.")])
         client.portal.call(runner.run_routine, app.state.store.get_routine(routine["id"]))

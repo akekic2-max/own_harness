@@ -444,7 +444,7 @@ def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str
 
 
 def with_history(message: str, history: list[dict[str, Any]]) -> str:
-    """Prefix a message with the chat so far, for a fresh session after a model switch."""
+    """Prefix a message with the chat so far, for a fresh thread after a model switch."""
     lines: list[str] = []
     for item in history:
         if item["error"] and not item["content"]:
@@ -721,7 +721,7 @@ def create_app(
     async def turn_request_for(
         profile: AgentProfile,
         message: str,
-        session_id: str,
+        thread_id: str,
         resume: bool,
         *,
         person: Person | None = None,
@@ -744,7 +744,7 @@ def create_app(
         request = TurnRequest(
             profile=profile,
             workspace=workspace,
-            session_id=session_id,
+            thread_id=thread_id,
             resume=resume,
             message=message,
             mcp_servers=await mcp_servers(profile.id),
@@ -831,14 +831,14 @@ def create_app(
         choice = model_choice(profile.id)
         provider = choice["provider"] or OPENCODE
         if chat.started and chat.engine != provider:
-            store.reset_session(chat.id, force=True)
+            store.reset_thread(chat.id, force=True)
             chat = chat_or_404(chat.id)
         if not chat.started:
             message = with_history(message, history)
         return await turn_request_for(
             profile,
             message,
-            chat.session_id,
+            chat.thread_id,
             chat.started,
             person=person,
             heartbeat=heartbeat,
@@ -2160,8 +2160,8 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
-                if event.kind == "session":
-                    store.set_session(chat_id, event.text)
+                if event.kind == "thread":
+                    store.set_thread(chat_id, event.text)
                     continue
                 if event.kind == "media":
                     item = media_item(event)
@@ -2171,7 +2171,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
                     continue
                 if event.kind == "approval" and event.data:
                     approvals.append(event.data)
-                    # The paused session must survive even if the client leaves right now.
+                    # The paused thread must survive even if the client leaves right now.
                     store.mark_started(chat_id, provider)
                     yield sse("approval", event.data)
                     continue
@@ -2201,7 +2201,7 @@ async def _stream_turn(  # noqa: PLR0913 - one call site, all parts needed
             approvals=approvals or None,
         )
         if error is not None and not request.resume:
-            store.reset_session(chat_id)
+            store.reset_thread(chat_id)
         busy.discard(chat_id)
 
 
@@ -2220,7 +2220,7 @@ async def _stream_group_bot(
     try:
         async with aclosing(engine.run(request)) as events:
             async for event in events:
-                if event.kind == "session":
+                if event.kind == "thread":
                     continue
                 if event.kind == "media":
                     item = media_item(event)

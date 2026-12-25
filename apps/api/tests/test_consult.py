@@ -148,8 +148,8 @@ def test_consulted_bot_uses_own_model_and_fresh_thread(settings: Settings) -> No
     created: list[tuple[str, str, str | None]] = []
     models: list[ScriptedModel] = []
 
-    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
-        created.append((model_id, session_id, effort))
+    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
+        created.append((model_id, thread_id, effort))
         if len(created) == 1:
             script = ScriptedModel(
                 replies=iter(

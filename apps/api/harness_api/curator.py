@@ -721,11 +721,11 @@ class CuratorRunner:
         ensure_curator_settings(self.store, self.settings.curator_time, now=self._current_time())
 
     def _default_model(
-        self, model_id: str, session_id: str, effort: str | None = None
+        self, model_id: str, thread_id: str, effort: str | None = None
     ) -> BaseChatModel:
         """Build the default chat model, exactly like a bot without its own model."""
         provider = default_model(self.settings, self.settings.agent_model).provider
-        return chat_model(self.settings, ModelRef(provider, model_id), session_id, effort)
+        return chat_model(self.settings, ModelRef(provider, model_id), thread_id, effort)
 
     def _current_time(self) -> datetime:
         """Return the current time, always timezone-aware."""

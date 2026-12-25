@@ -40,7 +40,7 @@ def helper_model(settings: Settings) -> ModelRef:
 
 
 def chat_model(
-    settings: Settings, choice: ModelRef, session_id: str, effort: str | None = None
+    settings: Settings, choice: ModelRef, thread_id: str, effort: str | None = None
 ) -> BaseChatModel:
     """Build a chat model with the provider's saved key."""
     access = ModelAccess(settings)
@@ -60,6 +60,6 @@ def chat_model(
         base_url=access.opencode_url(),
         api_key=key,
         streaming=True,
-        default_headers={"User-Agent": USER_AGENT, "x-opencode-session": session_id},
+        default_headers={"User-Agent": USER_AGENT, "x-opencode-session": thread_id},
         **options,
     )

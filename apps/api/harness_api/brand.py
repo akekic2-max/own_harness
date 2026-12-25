@@ -713,7 +713,7 @@ class BrandProfileBuilder:
         Args:
             settings: Supplies `builder_model` and the saved provider keys; without an
                 API key the deterministic fallback is used.
-            model_factory: Builds a chat model for a model id, session id and effort;
+            model_factory: Builds a chat model for a model id, thread id and effort;
                 tests inject a fake model here.
 
         """
@@ -722,15 +722,15 @@ class BrandProfileBuilder:
         self._injected = model_factory is not None
 
     def _model(self) -> BaseChatModel:
-        """Build a builder chat model with its own brand-profile session id."""
+        """Build a builder chat model with its own brand-profile thread id."""
         helper = helper_model(self.settings)
         factory = self.model_factory or (
-            lambda model_id, session_id, effort: chat_model(
-                self.settings, ModelRef(helper.provider, model_id), session_id, effort
+            lambda model_id, thread_id, effort: chat_model(
+                self.settings, ModelRef(helper.provider, model_id), thread_id, effort
             )
         )
-        session = f"brand-profile-{uuid.uuid4().hex}"
-        return factory(helper.model, session, None)
+        thread_id = f"brand-profile-{uuid.uuid4().hex}"
+        return factory(helper.model, thread_id, None)
 
     def _has_key(self) -> bool:
         return bool(ModelAccess(self.settings).key(helper_model(self.settings).provider))

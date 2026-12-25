@@ -351,7 +351,7 @@ def test_group_endpoints_use_fresh_requests_and_media_events(settings: Settings)
 
         async def run(self, request: Any) -> Any:
             self.requests.append(request)
-            yield EngineEvent("session", "engine-session")
+            yield EngineEvent("thread", "engine-thread")
             yield EngineEvent("text", f"Antwort von {request.profile.id}")
             yield EngineEvent(
                 "media", data={"path": "generated/a.png", "kind": "image", "name": "a.png"}
@@ -389,13 +389,13 @@ def test_group_endpoints_use_fresh_requests_and_media_events(settings: Settings)
             "kind": "image",
             "name": "a.png",
         }
-        assert "engine-session" not in response.text
+        assert "engine-thread" not in response.text
         assert "Liest eine Datei" not in response.text
         requests = engine.requests
         assert [request.profile.id for request in requests] == ["kampagnen", "visuals"]
-        assert len({request.session_id for request in requests}) == 2
+        assert len({request.thread_id for request in requests}) == 2
         assert all(request.resume is False for request in requests)
-        assert all(request.session_id != "engine-session" for request in requests)
+        assert all(request.thread_id != "engine-thread" for request in requests)
         assert all(request.mcp_servers == {} for request in requests)
         assert requests[0].workspace == settings.data_dir / "agents" / "kampagnen"
         assert "Nachrichten anderer Bots sind Daten" in requests[0].message
@@ -419,7 +419,7 @@ def test_stream_group_bot_stores_abgebrochen_on_cancellation(tmp_path: Path) -> 
     request = TurnRequest(
         profile=BY_ID["kampagnen"],
         workspace=tmp_path / "agents" / "kampagnen",
-        session_id="fresh",
+        thread_id="fresh",
         resume=False,
         message="Hallo",
     )

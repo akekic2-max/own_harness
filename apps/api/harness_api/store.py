@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS chats (
     id TEXT PRIMARY KEY,
     agent_id TEXT NOT NULL,
     title TEXT NOT NULL,
-    session_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
     started INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -179,7 +179,7 @@ class Chat:
     id: str
     agent_id: str
     title: str
-    session_id: str
+    thread_id: str
     started: bool
     created_at: str
     updated_at: str
@@ -301,6 +301,10 @@ class Store:
         with self._connect() as db:
             db.executescript(SCHEMA)
             columns = {row["name"] for row in db.execute("PRAGMA table_info(chats)")}
+            # Früher hieß die Spalte „session_id“. Nur der Name ändert sich: Die IDs bleiben, damit
+            # bestehende Chats ihren Verlauf und offene Freigaben behalten.
+            if "session_id" in columns:
+                db.execute("ALTER TABLE chats RENAME COLUMN session_id TO thread_id")
             if "engine" not in columns:
                 db.execute("ALTER TABLE chats ADD COLUMN engine TEXT NOT NULL DEFAULT ''")
             model_columns = {row["name"] for row in db.execute("PRAGMA table_info(agent_models)")}
@@ -329,14 +333,14 @@ class Store:
             db.close()
 
     def create_chat(self, agent_id: str) -> Chat:
-        """Create an empty chat with a fresh engine session id."""
+        """Create an empty chat with a fresh engine thread id."""
         now = _now()
         chat = Chat(str(uuid.uuid4()), agent_id, NEW_CHAT_TITLE, str(uuid.uuid4()), False, now, now)
         with self._connect() as db:
             db.execute(
-                "INSERT INTO chats (id, agent_id, title, session_id, started, created_at, "
+                "INSERT INTO chats (id, agent_id, title, thread_id, started, created_at, "
                 "updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (chat.id, agent_id, chat.title, chat.session_id, 0, now, now),
+                (chat.id, agent_id, chat.title, chat.thread_id, 0, now, now),
             )
         return chat
 
@@ -485,18 +489,18 @@ class Store:
             )
 
     def mark_started(self, chat_id: str, engine: str) -> None:
-        """Record that the engine session exists and later turns must resume it."""
+        """Record that the engine thread exists and later turns must resume it."""
         with self._connect() as db:
             db.execute("UPDATE chats SET started = 1, engine = ? WHERE id = ?", (engine, chat_id))
 
-    def set_session(self, chat_id: str, session_id: str) -> None:
-        """Store the session id an engine assigned itself."""
+    def set_thread(self, chat_id: str, thread_id: str) -> None:
+        """Store the thread id an engine assigned itself."""
         with self._connect() as db:
-            db.execute("UPDATE chats SET session_id = ? WHERE id = ?", (session_id, chat_id))
+            db.execute("UPDATE chats SET thread_id = ? WHERE id = ?", (thread_id, chat_id))
 
-    def reset_session(self, chat_id: str, force: bool = False) -> None:
-        """Give a chat a fresh engine session: after a failed first turn or a model switch."""
-        query = "UPDATE chats SET session_id = ?, started = 0 WHERE id = ?"
+    def reset_thread(self, chat_id: str, force: bool = False) -> None:
+        """Give a chat a fresh engine thread: after a failed first turn or a model switch."""
+        query = "UPDATE chats SET thread_id = ?, started = 0 WHERE id = ?"
         with self._connect() as db:
             db.execute(query if force else query + " AND started = 0", (str(uuid.uuid4()), chat_id))
 
@@ -1183,7 +1187,7 @@ def _chat(row: sqlite3.Row) -> Chat:
         id=row["id"],
         agent_id=row["agent_id"],
         title=row["title"],
-        session_id=row["session_id"],
+        thread_id=row["thread_id"],
         started=bool(row["started"]),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
