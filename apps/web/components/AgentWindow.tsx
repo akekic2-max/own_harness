@@ -16,13 +16,14 @@ import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { figureOf, figureText } from "@/lib/creature";
 import { Avatar } from "./Avatar";
+import { Creature } from "./Creature";
 import { FigurePicker } from "./FigurePicker";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { tint, windowCloseButton, windowWash } from "./ui";
+import { tint, windowCloseButton, windowPane } from "./ui";
 import { GoalsView } from "./goals/GoalsView";
 import { formatGoalTimestamp } from "./goals/format";
 
@@ -284,50 +285,54 @@ export function AgentWindow(props: Props) {
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.window.editLabel")}
-      style={tint(agent.template.color)}
-      className="tinted fixed inset-0 z-40 animate-fade overflow-y-auto text-fg"
+      style={{ ...tint(agent.template.color), backgroundColor: "var(--pane)" }}
+      className={windowPane}
     >
-      <div aria-hidden className={windowWash} />
-      <div className="h-14">
-        <button
-          ref={closeButton}
-          type="button"
-          onClick={onClose}
-          aria-label={t("agent.common.close")}
-          title={t("agent.common.close")}
-          className={windowCloseButton}
-        >
-          <CloseIcon />
-        </button>
-      </div>
+      <button
+        ref={closeButton}
+        type="button"
+        onClick={onClose}
+        aria-label={t("agent.common.close")}
+        title={t("agent.common.close")}
+        className={`absolute! ${windowCloseButton}`}
+      >
+        <CloseIcon />
+      </button>
 
-      <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <div className="w-fit">
-          <Avatar agent={agent} size="xl" />
-        </div>
-        <h1 className="mt-4 text-2xl font-semibold">{agent.name}</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-fg-muted">
-          <LockIcon className="h-3.5 w-3.5" />
-          {t("agent.window.private")}
-        </p>
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto grid w-full max-w-[64rem] items-start gap-x-12 gap-y-8 px-10 pt-12 pb-16 lg:grid-cols-[17rem_1fr]">
+          {/* Links bleibt der Bot stehen. So sieht man jede Änderung an Name und Figur sofort. */}
+          <aside
+            style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
+            className="flex flex-col items-center rounded-3xl px-6 pt-10 pb-8 text-center lg:sticky lg:top-12"
+          >
+            <Creature figure={figureOf(agent)} color={agent.template.color} className="h-40 w-40" />
+            <h1 className="mt-6 text-2xl leading-tight font-semibold">{nameInput || agent.name}</h1>
+            <p className="mt-2 text-sm text-balance text-fg-muted">{agent.template.tagline}</p>
+            <p className="mt-5 flex items-center gap-1.5 text-xs text-fg-muted">
+              <LockIcon className="h-3.5 w-3.5" />
+              {t("agent.window.private")}
+            </p>
+          </aside>
 
-        <div className="mt-6 flex flex-wrap items-center gap-1">
-          {tabs.map((entry) => (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => setTab(entry.key)}
-              aria-pressed={tab === entry.key}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
-                tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
-              }`}
-            >
-              {t(entry.labelKey)}
-            </button>
-          ))}
-        </div>
+          <div className="min-w-0">
+            <div className="-ml-3.5 flex flex-wrap items-center gap-0.5 pr-8">
+              {tabs.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => setTab(entry.key)}
+                  aria-pressed={tab === entry.key}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
+                    tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
+                  }`}
+                >
+                  {t(entry.labelKey)}
+                </button>
+              ))}
+            </div>
 
-        <div className="mt-6 space-y-6">
+            <div className="mt-7 space-y-8">
           {tab === "general" && (
             <>
               <Section label={t("agent.common.name")}>
@@ -351,7 +356,6 @@ export function AgentWindow(props: Props) {
               <Section label={t("agent.general.image")}>
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <Avatar agent={agent} size="lg" />
                     <input
                       ref={avatarPicker}
                       type="file"
@@ -549,6 +553,8 @@ export function AgentWindow(props: Props) {
               </Section>
             </>
           )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1282,11 +1288,11 @@ function Section({
     <section>
       {(label || action) && (
         <div className="mb-2 flex items-center justify-between gap-3">
-          {label && <h2 className="text-sm font-medium text-fg-muted">{label}</h2>}
+          {label && <h2 className="text-base font-semibold">{label}</h2>}
           {action}
         </div>
       )}
-      <div className="rounded-2xl surface p-4">{children}</div>
+      {children}
     </section>
   );
 }

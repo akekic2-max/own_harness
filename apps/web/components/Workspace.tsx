@@ -90,6 +90,7 @@ export function Workspace() {
     setGoalsOpen(false);
     setKnowledgeOpen(false);
     setApprovalsOpen(false);
+    setAgentWindowOpen(false);
   };
   const activeGroup = toolsOpen ? null : groups.group;
 
@@ -188,6 +189,7 @@ export function Workspace() {
             }}
             onEditAgent={(id) => {
               setMenuOpen(false);
+              closeAreas();
               ws.selectAgent(id);
               setAgentWindowOpen(true);
             }}

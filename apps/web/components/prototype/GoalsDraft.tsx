@@ -52,9 +52,16 @@ export function GoalsCalm({ goals, agents, onOpen }: Props) {
   const { waiting, running, paused, closed } = split(goals);
   return (
     <div className="space-y-10">
-      {waiting.map((goal) => (
-        <QuestionCard key={goal.slug} goal={goal} agents={agents} onOpen={onOpen} />
-      ))}
+      {waiting.length > 0 && (
+        <section>
+          <h2 className="text-sm font-semibold text-fg-muted">Wartet auf deine Antwort</h2>
+          <ul className="mt-3 space-y-2.5">
+            {waiting.map((goal) => (
+              <QuestionCard key={goal.slug} goal={goal} agents={agents} onOpen={onOpen} />
+            ))}
+          </ul>
+        </section>
+      )}
       <CalmGroup title="In Arbeit" goals={running} agents={agents} onOpen={onOpen} />
       <CalmGroup title="Pausiert" goals={paused} agents={agents} onOpen={onOpen} />
       <CalmGroup title="Abgeschlossen" goals={closed} agents={agents} onOpen={onOpen} />
@@ -62,33 +69,25 @@ export function GoalsCalm({ goals, agents, onOpen }: Props) {
   );
 }
 
+/** Aufgebaut wie die anderen Zeilen, nur farbig hinterlegt: Titel des Ziels, darunter die Frage. */
 function QuestionCard({ goal, agents, onOpen }: { goal: DashboardGoal } & Omit<Props, "goals">) {
-  const { agent, color, when, question } = useParts(goal, agents);
+  const { agent, color, question } = useParts(goal, agents);
   return (
-    <section
+    <li
       style={{ ...tint(color), backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
-      className="tinted flex items-center gap-7 rounded-3xl px-8 py-7"
+      className="tinted -mx-3 flex items-center gap-4 rounded-2xl px-3 py-4"
     >
-      {agent && <Avatar agent={agent} size="2xl" />}
+      {agent && <Avatar agent={agent} size="lg" />}
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-fg-muted">
-          {goal.agent_name} fragt zu „{goal.title}“ · {when}
+        <p className="truncate text-base font-semibold">{goal.title}</p>
+        <p className="mt-0.5 text-sm">
+          <span className="text-fg-muted">{goal.agent_name} fragt:</span> {question}
         </p>
-        <h2 className="mt-1.5 text-2xl leading-snug font-semibold">{question}</h2>
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={() => onOpen(goal)} className="btn-primary">
-            Antworten
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpen(goal)}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
-          >
-            Ziel ansehen
-          </button>
-        </div>
       </div>
-    </section>
+      <button type="button" onClick={() => onOpen(goal)} className="btn-primary mr-1">
+        Antworten
+      </button>
+    </li>
   );
 }
 

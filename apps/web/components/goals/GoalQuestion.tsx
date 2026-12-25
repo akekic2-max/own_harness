@@ -36,10 +36,11 @@ export function GoalQuestion({
   return (
     <form
       onSubmit={(event) => void send(event)}
-      className="rounded-2xl border border-warning/40 bg-warning/10 p-5"
+      style={{ backgroundColor: "color-mix(in oklab, var(--tint) 9%, var(--pane))" }}
+      className="rounded-3xl px-7 py-6"
     >
-      <h2 className="text-sm leading-6 font-semibold text-warning">{t("goals.question.title")}</h2>
-      <div className="mt-1 text-[0.9375rem] leading-6">
+      <h2 className="text-sm text-fg-muted">{goal.agent_name} braucht deine Antwort</h2>
+      <div className="mt-1 text-lg leading-snug font-semibold">
         <QuestionText text={goal.last_update?.needs_user ?? ""} />
       </div>
       <textarea
@@ -49,7 +50,7 @@ export function GoalQuestion({
         maxLength={2000}
         placeholder={t("goals.question.placeholder")}
         aria-label={t("goals.question.placeholder")}
-        className="mt-4 w-full resize-y rounded-lg border border-stroke bg-field px-3 py-2 text-sm focus-field"
+        className="mt-4 w-full resize-y rounded-xl border border-stroke bg-field px-3.5 py-2.5 text-sm focus-field"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!answer.trim() || sending} className="btn-primary">
