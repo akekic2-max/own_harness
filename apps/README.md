@@ -105,6 +105,16 @@ Anweisungen in `instructions.md` (schreibgeschützt); was der Agent über dich g
 `memories/user/AGENTS.md` im selben Ordner. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
 
+### Ablauf aus dem Chat als Skill speichern
+
+Unter der letzten Antwort eines Bots steht „Als Skill speichern“. Die KI liest den Chat und schlägt
+Name, Einsatz und Ablauf vor. Du prüfst und änderst den Vorschlag, gespeichert wird erst mit
+„Speichern“. Ab der nächsten Nachricht nutzt der Bot den Skill, auch in laufenden Chats.
+
+Der Skill liegt in `~/.marketing-harness/agents/<id>/skills/<name>/SKILL.md`. Im Agent-Fenster unter
+„Skills“ ist er mit „Aus einem Chat“ markiert und lässt sich dort löschen. Speichern und löschen kann
+nur, wem der Bot gehört.
+
 ## Neuer Bot
 
 Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
@@ -122,17 +132,20 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 
 ## Wissen
 
-Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents:
+Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
+Bereiche:
 
+- **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
+  erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
+  gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
+  Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
   `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen.
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
-- **Markenprofil:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK) und Schriften erkannt und
-  unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md` gespeichert.
-  Die Übersicht zeigt Farbkarten und Schriftmuster; „Neu auslesen“ aktualisiert das Profil,
-  ebenso jeder Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
+- **Gelerntes:** Fachwissen, das die Bots gesammelt haben. Der Admin sieht hier auch offene Meldungen
+  der Bots und die nächtliche Pflege durch den Curator.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den

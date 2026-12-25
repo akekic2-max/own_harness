@@ -138,3 +138,9 @@ export const TargetIcon = (p: IconProps) => (
     <circle cx="12" cy="12" r="1" />
   </Svg>
 );
+export const SkillIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 3h12v18l-6-4-6 4z" />
+    <path d="M12 7v6M9 10h6" />
+  </Svg>
+);

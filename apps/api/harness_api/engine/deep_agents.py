@@ -334,7 +334,11 @@ class DeepAgentsEngine:
             )
             agent = self.build_agent(request, mcp_tools)
             thread: RunnableConfig = {"configurable": {"thread_id": request.session_id}}
-            turn_input: Any = {"messages": [{"role": "user", "content": request.message}]}
+            # „None“ lädt die Skills neu. Sonst kennt ein laufender Chat nur die von seinem Beginn.
+            turn_input: Any = {
+                "messages": [{"role": "user", "content": request.message}],
+                "skills_metadata": None,
+            }
             if request.decisions is not None:
                 interrupts = (await agent.aget_state(thread)).interrupts
                 if not interrupts:

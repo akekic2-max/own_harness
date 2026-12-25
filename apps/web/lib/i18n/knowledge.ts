@@ -1,16 +1,9 @@
-/** Texts of the knowledge window (overview, brand, rules, documents, knowledge factory). */
+/** Texts of the knowledge window (brand, rules, documents, what the bots learned). */
 const de = {
-  "nav.overview": "Übersicht",
-  "nav.colors": "Farben",
-  "nav.fonts": "Schriften",
-  "nav.tone": "Tonalität",
-  "nav.guidelines": "Richtlinien",
+  "nav.brand": "Marke",
   "nav.rules": "Regeln",
   "nav.documents": "Dokumente",
-  "nav.fachwissen": "Fachwissen",
-  "nav.meldungen": "Meldungen",
-  "nav.curator": "Curator",
-  "nav.bots": "Bots",
+  "nav.learned": "Gelerntes",
   "nav.openFlags.one": "{count} offene Meldung",
   "nav.openFlags.other": "{count} offene Meldungen",
   "window.title": "Wissen & Marke",
@@ -18,17 +11,11 @@ const de = {
   "window.close": "Schließen",
 
   "shared.loading": "Lädt …",
-  "shared.loadingAria": "Lädt",
   "shared.retry": "Erneut versuchen",
   "shared.saved": "Gespeichert.",
   "shared.save": "Speichern",
-  "shared.edit": "Bearbeiten",
-  "shared.showAll": "Alle anzeigen ›",
   "shared.showMore": "Mehr anzeigen",
   "shared.showLess": "Weniger anzeigen",
-  "shared.more.one": "+{count} weiterer",
-  "shared.more.other": "+{count} weitere",
-  "shared.noneYet": "noch keine",
   "shared.pages.one": "{count} Seite",
   "shared.pages.other": "{count} Seiten",
   "shared.source": "Quelle: {source}",
@@ -36,34 +23,15 @@ const de = {
   "shared.refresh": "Neu auslesen",
   "shared.refreshing": "Lese aus …",
   "shared.refreshError": "Markenprofil konnte nicht neu ausgelesen werden. {error}",
-  "shared.uploadDocument": "Dokument hochladen",
 
-  "info.overviewError": "Die Übersicht konnte nicht geladen werden. {error}",
-  "info.applies.one": "Gilt für 1 Bot",
-  "info.applies.other": "Gilt für alle {count} Bots",
-  "info.description":
-    "Jeder Bot liest Regeln und Markenprofil bei jedem Gespräch und durchsucht die Dokumente bei Bedarf.",
-  "info.noBots": "Noch keine Bots.",
-  "info.botAccess": "Regeln · Marke · Dokumente",
-  "info.hasAccess": "hat Zugriff",
-
-  "overview.loading": "Übersicht lädt",
-  "overview.stat.colors": "Markenfarben",
-  "overview.stat.rulesUpdated": "zuletzt geändert {date}",
-  "overview.stat.lastUpdated": "zuletzt {date}",
-  "overview.stat.fromDocuments": "aus Dokumenten",
-  "overview.noBrand":
+  "brand.colors": "Farben",
+  "brand.fonts": "Schriften",
+  "brand.tone": "Tonalität",
+  "brand.guidelines": "Richtlinien",
+  "brand.briefing": "Briefing",
+  "brand.uploadDocument": "Dokument hochladen",
+  "brand.empty":
     "Noch kein Markenprofil. Lade z. B. euer Corporate-Design-Handbuch als PDF hoch – Farben, Schriften und Tonalität werden automatisch erkannt.",
-  "overview.aboutBrand": "Über die Marke",
-  "overview.description": "Beschreibung",
-  "overview.briefing": "Marken-Briefing",
-  "overview.aiGenerated": "KI-ERSTELLT",
-  "overview.noBriefing": "Noch kein Briefing erkannt.",
-  "overview.noRules":
-    "Noch keine Regeln. Lege fest, was für alle Bots gilt – z. B. Anrede, Tonalität, No-Gos.",
-  "overview.createRules": "Regeln anlegen",
-  "overview.botsWithAccess": "Bots mit Zugriff",
-
   "brand.profile": "Markenprofil",
   "brand.badge": "MARKENPROFIL",
   "brand.loading": "Marke lädt",
@@ -117,6 +85,12 @@ const de = {
   "documents.delete": "Löschen",
   "documents.deleteAria": "Dokument „{name}“ löschen",
   "documents.deleteConfirm": "Dokument „{name}“ löschen?",
+
+  "learned.facts": "Fachwissen",
+  "learned.flags": "Meldungen der Bots",
+  "learned.care": "Automatische Pflege",
+  "learned.careHint":
+    "Der Curator wertet jede Nacht Meldungen und Chats aus und hält Fachwissen und Regeln aktuell. Jede Änderung kannst du rückgängig machen.",
 
   "fachwissen.loadError": "Das Fachwissen konnte nicht geladen werden. {error}",
   "fachwissen.description":
@@ -178,17 +152,10 @@ const de = {
 };
 
 const en: Record<keyof typeof de, string> = {
-  "nav.overview": "Overview",
-  "nav.colors": "Colours",
-  "nav.fonts": "Fonts",
-  "nav.tone": "Tone",
-  "nav.guidelines": "Guidelines",
+  "nav.brand": "Brand",
   "nav.rules": "Rules",
   "nav.documents": "Documents",
-  "nav.fachwissen": "Expert knowledge",
-  "nav.meldungen": "Reports",
-  "nav.curator": "Curator",
-  "nav.bots": "Bots",
+  "nav.learned": "Learned",
   "nav.openFlags.one": "{count} open report",
   "nav.openFlags.other": "{count} open reports",
   "window.title": "Knowledge & Brand",
@@ -196,17 +163,11 @@ const en: Record<keyof typeof de, string> = {
   "window.close": "Close",
 
   "shared.loading": "Loading …",
-  "shared.loadingAria": "Loading",
   "shared.retry": "Try again",
   "shared.saved": "Saved.",
   "shared.save": "Save",
-  "shared.edit": "Edit",
-  "shared.showAll": "Show all ›",
   "shared.showMore": "Show more",
   "shared.showLess": "Show less",
-  "shared.more.one": "+{count} more",
-  "shared.more.other": "+{count} more",
-  "shared.noneYet": "none yet",
   "shared.pages.one": "{count} page",
   "shared.pages.other": "{count} pages",
   "shared.source": "Source: {source}",
@@ -214,34 +175,15 @@ const en: Record<keyof typeof de, string> = {
   "shared.refresh": "Re-read",
   "shared.refreshing": "Reading …",
   "shared.refreshError": "Brand profile could not be re-read. {error}",
-  "shared.uploadDocument": "Upload document",
 
-  "info.overviewError": "The overview could not be loaded. {error}",
-  "info.applies.one": "Applies to 1 bot",
-  "info.applies.other": "Applies to all {count} bots",
-  "info.description":
-    "Every bot reads the rules and brand profile in every conversation and searches the documents when needed.",
-  "info.noBots": "No bots yet.",
-  "info.botAccess": "Rules · Brand · Documents",
-  "info.hasAccess": "has access",
-
-  "overview.loading": "Loading overview",
-  "overview.stat.colors": "Brand colours",
-  "overview.stat.rulesUpdated": "last changed {date}",
-  "overview.stat.lastUpdated": "last updated {date}",
-  "overview.stat.fromDocuments": "from documents",
-  "overview.noBrand":
+  "brand.colors": "Colours",
+  "brand.fonts": "Fonts",
+  "brand.tone": "Tone",
+  "brand.guidelines": "Guidelines",
+  "brand.briefing": "Briefing",
+  "brand.uploadDocument": "Upload document",
+  "brand.empty":
     "No brand profile yet. Upload e.g. your corporate design manual as PDF – colours, fonts and tone are detected automatically.",
-  "overview.aboutBrand": "About the brand",
-  "overview.description": "Description",
-  "overview.briefing": "Brand briefing",
-  "overview.aiGenerated": "AI-GENERATED",
-  "overview.noBriefing": "No briefing detected yet.",
-  "overview.noRules":
-    "No rules yet. Define what applies to all bots – e.g. form of address, tone, no-gos.",
-  "overview.createRules": "Create rules",
-  "overview.botsWithAccess": "Bots with access",
-
   "brand.profile": "Brand profile",
   "brand.badge": "BRAND PROFILE",
   "brand.loading": "Loading brand",
@@ -295,6 +237,12 @@ const en: Record<keyof typeof de, string> = {
   "documents.delete": "Delete",
   "documents.deleteAria": "Delete document “{name}”",
   "documents.deleteConfirm": "Delete document “{name}”?",
+
+  "learned.facts": "Expert knowledge",
+  "learned.flags": "Reports from the bots",
+  "learned.care": "Automatic upkeep",
+  "learned.careHint":
+    "Every night the curator reviews reports and chats and keeps expert knowledge and rules up to date. You can undo every change.",
 
   "fachwissen.loadError": "Expert knowledge could not be loaded. {error}",
   "fachwissen.description":

@@ -1,37 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type BrandProfile, type KnowledgeOverview } from "@/lib/api";
+import { api, type BrandProfile } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { CloseIcon } from "./Icons";
 import {
   KnowledgeNav,
   type SectionKey,
 } from "./knowledge/KnowledgeNav";
-import { OverviewPage } from "./knowledge/OverviewPage";
-import {
-  ColorsPage,
-  FontsPage,
-  GuidelinesPage,
-  TonePage,
-} from "./knowledge/BrandDetailPages";
+import { BrandPage } from "./knowledge/BrandPage";
 import { RulesPage } from "./knowledge/RulesPage";
 import { DocumentsPage } from "./knowledge/DocumentsPage";
-import { FachwissenPage } from "./knowledge/FachwissenPage";
-import { FlagsPage } from "./knowledge/FlagsPage";
-import { CuratorPage } from "./knowledge/CuratorPage";
+import { LearnedPage } from "./knowledge/LearnedPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
-import { BotsPage } from "./knowledge/InfoPages";
 import type { HintState } from "./knowledge/shared";
 import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
-  const [section, setSection] = useState<SectionKey>("overview");
-  const [overviewRefresh, setOverviewRefresh] = useState(0);
-  const [overviewAttempt, setOverviewAttempt] = useState(0);
-  const [overview, setOverview] = useState<KnowledgeOverview | null>(null);
-  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const { is_admin: isAdmin } = useMe();
+  const [section, setSection] = useState<SectionKey>("brand");
   const [profileAttempt, setProfileAttempt] = useState(0);
   const [profile, setProfile] = useState<BrandProfile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -43,28 +32,26 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const [rulesSaving, setRulesSaving] = useState(false);
   const [rulesHint, setRulesHint] = useState<HintState>(null);
   const [openFlags, setOpenFlags] = useState(0);
-  const [fachwissenRefresh, setFachwissenRefresh] = useState(0);
 
+  // Meldungen sieht nur der Admin, andere brauchen den Zähler nicht.
   const refreshOpenFlags = useCallback(() => {
+    if (!isAdmin) return;
     api
       .curator()
       .then((next) => setOpenFlags(next.open_flags))
       .catch(() => {
         // Zähler bleibt beim letzten bekannten Stand.
       });
-  }, [language]);
-  const refreshKnowledge = useCallback(() => {
-    setFachwissenRefresh((value) => value + 1);
-  }, []);
+  }, [language, isAdmin]);
 
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const scroller = useRef<HTMLDivElement>(null);
 
+  // Die Marke nennt, aus wie vielen Dokumenten sie stammt.
   const docs = useKnowledgeDocuments({
-    active: section === "documents",
-    onChanged: () => setOverviewRefresh((value) => value + 1),
+    active: section === "documents" || section === "brand",
   });
 
   useEffect(() => {
@@ -83,22 +70,6 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [section]);
-
-  useEffect(() => {
-    let active = true;
-    setOverviewError(null);
-    api
-      .knowledgeOverview()
-      .then((data) => {
-        if (active) setOverview(data);
-      })
-      .catch((failure: unknown) => {
-        if (active) setOverviewError((failure as Error).message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [overviewRefresh, overviewAttempt, language]);
 
   useEffect(() => {
     let active = true;
@@ -148,7 +119,6 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     try {
       const next = await api.refreshKnowledgeBrand();
       setProfile(next);
-      setOverviewRefresh((value) => value + 1);
     } catch (failure: unknown) {
       setRefreshError((failure as Error).message);
     } finally {
@@ -162,7 +132,6 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     try {
       await api.saveKnowledgeRules(rules);
       setRulesHint({ text: t("knowledge.shared.saved"), error: false });
-      setOverviewRefresh((value) => value + 1);
     } catch (error) {
       setRulesHint({ text: (error as Error).message, error: true });
     } finally {
@@ -178,19 +147,10 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     setSection(next);
   }
 
-  function uploadFromOverview() {
+  function uploadFromBrand() {
     setSection("documents");
     docs.filePicker.current?.click();
   }
-
-  const brandPages = {
-    profile,
-    error: profileError,
-    refreshing,
-    refreshError,
-    onRefresh: () => void refreshBrand(),
-    onRetry: () => setProfileAttempt((value) => value + 1),
-  };
 
   const bannerGradient = windowBanner("var(--accent)");
 
@@ -235,26 +195,18 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
             <KnowledgeNav section={section} onSelect={selectSection} openFlags={openFlags} />
 
             <div className="min-w-0 flex-1 lg:max-w-[60rem]">
-              {section === "overview" && (
-                <OverviewPage
-                  overview={overview}
-                  overviewError={overviewError}
-                  onRetryOverview={() => setOverviewAttempt((value) => value + 1)}
+              {section === "brand" && (
+                <BrandPage
                   profile={profile}
-                  profileError={profileError}
-                  onRetryProfile={() => setProfileAttempt((value) => value + 1)}
+                  error={profileError}
+                  documentCount={docs.documents?.length ?? 0}
                   refreshing={refreshing}
                   refreshError={refreshError}
                   onRefresh={() => void refreshBrand()}
-                  onUploadDocument={uploadFromOverview}
-                  onNavigate={selectSection}
+                  onRetry={() => setProfileAttempt((value) => value + 1)}
+                  onUploadDocument={uploadFromBrand}
                 />
               )}
-
-              {section === "colors" && <ColorsPage {...brandPages} />}
-              {section === "fonts" && <FontsPage {...brandPages} />}
-              {section === "tone" && <TonePage {...brandPages} />}
-              {section === "guidelines" && <GuidelinesPage {...brandPages} />}
 
               {section === "rules" && (
                 <RulesPage
@@ -269,23 +221,8 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
 
               {section === "documents" && <DocumentsPage docs={docs} />}
 
-              {section === "fachwissen" && <FachwissenPage refreshKey={fachwissenRefresh} />}
-
-              {section === "meldungen" && <FlagsPage onChanged={refreshOpenFlags} />}
-
-              {section === "curator" && (
-                <CuratorPage
-                  onOpenFlags={setOpenFlags}
-                  onKnowledgeChanged={refreshKnowledge}
-                />
-              )}
-
-              {section === "bots" && (
-                <BotsPage
-                  overview={overview}
-                  error={overviewError}
-                  onRetry={() => setOverviewAttempt((value) => value + 1)}
-                />
+              {section === "learned" && (
+                <LearnedPage onOpenFlags={setOpenFlags} onFlagsChanged={refreshOpenFlags} />
               )}
             </div>
           </div>

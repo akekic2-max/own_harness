@@ -1,5 +1,6 @@
 """Per-agent folders: each team member's agent gets its own copy of its template."""
 
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,17 +28,21 @@ BACKFILLED_SECTIONS = (
     (GOALS_HEADING, ".goals_section_added"),
 )
 STANDARD_SKILLS_DIR = Path(__file__).parent / "standard_skills"
+# Steht in den Skills, die eine Person aus einem Chat gespeichert hat. Nur diese darf sie löschen.
+OWN_SKILL = {"source": "chat"}
 LEGACY_MEMORY_HEADING = "## Gedächtnis"
 _LEGACY_INSTRUCTION_PREFIXES = ("Hier hältst du", "Ergänze diesen Abschnitt")
 
 
 @dataclass(frozen=True)
 class SkillInfo:
-    """Name, description and path of one skill."""
+    """What one `SKILL.md` says about itself; `own` skills were saved by the person."""
 
     name: str
+    title: str
     description: str
     path: str
+    own: bool
 
 
 @dataclass(frozen=True)
@@ -206,11 +211,15 @@ def list_skills(workspace: Path) -> list[SkillInfo]:
     skills = []
     for path in sorted(workspace.glob("skills/*/SKILL.md")):
         meta = _frontmatter(path)
+        name = str(meta.get("name", path.parent.name))
+        heading = re.search(r"^# (.+)$", path.read_text(encoding="utf-8"), flags=re.MULTILINE)
         skills.append(
             SkillInfo(
-                name=str(meta.get("name", path.parent.name)),
+                name=name,
+                title=heading.group(1).strip() if heading else name,
                 description=" ".join(str(meta.get("description", "")).split()),
                 path="/" + path.relative_to(workspace).as_posix(),
+                own=meta.get("metadata") == OWN_SKILL,
             )
         )
     return skills

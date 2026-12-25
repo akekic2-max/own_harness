@@ -944,16 +944,6 @@ def localize_brand_profile(profile: dict[str, Any], language: str = "de") -> dic
     }
 
 
-def brand_summary(data_dir: Path) -> dict[str, Any]:
-    """Return the compact brand summary shown on the knowledge overview."""
-    profile = load_brand_profile(data_dir)
-    return {
-        "color_count": len(profile["colors"]),
-        "font_count": len(profile["fonts"]),
-        "updated_at": profile["updated_at"],
-    }
-
-
 def refresh_brand_profile(data_dir: Path, builder: BrandProfileBuilder) -> dict[str, Any]:
     """Re-extract all documents, synthesize and persist the brand profile."""
     colors, fonts, doc_texts = collect_candidates(data_dir)

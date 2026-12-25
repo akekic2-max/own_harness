@@ -16,13 +16,7 @@ function matchesFilter(doc: KnowledgeDocument, filter: DocFilter): boolean {
   return kind === filter;
 }
 
-export function useKnowledgeDocuments({
-  active,
-  onChanged,
-}: {
-  active: boolean;
-  onChanged: () => void;
-}) {
+export function useKnowledgeDocuments({ active }: { active: boolean }) {
   const { t, language } = useT();
   const [documents, setDocuments] = useState<KnowledgeDocument[] | null>(null);
   const [documentsLoading, setDocumentsLoading] = useState(false);
@@ -63,7 +57,6 @@ export function useKnowledgeDocuments({
         await api.uploadKnowledgeDocument(file);
         setUploads((current) => current.filter((task) => task.key !== key));
         await loadDocuments();
-        onChanged();
       } catch (error) {
         setUploads((current) =>
           current.map((task) =>
@@ -112,7 +105,6 @@ export function useKnowledgeDocuments({
         return next;
       });
       await loadDocuments();
-      onChanged();
     } catch (error) {
       setDocumentsError((error as Error).message);
     }

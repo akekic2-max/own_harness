@@ -245,6 +245,7 @@ export function Workspace() {
                 <ChatView
                   agent={agent}
                   agents={ws.agents}
+                  chatId={ws.chatId}
                   messages={ws.messages}
                   activity={ws.activity}
                   streaming={ws.streaming}

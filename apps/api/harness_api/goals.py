@@ -134,11 +134,11 @@ def today() -> str:
     return datetime.now(BERLIN).date().isoformat()
 
 
-def _slugify(value: str) -> str:
-    """Turn a goal title into a lowercase ASCII slug with a fallback."""
+def slugify(value: str, fallback: str = "ziel") -> str:
+    """Turn a title into a lowercase ASCII file name with a fallback."""
     normalized = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")
-    return slug[:60].strip("-") or "ziel"
+    return slug[:60].strip("-") or fallback
 
 
 def goals_dir(workspace: Path) -> Path:
@@ -180,7 +180,7 @@ def write_goal(
     )
     folder = goals_dir(workspace)
     folder.mkdir(parents=True, exist_ok=True)
-    base = _slugify(clean_title)
+    base = slugify(clean_title)
     slug = base
     counter = 2
     while (folder / f"{slug}.md").exists():

@@ -72,7 +72,6 @@ from harness_api.goals import (
 from harness_api.group_chat import build_group_prompt, find_mentions, profile_tagline
 from harness_api.i18n import Language, language_from, localize_chat_title, tr
 from harness_api.knowledge import (
-    DEFAULT_AGENT_COLOR,
     KnowledgeError,
     add_document,
     delete_document,
@@ -80,7 +79,6 @@ from harness_api.knowledge import (
     document_text,
     fachwissen_overview,
     fachwissen_text,
-    knowledge_overview,
     list_documents,
     read_bot_memory,
     read_rules,
@@ -105,6 +103,7 @@ from harness_api.routines import (
     run_scheduler,
 )
 from harness_api.setup_routes import ModelBuilder, setup_router
+from harness_api.skill_routes import skill_router
 from harness_api.store import (
     Chat,
     GoalUpdateRecord,
@@ -1049,6 +1048,9 @@ def create_app(
     )
     app.include_router(setup_router(settings, provider_source, people, setup_model))
     app.include_router(people_router(people, profiles, agent_display_name))
+    app.include_router(
+        skill_router(settings.data_dir, store, profiles, builder_source, agent_display_name)
+    )
     app.state.routines = runner
     app.state.curator = curator_runner
     app.state.store = store
@@ -1195,19 +1197,6 @@ def create_app(
         if ext:
             (settings.data_dir / "avatars" / f"{agent_id}.{ext}").unlink(missing_ok=True)
         store.clear_agent_avatar(agent_id)
-
-    @app.get("/api/agents/{agent_id}/skills")
-    def get_skills(agent_id: str) -> list[dict[str, str]]:
-        profile = profile_or_404(agent_id)
-        workspace = prepare_workspace(settings.data_dir, profile)
-        return [
-            {
-                "name": skill.name,
-                "description": skill.description,
-                "content": (workspace / skill.path.lstrip("/")).read_text(encoding="utf-8"),
-            }
-            for skill in list_skills(workspace)
-        ]
 
     @app.get("/api/agents/{agent_id}/instructions")
     def get_instructions(agent_id: str) -> dict[str, str]:
@@ -1505,20 +1494,6 @@ def create_app(
         if not runner.start(routine):
             raise HTTPException(409, "Die Routine läuft gerade")
         return {"status": "started"}
-
-    @app.get("/api/knowledge/overview")
-    def get_knowledge_overview(request: Request) -> dict[str, object]:
-        person = person_of(request)
-        agents = [
-            {
-                "id": profile.id,
-                "name": profile.name,
-                "color": str(profile.template.ui.get("color") or DEFAULT_AGENT_COLOR),
-            }
-            for profile in profiles.values()
-            if people.may_use(person, profile.id)
-        ]
-        return knowledge_overview(settings.data_dir, agents)
 
     @app.get("/api/knowledge/brand")
     def get_brand_profile(request: Request) -> dict[str, object]:

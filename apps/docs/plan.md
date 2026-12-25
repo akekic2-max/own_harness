@@ -141,6 +141,12 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps verbinden“ widerrufbar;
      Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
 6. ✅ **Gruppenchats** – @-Erwähnungen und `frage_bot`.
+7. ✅ **„Wissen“ mit vier Bereichen** – Marke, Regeln, Dokumente, Gelerntes statt elf Seiten. Übersicht
+   und reine Info-Seiten entfallen.
+8. **Ablauf als Skill speichern** – aus einem gelungenen Chat, mit Entwurf durch die KI.
+   - Umgesetzt: Knopf unter der letzten Antwort, Prüfen und Ändern, Löschen im Reiter „Skills“.
+   - Offen: Test mit echtem KI-Modell (braucht einen API-Schlüssel). Bis dahin gilt die Funktion
+     nach der Test-Regel in `CLAUDE.md` als nicht fertig.
 
 ## Prüfung pro Schritt
 

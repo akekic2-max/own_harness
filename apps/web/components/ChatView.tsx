@@ -12,12 +12,14 @@ import {
 import { useT } from "@/lib/i18n";
 import { ApprovalCard } from "./ApprovalCard";
 import { Avatar } from "./Avatar";
-import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon } from "./Icons";
+import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon, SkillIcon } from "./Icons";
 import { Markdown } from "./Markdown";
+import { SaveSkillDialog } from "./SaveSkillDialog";
 
 type Props = {
   agent: Agent;
   agents?: Agent[];
+  chatId: string | null;
   messages: Message[];
   activity: string | null;
   streaming: boolean;
@@ -29,6 +31,7 @@ type Props = {
 export function ChatView(props: Props) {
   const { agent, messages, activity, streaming, onSuggestion } = props;
   const { t } = useT();
+  const [savingSkill, setSavingSkill] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -55,11 +58,24 @@ export function ChatView(props: Props) {
               ? props.onRegenerate
               : undefined
           }
+          // Skills gehören zum Bot, deshalb speichert sie nur, wem er gehört.
+          onSaveSkill={
+            agent.owned && !streaming && index === messages.length - 1
+              ? () => setSavingSkill(true)
+              : undefined
+          }
           deciding={streaming}
           onDecide={props.onDecide}
         />
       ))}
       <div ref={end} />
+      {savingSkill && props.chatId && (
+        <SaveSkillDialog
+          agent={agent}
+          chatId={props.chatId}
+          onClose={() => setSavingSkill(false)}
+        />
+      )}
     </div>
   );
 }
@@ -70,12 +86,13 @@ type BubbleProps = {
   message: Message;
   status: string | null;
   onRegenerate?: () => void;
+  onSaveSkill?: () => void;
   deciding: boolean;
   onDecide: Props["onDecide"];
 };
 
 function MessageBubble(props: BubbleProps) {
-  const { agent, agents, message, status, onRegenerate } = props;
+  const { agent, agents, message, status, onRegenerate, onSaveSkill } = props;
   const { t } = useT();
   if (message.role === "user") {
     return (
@@ -130,6 +147,16 @@ function MessageBubble(props: BubbleProps) {
               <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
                 <RefreshIcon />
               </ActionButton>
+            )}
+            {message.content && !message.error && onSaveSkill && (
+              <button
+                type="button"
+                onClick={onSaveSkill}
+                className="flex items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-hover hover:text-fg"
+              >
+                <SkillIcon />
+                {t("chat.skill.save")}
+              </button>
             )}
           </div>
         )}
