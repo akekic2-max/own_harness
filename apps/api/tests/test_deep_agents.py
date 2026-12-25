@@ -135,21 +135,21 @@ def test_deep_agent_calls_connected_mcp_tool(tmp_path: Path) -> None:
     assert "echo: hallo" in str(tool_result.content)
 
 
-def test_engine_builds_chat_model_with_base_url_and_chat_session(tmp_path: Path) -> None:
+def test_engine_builds_chat_model_with_base_url_and_chat_thread(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, api_key="test-key")
     engine = DeepAgentsEngine(settings, InMemorySaver())
     with TestClient(create_app(settings, engine)) as client:
         chat = client.post("/api/agents/kampagnen/chats").json()
-    session_id = Store(settings.data_dir / "harness.sqlite").get_chat(chat["id"]).session_id
+    thread_id = Store(settings.data_dir / "harness.sqlite").get_chat(chat["id"]).thread_id
 
-    model = engine.build_model(settings.agent_model, session_id)
+    model = engine.build_model(settings.agent_model, thread_id)
 
     assert isinstance(model, ChatOpenAI)
     assert model.model_name == settings.agent_model
     assert model.openai_api_base == settings.base_url
     assert model.streaming is True
     assert model.default_headers["User-Agent"] == "marketing-harness/0.1"
-    assert model.default_headers["x-opencode-session"] == session_id
+    assert model.default_headers["x-opencode-session"] == thread_id
     assert model.openai_api_key is not None
     assert model.openai_api_key.get_secret_value() == "test-key"
     assert model.reasoning_effort is None
@@ -189,8 +189,8 @@ def test_subagents_share_model_unless_they_name_their_own(
     settings = make_settings(tmp_path)
     calls: list[tuple[str, str, str | None]] = []
 
-    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
-        calls.append((model_id, session_id, effort))
+    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
+        calls.append((model_id, thread_id, effort))
         return scripted()
 
     captured: dict[str, object] = {}

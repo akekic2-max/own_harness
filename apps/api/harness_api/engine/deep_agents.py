@@ -172,7 +172,7 @@ class DeepAgentsEngine:
         Args:
             settings: Data folder with the saved keys, and the OpenCode defaults.
             checkpointer: Where conversation state is kept between turns.
-            model_factory: Builds a chat model for a model id and session id; tests inject
+            model_factory: Builds a chat model for a model id and thread id; tests inject
                 a scripted model here.
             provider: Whose models this engine runs.
 
@@ -183,16 +183,16 @@ class DeepAgentsEngine:
         self.model_factory = model_factory or self._provider_model
 
     def _provider_model(
-        self, model_id: str, session_id: str, effort: str | None = None
+        self, model_id: str, thread_id: str, effort: str | None = None
     ) -> BaseChatModel:
         """Build this provider's chat model."""
-        return chat_model(self.settings, ModelRef(self.provider, model_id), session_id, effort)
+        return chat_model(self.settings, ModelRef(self.provider, model_id), thread_id, effort)
 
     def build_model(
-        self, model_id: str, session_id: str, effort: str | None = None
+        self, model_id: str, thread_id: str, effort: str | None = None
     ) -> BaseChatModel:
-        """Build the chat model for one model id, conversation session and thinking effort."""
-        return self.model_factory(model_id, session_id, effort)
+        """Build the chat model for one model id, conversation thread and thinking effort."""
+        return self.model_factory(model_id, thread_id, effort)
 
     def build_agent(self, request: TurnRequest, mcp_tools: list[BaseTool]) -> Any:  # noqa: ANN401
         """Create the deep agent (a compiled LangGraph graph) for one team member."""
@@ -201,7 +201,7 @@ class DeepAgentsEngine:
         template_model = config.get("model_id") if self.provider == OPENCODE else None
         fallback = provider_default(self.settings, self.provider)
         model_id = resolve_model_id(request.model, template_model, fallback)
-        model = self.build_model(model_id, request.session_id, request.effort)
+        model = self.build_model(model_id, request.thread_id, request.effort)
         permissions = protected_write_permissions()
         if request.consulted_by is not None:
             permissions = [
@@ -260,7 +260,7 @@ class DeepAgentsEngine:
                     info,
                     model,
                     model_id,
-                    request.session_id,
+                    request.thread_id,
                     permissions,
                     request.effort,
                 )
@@ -278,14 +278,14 @@ class DeepAgentsEngine:
         info: SubagentInfo,
         model: BaseChatModel,
         model_id: str,
-        session_id: str,
+        thread_id: str,
         permissions: list[FilesystemPermission],
         effort: str | None,
     ) -> SubAgent:
         """Describe a subagent; it shares model and effort unless it names another model."""
         override = plain_model_id(info.model) if self.provider == OPENCODE else None
         sub_model = (
-            self.build_model(override, session_id, effort if override == model_id else None)
+            self.build_model(override, thread_id, effort if override == model_id else None)
             if override
             else model
         )
@@ -345,7 +345,7 @@ class DeepAgentsEngine:
                 tool.name for tool in mcp_tools if not approvals.needs_approval(tool)
             )
             agent = self.build_agent(request, mcp_tools)
-            thread: RunnableConfig = {"configurable": {"thread_id": request.session_id}}
+            thread: RunnableConfig = {"configurable": {"thread_id": request.thread_id}}
             # „None“ lädt die Skills neu. Sonst kennt ein laufender Chat nur die von seinem Beginn.
             turn_input: Any = {
                 "messages": [{"role": "user", "content": request.message}],

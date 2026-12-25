@@ -509,14 +509,14 @@ def test_heartbeat_continues_thread_while_dreaming_stays_fresh(tmp_path: Path) -
         assert first_chat is not None
         assert first_chat.title == "Routine: Heartbeat"
         assert first_chat.started is True
-        first_session = first_chat.session_id
+        first_thread = first_chat.thread_id
 
         second = run_routine(client, first)
         second_chat = store.get_chat(second.chat_id or "")
         assert second.last_status == "ok"
         assert second_chat is not None
         assert second_chat.id == first_chat.id
-        assert second_chat.session_id == first_session
+        assert second_chat.thread_id == first_thread
         assert second_chat.started is True
         messages = client.get(f"/api/chats/{first_chat.id}/messages").json()
         assert [item["role"] for item in messages] == [
@@ -538,13 +538,13 @@ def test_heartbeat_continues_thread_while_dreaming_stays_fresh(tmp_path: Path) -
         assert dream_chat is not None
         assert dream_chat.title == "Routine: Dreaming"
         assert dream_chat.id != first_chat.id
-        dream_session = dream_chat.session_id
+        dream_thread = dream_chat.thread_id
 
         again = run_routine(client, dreamed)
         fresh_chat = store.get_chat(again.chat_id or "")
         assert fresh_chat is not None
         assert fresh_chat.id == dream_chat.id
-        assert fresh_chat.session_id != dream_session
+        assert fresh_chat.thread_id != dream_thread
         assert len(client.get(f"/api/chats/{dream_chat.id}/messages").json()) == 4
 
 

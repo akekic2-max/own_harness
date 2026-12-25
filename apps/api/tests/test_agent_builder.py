@@ -228,8 +228,8 @@ def test_draft_validates_input_limits(client: TestClient) -> None:
 def test_builder_uses_configured_model_id(settings: Settings, builder_model: ScriptedModel) -> None:
     seen: list[tuple[str, str, str | None]] = []
 
-    def factory(model_id: str, session_id: str, effort: str | None) -> BaseChatModel:
-        seen.append((model_id, session_id, effort))
+    def factory(model_id: str, thread_id: str, effort: str | None) -> BaseChatModel:
+        seen.append((model_id, thread_id, effort))
         return builder_model
 
     builder_model.replies = replies(questions_reply(["Für wen?", "Welche Tonalität?"]))
