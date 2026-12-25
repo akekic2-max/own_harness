@@ -193,10 +193,16 @@ class Upload(BaseModel):
     data: str = Field(max_length=14_000_000)
 
 
-class AgentName(BaseModel):
-    """A new display name for an agent."""
+# Welche Formen und Gesichter es gibt, weiß nur die Oberfläche. Der Server merkt sich die Auswahl
+# als „form-gesicht“. Kennt die Oberfläche einen Namen nicht, zeigt sie die Figur zur ID.
+Figure = Annotated[str, Field(pattern=r"^[a-z]{1,20}-[a-z]{1,20}$")]
+
+
+class AgentUpdate(BaseModel):
+    """A new display name or figure for an agent."""
 
     name: str | None = Field(default=None, max_length=200)
+    figure: Figure | None = None
 
 
 class AvatarUpload(BaseModel):
@@ -299,6 +305,7 @@ class NewAgent(BaseModel):
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(default_factory=list, max_length=5)
     model: ModelChoice | None = None
+    figure: Figure | None = None
 
 
 class RoutineCreate(BaseModel):
@@ -682,7 +689,7 @@ def create_app(
             if avatar.is_file():
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
         shown = agent_json(profile, model_choice(profile.id), overrides.name, avatar_url, language)
-        return {**shown, "owned": owner == person}
+        return {**shown, "owned": owner == person, "figure": overrides.figure}
 
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
@@ -1165,6 +1172,8 @@ def create_app(
             store.set_agent_model(
                 profile.id, body.model.provider, body.model.model, body.model.effort
             )
+        if body.figure is not None:
+            store.set_agent_figure(profile.id, body.figure)
         profiles.reload()
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
         return public_agent(profile, person_of(request), language)
@@ -1189,10 +1198,12 @@ def create_app(
         profiles.reload()
 
     @app.patch("/api/agents/{agent_id}")
-    def update_agent(request: Request, agent_id: str, body: AgentName) -> dict[str, object]:
+    def update_agent(request: Request, agent_id: str, body: AgentUpdate) -> dict[str, object]:
         profile = profile_or_404(agent_id)
         if body.name is not None:
             store.set_agent_name(agent_id, clean_agent_name(body.name))
+        if body.figure is not None:
+            store.set_agent_figure(agent_id, body.figure)
         return public_agent(profile, person_of(request), language_from(request))
 
     @app.get("/api/agents/{agent_id}/avatar")

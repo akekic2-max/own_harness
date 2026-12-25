@@ -199,7 +199,7 @@ export function useWorkspace() {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, model: saved } : a)));
   }, []);
 
-  const updateAgent = useCallback(async (id: string, patch: { name: string }) => {
+  const updateAgent = useCallback(async (id: string, patch: { name?: string; figure?: string }) => {
     const saved = await api.updateAgent(id, patch);
     setAgents((list) => list.map((a) => (a.id === id ? saved : a)));
     return saved;

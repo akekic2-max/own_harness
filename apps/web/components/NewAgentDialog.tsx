@@ -9,9 +9,11 @@ import {
   type NewAgentPayload,
   type Provider,
 } from "@/lib/api";
+import { figureText, randomFigure } from "@/lib/creature";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
+import { FigurePicker } from "./FigurePicker";
 import { ModelSelect } from "./ModelSelect";
 import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
@@ -77,6 +79,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [color, setColor] = useState(PALETTE[0]);
+  // Vorauswahl per Zufall, damit nicht jeder neue Bot gleich aussieht.
+  const [figure, setFigure] = useState(randomFigure);
   const [instructions, setInstructions] = useState("");
   const [goals, setGoals] = useState<GoalDraft[]>([]);
   const [model, setModel] = useState<ModelChoice>(() => ({
@@ -207,6 +211,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
         name: trimmedName,
         tagline: trimmedTagline,
         color,
+        figure: figureText(figure),
         suggestions: draft.suggestions,
         instructions,
         goals: filledGoals,
@@ -388,6 +393,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       ))}
                     </div>
                   </div>
+                  <FigurePicker figure={figure} color={color} onChange={setFigure} />
                   <div className="space-y-1.5">
                     <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.model")}</span>
                     <div className="flex flex-wrap items-center gap-2">
