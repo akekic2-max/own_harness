@@ -4,27 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { BrandColor } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
-/** More colours than this get too narrow to read in one row. */
-const MAX_MAIN_COLORS = 7;
-
-/** Dark text on light colours and white on dark ones, so text is readable on every brand colour. */
-export function textOn(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#1b1b1c" : "#ffffff";
-}
-
 /** This fixed role arrives translated by the backend, so both languages count. */
 const GRADIENT_ROLES = ["Verlauf", "Gradient"];
-
-/** Colours with a role of their own are shown large, gradient and other colours small below. */
-export function splitColors(colors: BrandColor[]) {
-  const withRole = colors.filter((color) => color.role && !GRADIENT_ROLES.includes(color.role));
-  const main = (withRole.length > 0 ? withRole : colors).slice(0, MAX_MAIN_COLORS);
-  return { main, side: colors.filter((color) => !main.includes(color)) };
-}
 
 /** Ein Klick auf eine Farbe kopiert ihren Wert. Kurz danach steht dort „Kopiert“. */
 function useCopyColor(color: BrandColor) {
@@ -64,43 +45,46 @@ function useCopyColor(color: BrandColor) {
   };
 }
 
-/** The important colours as one wide band. */
-export function ColorBand({ colors }: { colors: BrandColor[] }) {
+/** Colours with a role of their own are shown large, gradient and other colours small below. */
+export function BrandColors({ colors }: { colors: BrandColor[] }) {
+  const withRole = colors.filter((color) => color.role && !GRADIENT_ROLES.includes(color.role));
+  const main = withRole.length > 0 ? withRole : colors;
+  const side = colors.filter((color) => !main.includes(color));
   return (
-    <div className="grid grid-cols-2 overflow-hidden rounded-3xl md:flex">
-      {colors.map((color) => (
-        <BandColor key={color.hex} color={color} />
-      ))}
-    </div>
+    <>
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
+        {main.map((color, index) => (
+          <li key={index}>
+            <MainColor color={color} />
+          </li>
+        ))}
+      </ul>
+      {side.length > 0 && (
+        <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2.5">
+          {side.map((color, index) => (
+            <li key={index}>
+              <SideColor color={color} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-/** Eine Farbe im breiten Band, mit Name, Rolle und Wert. */
-function BandColor({ color }: { color: BrandColor }) {
+/** Eine wichtige Farbe als Fläche, darunter Name, Rolle und Wert. */
+function MainColor({ color }: { color: BrandColor }) {
   const { name, label, button } = useCopyColor(color);
   return (
-    <button
-      {...button}
-      style={{ backgroundColor: color.hex, color: textOn(color.hex) }}
-      className="flex h-32 min-w-0 flex-1 flex-col justify-end p-4 text-left hover:opacity-95"
-    >
-      <span className="w-full truncate text-sm font-semibold">{name}</span>
-      {color.role && <span className="w-full truncate text-xs opacity-85">{color.role}</span>}
-      <span className="mt-0.5 font-mono text-xs opacity-85">{label}</span>
+    <button {...button} className="group block w-full text-left">
+      <span
+        className="block h-16 rounded-2xl border border-stroke group-hover:opacity-90"
+        style={{ backgroundColor: color.hex }}
+      />
+      <span className="mt-2 block truncate text-sm font-semibold">{name}</span>
+      {color.role && <span className="block truncate text-xs text-fg-muted">{color.role}</span>}
+      <span className="block font-mono text-xs text-fg-subtle">{label}</span>
     </button>
-  );
-}
-
-/** Gradient and secondary colours as small dots. */
-export function SideColors({ colors }: { colors: BrandColor[] }) {
-  return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2.5 px-2 py-2">
-      {colors.map((color) => (
-        <li key={color.hex}>
-          <SideColor color={color} />
-        </li>
-      ))}
-    </ul>
   );
 }
 

@@ -44,10 +44,12 @@ from harness_api.app_keys import accepts_key
 from harness_api.approvals import Decision, card_changes
 from harness_api.brand import (
     BrandProfileBuilder,
+    edit_brand_profile,
     load_brand_profile,
     localize_brand_profile,
     refresh_brand_profile,
 )
+from harness_api.brand_edits import BrandChanges
 from harness_api.buffers import delete_project_buffer, open_project_notes
 from harness_api.chat_models import chat_model, default_model, provider_default
 from harness_api.config import Settings, load_settings
@@ -1630,6 +1632,12 @@ def create_app(
     @app.get("/api/knowledge/brand")
     def get_brand_profile(request: Request) -> dict[str, object]:
         return localize_brand_profile(load_brand_profile(settings.data_dir), language_from(request))
+
+    # Eigene Änderungen am Markenprofil. Sie bleiben, auch wenn die Dokumente neu gelesen werden.
+    @app.patch("/api/knowledge/brand")
+    def edit_brand(body: BrandChanges, request: Request) -> dict[str, object]:
+        profile = edit_brand_profile(settings.data_dir, body.sent())
+        return localize_brand_profile(profile, language_from(request))
 
     # Liest das Markenprofil neu aus den Dokumenten. Das kostet eine KI-Anfrage.
     @app.post("/api/knowledge/brand/refresh")

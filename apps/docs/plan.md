@@ -168,7 +168,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
    - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.
-   - Die Marke ist eine Tafel in ihren eigenen Farben und Schriften. Die Schriften von Yaasa
+   - Die Marke ist eine ruhige Seite, jeder Abschnitt lässt sich dort ändern. Eigene Angaben liegen
+     getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
+     Die Schriften von Yaasa
      (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
 
 ## Prüfung pro Schritt

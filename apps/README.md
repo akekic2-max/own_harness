@@ -149,7 +149,9 @@ Bereiche:
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
   erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
   gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
-  Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
+  Upload und jedes Löschen. Über „Ändern“ passt der Admin jeden Abschnitt selbst an. Diese Angaben
+  liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
+  Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
   `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen.
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text

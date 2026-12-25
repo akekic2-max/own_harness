@@ -153,6 +153,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
             onRefresh={() => void refreshBrand()}
             onRetry={() => setProfileAttempt((value) => value + 1)}
             onUploadDocument={uploadFromBrand}
+            onEdit={async (changes) => setProfile(await api.editKnowledgeBrand(changes))}
           />
         )}
         {section === "rules" && (
