@@ -9,6 +9,7 @@ export type UploadTask = { key: number; name: string; error: string | null };
 export type DocFilter = "all" | "pdf" | "docx" | "text";
 export type DocumentTextState = { content?: string; error?: string };
 
+/** „Text“ fasst TXT und MD zusammen. */
 function matchesFilter(doc: KnowledgeDocument, filter: DocFilter): boolean {
   if (filter === "all") return true;
   const kind = documentKind(doc.name);
@@ -46,6 +47,8 @@ export function useKnowledgeDocuments({ active }: { active: boolean }) {
     if (active) void loadDocuments();
   }, [active, loadDocuments]);
 
+  // Lädt Dateien nacheinander hoch. Eine fehlerhafte bleibt mit ihrer Meldung stehen, die anderen
+  // laufen weiter.
   async function uploadFiles(files: File[]) {
     if (files.length === 0) return;
     setUploading(true);
@@ -68,12 +71,14 @@ export function useKnowledgeDocuments({ active }: { active: boolean }) {
     setUploading(false);
   }
 
+  // Das Feld wird geleert, damit man dieselbe Datei noch einmal wählen kann.
   function chooseFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const files = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = "";
     void uploadFiles(files);
   }
 
+  // Klappt den Text eines Dokuments auf oder zu. Geladen wird er nur beim ersten Mal.
   async function toggleText(doc: KnowledgeDocument) {
     if (openText === doc.id) {
       setOpenText(null);

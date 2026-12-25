@@ -28,11 +28,13 @@ type Props = {
   onDecide: (approvalId: string, decision: ApprovalDecision) => void;
 };
 
+/** Der Verlauf eines Chats. Ein leerer Chat zeigt den Bot und seine Vorschläge. */
 export function ChatView(props: Props) {
   const { agent, messages, activity, streaming, onSuggestion } = props;
   const { t } = useT();
   const [savingSkill, setSavingSkill] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // Bei neuem Text immer ans Ende rollen.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, activity]);
@@ -91,6 +93,10 @@ type BubbleProps = {
   onDecide: Props["onDecide"];
 };
 
+/**
+ * Eine Nachricht. Beim Bot gehören dazu: Fragen an andere Bots, Text, Medien, Freigabe-Karten und
+ * die Knöpfe darunter.
+ */
 function MessageBubble(props: BubbleProps) {
   const { agent, agents, message, status, onRegenerate, onSaveSkill } = props;
   const { t } = useT();
@@ -165,6 +171,7 @@ function MessageBubble(props: BubbleProps) {
   );
 }
 
+/** Bilder und Videos einer Antwort. Ein Klick öffnet ein Bild groß. */
 export function MessageMedia({ agentId, items }: { agentId: string; items: MediaItem[] }) {
   const { t } = useT();
   const [open, setOpen] = useState<MediaItem | null>(null);
@@ -214,6 +221,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
   );
 }
 
+/** Ein Bild groß über der ganzen Seite. Escape oder ein Klick daneben schließt es. */
 function Lightbox({
   agentId,
   item,
@@ -266,6 +274,7 @@ function Lightbox({
   );
 }
 
+/** Kopiert die Antwort und zeigt kurz, dass es geklappt hat. */
 function CopyButton({ text }: { text: string }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
@@ -284,6 +293,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+/** Kleiner Knopf mit Symbol unter einer Antwort. */
 function ActionButton(props: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -297,20 +307,21 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
   );
 }
 
+/** Startbild eines neuen Chats mit Vorschlägen zum Antippen. */
 function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion">) {
   return (
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
-      <Avatar agent={agent} size="xl" />
+      <Avatar agent={agent} size="2xl" />
       <div>
         <h1 className="text-3xl font-semibold">{agent.name}</h1>
         <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
       </div>
-      <div className="grid w-full gap-2.5 sm:grid-cols-3">
+      <div className="stagger grid w-full gap-3 sm:grid-cols-3">
         {agent.template.suggestions.map((text) => (
           <button
             key={text}
             onClick={() => onSuggestion(text)}
-            className="flex h-full flex-col justify-start rounded-xl border border-stroke bg-card p-3.5 text-left text-sm leading-snug text-fg-muted hover:border-stroke-strong hover:bg-hover hover:text-fg"
+            className="flex h-full flex-col justify-start rounded-xl surface p-3.5 text-left text-sm leading-snug text-fg-muted hover:text-fg"
           >
             {text}
           </button>
@@ -320,6 +331,7 @@ function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion
   );
 }
 
+/** Zeigt, dass der Bot einen anderen Bot gefragt hat. Aufgeklappt stehen Frage und Antwort da. */
 function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
   const { t } = useT();
   const running = consult.status === "running";
@@ -366,6 +378,7 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
   );
 }
 
+/** Gibt es den gefragten Bot nicht mehr, steht sein Anfangsbuchstabe da. */
 function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
   if (agent) return <Avatar agent={agent} size="xs" />;
   return (
@@ -378,6 +391,7 @@ function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
   );
 }
 
+/** Was der Bot gerade tut, z. B. „Liest eine Datei“. */
 function Status({ text }: { text: string }) {
   return (
     <p className="mt-1 flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">

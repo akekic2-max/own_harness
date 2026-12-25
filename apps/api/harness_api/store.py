@@ -71,7 +71,8 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
 CREATE TABLE IF NOT EXISTS agent_settings (
     agent_id TEXT PRIMARY KEY,
     name TEXT,
-    avatar TEXT
+    avatar TEXT,
+    figure TEXT
 );
 CREATE TABLE IF NOT EXISTS routines (
     id TEXT PRIMARY KEY,
@@ -179,6 +180,7 @@ class AgentSettings:
 
     name: str | None = None
     avatar: str | None = None
+    figure: str | None = None
 
 
 @dataclass(frozen=True)
@@ -329,7 +331,13 @@ class Store:
             goal_columns = {row["name"] for row in db.execute("PRAGMA table_info(goal_updates)")}
             if "answer" not in goal_columns:
                 db.execute("ALTER TABLE goal_updates ADD COLUMN answer TEXT")
+            setting_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(agent_settings)")
+            }
+            if "figure" not in setting_columns:
+                db.execute("ALTER TABLE agent_settings ADD COLUMN figure TEXT")
 
+    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path)
@@ -871,12 +879,12 @@ class Store:
         return (row["provider"], row["model"], row["effort"]) if row else None
 
     def agent_settings(self, agent_id: str) -> AgentSettings:
-        """Return the name and avatar overrides stored for an agent."""
+        """Return the name, avatar and figure overrides stored for an agent."""
         with self._connect() as db:
             row = db.execute(
-                "SELECT name, avatar FROM agent_settings WHERE agent_id = ?", (agent_id,)
+                "SELECT name, avatar, figure FROM agent_settings WHERE agent_id = ?", (agent_id,)
             ).fetchone()
-        return AgentSettings(row["name"], row["avatar"]) if row else AgentSettings()
+        return AgentSettings(row["name"], row["avatar"], row["figure"]) if row else AgentSettings()
 
     def set_agent_name(self, agent_id: str, name: str) -> None:
         """Store a display name for an agent, keeping its avatar."""
@@ -900,6 +908,15 @@ class Store:
         """Forget the avatar file extension for an agent."""
         with self._connect() as db:
             db.execute("UPDATE agent_settings SET avatar = NULL WHERE agent_id = ?", (agent_id,))
+
+    def set_agent_figure(self, agent_id: str, figure: str) -> None:
+        """Store the figure a person picked for an agent, keeping its name and avatar."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO agent_settings (agent_id, figure) VALUES (?, ?) "
+                "ON CONFLICT(agent_id) DO UPDATE SET figure = excluded.figure",
+                (agent_id, figure),
+            )
 
     def set_agent_model(
         self, agent_id: str, provider: str, model: str, effort: str | None = None
@@ -1221,10 +1238,12 @@ class Store:
         return messages
 
 
+# Der Bot macht erst weiter, wenn keine Karte dieser Antwort mehr offen ist.
 def _open(batch: list[dict[str, Any]]) -> bool:
     return any(item["status"] == "pending" for item in batch)
 
 
+# Die Karten gehören zur Nachricht des Bots und liegen deshalb bei ihr.
 def _save_approvals(db: sqlite3.Connection, message_id: int, batch: list[dict[str, Any]]) -> None:
     db.execute(
         "UPDATE messages SET approvals = ? WHERE id = ?",
@@ -1232,6 +1251,8 @@ def _save_approvals(db: sqlite3.Connection, message_id: int, batch: list[dict[st
     )
 
 
+# Ab hier: eine Zeile der Datenbank in das passende Objekt übersetzen. Kommt eine Spalte dazu, muss
+# sie auch hier stehen.
 def _chat(row: sqlite3.Row) -> Chat:
     return Chat(
         id=row["id"],
@@ -1320,6 +1341,7 @@ def _change(row: sqlite3.Row) -> KnowledgeChange:
     )
 
 
+# Der Titel eines neuen Chats ist der Anfang der ersten Nachricht.
 def _title(text: str) -> str:
     line = " ".join(text.split())
     return line if len(line) <= 60 else line[:57].rstrip() + "…"

@@ -13,6 +13,9 @@ import {
 } from "./shared";
 import type { DocFilter, KnowledgeDocumentsState } from "./useKnowledgeDocuments";
 
+/**
+ * Dokumente hochladen, suchen, lesen und löschen. Die Logik dazu steht in useKnowledgeDocuments.
+ */
 export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
   const { t, locale } = useT();
   const docFilters: { key: DocFilter; label: string }[] = [

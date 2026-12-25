@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
+import "./brand-fonts.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -22,6 +23,9 @@ try {
 } catch {}
 `;
 
+/**
+ * Rahmen um jede Seite: lädt Schriften und Stile und setzt Design und Sprache vor dem ersten Bild.
+ */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="de" suppressHydrationWarning>

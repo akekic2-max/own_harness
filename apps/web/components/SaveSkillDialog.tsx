@@ -46,6 +46,7 @@ export function SaveSkillDialog({
     };
   }, [chatId]);
 
+  // Escape schließt den Dialog, ohne zu speichern.
   useEffect(() => {
     dialog.current?.focus();
     const onKey = (event: KeyboardEvent) => {

@@ -14,13 +14,15 @@ import {
 } from "@/lib/api";
 import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { figureOf, figureText } from "@/lib/creature";
 import { Avatar } from "./Avatar";
+import { FigurePicker } from "./FigurePicker";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { AppIcon } from "./ToolsView";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { OverlayWindow } from "./OverlayWindow";
 import { GoalsView } from "./goals/GoalsView";
 import { formatGoalTimestamp } from "./goals/format";
 
@@ -31,6 +33,7 @@ type Props = {
   onRename: (name: string) => Promise<unknown>;
   onUploadAvatar: (file: File) => Promise<unknown>;
   onRemoveAvatar: () => Promise<unknown>;
+  onFigureChange: (figure: string) => Promise<unknown>;
   onModelChange: (choice: ModelChoice) => void;
   onOpenTools: () => void;
   onOpenKnowledge: () => void;
@@ -41,6 +44,7 @@ type Tab = "general" | "instructions" | "memory" | "goals" | "routines" | "skill
 type HintState = { text: string; error: boolean } | null;
 type TFn = ReturnType<typeof useT>["t"];
 
+/** Reihenfolge der Reiter. Wem der Bot nicht gehört, der sieht nur die Ziele. */
 const TABS: { key: Tab; labelKey: MessageKey }[] = [
   { key: "general", labelKey: "agent.tabs.general" },
   { key: "instructions", labelKey: "agent.tabs.instructions" },
@@ -61,6 +65,10 @@ const fieldInput =
 const fieldTextarea =
   "w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 
+/**
+ * Fenster mit allem zu einem Bot: Allgemein, Anweisungen, Gedächtnis, Skills, Routinen und Ziele.
+ * Skills, Routinen und Ziele laden ihre Daten selbst, den Rest hält dieses Fenster.
+ */
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
   const { t, language } = useT();
@@ -89,27 +97,11 @@ export function AgentWindow(props: Props) {
   const [deleting, setDeleting] = useState(false);
   const [deleteHint, setDeleteHint] = useState<HintState>(null);
 
-  const closeButton = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      previous?.focus();
-    };
-  }, []);
-
   useEffect(() => {
     setNameInput(agent.name);
   }, [agent.id, agent.name]);
 
+  // Beim Wechsel zu einem anderen Bot verschwinden alte Hinweise.
   useEffect(() => {
     setNameHint(null);
     setAvatarHint(null);
@@ -119,6 +111,7 @@ export function AgentWindow(props: Props) {
     setDeleting(false);
   }, [agent.id]);
 
+  // Anweisungen und Gedächtnis werden erst geladen, wenn man ihren Reiter öffnet.
   useEffect(() => {
     if (tab !== "instructions") return;
     let active = true;
@@ -181,6 +174,7 @@ export function AgentWindow(props: Props) {
     }
   }
 
+  // Das Bild wird vor dem Hochladen quadratisch zugeschnitten und verkleinert.
   async function chooseAvatar(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -195,6 +189,15 @@ export function AgentWindow(props: Props) {
       setAvatarHint({ text: (error as Error).message, error: true });
     } finally {
       setAvatarSaving(false);
+    }
+  }
+
+  async function changeFigure(figure: string) {
+    setAvatarHint(null);
+    try {
+      await props.onFigureChange(figure);
+    } catch (error) {
+      setAvatarHint({ text: (error as Error).message, error: true });
     }
   }
 
@@ -266,55 +269,42 @@ export function AgentWindow(props: Props) {
     }
   }
 
-  const bannerGradient = windowBanner(agent.template.color);
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("agent.window.editLabel")}
-      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
+    <OverlayWindow
+      label={t("agent.window.editLabel")}
+      onClose={onClose}
+      width="max-w-[52rem]"
     >
-      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
-        <button
-          ref={closeButton}
-          type="button"
-          onClick={onClose}
-          aria-label={t("agent.common.close")}
-          title={t("agent.common.close")}
-          className={windowCloseButton}
-        >
-          <CloseIcon />
-        </button>
+      {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Bild sofort. */}
+      <header className="flex flex-col items-center text-center">
+        <Avatar agent={agent} size="2xl" />
+        <h1 className="mt-4 text-3xl leading-tight font-semibold">{nameInput || agent.name}</h1>
+        <p className="mt-1.5 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
+        {agent.owned && (
+          <p className="mt-2.5 flex items-center gap-1.5 text-xs text-fg-muted">
+            <LockIcon className="h-3.5 w-3.5" />
+            {t("agent.window.private")}
+          </p>
+        )}
+      </header>
+
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-0.5">
+        {tabs.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => setTab(entry.key)}
+            aria-pressed={tab === entry.key}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
+              tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
+            }`}
+          >
+            {t(entry.labelKey)}
+          </button>
+        ))}
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-[56rem] px-6 pb-16">
-        <div className="-mt-10 w-fit">
-          <Avatar agent={agent} size="xl" />
-        </div>
-        <h1 className="mt-4 text-2xl font-semibold">{agent.name}</h1>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-fg-muted">
-          <LockIcon className="h-3.5 w-3.5" />
-          {t("agent.window.private")}
-        </p>
-
-        <div className="mt-6 flex flex-wrap items-center gap-1">
-          {tabs.map((entry) => (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => setTab(entry.key)}
-              aria-pressed={tab === entry.key}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
-                tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
-              }`}
-            >
-              {t(entry.labelKey)}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-6 space-y-6">
+      <div className="mt-9 space-y-8">
           {tab === "general" && (
             <>
               <Section label={t("agent.common.name")}>
@@ -338,7 +328,6 @@ export function AgentWindow(props: Props) {
               <Section label={t("agent.general.image")}>
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <Avatar agent={agent} size="lg" />
                     <input
                       ref={avatarPicker}
                       type="file"
@@ -368,6 +357,16 @@ export function AgentWindow(props: Props) {
                     </div>
                   </div>
                   <p className="text-xs text-fg-muted">{t("agent.general.imageHint")}</p>
+                  {/* Ein eigenes Bild verdeckt die Figur. Der Hinweis zeigt, wie man zur Auswahl kommt. */}
+                  {agent.avatar_url ? (
+                    <p className="text-xs text-fg-muted">{t("agent.figure.hidden")}</p>
+                  ) : (
+                    <FigurePicker
+                      figure={figureOf(agent)}
+                      color={agent.template.color}
+                      onChange={(figure) => void changeFigure(figureText(figure))}
+                    />
+                  )}
                   <StatusText hint={avatarHint} />
                 </div>
               </Section>
@@ -397,10 +396,7 @@ export function AgentWindow(props: Props) {
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      props.onOpenTools();
-                      onClose();
-                    }}
+                    onClick={props.onOpenTools}
                     className="text-sm font-medium text-accent hover:underline"
                   >
                     {t("agent.general.connectApps")}
@@ -415,10 +411,7 @@ export function AgentWindow(props: Props) {
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      props.onOpenKnowledge();
-                      onClose();
-                    }}
+                    onClick={props.onOpenKnowledge}
                     className="text-sm font-medium text-accent hover:underline"
                   >
                     {t("agent.general.openKnowledge")}
@@ -526,9 +519,8 @@ export function AgentWindow(props: Props) {
               </Section>
             </>
           )}
-        </div>
       </div>
-    </div>
+    </OverlayWindow>
   );
 }
 
@@ -626,6 +618,7 @@ function SkillsTab({ agent }: { agent: Agent }) {
   );
 }
 
+/** Übersetzt den Status vom Server. Einen unbekannten zeigt die Oberfläche unverändert. */
 const ROUTINE_STATUS_KEY: Record<string, MessageKey> = {
   ok: "agent.routines.status.ok",
   error: "agent.routines.status.error",
@@ -733,6 +726,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     setHint(null);
   }
 
+  // Schließt das Formular, ohne etwas zu speichern.
   function cancelEdit() {
     setEditing(null);
     setEditForm(null);
@@ -779,6 +773,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     }
   }
 
+  // Nur eigene Routinen lassen sich löschen, Dreaming und Heartbeat gehören fest zum Bot.
   async function removeRoutine(routine: Routine) {
     if (deleting || routine.kind !== "custom") return;
     if (!window.confirm(t("agent.routines.deleteConfirm", { name: routine.name }))) return;
@@ -796,6 +791,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     }
   }
 
+  // Schickt nur geänderte Felder. Bei Dreaming und Heartbeat ist das nur die Uhrzeit.
   async function saveRoutineEdit(
     event: React.FormEvent<HTMLFormElement>,
     routine: Routine,
@@ -1191,6 +1187,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
   );
 }
 
+/** Kürzt die Meldung des letzten Laufs auf eine Zeile. */
 function truncateRoutineMessage(message: string, max = 160): string {
   const flat = message.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
@@ -1246,6 +1243,7 @@ function ConnectedApps({ agentId }: { agentId: string }) {
   );
 }
 
+/** Abschnitt mit Überschrift, in allen Reitern gleich. */
 function Section({
   label,
   action,
@@ -1259,15 +1257,16 @@ function Section({
     <section>
       {(label || action) && (
         <div className="mb-2 flex items-center justify-between gap-3">
-          {label && <h2 className="text-sm font-medium text-fg-muted">{label}</h2>}
+          {label && <h2 className="text-base font-semibold">{label}</h2>}
           {action}
         </div>
       )}
-      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
+      {children}
     </section>
   );
 }
 
+/** Rückmeldung nach dem Speichern, Fehler in Rot. */
 function StatusText({ hint }: { hint: HintState }) {
   if (!hint) return null;
   return (
@@ -1280,6 +1279,10 @@ function StatusText({ hint }: { hint: HintState }) {
   );
 }
 
+/**
+ * Schneidet die Mitte eines Bildes quadratisch zu und verkleinert sie auf 256 Pixel. So bleibt die
+ * Datei klein und passt in den runden Rahmen.
+ */
 async function cropToSquarePng(file: File, t: TFn): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
@@ -1313,6 +1316,7 @@ async function cropToSquarePng(file: File, t: TFn): Promise<Blob> {
   }
 }
 
+/** Lädt ein Bild fertig, bevor es gezeichnet wird. */
 function loadImage(url: string, t: TFn): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();

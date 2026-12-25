@@ -132,11 +132,12 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 
 ### Figuren
 
-Jeder Bot hat eine glänzende Figur in seiner Farbe. Form und Ruhegesicht ergeben sich aus seiner ID,
-deshalb bekommt auch jeder neue Bot sofort eine und behält sie. Ein eigenes Bild (Agent-Fenster,
-„Allgemein“) ersetzt die Figur.
+Jeder Bot hat eine glänzende 3D-Figur in seiner Farbe. Form und Gesicht wählst du beim Anlegen und später im
+Agent-Fenster unter „Allgemein“. Ohne Auswahl ergeben sie sich aus seiner ID. Ein eigenes Bild ersetzt
+die Figur. Neue Formen, Farben oder Gesichter rendert `uv run scripts/render_figures.py` in `apps/web`.
 
-Arbeitet ein Bot gerade, öffnet er die Augen und sieht sich um, sonst ruht er. Das gilt für Chats,
+Arbeitet ein Bot gerade, wirkt er nachdenklich und zeigt drei bewegte Punkte, auch auf einem eigenen Bild.
+Sonst ruht er. Das gilt für Chats,
 Gruppenchats, Fragen anderer Bots und tägliche Läufe. Bei einem freigeschalteten Bot sehen es alle, die
 ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 
@@ -148,14 +149,17 @@ Bereiche:
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
   erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
   gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
-  Upload und jedes Löschen. Jeder Agent liest `markenprofil.md` als Gedächtnis.
+  Upload und jedes Löschen. Über „Ändern“ passt der Admin jeden Abschnitt selbst an. Diese Angaben
+  liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
+  Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
   `~/.marketing-harness/wissen/organization_memory.md`. Agents können sie nur lesen.
 - **Dokumente:** PDF, DOCX, TXT und MD bis 20 MB hochladen. Das Original und der extrahierte Text
   liegen unter `~/.marketing-harness/wissen/dokumente/`, die Übersicht in `wissen/index.json`.
   Agents durchsuchen die Dokumente mit `grep`/`glob` und können sie lesen, aber nicht ändern.
-- **Gelerntes:** Fachwissen, das die Bots gesammelt haben. Der Admin sieht hier auch offene Meldungen
-  der Bots und die nächtliche Pflege durch den Curator.
+- **Gelerntes:** Was die Bots aus Chats gelernt haben, nach Themen. Der Admin sieht darunter, was den
+  Bots noch fehlt oder widerspricht, was sich zuletzt geändert hat (mit „Rückgängig“) und die tägliche
+  Prüfung durch den Curator. Ein Klick auf eine Zeile öffnet die Einzelheiten.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den

@@ -159,9 +159,22 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      nach Abbruch oder Neustart, nichts wird unbemerkt doppelt bestellt.
    - Offen: eine echte Bestellung über `submit_jobs`. Bis dahin gilt sie nach der Test-Regel in
      `CLAUDE.md` als nicht fertig.
-10. ✅ **Figuren für Bots** – glänzende Formen statt Kreisen mit Buchstaben, offene Augen bei der Arbeit.
-   - Gezeichnet als Vektorgrafik (`components/Creature.tsx`), Aussehen aus der ID (`lib/creature.ts`).
+10. ✅ **Figuren für Bots** – glänzende 3D-Figuren statt Kreisen mit Buchstaben, bei der Arbeit
+   nachdenklich mit drei Punkten.
+   - Körper und Gesichter sind mit Blender gerechnete Bilder in `apps/web/public/figures/`
+     (`scripts/render_figures.py`), `components/Creature.tsx` legt sie übereinander.
+   - Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
    - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
+11. ✅ **Neue Optik** – die Oberfläche ist bei jedem Bot gleich neutral, Farbe bringen nur die Figuren.
+   - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
+     tragen die Farbe ihres Bots.
+   - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
+   - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
+   - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.
+   - Die Marke ist eine ruhige Seite, jeder Abschnitt lässt sich dort ändern. Eigene Angaben liegen
+     getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
+     Die Schriften von Yaasa
+     (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
 
 ## Prüfung pro Schritt
 

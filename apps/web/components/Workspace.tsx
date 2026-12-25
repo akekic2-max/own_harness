@@ -26,16 +26,21 @@ import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
+/** Bereiche, die über dem Chat liegen. Es ist immer höchstens einer offen. */
+type Area = "agent" | "goals" | "knowledge" | "approvals";
+
+/**
+ * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
+ * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
+ */
 export function Workspace() {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [agentWindowOpen, setAgentWindowOpen] = useState(false);
-  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
-  const [goalsOpen, setGoalsOpen] = useState(false);
-  const [waitingGoals, setWaitingGoals] = useState(0);
-  const [approvalsOpen, setApprovalsOpen] = useState(false);
+  const [area, setArea] = useState<Area | null>(null);
+  // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
+  const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
@@ -46,21 +51,26 @@ export function Workspace() {
   const panelOpen = prefs.panelOpen;
   const approvals = useApprovals(`${ws.streaming}-${ws.chatId}`, ws.reloadChat);
   const working = useActivity(`${ws.streaming}-${groups.streaming}`);
+  // Auf dem Handy liegen Menü und Apps über dem Chat. Nach einer Auswahl machen sie Platz.
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
     setToolsOpen(false);
     fn(arg);
   };
 
+  // Welche Ziele auf eine Antwort warten: für die Zahl neben „Ziele“ und den Hinweis beim Bot.
   const refreshWaitingGoals = useCallback(() => {
     api
       .allGoals()
-      .then((list) => setWaitingGoals(list.filter((goal) => goal.waiting).length))
+      .then((list) => {
+        setWaitingGoals(list.filter((goal) => goal.waiting).map((goal) => goal.agent_id));
+      })
       .catch(() => {
         // Keep the last known count when the request fails.
       });
   }, [language]);
 
+  // Auf kleinen Bildschirmen wäre die Leiste über dem Chat im Weg.
   useEffect(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
@@ -69,41 +79,52 @@ export function Workspace() {
     refreshWaitingGoals();
   }, [refreshWaitingGoals]);
 
-  // Der Chat dahinter zeigt sonst noch die Karte, über die gerade entschieden wurde.
-  const closeApprovals = () => {
-    setApprovalsOpen(false);
-    if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
-    approvals.clearFinished();
+  // Wechselt den Bereich und bringt dabei auf den neuesten Stand, was der alte verändert haben kann.
+  const showArea = (next: Area | null) => {
+    if (area === "agent" || area === "goals") refreshWaitingGoals();
+    // Der Chat dahinter zeigt sonst noch die Karte, über die gerade entschieden wurde.
+    if (area === "approvals") {
+      if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
+      approvals.clearFinished();
+    }
+    setMenuOpen(false);
+    setArea(next);
   };
+  const closeArea = () => showArea(null);
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
   const agent = ws.agent;
+  const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;
 
   return (
     <WorkingAgents value={working}>
-      <div className="flex h-dvh">
+      <div
+        className="tinted flex h-dvh"
+      >
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
           <Sidebar
             agents={ws.agents}
             agentId={ws.agentId}
             chats={ws.chats}
-            chatId={ws.chatId}
+            chatId={area ? null : ws.chatId}
             groups={groups.groups}
             groupId={groups.groupId}
-            groupOpen={Boolean(activeGroup)}
+            groupOpen={Boolean(activeGroup) || sharedAreaOpen}
             onSelectAgent={(id) => {
-              setMenuOpen(false);
               groups.close();
+              closeArea();
               ws.selectAgent(id);
             }}
             onSelectChat={(id) => {
               groups.close();
+              closeArea();
               close(ws.openChat)(id);
             }}
             onNewChat={() => {
               groups.close();
+              closeArea();
               close(ws.newChat)(undefined);
             }}
             onDeleteChat={(id) => {
@@ -111,7 +132,7 @@ export function Workspace() {
             }}
             onRenameChat={(id, title) => void ws.renameChat(id, title)}
             onSelectGroup={(id) => {
-              setMenuOpen(false);
+              closeArea();
               setToolsOpen(false);
               void groups.open(id);
             }}
@@ -133,45 +154,33 @@ export function Workspace() {
             }}
             toolsOpen={toolsOpen}
             onOpenTools={() => {
-              setMenuOpen(false);
+              closeArea();
               groups.close();
               setToolsOpen(true);
             }}
-            knowledgeOpen={knowledgeOpen}
+            knowledgeOpen={area === "knowledge"}
             onNewAgent={() => {
-              setMenuOpen(false);
-              setAgentWindowOpen(false);
+              closeArea();
               setNewAgentOpen(true);
             }}
-            onOpenKnowledge={() => {
-              setMenuOpen(false);
-              setAgentWindowOpen(false);
-              setGoalsOpen(false);
-              setKnowledgeOpen(true);
-            }}
-            goalsOpen={goalsOpen}
-            waitingGoals={waitingGoals}
-            onOpenGoals={() => {
-              setMenuOpen(false);
-              setAgentWindowOpen(false);
-              setKnowledgeOpen(false);
-              setGoalsOpen(true);
-            }}
+            onOpenKnowledge={() => showArea("knowledge")}
+            goalsOpen={area === "goals"}
+            waitingGoals={waitingGoals.length}
+            waitingAgents={[...waitingGoals, ...approvals.open.map((item) => item.agent_id)]}
+            onOpenGoals={() => showArea("goals")}
             pendingApprovals={approvals.open.length}
-            approvalsOpen={approvalsOpen}
+            approvalsOpen={area === "approvals"}
             onOpenApprovals={() => {
-              setMenuOpen(false);
               void approvals.load();
-              setApprovalsOpen(true);
+              showArea("approvals");
             }}
             onOpenSettings={() => {
               setMenuOpen(false);
               setSettings("models");
             }}
             onEditAgent={(id) => {
-              setMenuOpen(false);
               ws.selectAgent(id);
-              setAgentWindowOpen(true);
+              showArea("agent");
             }}
           />
           <button
@@ -205,7 +214,7 @@ export function Workspace() {
                 <button
                   type="button"
                   aria-label={t("common.agent.edit")}
-                  onClick={() => setAgentWindowOpen(true)}
+                  onClick={() => showArea("agent")}
                   className="text-sm font-medium"
                 >
                   {agent.name}
@@ -273,7 +282,7 @@ export function Workspace() {
             streaming={ws.streaming}
             uploadTick={ws.uploadTick}
             onClose={() => update({ panelOpen: false })}
-            onOpenWindow={() => setAgentWindowOpen(true)}
+            onOpenWindow={() => showArea("agent")}
             width={prefs.panelWidth}
             onResize={(panelWidth) => update({ panelWidth })}
           />
@@ -297,42 +306,29 @@ export function Workspace() {
             />
           </>
         )}
-        {agentWindowOpen && (
+        {area === "agent" && (
           <AgentWindow
             agent={agent}
             providers={providers}
-            onClose={() => {
-              setAgentWindowOpen(false);
-              refreshWaitingGoals();
-            }}
+            onClose={closeArea}
             onRename={(name) => ws.updateAgent(agent.id, { name })}
+            onFigureChange={(figure) => ws.updateAgent(agent.id, { figure })}
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
             onDelete={() => ws.deleteAgent(agent.id)}
             onOpenTools={() => {
               setToolsOpen(true);
-              setAgentWindowOpen(false);
+              closeArea();
             }}
-            onOpenKnowledge={() => {
-              setKnowledgeOpen(true);
-              setGoalsOpen(false);
-              setAgentWindowOpen(false);
-            }}
+            onOpenKnowledge={() => showArea("knowledge")}
           />
         )}
-        {knowledgeOpen && <KnowledgeWindow onClose={() => setKnowledgeOpen(false)} />}
-        {goalsOpen && (
-          <GoalsWindow
-            agents={ws.agents}
-            onClose={() => {
-              setGoalsOpen(false);
-              refreshWaitingGoals();
-            }}
-            onWaitingCount={setWaitingGoals}
-          />
+        {area === "knowledge" && <KnowledgeWindow agents={ws.agents} onClose={closeArea} />}
+        {area === "goals" && (
+          <GoalsWindow agents={ws.agents} onClose={closeArea} onWaiting={setWaitingGoals} />
         )}
-        {approvalsOpen && (
+        {area === "approvals" && (
           <ApprovalsWindow
             agents={ws.agents}
             open={approvals.open}
@@ -341,12 +337,12 @@ export function Workspace() {
             loadFailed={approvals.loadFailed}
             onDecide={(item, decision) => void approvals.decide(item, decision)}
             onOpenChat={(agentId, chatId) => {
-              closeApprovals();
+              closeArea();
               groups.close();
               setToolsOpen(false);
               ws.openAgentChat(agentId, chatId);
             }}
-            onClose={closeApprovals}
+            onClose={closeArea}
           />
         )}
         {newAgentOpen && (
@@ -388,6 +384,7 @@ export function Workspace() {
   );
 }
 
+/** Hinweis auf leerer Seite, solange geladen wird oder der Agent nicht erreichbar ist. */
 function Notice({ text, hint }: { text: string; hint?: string }) {
   return (
     <div className="flex h-dvh animate-fade flex-col items-center justify-center gap-1.5 px-6 text-center">

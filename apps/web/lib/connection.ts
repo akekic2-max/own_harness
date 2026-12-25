@@ -11,6 +11,10 @@ const KEY = "connection";
 
 export const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/**
+ * Wo der Agent läuft, so wie es beim Einrichten gespeichert wurde. „null“ heißt: noch nicht
+ * eingerichtet.
+ */
 export function savedConnection(): AgentConnection | null {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "null") as AgentConnection | null;
@@ -19,6 +23,7 @@ export function savedConnection(): AgentConnection | null {
   }
 }
 
+/** Für Anfragen: die gespeicherte Verbindung, sonst der Agent auf diesem Gerät. */
 export function connection(): AgentConnection {
   return savedConnection() ?? { url: LOCAL_URL, code: "", fileToken: "" };
 }
@@ -27,6 +32,7 @@ export function saveConnection(next: AgentConnection) {
   localStorage.setItem(KEY, JSON.stringify(next));
 }
 
+/** Danach beginnt die App wieder mit der Frage, wo der Agent läuft. */
 export function forgetConnection() {
   localStorage.removeItem(KEY);
 }

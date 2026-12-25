@@ -72,6 +72,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
+  --color-tint: var(--tint);
+
   --shadow-pane: var(--elev-pane);
   --shadow-pop: var(--elev-pop);
   --shadow-dialog: var(--elev-dialog);
@@ -81,6 +83,7 @@
 
 :root {
   color-scheme: light;
+  --tint: #434b5a;
 
   /* Surfaces, from the app background up to floating layers. */
   --chrome: #f4f4f2;
@@ -273,27 +276,38 @@ body {
   }
 }
 
-/* Gesicht eines Bots, der gerade arbeitet: Er sieht sich um und blinzelt. */
+/* Ein Bot bei der Arbeit: Der Blick wandert nachdenklich nach oben, er blinzelt, die Punkte hüpfen. */
 .creature-look {
-  animation: creature-look 5s ease-in-out infinite;
+  animation: creature-look 6s ease-in-out infinite;
 }
 .creature-blink {
-  transform-origin: 50px 52px;
-  animation: creature-blink 3.4s linear infinite;
+  transform-origin: 50px 50px;
+  animation: creature-blink 3.8s linear infinite;
+}
+.creature-dot {
+  animation: creature-dot 1.2s ease-in-out infinite;
 }
 @keyframes creature-look {
   0%,
-  30%,
+  45%,
   100% {
-    transform: translate(3px, -2px);
+    transform: translate(5px, -3px);
   }
-  40%,
-  60% {
-    transform: translate(-5px, 0);
-  }
-  70%,
+  55%,
   90% {
-    transform: translate(5px, 2px);
+    transform: translate(-4px, -3px);
+  }
+}
+@keyframes creature-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(2px);
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
   }
 }
 @keyframes creature-blink {
@@ -500,4 +514,65 @@ body {
 }
 .prose hr {
   margin: 1.75em 0;
+}
+
+/* Die Oberfläche bleibt bei jedem Bot gleich neutral grau, Farbe bringt nur seine Figur.
+   Alle Töne werden aus `--tint` gemischt. Nur Karten zu einem Ziel setzen dort die Farbe ihres Bots. */
+.tinted {
+  --ink: color-mix(in oklab, var(--tint) 84%, #000);
+  --chrome: color-mix(in oklab, var(--tint) 5%, #f7f7f6);
+  --hover: color-mix(in oklab, var(--tint) 8%, transparent);
+  --active: color-mix(in oklab, var(--tint) 14%, transparent);
+  --primary: var(--ink);
+  --primary-fg: #ffffff;
+  --accent: var(--ink);
+  --ring: color-mix(in srgb, var(--tint) 45%, transparent);
+  --surface-line: color-mix(in oklab, var(--tint) 10%, rgb(24 24 26 / 0.06));
+  --elev-card: 0 1px 2px rgb(24 24 26 / 0.05), 0 8px 24px -10px color-mix(in oklab, var(--tint) 26%, rgb(24 24 26 / 0.12));
+  --elev-card-hover: 0 2px 4px rgb(24 24 26 / 0.06), 0 16px 34px -12px color-mix(in oklab, var(--tint) 40%, rgb(24 24 26 / 0.18));
+  background-color: var(--chrome);
+}
+.dark .tinted {
+  --ink: color-mix(in oklab, var(--tint) 62%, #fff);
+  --chrome: color-mix(in oklab, var(--tint) 9%, #0e0e0f);
+  --pane: color-mix(in oklab, var(--tint) 5%, #161617);
+  --raised: color-mix(in oklab, var(--tint) 7%, #202022);
+  --hover: color-mix(in oklab, var(--tint) 14%, transparent);
+  --active: color-mix(in oklab, var(--tint) 26%, transparent);
+  --primary-fg: #0d0f14;
+  --accent-fg: #0d0f14;
+  --surface-line: rgb(255 255 255 / 0.08);
+  --elev-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -12px rgb(0 0 0 / 0.7);
+  --elev-card-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -12px rgb(0 0 0 / 0.85);
+}
+
+/* Karte auf farbigem Grund. Anklickbare Karten heben sich beim Drüberfahren leicht an. */
+@utility surface {
+  border: 1px solid var(--surface-line);
+  background-color: var(--raised);
+  box-shadow: var(--elev-card);
+}
+button.surface:hover:not(:disabled),
+a.surface:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-card-hover);
+}
+
+/* Fläche in der Farbe des Bots für das eine, was gerade zählt, zum Beispiel eine offene Frage. */
+.tint-card {
+  background-color: color-mix(in oklab, var(--tint) 9%, var(--pane));
+}
+
+/* Listen blenden nacheinander ein. */
+.stagger > * {
+  animation: rise-in 320ms var(--ease-out-soft) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 100ms;
+}
+.stagger > :nth-child(n + 4) {
+  animation-delay: 150ms;
 }

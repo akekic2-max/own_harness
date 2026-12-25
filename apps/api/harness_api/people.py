@@ -68,6 +68,7 @@ class People:
         with self._connect() as db:
             db.executescript(SCHEMA)
 
+    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path)
@@ -135,12 +136,15 @@ class People:
         """Take a person's access away without touching their data."""
         self._set_hash(person_id, None)
 
+    # Gespeichert ist nie der Zugangscode selbst, nur seine Prüfsumme. Gesperrte Personen haben
+    # keine.
     def _hashes(self) -> dict[str, str]:
         with self._connect() as db:
             rows = db.execute("SELECT id, code_hash FROM people WHERE code_hash IS NOT NULL")
             hashes = dict(rows.fetchall())
         return {**hashes, ADMIN_ID: self.admin_hash} if self.admin_hash else hashes
 
+    # „None“ sperrt die Person, ein neuer Wert ersetzt ihren alten Code.
     def _set_hash(self, person_id: str, value: str | None) -> None:
         with self._connect() as db:
             db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
@@ -155,6 +159,7 @@ class People:
                 (kind, item_id, person.id),
             )
 
+    # Wem ein Bot, Chat oder Gruppenchat gehört. Ohne Eintrag ist es der Admin, siehe _person.
     def _owner_id(self, kind: str, item_id: str) -> str | None:
         with self._connect() as db:
             row = db.execute(
@@ -162,6 +167,8 @@ class People:
             ).fetchone()
         return row[0] if row else None
 
+    # Was niemandem zugeordnet ist, gehört dem Admin. Das gilt auch für alles aus der Zeit vor dem
+    # Team.
     def _person(self, person_id: str | None) -> Person:
         return next((item for item in self.members() if item.id == person_id), self.admin)
 

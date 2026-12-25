@@ -45,6 +45,7 @@ export function useWorkspace() {
   // Der Chat, dessen laufende Antwort gerade auf dem Bildschirm wächst.
   const liveChat = useRef<string | null>(null);
 
+  // Beim Start den zuletzt benutzten Bot öffnen, sonst den ersten.
   useEffect(() => {
     api
       .agents()
@@ -60,11 +61,13 @@ export function useWorkspace() {
       .catch(() => setLoadError("common.error.serverConnection"));
   }, [language]);
 
+  // Eine späte Antwort zählt nur, wenn der Bot noch ausgewählt ist.
   const refreshChats = useCallback(async (id: string) => {
     const list = await api.chats(id);
     if (selectedAgent.current === id) setChats(list);
   }, []);
 
+  // Merkt sich, welcher Chat zu sehen ist, auch für Antworten, die später eintreffen.
   const showChat = useCallback((id: string | null) => {
     shownChat.current = id;
     liveChat.current = null;
@@ -88,6 +91,7 @@ export function useWorkspace() {
     [openChat],
   );
 
+  // Beim Wechsel des Bots beginnt ein leerer Chat, außer es soll ein bestimmter geöffnet werden.
   useEffect(() => {
     if (!agentId) return;
     localStorage.setItem(LAST_AGENT, agentId);
@@ -99,6 +103,7 @@ export function useWorkspace() {
     if (next) void openChat(next);
   }, [agentId, refreshChats, openChat, showChat]);
 
+  // Öffnet einen bestimmten Chat, auch bei einem anderen Bot, z. B. aus „Freigaben“.
   const openAgentChat = useCallback(
     (agent: string, id: string) => {
       if (agent === agentId) {
@@ -126,6 +131,8 @@ export function useWorkspace() {
     [agentId, chatId, newChat, refreshChats],
   );
 
+  // Ein neuer Chat entsteht erst mit der ersten Nachricht oder Datei. So bleiben keine leeren
+  // zurück.
   const ensureChat = useCallback(async () => {
     if (chatId) return chatId;
     if (!agentId) throw new Error(t("common.error.noAgent"));
@@ -134,6 +141,7 @@ export function useWorkspace() {
     return id;
   }, [agentId, chatId, showChat, t]);
 
+  // Zeigt die Nachricht sofort an und füllt die leere Antwort darunter, während der Bot schreibt.
   const send = useCallback(
     async (text: string, files: Upload[] = []) => {
       if (!agentId || streaming) return;
@@ -152,12 +160,15 @@ export function useWorkspace() {
     [agentId, streaming, ensureChat, refreshChats, t],
   );
 
+  // Leert die letzte Antwort und lässt sie neu schreiben.
   const regenerate = useCallback(async () => {
     if (!chatId || streaming) return;
     setMessages((list) => withLast(list, () => ({ role: "assistant", content: "", error: null })));
     await runTurn(chatId, { regenerate: true });
   }, [chatId, streaming, t]);
 
+  // Entscheidet über eine Freigabe. Erst nach der letzten offenen Karte kommt eine neue Antwort
+  // dazu.
   const decide = useCallback(
     async (approvalId: string, answer: ApprovalDecision) => {
       if (!chatId || !agentId || streaming) return;
@@ -179,6 +190,7 @@ export function useWorkspace() {
     [agentId, chatId, messages, streaming, refreshChats, t],
   );
 
+  // Lädt eine Datei hoch. „uploadTick“ sagt der Bibliothek, dass sie neu laden soll.
   const attach = useCallback(
     async (file: File) => {
       const saved = await api.upload(await ensureChat(), file);
@@ -199,7 +211,7 @@ export function useWorkspace() {
     setAgents((list) => list.map((a) => (a.id === id ? { ...a, model: saved } : a)));
   }, []);
 
-  const updateAgent = useCallback(async (id: string, patch: { name: string }) => {
+  const updateAgent = useCallback(async (id: string, patch: { name?: string; figure?: string }) => {
     const saved = await api.updateAgent(id, patch);
     setAgents((list) => list.map((a) => (a.id === id ? saved : a)));
     return saved;
@@ -347,6 +359,7 @@ function expireApprovals(message: Message): Message {
   return { ...message, approvals: message.approvals.map((a) => ({ ...a, status: "expired" })) };
 }
 
+/** Ändert nur die letzte Nachricht, also die, die gerade entsteht. */
 function withLast(list: Message[], change: (m: Message) => Message): Message[] {
   if (list.length === 0) return list;
   return [...list.slice(0, -1), change(list[list.length - 1])];

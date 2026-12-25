@@ -28,6 +28,10 @@ type Props = {
   onResetMemory: (agentId: string) => Promise<void>;
 };
 
+/**
+ * Einstellungen mit einem Reiter je Thema. „Team“ sieht nur der Admin, und nur wenn der Agent auf
+ * einem Server läuft.
+ */
 export function SettingsDialog(props: Props) {
   const { t } = useT();
   const me = useMe();
@@ -98,6 +102,7 @@ export function SettingsDialog(props: Props) {
   );
 }
 
+/** Farbe und Text je Zustand eines Anbieters. */
 const STATUS: Record<Provider["status"], { key: MessageKey; className: string }> = {
   ready: {
     key: "common.settings.providers.ready",
@@ -134,6 +139,7 @@ function ProviderKey({ provider, onSaved }: { provider: Provider; onSaved: () =>
   );
 }
 
+/** Zeigt, wo der Agent läuft, und trennt auf Wunsch die Verbindung. */
 function ConnectionTab() {
   const { t } = useT();
   const me = useMe();
@@ -159,6 +165,7 @@ function ConnectionTab() {
   );
 }
 
+/** Oben die Anbieter mit ihren Schlüsseln, darunter das Modell für jeden Bot. */
 function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel }: Props) {
   const { t } = useT();
   const me = useMe();
@@ -260,6 +267,7 @@ function Hint({ text }: { text: string }) {
   );
 }
 
+/** Sprache, Design, Schriftgröße, Breite und Sendetaste. Das gilt nur in diesem Browser. */
 function DisplayTab() {
   const { t } = useT();
   const { prefs, update } = usePreferences();
@@ -320,6 +328,7 @@ function DisplayTab() {
 
 type ChoiceValue = Preferences["theme" | "fontSize" | "width" | "sendKey" | "language"];
 
+/** Auswahl mit wenigen festen Möglichkeiten nebeneinander. */
 function Choice<V extends ChoiceValue>(props: {
   label: string;
   hint?: string;
@@ -347,6 +356,7 @@ function Choice<V extends ChoiceValue>(props: {
   );
 }
 
+/** Chats löschen oder das Gedächtnis eines Bots zurücksetzen. */
 function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
   const { t } = useT();
   return (

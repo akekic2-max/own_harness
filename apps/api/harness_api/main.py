@@ -44,10 +44,12 @@ from harness_api.app_keys import accepts_key
 from harness_api.approvals import Decision, card_changes
 from harness_api.brand import (
     BrandProfileBuilder,
+    edit_brand_profile,
     load_brand_profile,
     localize_brand_profile,
     refresh_brand_profile,
 )
+from harness_api.brand_edits import BrandChanges
 from harness_api.buffers import delete_project_buffer, open_project_notes
 from harness_api.chat_models import chat_model, default_model, provider_default
 from harness_api.config import Settings, load_settings
@@ -195,10 +197,16 @@ class Upload(BaseModel):
     data: str = Field(max_length=14_000_000)
 
 
-class AgentName(BaseModel):
-    """A new display name for an agent."""
+# Welche Formen und Gesichter es gibt, weiß nur die Oberfläche. Der Server merkt sich die Auswahl
+# als „form-gesicht“. Kennt die Oberfläche einen Namen nicht, zeigt sie die Figur zur ID.
+Figure = Annotated[str, Field(pattern=r"^[a-z]{1,20}-[a-z]{1,20}$")]
+
+
+class AgentUpdate(BaseModel):
+    """A new display name or figure for an agent."""
 
     name: str | None = Field(default=None, max_length=200)
+    figure: Figure | None = None
 
 
 class AvatarUpload(BaseModel):
@@ -260,6 +268,7 @@ class GoalAssistRequest(BaseModel):
     desired_outcome: str = Field(default="", max_length=1000)
     answers: list[BuilderAnswer] = Field(default_factory=list, max_length=5)
 
+    # Der Titel wird eine Dateikennung und eine Überschrift, deshalb passt nur eine Zeile.
     @field_validator("title")
     @classmethod
     def _one_line(cls, value: str) -> str:
@@ -275,6 +284,7 @@ class GoalAnswer(BaseModel):
 
     answer: str = Field(max_length=2000)
 
+    # Eine leere Antwort würde den Bot ohne neue Angaben noch einmal starten.
     @field_validator("answer")
     @classmethod
     def _not_blank(cls, value: str) -> str:
@@ -301,6 +311,7 @@ class NewAgent(BaseModel):
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(default_factory=list, max_length=5)
     model: ModelChoice | None = None
+    figure: Figure | None = None
 
 
 class RoutineCreate(BaseModel):
@@ -311,6 +322,7 @@ class RoutineCreate(BaseModel):
     time: str = Field(pattern=TIME_PATTERN)
     enabled: bool = True
 
+    # Leerzeichen allein sind kein Name und kein Auftrag.
     @field_validator("name", "prompt")
     @classmethod
     def _not_blank(cls, value: str) -> str:
@@ -329,6 +341,7 @@ class RoutineUpdate(BaseModel):
     time: str | None = Field(default=None, pattern=TIME_PATTERN)
     enabled: bool | None = None
 
+    # Wie beim Anlegen. Fehlt ein Feld, bleibt sein bisheriger Wert.
     @field_validator("name", "prompt")
     @classmethod
     def _not_blank(cls, value: str | None) -> str | None:
@@ -625,9 +638,11 @@ def create_app(
     group_busy: set[str] = set()
     translation_failed_until: dict[str, float] = {}
 
+    # Zählt mit, welche Bots gerade arbeiten. Daraus weiß die Oberfläche, wessen Figur wach ist.
     def tracked(engines: Mapping[str, AgentEngine]) -> dict[str, AgentEngine]:
         return {name: TrackedEngine(item, working) for name, item in engines.items()}
 
+    # Das Modell eines Bots: das gewählte oder, ohne gültige Wahl, das Standardmodell.
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
         if saved and saved[0] in holder:
@@ -670,6 +685,7 @@ def create_app(
         profiles.reload()
         return profiles[profile.id] if profile.id in profiles else profile
 
+    # Alles, was die Oberfläche über einen Bot zeigt. Eigener Name und eigenes Bild gehen vor.
     def public_agent(
         profile: AgentProfile, person: Person, language: Language | str = "de"
     ) -> dict[str, object]:
@@ -684,19 +700,22 @@ def create_app(
             if avatar.is_file():
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
         shown = agent_json(profile, model_choice(profile.id), overrides.name, avatar_url, language)
-        return {**shown, "owned": owner == person}
+        return {**shown, "owned": owner == person, "figure": overrides.figure}
 
+    # Die folgenden Helfer holen etwas anhand seiner ID und melden sonst „nicht gefunden“.
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
             raise HTTPException(404, "Agent nicht gefunden")
         return profiles[agent_id]
 
+    # Der Name, den die Person ihrem Bot gegeben hat, sonst der aus der Vorlage.
     def agent_display_name(agent_id: str) -> str:
         profile = profiles.get(agent_id)
         if profile is None:
             return agent_id
         return store.agent_settings(profile.id).name or profile.name
 
+    # Einen freigeschalteten Bot nutzen mehrere. Jede Person sieht nur ihre eigenen Chats mit ihm.
     def own_chats(person: Person, agent_id: str) -> list[Chat]:
         profile_or_404(agent_id)
         chats = store.list_chats(agent_id)
@@ -708,12 +727,16 @@ def create_app(
             raise HTTPException(404, "Chat nicht gefunden")
         return chat
 
+    # Prüft auch den Bot, damit niemand über einen fremden Bot an die Routine kommt.
     def routine_or_404(agent_id: str, routine_id: str) -> Routine:
         routine = store.get_routine(routine_id)
         if routine is None or routine.agent_id != agent_id:
             raise HTTPException(404, "Routine nicht gefunden")
         return routine
 
+    # Die verbundenen Apps eines Bots, mit frischer Anmeldung. Hier treffen sich die gespeicherte
+    # Verbindung und die Angaben aus mcp_catalog.json. Lässt sich eine Anmeldung nicht erneuern,
+    # fehlt nur diese App.
     async def mcp_servers(agent_id: str) -> dict[str, McpServer]:
         servers = {}
         for key, values in store.connections(agent_id).items():
@@ -919,18 +942,21 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    # --- Gruppenchats: Helfer und Ablauf einer Runde ---
     def group_or_404(group_id: str) -> Group:
         group = store.get_group(group_id)
         if group is None:
             raise HTTPException(404, "Gruppenchat nicht gefunden")
         return group
 
+    # Macht aus dem Titel eine Zeile und lehnt einen leeren ab.
     def clean_group_title(raw: str) -> str:
         title = " ".join(raw.split())
         if not title:
             raise HTTPException(422, "Der Titel darf nicht leer sein")
         return title
 
+    # In einen Gruppenchat dürfen nur Bots, die die Person selbst nutzen darf.
     def clean_group_members(agent_ids: list[str], person: Person) -> list[str]:
         if len(set(agent_ids)) != len(agent_ids):
             raise HTTPException(422, "Jeder Bot darf nur einmal im Gruppenchat sein.")
@@ -939,6 +965,7 @@ def create_app(
                 raise HTTPException(422, f"Unbekannter Bot: {agent_id}")
         return list(agent_ids)
 
+    # Ein Gruppenchat für die Seitenleiste, mit dem Anfang der letzten Nachricht als Vorschau.
     def group_json(group: Group) -> dict[str, object]:
         last = store.last_group_message(group.id)
         last_message = None
@@ -1039,6 +1066,8 @@ def create_app(
         private_chats=private_chats,
     )
 
+    # Läuft beim Start und beim Beenden der App: Routinen anlegen, die Verbindungen zu den Modellen
+    # öffnen und den Zeitplan starten. Tests geben eigene Engines mit und brauchen keinen Zeitplan.
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         for profile in list(profiles.values()):
@@ -1093,6 +1122,8 @@ def create_app(
     app.state.store = store
     app.state.group_busy = group_busy
 
+    # Fehlertexte stehen im Code auf Deutsch und werden erst hier übersetzt, an einer Stelle für
+    # alle.
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail
@@ -1100,6 +1131,7 @@ def create_app(
             detail = tr(detail, language_from(request))
         return JSONResponse({"detail": detail}, status_code=exc.status_code, headers=exc.headers)
 
+    # Dasselbe für Eingaben, die schon an der Prüfung der Felder scheitern.
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         language = language_from(request)
@@ -1116,10 +1148,12 @@ def create_app(
             errors.append(item)
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
+    # Damit prüft das Installationsskript, ob der Agent läuft. Geht ohne Zugangscode.
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # --- Bots: anzeigen, anlegen, ändern, löschen ---
     @app.get("/api/agents")
     def list_agents(request: Request) -> list[dict[str, object]]:
         language = language_from(request)
@@ -1140,15 +1174,20 @@ def create_app(
             if turns > 0 and agent_id in profiles and people.may_use(person, agent_id)
         ]
 
+    # Neuer Bot, Schritt 1: Die KI stellt Rückfragen zur Beschreibung.
     @app.post("/api/agents/builder/questions")
     def builder_questions(body: DescriptionRequest) -> dict[str, list[str]]:
         return {"questions": builder_source.follow_up_questions(body.description)}
 
+    # Neuer Bot, Schritt 2: Aus Beschreibung und Antworten wird ein Entwurf. Gespeichert wird
+    # nichts.
     @app.post("/api/agents/builder/draft")
     def builder_draft(body: DraftRequest) -> AgentDraft:
         answers = [{"question": item.question, "answer": item.answer} for item in body.answers]
         return builder_source.draft_agent(body.description, answers)
 
+    # Neuer Bot, Schritt 3: legt den geprüften Entwurf an, samt Besitzer, Modell, Figur und
+    # Routinen.
     @app.post("/api/agents", status_code=201)
     def create_agent(request: Request, body: NewAgent) -> dict[str, object]:
         language = language_from(request)
@@ -1178,10 +1217,14 @@ def create_app(
             store.set_agent_model(
                 profile.id, body.model.provider, body.model.model, body.model.effort
             )
+        if body.figure is not None:
+            store.set_agent_figure(profile.id, body.figure)
         profiles.reload()
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
         return public_agent(profile, person_of(request), language)
 
+    # Löscht einen selbst angelegten Bot mit allem, was zu ihm gehört. Nicht während er arbeitet,
+    # sonst schriebe er in einen Ordner, den es nicht mehr gibt.
     @app.delete("/api/agents/{agent_id}", status_code=204)
     def delete_agent(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
@@ -1201,13 +1244,17 @@ def create_app(
             path.unlink(missing_ok=True)
         profiles.reload()
 
+    # Ändert Name oder Figur.
     @app.patch("/api/agents/{agent_id}")
-    def update_agent(request: Request, agent_id: str, body: AgentName) -> dict[str, object]:
+    def update_agent(request: Request, agent_id: str, body: AgentUpdate) -> dict[str, object]:
         profile = profile_or_404(agent_id)
         if body.name is not None:
             store.set_agent_name(agent_id, clean_agent_name(body.name))
+        if body.figure is not None:
+            store.set_agent_figure(agent_id, body.figure)
         return public_agent(profile, person_of(request), language_from(request))
 
+    # Das eigene Bild eines Bots. Es liegt im Datenordner unter „avatars“ und ersetzt die Figur.
     @app.get("/api/agents/{agent_id}/avatar")
     def get_avatar(agent_id: str) -> FileResponse:
         profile_or_404(agent_id)
@@ -1217,6 +1264,7 @@ def create_app(
             raise HTTPException(404, "Kein Bild gesetzt")
         return FileResponse(path, media_type=AVATAR_TYPES.get(ext or "", "image/png"))
 
+    # Der Typ wird am Inhalt erkannt, nicht am Dateinamen, denn der lässt sich beliebig wählen.
     @app.post("/api/agents/{agent_id}/avatar")
     def upload_avatar(request: Request, agent_id: str, body: AvatarUpload) -> dict[str, object]:
         profile = profile_or_404(agent_id)
@@ -1237,6 +1285,7 @@ def create_app(
         store.set_agent_avatar(agent_id, ext)
         return public_agent(profile, person_of(request), language_from(request))
 
+    # Danach zeigt die Oberfläche wieder die Figur.
     @app.delete("/api/agents/{agent_id}/avatar", status_code=204)
     def delete_avatar(agent_id: str) -> None:
         profile_or_404(agent_id)
@@ -1245,12 +1294,15 @@ def create_app(
             (settings.data_dir / "avatars" / f"{agent_id}.{ext}").unlink(missing_ok=True)
         store.clear_agent_avatar(agent_id)
 
+    # --- Anweisungen und Gedächtnis eines Bots ---
+    # Beides sind Textdateien in seinem Ordner.
     @app.get("/api/agents/{agent_id}/instructions")
     def get_instructions(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         path = prepare_workspace(settings.data_dir, profile) / "instructions.md"
         return {"content": path.read_text(encoding="utf-8") if path.is_file() else ""}
 
+    # Der Bot selbst darf seine Anweisungen nur lesen, ändern kann sie nur die Person.
     @app.put("/api/agents/{agent_id}/instructions")
     def save_instructions(agent_id: str, body: Instructions) -> dict[str, str]:
         profile = profile_or_404(agent_id)
@@ -1258,12 +1310,14 @@ def create_app(
         (workspace / "instructions.md").write_text(body.content, encoding="utf-8", newline="\n")
         return {"content": body.content}
 
+    # Was der Bot über die Person und seine Arbeit gelernt hat (memories/user/AGENTS.md).
     @app.get("/api/agents/{agent_id}/memory")
     def get_memory(agent_id: str) -> dict[str, str]:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
         return {"content": read_bot_memory(workspace, profile.name)}
 
+    # Die Person darf das Gelernte berichtigen.
     @app.put("/api/agents/{agent_id}/memory")
     def save_memory(agent_id: str, body: Memory) -> dict[str, str]:
         profile = profile_or_404(agent_id)
@@ -1271,12 +1325,15 @@ def create_app(
         write_bot_memory(workspace, body.content)
         return {"content": body.content}
 
+    # Leert nur das Gedächtnis. Anweisungen und Dateien bleiben, anders als bei reset_memory.
     @app.delete("/api/agents/{agent_id}/memory", status_code=204)
     def clear_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
         workspace = prepare_workspace(settings.data_dir, profile)
         reset_bot_memory(workspace, profile.name)
 
+    # --- Ziele ---
+    # Sie liegen als Markdown-Dateien im Ordner des Bots, die Berichte dazu in der Datenbank.
     def goal_dict(goal: Goal, language: Language | str = "de") -> dict[str, str]:
         return {
             "slug": goal.slug,
@@ -1290,6 +1347,7 @@ def create_app(
             "notes": goal.notes,
         }
 
+    # Ein Bericht des Bots zu einem Ziel, wie ihn die Oberfläche braucht.
     def goal_update_json(update: GoalUpdateRecord) -> dict[str, object]:
         return {
             "id": update.id,
@@ -1297,12 +1355,17 @@ def create_app(
             "done": update.done,
             "state": update.state,
             "needs_user": update.needs_user,
+            "answer": update.answer,
             "source": update.source,
         }
 
+    # „Wartet auf dich“ ist kein eigener Status: Das Ziel ist aktiv und der letzte Bericht stellt
+    # eine Frage, die noch offen ist.
     def awaits_answer(goal: Goal, update: GoalUpdateRecord | None) -> bool:
         return goal.status == "active" and update is not None and bool(update.open_question)
 
+    # Das Ziel mit allem drum herum: letzter Bericht, fertige Dateien und ob der Bot gerade daran
+    # arbeitet.
     def goal_status_dict(
         agent_id: str,
         workspace: Path,
@@ -1321,6 +1384,7 @@ def create_app(
             "run_error": tr(error, language) if error else None,
         }
 
+    # Die Ziele eines Bots.
     @app.get("/api/agents/{agent_id}/goals")
     def get_goals(request: Request, agent_id: str) -> list[dict[str, object]]:
         language = language_from(request)
@@ -1332,6 +1396,8 @@ def create_app(
             for goal in list_goals(workspace)
         ]
 
+    # Hilft beim Formulieren eines neuen Ziels. Die KI kennt dafür Anweisungen und Firmenregeln,
+    # beide gekürzt, damit die Anfrage klein bleibt.
     @app.post("/api/agents/{agent_id}/goals/assist")
     def assist_goal(agent_id: str, body: GoalAssistRequest) -> GoalAssist:
         profile = profile_or_404(agent_id)
@@ -1350,6 +1416,7 @@ def create_app(
             answers,
         )
 
+    # Speichert ein neues Ziel als Datei im Ordner des Bots.
     @app.post("/api/agents/{agent_id}/goals", status_code=201)
     def create_goal(request: Request, agent_id: str, body: GoalCreate) -> dict[str, str]:
         profile = profile_or_404(agent_id)
@@ -1363,6 +1430,7 @@ def create_app(
         )
         return goal_dict(goal, language_from(request))
 
+    # Ändert nur die Felder, die mitgeschickt wurden.
     @app.patch("/api/agents/{agent_id}/goals/{slug}")
     def patch_goal(request: Request, agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
         profile = profile_or_404(agent_id)
@@ -1410,6 +1478,8 @@ def create_app(
             raise HTTPException(409, "Der Bot arbeitet gerade an diesem Ziel.")
         return workspace, goal
 
+    # Ein einzelnes Ziel läuft über die Heartbeat-Routine. So landen Auftrag und Ergebnis in ihrem
+    # Chat.
     def start_goal(agent_id: str, workspace: Path, goal: Goal) -> dict[str, str]:
         ensure_default_routines(store, agent_id, settings.dreaming_time, settings.heartbeat_time)
         heartbeat = next(
@@ -1418,11 +1488,14 @@ def create_app(
         runner.start_goal(heartbeat, workspace, goal)
         return {"status": "started"}
 
+    # „Jetzt daran arbeiten“. Antwortet sofort, der Bot arbeitet im Hintergrund weiter.
     @app.post("/api/agents/{agent_id}/goals/{slug}/run", status_code=202)
     async def run_goal(agent_id: str, slug: str) -> dict[str, str]:
         workspace, goal = idle_active_goal(agent_id, slug)
         return start_goal(agent_id, workspace, goal)
 
+    # Speichert die Antwort zuerst, damit sie auch dann nicht verloren geht, wenn der Lauf
+    # scheitert.
     @app.post("/api/agents/{agent_id}/goals/{slug}/answer", status_code=202)
     async def answer_goal(agent_id: str, slug: str, body: GoalAnswer) -> dict[str, str]:
         workspace, goal = idle_active_goal(agent_id, slug)
@@ -1432,6 +1505,7 @@ def create_app(
         store.answer_goal_update(update.id, body.answer)
         return start_goal(agent_id, workspace, goal)
 
+    # Der Verlauf eines Ziels. Der Name wird geprüft, weil er Teil eines Dateipfads ist.
     @app.get("/api/agents/{agent_id}/goals/{slug}/updates")
     def get_goal_updates(agent_id: str, slug: str) -> list[dict[str, object]]:
         profile = profile_or_404(agent_id)
@@ -1442,6 +1516,8 @@ def create_app(
             raise HTTPException(404, "Ziel nicht gefunden")
         return [goal_update_json(item) for item in store.list_goal_updates(agent_id, slug)]
 
+    # Alle Ziele aller Bots der Person: zuerst, was auf eine Antwort wartet, darin das Neueste
+    # oben. Das zweite Sortieren behält die Reihenfolge des ersten bei.
     @app.get("/api/goals")
     def list_all_goals(request: Request) -> list[dict[str, object]]:
         language = language_from(request)
@@ -1465,6 +1541,7 @@ def create_app(
         )
         return entries
 
+    # --- Routinen: Aufträge, die ein Bot täglich zu fester Zeit ausführt ---
     def routine_json(routine: Routine, language: Language | str = "de") -> dict[str, object]:
         last_message = routine.last_message
         if isinstance(last_message, str):
@@ -1484,6 +1561,7 @@ def create_app(
             "running": routine.id in runner.running,
         }
 
+    # Dreaming steht immer oben, danach nach Uhrzeit.
     def sorted_routines(agent_id: str) -> list[Routine]:
         routines = store.list_routines(agent_id)
         routines.sort(
@@ -1491,6 +1569,7 @@ def create_app(
         )
         return routines
 
+    # Legt fehlende Standard-Routinen gleich mit an, damit auch ältere Bots sie haben.
     @app.get("/api/agents/{agent_id}/routines")
     def get_routines(request: Request, agent_id: str) -> list[dict[str, object]]:
         language = language_from(request)
@@ -1498,6 +1577,7 @@ def create_app(
         ensure_default_routines(store, agent_id, settings.dreaming_time, settings.heartbeat_time)
         return [routine_json(routine, language) for routine in sorted_routines(agent_id)]
 
+    # Eine eigene Routine der Person.
     @app.post("/api/agents/{agent_id}/routines", status_code=201)
     def create_routine(request: Request, agent_id: str, body: RoutineCreate) -> dict[str, object]:
         profile_or_404(agent_id)
@@ -1511,6 +1591,8 @@ def create_app(
         )
         return routine_json(routine, language_from(request))
 
+    # Bei Dreaming und Heartbeat lassen sich nur Uhrzeit und An/Aus ändern, denn ihr Auftrag gehört
+    # zur App.
     @app.patch("/api/agents/{agent_id}/routines/{routine_id}")
     def patch_routine(
         request: Request, agent_id: str, routine_id: str, body: RoutineUpdate
@@ -1536,6 +1618,7 @@ def create_app(
             raise HTTPException(404, "Routine nicht gefunden")
         return routine_json(updated, language)
 
+    # Dreaming und Heartbeat bleiben, sonst pflegt niemand mehr Gedächtnis und Ziele.
     @app.delete("/api/agents/{agent_id}/routines/{routine_id}", status_code=204)
     def delete_routine(agent_id: str, routine_id: str) -> None:
         profile_or_404(agent_id)
@@ -1546,6 +1629,7 @@ def create_app(
             raise HTTPException(403, HEARTBEAT_DELETE_ERROR)
         store.delete_routine(routine.id)
 
+    # Startet eine Routine sofort. Der tägliche Lauf findet trotzdem statt.
     @app.post("/api/agents/{agent_id}/routines/{routine_id}/run", status_code=202)
     async def run_routine(agent_id: str, routine_id: str) -> dict[str, str]:
         profile_or_404(agent_id)
@@ -1556,15 +1640,26 @@ def create_app(
             raise HTTPException(409, "Die Routine läuft gerade")
         return {"status": "started"}
 
+    # --- Wissen: Marke, Regeln, Dokumente, Gelerntes ---
+    # Gilt für alle Bots gemeinsam.
     @app.get("/api/knowledge/brand")
     def get_brand_profile(request: Request) -> dict[str, object]:
         return localize_brand_profile(load_brand_profile(settings.data_dir), language_from(request))
 
+    # Eigene Änderungen am Markenprofil. Sie bleiben, auch wenn die Dokumente neu gelesen werden.
+    @app.patch("/api/knowledge/brand")
+    def edit_brand(body: BrandChanges, request: Request) -> dict[str, object]:
+        profile = edit_brand_profile(settings.data_dir, body.sent())
+        return localize_brand_profile(profile, language_from(request))
+
+    # Liest das Markenprofil neu aus den Dokumenten. Das kostet eine KI-Anfrage.
     @app.post("/api/knowledge/brand/refresh")
     def refresh_brand(request: Request) -> dict[str, object]:
         profile = refresh_brand_profile(settings.data_dir, brand_source)
         return localize_brand_profile(profile, language_from(request))
 
+    # Feste Vorgaben für jedes Gespräch. Die Bots lesen sie nur, ändern können sie der Admin und
+    # der Curator.
     @app.get("/api/knowledge/rules")
     def get_rules() -> dict[str, str]:
         return {"content": read_rules(settings.data_dir)}
@@ -1574,10 +1669,13 @@ def create_app(
         write_rules(settings.data_dir, body.content)
         return {"content": body.content}
 
+    # Übersicht der hochgeladenen Dokumente, ohne deren Text.
     @app.get("/api/knowledge/documents")
     def list_knowledge_documents() -> list[dict[str, object]]:
         return list_documents(settings.data_dir)
 
+    # Speichert Original und Text. Das Markenprofil entsteht danach im Hintergrund, damit niemand
+    # darauf warten muss.
     @app.post("/api/knowledge/documents", status_code=201)
     def upload_knowledge_document(
         body: KnowledgeUpload, background_tasks: BackgroundTasks
@@ -1593,12 +1691,15 @@ def create_app(
         background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
         return entry
 
+    # Auch hier wird das Markenprofil neu gelesen, sonst stünde darin noch, was im Dokument stand.
     @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
     def remove_knowledge_document(doc_id: str, background_tasks: BackgroundTasks) -> None:
         if not delete_document(settings.data_dir, doc_id):
             raise HTTPException(404, "Dokument nicht gefunden")
         background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
 
+    # Das Original immer als Download, nie im Browser geöffnet: Eine Datei könnte Skripte
+    # enthalten.
     @app.get("/api/knowledge/documents/{doc_id}/file", response_model=None)
     def download_knowledge_document(doc_id: str) -> FileResponse:
         found = document_file(settings.data_dir, doc_id)
@@ -1614,6 +1715,7 @@ def create_app(
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
+    # Der ausgelesene Text, also genau das, was die Bots aus dem Dokument kennen.
     @app.get("/api/knowledge/documents/{doc_id}/text")
     def knowledge_document_text(doc_id: str) -> dict[str, str]:
         text = document_text(settings.data_dir, doc_id)
@@ -1621,6 +1723,7 @@ def create_app(
             raise HTTPException(404, "Dokument nicht gefunden")
         return {"content": text}
 
+    # Meldungen kommen von den Bots über das Tool wissen_melden (flagging.py).
     def flag_json(flag: KnowledgeFlag) -> dict[str, object]:
         return {
             "id": flag.id,
@@ -1637,12 +1740,14 @@ def create_app(
             "resolved_at": flag.resolved_at,
         }
 
+    # Alle Meldungen oder nur die mit einem Status.
     @app.get("/api/knowledge/flags")
     def list_knowledge_flags(
         status: str | None = Query(default=None, pattern=r"^(offen|erledigt|verworfen)$"),
     ) -> list[dict[str, object]]:
         return [flag_json(flag) for flag in store.list_flags(status)]
 
+    # Der Admin verwirft eine Meldung oder öffnet sie wieder. „Erledigt“ setzt nur der Curator.
     @app.patch("/api/knowledge/flags/{flag_id}")
     def update_knowledge_flag(flag_id: int, body: FlagUpdate) -> dict[str, object]:
         flag = store.set_flag_status(flag_id, body.status)
@@ -1650,10 +1755,12 @@ def create_app(
             raise HTTPException(404, "Meldung nicht gefunden")
         return flag_json(flag)
 
+    # Fachwissen sind Themen-Dateien, die der Curator aus Meldungen und Chats pflegt.
     @app.get("/api/knowledge/fachwissen")
     def list_fachwissen() -> list[dict[str, object]]:
         return fachwissen_overview(settings.data_dir)
 
+    # Der Text eines Themas.
     @app.get("/api/knowledge/fachwissen/{name}")
     def get_fachwissen(name: str) -> dict[str, str]:
         content = fachwissen_text(settings.data_dir, name)
@@ -1661,6 +1768,8 @@ def create_app(
             raise HTTPException(404, "Thema nicht gefunden")
         return {"path": f"fachwissen/{name}.md", "content": content}
 
+    # --- Curator: pflegt nachts das gemeinsame Wissen ---
+    # Zeitplan, letzter Lauf und Zahl der offenen Meldungen.
     def curator_payload(language: Language | str = "de") -> dict[str, object]:
         current = curator_settings(store, settings.curator_time)
         last = store.last_curator_run()
@@ -1686,17 +1795,20 @@ def create_app(
     def get_curator(request: Request) -> dict[str, object]:
         return curator_payload(language_from(request))
 
+    # Uhrzeit und An/Aus des nächtlichen Laufs.
     @app.put("/api/knowledge/curator")
     def update_curator(request: Request, body: CuratorConfig) -> dict[str, object]:
         save_curator_settings(store, settings.curator_time, time=body.time, enabled=body.enabled)
         return curator_payload(language_from(request))
 
+    # Startet den Curator sofort, aber nie zweimal gleichzeitig.
     @app.post("/api/knowledge/curator/run", status_code=202)
     async def run_curator() -> dict[str, str]:
         if not curator_runner.start():
             raise HTTPException(409, "Der Curator läuft gerade.")
         return {"status": "started"}
 
+    # Eine Änderung des Curators mit Vorher und Nachher, damit die Person sie prüfen kann.
     def change_json(change: KnowledgeChange, language: Language | str = "de") -> dict[str, object]:
         return {
             "id": change.id,
@@ -1711,6 +1823,7 @@ def create_app(
             "reverted_at": change.reverted_at,
         }
 
+    # Die letzten Änderungen am Wissen, neueste zuerst.
     @app.get("/api/knowledge/changes")
     def list_knowledge_changes(
         request: Request,
@@ -1719,6 +1832,7 @@ def create_app(
         language = language_from(request)
         return [change_json(change, language) for change in store.list_knowledge_changes(limit)]
 
+    # Macht eine Änderung des Curators rückgängig.
     @app.post("/api/knowledge/changes/{change_id}/revert")
     def revert_change(request: Request, change_id: int) -> dict[str, object]:
         try:
@@ -1727,6 +1841,8 @@ def create_app(
             raise HTTPException(error.status_code, str(error)) from error
         return change_json(change, language_from(request))
 
+    # --- Bibliothek: fertige Dateien eines Bots ---
+    # Zeigt Bilder, Videos und Dokumente aus seinem Ordner, aber keine Arbeitsnotizen.
     @app.get("/api/agents/{agent_id}/library")
     def list_library(agent_id: str) -> list[dict[str, object]]:
         profile = profile_or_404(agent_id)
@@ -1759,6 +1875,8 @@ def create_app(
         entries.sort(key=lambda item: item[0], reverse=True)
         return [entry for _, entry in entries]
 
+    # Gibt eine Datei heraus. Der Pfad kommt aus dem Browser, deshalb wird streng geprüft, dass er
+    # im Ordner des Bots bleibt und nichts Verborgenes trifft.
     @app.get("/api/agents/{agent_id}/library/file", response_model=None)
     def library_file(
         agent_id: str, path: str = Query(min_length=1, max_length=500)
@@ -1791,11 +1909,15 @@ def create_app(
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
+    # --- Modelle ---
+    # Anbieter mit ihren Modellen und ob ein Schlüssel hinterlegt ist.
     @app.get("/api/providers")
     async def list_providers(request: Request, refresh: bool = False) -> list[dict[str, object]]:
         language = language_from(request)
         return [p.public(language) for p in await provider_source.check_all(refresh)]
 
+    # Wählt Modell und Denkaufwand. Passt der bisherige Denkaufwand nicht zum neuen Modell, fällt
+    # er still auf den Standard zurück. Nur ein ausdrücklich gewählter wird abgelehnt.
     @app.put("/api/agents/{agent_id}/model")
     async def set_model(agent_id: str, body: ModelChoice) -> dict[str, str | None]:
         profile_or_404(agent_id)
@@ -1822,11 +1944,14 @@ def create_app(
         store.set_agent_model(agent_id, body.provider, body.model, effort)
         return model_choice(agent_id)
 
+    # Löscht nur die Chats der Person, nicht die anderer Nutzer desselben Bots.
     @app.delete("/api/agents/{agent_id}/chats", status_code=204)
     def delete_all_chats(request: Request, agent_id: str) -> None:
         for chat in own_chats(person_of(request), agent_id):
             store.delete_chat(chat.id)
 
+    # Setzt den Bot zurück. Bei Bots aus team.toml wird der ganze Ordner gelöscht und neu aus der
+    # Vorlage kopiert. Eigene Bots haben keine Vorlage, bei ihnen wird nur das Gedächtnis geleert.
     @app.post("/api/agents/{agent_id}/memory/reset", status_code=204)
     def reset_memory(agent_id: str) -> None:
         profile = profile_or_404(agent_id)
@@ -1837,21 +1962,25 @@ def create_app(
         workspace = prepare_workspace(settings.data_dir, profile)
         reset_bot_memory(workspace, profile.name)
 
+    # --- Chats ---
     def chat_json(chat: Chat, language: Language | str = "de") -> dict[str, str]:
         data = chat.public()
         data["title"] = localize_chat_title(data["title"], language)
         return data
 
+    # Fehler sind auf Deutsch gespeichert und werden erst beim Anzeigen übersetzt.
     def public_message(item: dict[str, Any], language: Language | str = "de") -> dict[str, Any]:
         if language != "en" or not item.get("error"):
             return item
         return {**item, "error": tr(str(item["error"]), language)}
 
+    # Die Chats der Person mit diesem Bot.
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(request: Request, agent_id: str) -> list[dict[str, str]]:
         language = language_from(request)
         return [chat_json(c, language) for c in own_chats(person_of(request), agent_id)]
 
+    # Merkt sich auch, wem der Chat gehört. Danach richten sich alle Rechte.
     @app.post("/api/agents/{agent_id}/chats", status_code=201)
     def create_chat(request: Request, agent_id: str) -> dict[str, str]:
         profile_or_404(agent_id)
@@ -1859,12 +1988,15 @@ def create_app(
         people.assign("chat", chat.id, person_of(request))
         return chat_json(chat, language_from(request))
 
+    # Nur der Titel ändert sich, der Verlauf bleibt.
     @app.patch("/api/chats/{chat_id}")
     def rename_chat(request: Request, chat_id: str, body: RenameChat) -> dict[str, str]:
         chat_or_404(chat_id)
         store.rename_chat(chat_id, " ".join(body.title.split()))
         return chat_json(chat_or_404(chat_id), language_from(request))
 
+    # Legt einen Anhang in den Ordner des Bots. Gibt es den Namen schon, bekommt er eine Nummer,
+    # damit nichts überschrieben wird.
     @app.post("/api/chats/{chat_id}/files", status_code=201)
     def upload_file(chat_id: str, body: Upload) -> dict[str, str]:
         chat = chat_or_404(chat_id)
@@ -1885,18 +2017,24 @@ def create_app(
         target.write_bytes(data)
         return {"path": f"uploads/{target.name}", "name": target.name}
 
+    # Löscht einen Chat mit seinem Verlauf.
     @app.delete("/api/chats/{chat_id}", status_code=204)
     def delete_chat(chat_id: str) -> None:
         chat_or_404(chat_id)
         store.delete_chat(chat_id)
 
+    # --- Apps verbinden ---
+    # Angefangene Anmeldungen, die noch auf die Antwort der App warten. Nur im Speicher: Nach einem
+    # Neustart beginnt man die Anmeldung neu.
     pending: dict[str, oauth.PendingLogin] = {}
 
+    # Alle Apps aus mcp_catalog.json. Für eine neue App reicht dort ein Eintrag.
     @app.get("/api/tools")
     def list_catalog(request: Request) -> list[dict[str, str]]:
         language = language_from(request)
         return [entry.public(language) for entry in catalog.values()]
 
+    # Das Logo wird einmal von der Seite der App geholt und danach aus dem Datenordner geliefert.
     @app.get("/api/tools/{key}/icon", response_model=None)
     async def app_icon(key: str) -> FileResponse:
         if key not in catalog:
@@ -1907,6 +2045,7 @@ def create_app(
             raise HTTPException(404, "Kein Logo gefunden")
         return FileResponse(icon, headers={"Cache-Control": "max-age=604800"})
 
+    # Die verbundenen Apps eines Bots und welche ihrer Aktionen „Immer“ erlaubt sind.
     @app.get("/api/agents/{agent_id}/tools")
     def list_connections(agent_id: str) -> list[dict[str, Any]]:
         profile_or_404(agent_id)
@@ -1930,6 +2069,7 @@ def create_app(
         profile_or_404(agent_id)
         store.disallow_tool(agent_id, tool)
 
+    # Startet die Anmeldung bei einer App aus dem Katalog.
     @app.post("/api/agents/{agent_id}/tools/{key}/connect")
     async def connect_app(agent_id: str, key: str, body: ConnectApp) -> dict[str, str]:
         profile_or_404(agent_id)
@@ -1958,6 +2098,8 @@ def create_app(
         values = {"name": name, "url": entry.url, "token": body.key}
         store.save_connection(agent_id, key, values)
 
+    # Verbindet eine App über ihre Adresse. Steht sie im Katalog, gilt dessen Eintrag. Verlangt der
+    # Server keine Anmeldung, ist sie sofort verbunden.
     @app.post("/api/agents/{agent_id}/tools/url")
     async def connect_by_url(agent_id: str, body: ConnectByUrl) -> dict[str, str]:
         profile_or_404(agent_id)
@@ -2002,6 +2144,8 @@ def create_app(
             "url": oauth.authorization_url(login, state, challenge, redirect_uri),
         }
 
+    # Jede App kennt uns nur nach einer einmaligen Registrierung. Sie wird gespeichert und danach
+    # wiederverwendet.
     async def registered_client(
         metadata: dict[str, object], redirect_uri: str
     ) -> dict[str, object]:
@@ -2031,17 +2175,21 @@ def create_app(
         }
         store.save_connection(login.agent_id, login.key, values)
 
+    # Löscht die Anmeldung und die dauerhaften Freigaben der App.
     @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
     def disconnect_tool(agent_id: str, tool_key: str) -> None:
         profile_or_404(agent_id)
         store.delete_connection(agent_id, tool_key)
 
+    # --- Nachrichten und Freigaben ---
     @app.get("/api/chats/{chat_id}/messages")
     def list_messages(request: Request, chat_id: str) -> list[dict[str, Any]]:
         language = language_from(request)
         chat_or_404(chat_id)
         return [public_message(item, language) for item in store.list_messages(chat_id)]
 
+    # Speichert die Nachricht und liefert die Antwort Stück für Stück. Bei Anhängen sieht die
+    # Person nur die Namen, der Bot bekommt die Pfade.
     @app.post("/api/chats/{chat_id}/messages")
     async def send_message(request: Request, chat_id: str, body: SendMessage) -> StreamingResponse:
         chat = chat_or_404(chat_id)
@@ -2060,6 +2208,7 @@ def create_app(
         store.add_message(chat_id, "user", shown)
         return await start_turn(chat, engine_text, history, language_from(request))
 
+    # Alle offenen Freigaben der Person, auch aus täglichen Läufen.
     @app.get("/api/approvals")
     def list_pending_approvals(request: Request) -> list[dict[str, Any]]:
         person = person_of(request)
@@ -2111,6 +2260,8 @@ def create_app(
         )
         return await start_turn(chat, "", [], language_from(request), batch, heartbeat)
 
+    # Beantwortet die letzte Frage neu. Nach einer Freigabe geht das nicht, weil die Aktion schon
+    # ausgeführt sein kann und sonst doppelt liefe.
     @app.post("/api/chats/{chat_id}/regenerate")
     async def regenerate(request: Request, chat_id: str) -> StreamingResponse:
         chat = chat_or_404(chat_id)
@@ -2128,6 +2279,7 @@ def create_app(
         text = f"Bitte beantworte meine letzte Nachricht noch einmal neu und anders:\n{question}"
         return await start_turn(chat, text, history, language_from(request))
 
+    # --- Gruppenchats: Schnittstelle für die Oberfläche ---
     @app.get("/api/groups")
     def list_groups(request: Request) -> list[dict[str, object]]:
         person = person_of(request)
@@ -2137,6 +2289,7 @@ def create_app(
             if people.group_owner(group.id) == person
         ]
 
+    # Legt einen Gruppenchat an. Er gehört nur der Person, die ihn anlegt.
     @app.post("/api/groups", status_code=201)
     def create_group(request: Request, body: GroupCreate) -> dict[str, object]:
         person = person_of(request)
@@ -2146,6 +2299,8 @@ def create_app(
         people.assign("group", group.id, person)
         return group_json(group)
 
+    # Prüft erst Titel und Mitglieder, bevor etwas gespeichert wird. So bleibt bei einem Fehler
+    # alles beim Alten.
     @app.patch("/api/groups/{group_id}")
     def update_group(request: Request, group_id: str, body: GroupUpdate) -> dict[str, object]:
         person = person_of(request)
@@ -2160,17 +2315,20 @@ def create_app(
             store.set_group_members(group_id, members)
         return group_json(group_or_404(group_id))
 
+    # Löscht den Gruppenchat, die Bots bleiben.
     @app.delete("/api/groups/{group_id}", status_code=204)
     def delete_group(group_id: str) -> None:
         group_or_404(group_id)
         store.delete_group(group_id)
 
+    # Der ganze Verlauf eines Gruppenchats.
     @app.get("/api/groups/{group_id}/messages")
     def list_group_messages(request: Request, group_id: str) -> list[dict[str, Any]]:
         language = language_from(request)
         group_or_404(group_id)
         return [public_message(item, language) for item in store.list_group_messages(group_id)]
 
+    # Speichert die Nachricht und lässt die Bots nacheinander antworten, siehe stream_group_turn.
     @app.post("/api/groups/{group_id}/messages")
     async def send_group_message(
         request: Request, group_id: str, body: GroupMessage

@@ -242,6 +242,7 @@ def list_subagents(workspace: Path) -> list[SubagentInfo]:
     return subagents
 
 
+# Der Kopf einer SKILL.md zwischen den „---“-Zeilen, mit Name und Beschreibung.
 def _frontmatter(path: Path) -> dict[str, object]:
     text = path.read_text(encoding="utf-8")
     if not text.startswith("---"):

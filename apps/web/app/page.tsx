@@ -5,6 +5,10 @@ import { Onboarding } from "@/components/onboarding/Onboarding";
 import { Workspace } from "@/components/Workspace";
 import { MeContext, type Me } from "@/lib/me";
 
+/**
+ * Die einzige Seite der App: erst die Einrichtung, danach der Hauptbildschirm. Ist alles
+ * eingerichtet, leitet Onboarding sofort weiter.
+ */
 export default function Page() {
   const [me, setMe] = useState<Me | null>(null);
   if (!me) return <Onboarding onReady={setMe} />;

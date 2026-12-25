@@ -277,6 +277,7 @@ def test_brand_endpoints_and_upload_regeneration(client: TestClient, tmp_path: P
         "notes": "",
         "updated_at": None,
         "generated_by": None,
+        "edited": [],
     }
 
     first = upload(client, "ci.txt", SAMPLE_TEXT.encode("utf-8"))

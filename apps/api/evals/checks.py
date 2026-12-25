@@ -52,10 +52,12 @@ def _plain(text: str) -> str:
     return re.sub(r"[*`]", "", text).strip()
 
 
+# Kleine Helfer zum Lesen von Markdown-Tabellen. Hier: eine Zeile in ihre Felder zerlegen.
 def _cells(row: str) -> list[str]:
     return [_plain(cell) for cell in row.strip("|").split("|")]
 
 
+# „Preis (EUR)“ zählt als Spalte „Preis“, denn Bots ergänzen gern Einheiten.
 def _same_column(name: str, column: str) -> bool:
     return name.casefold().startswith(column.casefold())
 
@@ -70,10 +72,12 @@ def _found(text: str, choices: str | list[str]) -> bool:
     return any(option.casefold() in text.casefold() for option in options)
 
 
+# Bei mehreren erlaubten Schreibweisen steht die erste in der Fehlermeldung.
 def _label(choices: str | list[str]) -> str:
     return choices if isinstance(choices, str) else choices[0]
 
 
+# Meldet, welche verlangten Begriffe im Text fehlen.
 def _missing(text: str, terms: list[str | list[str]]) -> Problem:
     missing = [_label(term) for term in terms if not _found(text, term)]
     return f"Es fehlt: {', '.join(missing)}" if missing else None
@@ -169,6 +173,7 @@ def check_column(
     return f"{spalte}: {', '.join(cells)} statt {', '.join(map(_label, werte))}"
 
 
+# Alle Zahlen einer Spalte. „None“ steht für ein Feld ohne Zahl.
 def _numbers(text: str, column: str) -> list[float | None]:
     return [number(_cell(row, column)) for row in table(text, column)]
 
@@ -224,6 +229,7 @@ def check_cell(
     return _missing(cell, begriffe or [])
 
 
+# Das erste Feld benennt die Zeile, z. B. den Kanal oder das Produkt.
 def _first(row: dict[str, str]) -> str:
     return next(iter(row.values()))
 

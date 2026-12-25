@@ -6,6 +6,7 @@ from evals.score import ABORTED, NOT_NOTICED, PASSED, TOO_EARLY, VERDICTS, Score
 from evals.tasks import Task
 
 
+# Anteil mit Prozent. Ohne Läufe gibt es nichts zu teilen.
 def _share(part: int, whole: int) -> str:
     return f"{part} von {whole} ({100 * part / whole:.0f} %)" if whole else "keine Daten"
 
@@ -52,6 +53,7 @@ def _quoted(text: str) -> str:
     return "\n".join(f"> {line}".rstrip() for line in text.strip().splitlines())
 
 
+# Eine Aufgabe im Bericht: wie oft bestanden, wie gut und woran die übrigen Läufe scheiterten.
 def _row(task: Task, runs: list[Score]) -> str:
     counts = Counter(run.verdict for run in runs)
     others = [f"{counts[v]}x {v}" for v in VERDICTS if v != PASSED and counts[v]]

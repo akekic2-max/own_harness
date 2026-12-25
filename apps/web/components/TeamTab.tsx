@@ -20,6 +20,7 @@ export function TeamTab() {
     setBots(await api.teamBots());
   }, []);
 
+  // Jede Änderung läuft hierüber: ausführen, Listen neu laden, Fehler anzeigen.
   const run = useCallback(
     async (action: () => Promise<unknown>) => {
       setError(null);
@@ -124,6 +125,9 @@ function InviteCard({ name, code }: { name: string; code: string }) {
   );
 }
 
+/**
+ * Ein Bot mit Häkchen für alle, die ihn mitbenutzen dürfen. Der Besitzer fehlt, er darf es immer.
+ */
 function BotRow(props: {
   bot: SharedBot;
   people: TeamPerson[];

@@ -9,7 +9,8 @@ invents outside the candidates (or the document text for fonts) is dropped. With
 a model or key, the deterministic candidates are saved as-is and the tone is `None`.
 
 The result lives under `<data_dir>/wissen/markenprofil.json` plus an agent-readable
-`markenprofil.md` which the engine loads as memory.
+`markenprofil.md` which the engine loads as memory. Changes made by hand are kept
+apart from it (see `brand_edits`) and lie on top of what the documents say.
 """
 
 import json
@@ -28,6 +29,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pypdf import PdfReader
 
 from harness_api.agent_builder import parse_json
+from harness_api.brand_edits import apply_edits, load_edits, save_edits
 from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings
 from harness_api.i18n import tr
@@ -70,6 +72,16 @@ _STANDARD_FONT_PREFIXES = (
     "symbol",
     "zapfdingbats",
     "arial",
+)
+BRAND_ROLES = (
+    "Primärfarbe",
+    "Sekundärfarbe",
+    "Akzent",
+    "Hintergrund",
+    "Text",
+    "Verlauf",
+    "Headlines",
+    "Fließtext",
 )
 _GENERATED_BY = ("ki", "automatisch")
 _TONE_HINT_RE = re.compile(r"(?i)tone|tonalit|voice|stil|sprache")
@@ -732,6 +744,7 @@ class BrandProfileBuilder:
         thread_id = f"brand-profile-{uuid.uuid4().hex}"
         return factory(helper.model, thread_id, None)
 
+    # Ohne Schlüssel kann keine KI die Dokumente auslesen.
     def _has_key(self) -> bool:
         return bool(ModelAccess(self.settings).key(helper_model(self.settings).provider))
 
@@ -818,15 +831,15 @@ def _tone_markdown(tone: dict[str, Any]) -> list[str]:
 def _brand_details_markdown(profile: dict[str, Any]) -> list[str]:
     """Render brand name, description, briefing, audience and positioning as bullets."""
     fields = (
-        ("Name", "brand_name", MAX_BRAND_NAME),
-        ("Beschreibung", "description", MAX_PROFILE_STRING),
-        ("Briefing", "brief", MAX_PROFILE_STRING),
-        ("Zielgruppe", "audience", MAX_PROFILE_STRING),
-        ("Positionierung", "positioning", MAX_PROFILE_STRING),
+        ("Name", "brand_name"),
+        ("Beschreibung", "description"),
+        ("Briefing", "brief"),
+        ("Zielgruppe", "audience"),
+        ("Positionierung", "positioning"),
     )
     lines: list[str] = []
-    for label, key, maximum in fields:
-        text = _clean_profile_text(profile.get(key), maximum)
+    for label, key in fields:
+        text = " ".join((profile.get(key) or "").split())
         if text:
             lines.append(f"- **{label}:** {text}")
     return lines
@@ -836,10 +849,10 @@ def render_brand_markdown(profile: dict[str, Any]) -> str:
     """Render the brand profile as German Markdown for people and agents."""
     colors = profile.get("colors", [])
     fonts = profile.get("fonts", [])
-    tone = clean_tone(profile.get("tone"))
+    tone = profile.get("tone")
     details = _brand_details_markdown(profile)
     notes = str(profile.get("notes", "")).strip()
-    if not colors and not fonts and tone is None and not details:
+    if not colors and not fonts and tone is None and not details and not notes:
         return "# Markenprofil\n\nNoch keine Markendaten.\n"
     lines = ["# Markenprofil", ""]
     if details:
@@ -872,7 +885,7 @@ def render_brand_markdown(profile: dict[str, Any]) -> str:
 
 
 def save_brand_profile(data_dir: Path, profile: dict[str, Any]) -> None:
-    """Persist the brand profile as JSON and as agent-readable Markdown."""
+    """Persist what the documents say about the brand and update the Markdown for the agents."""
     json_path = brand_json_path(data_dir)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(
@@ -880,12 +893,37 @@ def save_brand_profile(data_dir: Path, profile: dict[str, Any]) -> None:
         encoding="utf-8",
         newline="\n",
     )
+    _write_markdown(data_dir)
+
+
+# Die Bots lesen das Profil samt eigenen Änderungen, genau wie es auf der Seite steht.
+def _write_markdown(data_dir: Path) -> None:
     brand_markdown_path(data_dir).write_text(
-        render_brand_markdown(profile), encoding="utf-8", newline="\n"
+        render_brand_markdown(load_brand_profile(data_dir)), encoding="utf-8", newline="\n"
     )
 
 
+def edit_brand_profile(data_dir: Path, changes: dict[str, Any]) -> dict[str, Any]:
+    """Save changes made by hand and return the resulting profile."""
+    for key in ("colors", "fonts"):
+        for item in changes.get(key) or []:
+            item["role"] = _german_role(item["role"])
+    save_edits(data_dir, changes)
+    _write_markdown(data_dir)
+    return load_brand_profile(data_dir)
+
+
+# Die englische Oberfläche schickt feste Rollen übersetzt zurück. Gespeichert werden sie deutsch.
+def _german_role(role: str | None) -> str | None:
+    return next((known for known in BRAND_ROLES if tr(known, "en") == role), role)
+
+
 def load_brand_profile(data_dir: Path) -> dict[str, Any]:
+    """Return the brand profile from the documents with the changes made by hand on top."""
+    return apply_edits(_load_from_documents(data_dir), load_edits(data_dir))
+
+
+def _load_from_documents(data_dir: Path) -> dict[str, Any]:
     """Read the stored brand profile, returning an empty profile when absent or broken."""
     path = brand_json_path(data_dir)
     if not path.is_file():
@@ -925,6 +963,8 @@ def localize_brand_profile(profile: dict[str, Any], language: str = "de") -> dic
     if language != "en":
         return profile
 
+    # Übersetzt nur die Rolle einer Farbe oder Schrift. Namen und Werte bleiben, wie sie im
+    # Dokument stehen.
     def roles(items: object) -> list[dict[str, Any]]:
         localized: list[dict[str, Any]] = []
         for item in items if isinstance(items, list) else []:
@@ -962,4 +1002,4 @@ def refresh_brand_profile(data_dir: Path, builder: BrandProfileBuilder) -> dict[
         "generated_by": parts["generated_by"],
     }
     save_brand_profile(data_dir, profile)
-    return profile
+    return load_brand_profile(data_dir)

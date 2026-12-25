@@ -255,6 +255,7 @@ def test_shared_bot_knows_who_it_talks_to_and_hides_other_bots(
 def test_members_use_the_shared_knowledge_but_only_the_admin_changes_it(mia: Caller) -> None:
     assert mia("GET", "/knowledge/rules").status_code == 200
     assert mia("PUT", "/knowledge/rules", json={"content": "x"}).status_code == 403
+    assert mia("PATCH", "/knowledge/brand", json={"brief": "x"}).status_code == 403
     assert mia("GET", "/knowledge/flags").status_code == 403
     assert mia("PUT", "/providers/anthropic/key", json={"key": "x"}).status_code == 403
     choice = {"provider": "anthropic", "model": "x"}

@@ -25,6 +25,10 @@ type Props = {
   onStop: () => void;
 };
 
+/**
+ * Der Verlauf eines Gruppenchats. Anders als im normalen Chat steht an jeder Antwort, welcher Bot
+ * spricht.
+ */
 export function GroupChatView(props: Props) {
   const { group, agents, messages, loading, streaming, panelOpen } = props;
   const { t } = useT();
@@ -33,6 +37,7 @@ export function GroupChatView(props: Props) {
     .filter((agent): agent is Agent => Boolean(agent));
   const end = useRef<HTMLDivElement>(null);
 
+  // Bei neuem Text immer ans Ende rollen.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, loading]);
@@ -123,6 +128,7 @@ export function GroupChatView(props: Props) {
   );
 }
 
+/** Startbild eines neuen Gruppenchats mit den Bots, die mitmachen. */
 function EmptyState({ group, members }: { group: Group; members: Agent[] }) {
   const { t } = useT();
   return (
@@ -136,6 +142,10 @@ function EmptyState({ group, members }: { group: Group; members: Agent[] }) {
   );
 }
 
+/**
+ * Eine Nachricht der Person oder eines Bots. Ein gelöschter Bot behält seinen Namen, wenn er
+ * bekannt ist, aber kein Bild.
+ */
 function MessageItem({
   message,
   agents,
@@ -186,6 +196,7 @@ function MessageItem({
   );
 }
 
+/** Zeigt, welcher Bot gerade antwortet, bis sein erster Text da ist. */
 function TypingIndicator({ name }: { name: string }) {
   const { t } = useT();
   return (

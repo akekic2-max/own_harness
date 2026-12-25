@@ -25,6 +25,7 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
       .catch((failure: unknown) => setError((failure as Error).message));
   }, []);
 
+  // Schlägt das empfohlene Modell vor. Gibt es das nicht, das erste in der Liste.
   function choose(provider: Provider) {
     const ids = provider.models.map((entry) => entry.id);
     setSelected(provider.key);

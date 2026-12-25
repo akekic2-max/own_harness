@@ -9,11 +9,13 @@ import {
   type NewAgentPayload,
   type Provider,
 } from "@/lib/api";
+import { BOT_COLORS, figureText, randomFigure } from "@/lib/creature";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
+import { FigurePicker } from "./FigurePicker";
 import { ModelSelect } from "./ModelSelect";
-import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
+import { windowCloseButton } from "./ui";
 
 type Props = {
   providers: Provider[];
@@ -23,18 +25,6 @@ type Props = {
 
 type Step = 1 | 2 | 3;
 type Busy = "questions" | "draft" | "create" | null;
-
-// Kept in sync with PALETTE in harness_api/agent_builder.py.
-const PALETTE = [
-  "#2563eb",
-  "#16a34a",
-  "#c026d3",
-  "#dc2626",
-  "#d97706",
-  "#0891b2",
-  "#7c3aed",
-  "#db2777",
-];
 
 const EXAMPLES: { labelKey: MessageKey; textKey: MessageKey }[] = [
   {
@@ -67,6 +57,10 @@ const fieldInput =
 const MAX_GOALS = 5;
 const emptyGoal = (): GoalDraft => ({ title: "", desired_outcome: "", next_step: "" });
 
+/**
+ * Neuer Bot in drei Schritten: beschreiben, Rückfragen beantworten, Entwurf prüfen. Gespeichert
+ * wird erst ganz am Ende.
+ */
 export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const { t } = useT();
   const [step, setStep] = useState<Step>(1);
@@ -76,7 +70,9 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [draft, setDraft] = useState<AgentDraft | null>(null);
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
-  const [color, setColor] = useState(PALETTE[0]);
+  const [color, setColor] = useState(BOT_COLORS[0]);
+  // Vorauswahl per Zufall, damit nicht jeder neue Bot gleich aussieht.
+  const [figure, setFigure] = useState(randomFigure);
   const [instructions, setInstructions] = useState("");
   const [goals, setGoals] = useState<GoalDraft[]>([]);
   const [model, setModel] = useState<ModelChoice>(() => ({
@@ -92,6 +88,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  // Escape schließt den Dialog. Die Tab-Taste bleibt darin, damit man nicht unbemerkt dahinter
+  // landet.
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus();
@@ -124,6 +122,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     };
   }, []);
 
+  // Schritt 1 zu 2: Die KI stellt Rückfragen. Ein älterer Entwurf passt danach nicht mehr.
   async function loadQuestions() {
     if (description.trim().length < 20 || busy !== null) return;
     setBusy("questions");
@@ -141,6 +140,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
+  // Schritt 2 zu 3: Aus den Antworten wird ein Entwurf, den man noch ändern kann.
   async function loadDraft() {
     if (busy !== null) return;
     setBusy("draft");
@@ -181,6 +181,8 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     setGoals((list) => (list.length >= MAX_GOALS ? list : [...list, emptyGoal()]));
   }
 
+  // Ganz leere Ziele werden weggelassen. Halb ausgefüllte sind ein Fehler, damit nichts verloren
+  // geht.
   async function createAgent() {
     if (!draft || busy !== null) return;
     const trimmedName = name.trim();
@@ -207,6 +209,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
         name: trimmedName,
         tagline: trimmedTagline,
         color,
+        figure: figureText(figure),
         suggestions: draft.suggestions,
         instructions,
         goals: filledGoals,
@@ -219,25 +222,22 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
-  const bannerColor = draft ? color : "var(--accent)";
-  const bannerGradient = windowBanner(bannerColor);
-
   return (
     <div
       ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.new.title")}
-      className="fixed inset-0 z-40 animate-fade overflow-y-auto bg-chrome text-fg"
+      className="tinted fixed inset-0 z-40 animate-fade overflow-y-auto text-fg"
     >
-      <div className={`relative ${windowBannerHeight} w-full`} style={{ backgroundImage: bannerGradient }}>
+      <div className="h-14">
         <button
           ref={closeButton}
           type="button"
           onClick={onClose}
           aria-label={t("agent.common.close")}
           title={t("agent.common.close")}
-          className={windowCloseButton}
+          className={`fixed ${windowCloseButton}`}
         >
           <CloseIcon />
         </button>
@@ -373,7 +373,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   <div className="space-y-1.5">
                     <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.new.color")}</span>
                     <div className="flex flex-wrap gap-2">
-                      {PALETTE.map((swatch) => (
+                      {BOT_COLORS.map((swatch) => (
                         <button
                           key={swatch}
                           type="button"
@@ -388,6 +388,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       ))}
                     </div>
                   </div>
+                  <FigurePicker figure={figure} color={color} onChange={setFigure} />
                   <div className="space-y-1.5">
                     <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("agent.common.model")}</span>
                     <div className="flex flex-wrap items-center gap-2">
@@ -554,17 +555,19 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   );
 }
 
+/** Abschnitt mit Überschrift. */
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-fg-muted">{label}</h2>
       </div>
-      <div className="rounded-2xl border border-stroke bg-card p-4">{children}</div>
+      <div className="rounded-2xl surface p-4">{children}</div>
     </section>
   );
 }
 
+/** Fehlermeldung, die auch Vorleseprogramme sofort melden. */
 function ErrorText({ error }: { error: string | null }) {
   if (!error) return null;
   return (

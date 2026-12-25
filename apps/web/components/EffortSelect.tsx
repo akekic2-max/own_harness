@@ -45,6 +45,8 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
   const options: (string | null)[] = [null, ...efforts];
   const current = value.effort ?? null;
 
+  // Das Menü liegt fest auf der Seite. Bewegt sich etwas darunter, schließt es, statt falsch zu
+  // stehen.
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
@@ -71,6 +73,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
       ? (SHORT[defaultEffort] ?? effortLabel(defaultEffort))
       : "Auto";
 
+  // Öffnet nach oben oder unten, je nachdem, wo genug Platz ist.
   const show = () => {
     const rect = button.current?.getBoundingClientRect();
     if (!rect) return;

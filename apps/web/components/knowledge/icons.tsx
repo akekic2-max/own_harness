@@ -1,5 +1,6 @@
 type IconProps = { className?: string };
 
+/** Symbole nur für das Fenster „Wissen“. Die allgemeinen stehen in components/Icons.tsx. */
 function Glyph({ className, children }: IconProps & { children: React.ReactNode }) {
   return (
     <svg
