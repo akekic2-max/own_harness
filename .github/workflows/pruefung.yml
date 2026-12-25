@@ -1,0 +1,68 @@
+# Automatische Prüfung der Harness (apps/).
+#
+# Läuft bei jedem Pull Request und nach jedem Merge in main. Schlägt ein Schritt fehl, zeigt
+# GitHub am Pull Request ein rotes Kreuz. Alles läuft ohne Schlüssel und ohne echtes KI-Modell.
+name: Prüfung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Nur lesen: Die Prüfung ändert nichts am Repository.
+permissions:
+  contents: read
+
+# Kommt ein neuer Commit dazu, bricht die Prüfung des alten ab.
+concurrency:
+  group: pruefung-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Der Agent: Regeln für sauberen Code und alle automatischen Tests.
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+          python-version: "3.12"
+      - name: Pakete installieren
+        run: uv sync --locked
+      - name: Code prüfen
+        run: uv run --locked ruff check .
+      - name: Tests
+        run: uv run --locked pytest -q
+
+  # Die Oberfläche: Der Build prüft auch die Typen.
+  web:
+    name: Oberfläche
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Pakete installieren
+        run: npm ci
+      - name: Bauen
+        run: npm run build
