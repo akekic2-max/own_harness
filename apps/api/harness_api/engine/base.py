@@ -57,7 +57,8 @@ class TurnRequest:
     """Everything an engine needs to run one turn of a chat.
 
     `allowed_tools` are app tools the person always allows. `decisions` maps approval ids to
-    allow (`True`) or reject and continues a paused turn instead of sending `message`;
+    their decided cards (see `approvals.card_changes`) and continues a paused turn instead of
+    sending `message`;
     `paused_tools` names the tools that turn is paused on. With `can_approve=False` nobody can
     answer a card, so tools that need one are not offered.
     """
@@ -77,7 +78,7 @@ class TurnRequest:
     language: str = "de"
     allowed_tools: frozenset[str] = frozenset()
     can_approve: bool = True
-    decisions: Mapping[str, bool] | None = None
+    decisions: Mapping[str, Mapping[str, Any]] | None = None
     paused_tools: frozenset[str] = frozenset()
 
 

@@ -58,6 +58,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Nach einer Freigabe kann die Antwort nicht neu erzeugt werden.": (
         "The answer cannot be regenerated after an approval."
     ),
+    "Eine geänderte Angabe hat nicht das richtige Format.": (
+        "One of the changed details does not have the right format."
+    ),
+    "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
     # Files and uploads
     "Datei konnte nicht gelesen werden": "The file could not be read",

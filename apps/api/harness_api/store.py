@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -418,7 +418,7 @@ class Store:
             _save_approvals(db, row["id"], expired)
 
     def decide_approval(
-        self, chat_id: str, approval_id: str, status: str
+        self, chat_id: str, approval_id: str, changes: Mapping[str, Any]
     ) -> list[dict[str, Any]] | None:
         """Record a decision and return its whole batch, or None if it is not open."""
         with self._connect() as db:
@@ -432,7 +432,7 @@ class Store:
                 batch = json.loads(row["approvals"])
                 for item in batch:
                     if item["id"] == approval_id and item["status"] == "pending":
-                        item["status"] = status
+                        item.update(changes)
                         _save_approvals(db, row["id"], batch)
                         return batch
         return None
