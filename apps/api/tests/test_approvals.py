@@ -141,9 +141,12 @@ def test_action_waits_for_the_person_and_runs_once_after_approval(
         {"name": "details", "value": '{\n  "betreff": "Hallo"\n}'},
     ]
     assert stream[-1][0] == "done"
-    assert client.get("/api/approvals").json() == [
-        {"id": card["id"], "agent_id": "kampagnen", "chat_id": chat}
-    ]
+    # Der Bereich „Freigaben“ zeigt dieselbe Karte, dazu Bot, Chat und was der Bot dazu schrieb.
+    (waiting,) = client.get("/api/approvals").json()
+    assert {key: waiting[key] for key in card} == card
+    assert (waiting["agent_id"], waiting["chat_id"]) == ("kampagnen", chat)
+    assert (waiting["chat_title"], waiting["note"]) == ("Los", "Ich sende.")
+    assert waiting["created_at"]
 
     resumed = events(decide(client, chat, card, "approved"))
     assert outbox.ran == [(SEND, {"to": "kunde@x.de"})]

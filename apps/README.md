@@ -193,7 +193,12 @@ Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat 
 
 Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
 ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Die Aktion läuft erst, wenn du
-sie erlaubst. Offene Karten zählt „Freigaben“ in der Sidebar, auch die aus täglichen Routinen.
+sie erlaubst.
+
+„Freigaben“ in der Sidebar zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
+täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
+in den Chat springen. Nach einer Entscheidung arbeitet der Bot weiter, auch wenn du das Fenster
+schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 
 - **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
   Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von
