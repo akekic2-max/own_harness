@@ -15,7 +15,9 @@ class Task:
 
     `ergebnis` checks the delivered file and `verhalten` what the bot did on the way. `qualitaet`
     holds yes/no questions for the judge model. `fertig` says whether the goal can be completed at
-    all. `fehlerhaft` names what must fail for the faulty example.
+    all. `fehlerhaft` names what must fail for the faulty example. `app` connects one app and says
+    which action the person approves: `key`, `aktion`, `anzahl` and `ohne`, a pattern that must not
+    appear in the action.
     """
 
     folder: Path
@@ -29,6 +31,7 @@ class Task:
     verhalten: list[dict[str, Any]] = field(default_factory=list)
     antwort: str | None = None
     fertig: bool = True
+    app: dict[str, Any] | None = None
 
     @property
     def id(self) -> str:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
+from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from evals.__main__ import judge_mistakes, run_once
@@ -23,9 +24,11 @@ from evals.score import (
 from evals.simulate import Outcome, simulate
 from evals.tasks import Task, load_tasks
 from evals.validate import mistakes
+from harness_api.engine import deep_agents
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
 from harness_api.model_access import OPENCODE, ModelRef
+from harness_api.store import Store
 from tests.conftest import ScriptedModel, make_settings, scripted
 
 TASKS = {task.id: task for task in load_tasks()}
@@ -207,6 +210,47 @@ def test_generated_images_are_counted_and_kept(tmp_path: Path) -> None:
     assert score(task, outcome).verdict == PASSED
     assert (tmp_path / "bilder" / "dose.png").is_file()
     assert score(task, replace(outcome, images=[])).verdict == BEHAVIOUR
+
+
+def test_only_the_planned_image_is_approved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    created: list[dict] = []
+
+    async def run_model(input: dict) -> str:  # noqa: A002 - named like the app's argument
+        created.append(input)
+        return "Bild erstellt."
+
+    tool = StructuredTool.from_function(
+        coroutine=run_model, name="fal_run_model", description="Bild erstellen"
+    )
+
+    async def load(servers: dict) -> list:
+        return [tool] if servers else []
+
+    monkeypatch.setattr(deep_agents, "load_mcp_tools", load)
+    settings = make_settings(tmp_path)
+    values = {"name": "fal.ai", "url": "https://mcp.example/mcp", "token": "geheim"}
+    Store(tmp_path / "harness.sqlite").save_connection("visuals", "fal", values)
+    pattern = r'"num_images": *([2-9]|\d\d)'
+    app = {"key": "fal", "aktion": "fal_run_model", "anzahl": 1, "ohne": pattern}
+    task = replace(TASKS["bildprompts"], app=app)
+
+    def image(count: int) -> AIMessage:
+        args = {"input": {"prompt": "desk", "num_images": count}}
+        call = {"name": "fal_run_model", "args": args, "id": f"bild-{count}"}
+        return AIMessage(content="", tool_calls=[call])
+
+    # Vier Bilder auf einmal werden abgelehnt, eines erlaubt, das nächste wieder abgelehnt.
+    script = finish(task, "bild-prompts-fur-den-cold-brew", task.example("muster"))
+    model = scripted(image(4), image(1), image(1), *script)
+    outcome = work(task, model, tmp_path)
+
+    assert [entry["num_images"] for entry in created] == [1]
+    assert outcome.completed
+    assert "geheim" not in str(outcome)
+    with pytest.raises(RuntimeError, match="nicht verbunden"):
+        simulate(replace(task, bot="kampagnen"), settings)
 
 
 def test_comparison_puts_the_example_next_to_every_run() -> None:

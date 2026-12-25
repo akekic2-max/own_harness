@@ -250,6 +250,10 @@ Mit `--datensatz <Ordner>` nutzt du einen eigenen Datensatz mit derselben Auftei
 `aufgaben/`), zum Beispiel mit echtem Firmenwissen als PDF. Leg ihn außerhalb des Repositorys ab.
 `python -m evals.validate <Ordner>` prüft vorher, ob seine Muster bestehen und die Fehler auffallen.
 
+Braucht eine Aufgabe eine App wie fal.ai, steht sie dort unter `app`. Nur diese Aufgabe bekommt die
+Verbindung deines Bots, und nur die dort genannte Aktion wird so oft wie angegeben freigegeben. Alles
+andere lehnt der Testlauf ab, damit er nicht mehr kostet als geplant.
+
 Der Bericht und alle Ergebnisse liegen danach unter `~/.marketing-harness/evals/<Zeitpunkt>/`.
 Bestanden ist ein Lauf, wenn alle festen Prüfungen stimmen und der Bot richtig erkannt hat, ob er
 fertig ist. Die Qualität beurteilt ein zweites Modell. Sie steht getrennt im Bericht, weil sie ein

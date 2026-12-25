@@ -1,6 +1,9 @@
 """Let a bot work on one task in the real app, in a fresh data folder of its own."""
 
+import json
+import re
 import shutil
+import sqlite3
 import tempfile
 import time
 from collections.abc import Callable
@@ -74,6 +77,25 @@ def prepare_company(company: Path, data_dir: Path) -> None:
         shutil.copy(company / "markenprofil.md", brand_markdown_path(data_dir))
 
 
+# Nur lesend, denn die echte Harness kann gleichzeitig laufen.
+def app_connection(settings: Settings, agent_id: str, key: str) -> dict[str, Any]:
+    """Return the real bot's connection to an app, including its secret."""
+    path = settings.data_dir / "harness.sqlite"
+    row = None
+    if path.is_file():
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            row = db.execute(
+                "SELECT vals FROM connections WHERE agent_id = ? AND tool_key = ?", (agent_id, key)
+            ).fetchone()
+        finally:
+            db.close()
+    if row is None:
+        msg = f"{key} ist für den Bot {agent_id} nicht verbunden."
+        raise RuntimeError(msg)
+    return json.loads(row[0])
+
+
 def simulate(
     task: Task,
     settings: Settings,
@@ -90,6 +112,7 @@ def simulate(
     with tempfile.TemporaryDirectory(prefix="harness-eval-", ignore_cleanup_errors=True) as folder:
         data_dir = Path(folder)
         prepare_company(task.company, data_dir)
+        app_values = app_connection(settings, task.bot, task.app["key"]) if task.app else None
         keys = settings.data_dir / "providers.json"
         copied_keys = data_dir / "providers.json"
         if keys.is_file():
@@ -102,8 +125,16 @@ def simulate(
             access_code=None,
         )
         try:
-            with TestClient(make_app(own)) as client:
-                outcome = _work(client, data_dir, task, model, poll_seconds)
+            app = make_app(own)
+            with TestClient(app) as client:
+                # Nur Aufgaben, die eine App brauchen, bekommen sie. Andere können kein Geld kosten.
+                if task.app and app_values:
+                    app.state.store.save_connection(task.bot, task.app["key"], app_values)
+                try:
+                    outcome = _work(client, data_dir, task, model, poll_seconds)
+                finally:
+                    if task.app:
+                        app.state.store.delete_connection(task.bot, task.app["key"])
                 generated = data_dir / "agents" / task.bot / "generated"
                 if keep is not None and generated.is_dir():
                     shutil.copytree(generated, keep, dirs_exist_ok=True)
@@ -127,8 +158,11 @@ def _work(
     # Die Antwort der Person steht in der Aufgabe und kommt genau einmal, auf die erste Frage.
     answer = task.antwort
     questions: list[str] = []
+    approved = 0
     client.post(f"{goal_url}/run").raise_for_status()
     for run in range(1, MAX_RUNS + 1):
+        goal = _wait(client, f"{base}/goals", poll_seconds)
+        approved = _decide_approvals(client, task, approved)
         goal = _wait(client, f"{base}/goals", poll_seconds)
         if goal["waiting"]:
             questions.append(goal["last_update"]["needs_user"])
@@ -156,13 +190,42 @@ def _work(
     )
 
 
+# Die Testperson erlaubt nur, was in der Aufgabe steht. Alles andere lehnt sie ab, damit ein Lauf
+# nie mehr kostet als vorgesehen.
+def _decide_approvals(client: TestClient, task: Task, approved: int) -> int:
+    """Answer every open approval and return how many were allowed so far."""
+    while pending := client.get("/api/approvals").json():
+        entry = pending[0]
+        messages = client.get(f"/api/chats/{entry['chat_id']}/messages").json()
+        card = next(
+            card
+            for message in messages
+            for card in message.get("approvals") or []
+            if card["id"] == entry["id"]
+        )
+        allowed = bool(task.app) and approved < task.app["anzahl"] and _is_expected(task.app, card)
+        approved += allowed
+        decision = "approved" if allowed else "rejected"
+        client.post(
+            f"/api/chats/{entry['chat_id']}/approvals/{entry['id']}", json={"decision": decision}
+        ).raise_for_status()
+    return approved
+
+
+def _is_expected(app: dict[str, Any], card: dict[str, Any]) -> bool:
+    """Return whether a card asks for exactly the action the task allows."""
+    text = json.dumps(card["args"], ensure_ascii=False).replace('\\"', '"')
+    return card["tool"] == app["aktion"] and not re.search(app["ohne"], text)
+
+
 def _wait(client: TestClient, url: str, poll_seconds: float) -> dict[str, Any]:
     """Wait until the bot stops working and return the goal."""
     deadline = time.monotonic() + TIMEOUT_SECONDS
     while time.monotonic() < deadline:
         goal = client.get(url).json()[0]
         if not goal["working"]:
-            return goal
+            # Der Bot kann während der Abfrage fertig geworden sein, dann ist ihr Stand veraltet.
+            return client.get(url).json()[0]
         time.sleep(poll_seconds)
     msg = f"Der Bot war nach {TIMEOUT_SECONDS / 60:.0f} Minuten nicht fertig."
     raise TimeoutError(msg)
