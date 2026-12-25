@@ -1,11 +1,6 @@
 """Check an app's API key before it is saved."""
 
-import json
-
-from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
-from mcp.types import TextContent
-
+from harness_api.app_calls import call_app
 from harness_api.tools import CatalogApp, server_config
 
 
@@ -19,14 +14,8 @@ async def accepts_key(app: CatalogApp, key: str) -> bool:
 
     """
     config = server_config({"url": app.url, "token": key})
-    async with (
-        streamablehttp_client(config["url"], headers=config["headers"], timeout=15) as streams,
-        ClientSession(streams[0], streams[1]) as session,
-    ):
-        await session.initialize()
-        result = await session.call_tool(app.key_check, {})
-    texts = [block.text for block in result.content if isinstance(block, TextContent)]
-    if result.isError or not texts:
+    answer = await call_app(config, app.key_check, {})
+    if "status" not in answer:
         msg = f"{app.name} could not check the key"
         raise RuntimeError(msg)
-    return json.loads(texts[0]).get("credential_rejected") is not True
+    return answer.get("credential_rejected") is not True

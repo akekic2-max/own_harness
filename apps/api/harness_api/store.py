@@ -47,6 +47,15 @@ CREATE TABLE IF NOT EXISTS allowed_tools (
     created_at TEXT NOT NULL,
     PRIMARY KEY (agent_id, tool)
 );
+CREATE TABLE IF NOT EXISTS fal_orders (
+    key TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    endpoint_id TEXT NOT NULL,
+    input TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    handles TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS agent_models (
     agent_id TEXT PRIMARY KEY,
     provider TEXT NOT NULL,
@@ -534,6 +543,7 @@ class Store:
             db.execute("DELETE FROM agent_settings WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM connections WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM allowed_tools WHERE agent_id = ?", (agent_id,))
+            db.execute("DELETE FROM fal_orders WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM routines WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM goal_updates WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM group_members WHERE agent_id = ?", (agent_id,))
@@ -964,6 +974,46 @@ class Store:
                 (agent_id,),
             ).fetchall()
         return {row["tool_key"]: json.loads(row["vals"]) for row in rows}
+
+    def add_fal_order(
+        self, key: str, agent_id: str, endpoint_id: str, values: dict[str, Any]
+    ) -> None:
+        """Remember a paid order before it is sent."""
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO fal_orders (key, agent_id, endpoint_id, input, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (key, agent_id, endpoint_id, json.dumps(values), _now()),
+            )
+
+    def set_fal_order(self, key: str, status: str, handles: dict[str, str] | None = None) -> None:
+        """Store the state of an order and, once known, its job number and addresses."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE fal_orders SET status = ?, handles = COALESCE(?, handles) WHERE key = ?",
+                (status, json.dumps(handles) if handles else None, key),
+            )
+
+    def fal_order_status(self, key: str) -> str | None:
+        """Return the state of one order."""
+        with self._connect() as db:
+            row = db.execute("SELECT status FROM fal_orders WHERE key = ?", (key,)).fetchone()
+        return row["status"] if row else None
+
+    def fal_orders(
+        self, agent_id: str | None = None, status: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Return the orders of one bot or of all, oldest first."""
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM fal_orders WHERE (? IS NULL OR agent_id = ?) "
+                "AND (? IS NULL OR status = ?) ORDER BY created_at",
+                (agent_id, agent_id, status, status),
+            ).fetchall()
+        return [
+            {**row, "input": json.loads(row["input"]), "handles": json.loads(row["handles"])}
+            for row in map(dict, rows)
+        ]
 
     def create_flag(
         self,

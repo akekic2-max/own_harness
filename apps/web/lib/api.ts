@@ -257,6 +257,8 @@ export type Approval = {
   status: "pending" | "expired" | ApprovalDecision["decision"];
   /** The person's answer to the bot. */
   message?: string;
+  /** Paid orders at fal.ai that are still open. */
+  warning?: string;
 };
 
 /** An open approval outside its chat: the card plus the bot, the chat and the bot's own words. */

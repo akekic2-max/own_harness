@@ -219,12 +219,15 @@ def test_only_the_planned_image_is_approved(
 ) -> None:
     created: list[dict] = []
 
-    async def run_model(input: dict) -> str:  # noqa: A002 - named like the app's argument
-        created.append(input)
-        return "Bild erstellt."
+    async def submit_jobs(requests: list[dict]) -> tuple[str, None]:
+        created.extend(request["input"] for request in requests)
+        return "Bild erstellt.", None
 
     tool = StructuredTool.from_function(
-        coroutine=run_model, name="fal_run_model", description="Bild erstellen"
+        coroutine=submit_jobs,
+        name="fal_submit_jobs",
+        description="Bild erstellen",
+        response_format="content_and_artifact",
     )
 
     async def load(servers: dict) -> list:
@@ -235,12 +238,13 @@ def test_only_the_planned_image_is_approved(
     values = {"name": "fal.ai", "url": "https://mcp.example/mcp", "token": "geheim"}
     Store(tmp_path / "harness.sqlite").save_connection("visuals", "fal", values)
     pattern = r'"num_images": *([2-9]|\d\d)'
-    app = {"key": "fal", "aktion": "fal_run_model", "anzahl": 1, "ohne": pattern}
+    app = {"key": "fal", "aktion": "fal_submit_jobs", "anzahl": 1, "ohne": pattern}
     task = replace(TASKS["bildprompts"], app=app)
 
     def image(count: int) -> AIMessage:
-        args = {"input": {"prompt": "desk", "num_images": count}}
-        call = {"name": "fal_run_model", "args": args, "id": f"bild-{count}"}
+        order = {"endpoint_id": "bild", "input": {"prompt": "desk", "num_images": count}}
+        args = {"requests": [order]}
+        call = {"name": "fal_submit_jobs", "args": args, "id": f"bild-{count}"}
         return AIMessage(content="", tool_calls=[call])
 
     # Vier Bilder auf einmal werden abgelehnt, eines erlaubt, das nächste wieder abgelehnt.

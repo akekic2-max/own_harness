@@ -154,7 +154,10 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
 9. **fal.ai verbinden** – Bilder und Videos, die der Bot in seiner Bibliothek ablegt.
    - Umgesetzt: Kachel mit Schlüsselfeld, Prüfung des Schlüssels bei fal.ai, Preis im Text und
      Freigabe-Karte vor jeder Erstellung.
-   - Offen: Test mit echtem Schlüssel. Bis dahin gilt die Funktion nach der Test-Regel in
+   - Getestet: ein echtes Bild mit `run_model`.
+   - Umgesetzt: Bestellungen über `submit_jobs` werden vorher gespeichert, das Ergebnis kommt auch
+     nach Abbruch oder Neustart, nichts wird unbemerkt doppelt bestellt.
+   - Offen: eine echte Bestellung über `submit_jobs`. Bis dahin gilt sie nach der Test-Regel in
      `CLAUDE.md` als nicht fertig.
 10. ✅ **Figuren für Bots** – glänzende 3D-Figuren statt Kreisen mit Buchstaben, bei der Arbeit
    nachdenklich mit drei Punkten.

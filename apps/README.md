@@ -204,6 +204,11 @@ trag ihn dort ein. Er wird bei fal.ai geprüft und gilt nur für diesen Agent. f
 Erstellung einzeln ab, deshalb fragt der Agent davor mit einer Freigabe-Karte. „Immer“ erlaubt danach
 jedes Modell bei fal.ai ohne Nachfrage, auch teure Videomodelle.
 
+Jede Bestellung wird gespeichert, bevor sie abgeschickt wird. Kommt keine Antwort zurück oder startet die
+App neu, fragt sie selbst bei fal.ai nach und legt das Ergebnis in die Bibliothek. Dieselbe Bestellung geht
+nicht ein zweites Mal hinaus, solange die erste offen ist. Bei jeder anderen fragt dann auch „Immer“ wieder
+nach, und die Karte zeigt die offene Bestellung. Das gilt auch für tägliche Läufe.
+
 Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert. Treffer einer Suche und Vorschaubilder vorhandener Dateien, zum Beispiel aus Canva, werden nicht gespeichert.
 
 ### Freigaben

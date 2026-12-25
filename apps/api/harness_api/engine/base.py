@@ -8,6 +8,7 @@ from typing import Any, Literal, Protocol
 from langchain_core.tools import BaseTool
 
 from harness_api.consult import ConsultService
+from harness_api.fal_orders import OrderBook
 from harness_api.profiles import AgentProfile
 
 EventKind = Literal["text", "activity", "thread", "done", "error", "media", "consult", "approval"]
@@ -60,7 +61,8 @@ class TurnRequest:
     their decided cards (see `approvals.card_changes`) and continues a paused turn instead of
     sending `message`;
     `paused_tools` names the tools that turn is paused on. With `can_approve=False` nobody can
-    answer a card, so tools that need one are not offered.
+    answer a card, so tools that need one are not offered. `orders` remembers what the bot orders
+    at fal.ai.
     """
 
     profile: AgentProfile
@@ -80,6 +82,7 @@ class TurnRequest:
     can_approve: bool = True
     decisions: Mapping[str, Mapping[str, Any]] | None = None
     paused_tools: frozenset[str] = frozenset()
+    orders: OrderBook | None = None
 
 
 class AgentEngine(Protocol):

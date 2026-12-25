@@ -330,9 +330,7 @@ def _add_url(
     kind = expected_kind or _kind_from_mime(normalized_mime) or _kind_from_url(url)
     if kind is None and not allow_any:
         return
-    collector.add(
-        MediaRef(url=url, mime=normalized_mime, kind=kind, thumbnail=thumbnail)
-    )
+    collector.add(MediaRef(url=url, mime=normalized_mime, kind=kind, thumbnail=thumbnail))
 
 
 # Der Inhalt eines Adress-Felds: eingebettete Daten, eine einzelne Adresse oder ein Text mit
@@ -572,6 +570,16 @@ def _download_media_type(content_type: str) -> tuple[Kind, str, str] | None:
     return kind, mime, _extension_for(mime, kind)
 
 
+# Dasselbe Ergebnis kann mehrmals ankommen, etwa aus dem Chat und von der Nachfrage im Hintergrund.
+def _already_saved(workspace: Path, digest: str, extension: str) -> Path | None:
+    """Return the library file with exactly this content, if there is one."""
+    for path in (workspace / "generated").glob(f"*-{digest[:8]}*.{extension}"):
+        with path.open("rb") as file:
+            if hashlib.file_digest(file, "sha256").hexdigest() == digest:
+                return path
+    return None
+
+
 def _generated_target(workspace: Path, digest: str, extension: str) -> Path:
     folder = workspace / "generated"
     folder.mkdir(parents=True, exist_ok=True)
@@ -599,11 +607,11 @@ def _save_inline(ref: MediaRef, workspace: Path) -> SavedMedia | None:
         return None
     kind, extension = media
     digest = hashlib.sha256(ref.data).hexdigest()
-    target = _generated_target(workspace, digest, extension)
-    target.write_bytes(ref.data)
-    return SavedMedia(
-        path=f"generated/{target.name}", kind=kind, name=target.name, mime=normalized
-    )
+    target = _already_saved(workspace, digest, extension)
+    if target is None:
+        target = _generated_target(workspace, digest, extension)
+        target.write_bytes(ref.data)
+    return SavedMedia(path=f"generated/{target.name}", kind=kind, name=target.name, mime=normalized)
 
 
 def _make_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
@@ -679,8 +687,10 @@ async def _download_media(
                     if size == 0:
                         logger.warning("Skipping empty media download: %s", current)
                         return None
-                    target = _generated_target(workspace, digest.hexdigest(), extension)
-                    temp.replace(target)
+                    target = _already_saved(workspace, digest.hexdigest(), extension)
+                    if target is None:
+                        target = _generated_target(workspace, digest.hexdigest(), extension)
+                        temp.replace(target)
                     return SavedMedia(
                         path=f"generated/{target.name}",
                         kind=kind,

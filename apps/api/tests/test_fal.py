@@ -22,12 +22,21 @@ EXAMPLE = "https://v3.fal.media/files/beispiel.png"
 # So antwortet fal.ai: Beispielbilder beim Modell, das Ergebnis erst beim Erstellen.
 RESULTS = {
     "fal_get_model_schema": {"examples": [{"image": {"url": EXAMPLE}}]},
-    "fal_run_model": {
-        "status": "completed",
-        "recipe": {"input": {"image_url": EXAMPLE}},
-        "result": {"images": [{"url": PICTURE, "content_type": "image/png"}]},
+    "fal_submit_jobs": {
+        "status": "submitted",
+        "jobs": [{"index": 0, "status": "submitted", "request_id": "auftrag-1"}],
+    },
+    "fal_wait_for_jobs": {
+        "jobs": [
+            {
+                "index": 0,
+                "recipe": {"input": {"image_url": EXAMPLE}},
+                "result": {"images": [{"url": PICTURE, "content_type": "image/png"}]},
+            }
+        ],
     },
 }
+ORDER = {"requests": [{"index": 0, "endpoint_id": "bild", "input": {"image_url": EXAMPLE}}]}
 
 
 @pytest.fixture
@@ -74,19 +83,22 @@ def client(
 
 
 def call(name: str) -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": name, "args": {}, "id": f"id-{name}"}])
+    args = ORDER if name == "fal_submit_jobs" else {}
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"id-{name}"}])
 
 
 def app_tool(name: str, calls: list[str]) -> StructuredTool:
-    async def run() -> str:
+    async def run(requests: list[dict] | None = None) -> tuple[str, None]:
+        assert (requests is not None) == (name == "fal_submit_jobs")
         calls.append(name)
-        return json.dumps(RESULTS[name])
+        return json.dumps(RESULTS[name]), None
 
     return StructuredTool.from_function(
         coroutine=run,
         name=name,
         description=name,
-        metadata={"readOnlyHint": name != "fal_run_model"},
+        response_format="content_and_artifact",
+        metadata={"readOnlyHint": name != "fal_submit_jobs"},
     )
 
 
@@ -130,15 +142,18 @@ def test_creation_asks_first_and_only_the_result_reaches_the_library(
 
     data = paused.text.split("event: approval\n")[1].splitlines()[0]
     card = json.loads(data.removeprefix("data: "))
-    assert (card["app"], card["action"]) == ("fal.ai", "Run model")
+    assert (card["app"], card["action"]) == ("fal.ai", "Submit jobs")
     client.post(f"/api/chats/{chat['id']}/approvals/{card['id']}", json={"decision": "approved"})
-    assert calls == ["fal_get_model_schema", "fal_run_model", PICTURE]
+    assert calls == [*RESULTS, PICTURE]
     library = client.get("/api/agents/visuals/library").json()
     assert [item["kind"] for item in library if item["path"].startswith("generated/")] == ["image"]
 
 
 def test_only_the_listed_tools_are_offered() -> None:
-    servers = {"fal": McpServer("fal.ai", {}, tools=("run_model",)), "mail": McpServer("Mail", {})}
-    names = ("fal_run_model", "fal_send_feedback", "mail_send", "ls")
+    servers = {
+        "fal": McpServer("fal.ai", {}, tools=("submit_jobs",)),
+        "mail": McpServer("Mail", {}),
+    }
+    names = ("fal_submit_jobs", "fal_send_feedback", "mail_send", "ls")
     offered = [name for name in names if deep_agents.is_offered(name, servers)]
-    assert offered == ["fal_run_model", "mail_send", "ls"]
+    assert offered == ["fal_submit_jobs", "mail_send", "ls"]

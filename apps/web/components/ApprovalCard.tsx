@@ -66,6 +66,12 @@ export function ApprovalCard({
         {t("chat.approval.title", { name: agentName })}
       </p>
       <h3 className="mt-1.5 text-base font-semibold break-words">{action}</h3>
+      {approval.warning && (
+        <p className="mt-3 text-sm break-words whitespace-pre-wrap">
+          <span className="block font-medium text-warning">{t("chat.approval.openOrders")}</span>
+          {approval.warning}
+        </p>
+      )}
       {form === "edit" && (
         <EditForm
           approval={approval}
