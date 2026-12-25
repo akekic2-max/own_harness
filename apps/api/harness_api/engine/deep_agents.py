@@ -1,12 +1,10 @@
-"""Agent engine built on Deep Agents (`create_deep_agent`) and the OpenCode API.
+"""Agent engine built on Deep Agents (`create_deep_agent`), one per model provider.
 
 Each agent runs on its own folder: `/instructions.md` holds its fixed role, `/skills/` holds
 skills, `/subagents/<name>/` defines subagents and `/memories/user/` holds the bot's own
 memory and goals. The backend routes `/wissen/` to the shared, read-only company knowledge
 folder and everything else to the bot's workspace, where the role file, skills, subagents and
-knowledge stay read-only. The chat model is an OpenAI-compatible `ChatOpenAI` pointed at
-OpenCode; every turn sends the harness' own User-Agent and the chat's stable session id in
-`x-opencode-session`.
+knowledge stay read-only. The chat model comes from `chat_models.chat_model`.
 """
 
 import asyncio
@@ -23,11 +21,11 @@ from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
-from langchain_openai import ChatOpenAI
 from langgraph.types import Checkpointer, Command
 
 from harness_api import approvals, media
 from harness_api.buffers import project_buffer_paths
+from harness_api.chat_models import chat_model, provider_default
 from harness_api.config import Settings
 from harness_api.consult import (
     CONSULT_TOOL_NAME,
@@ -40,9 +38,9 @@ from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.goals import goal_paths
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
+from harness_api.model_access import OPENCODE, ModelRef
 from harness_api.workspace import SubagentInfo, list_subagents
 
-USER_AGENT = "marketing-harness/0.1"
 MEMORY_PATHS = [
     "/instructions.md",
     "/wissen/organization_memory.md",
@@ -67,7 +65,7 @@ AUTH_ERROR_MARKERS = (
     "authentication",
     "401",
 )
-API_KEY_HINT = "Kein gültiger API-Schlüssel. Bitte OPENCODE_API_KEY in apps/api/.env setzen."
+API_KEY_HINT = "Kein gültiger API-Schlüssel. Bitte in den Einstellungen unter „Modelle“ eintragen."
 APPROVAL_GONE = "Diese Freigabe ist nicht mehr offen."
 NO_SUBSCRIPTION_HINT = (
     "Dein OpenCode-Schlüssel hat kein aktives Go-Abo. Abo prüfen oder OPENCODE_BASE_URL ändern."
@@ -154,29 +152,6 @@ def resolve_model_id(request_model: str | None, template_model: object, default_
     return plain_model_id(request_model) or plain_model_id(template_model) or default_model
 
 
-def opencode_model(
-    settings: Settings, model_id: str, session_id: str, effort: str | None = None
-) -> BaseChatModel:
-    """Build an OpenCode chat model with the harness headers and optional thinking effort."""
-    if not settings.api_key:
-        msg = "OPENCODE_API_KEY is not set"
-        raise RuntimeError(msg)
-    options: dict[str, Any] = {}
-    if effort:
-        options["reasoning_effort"] = effort
-    return ChatOpenAI(
-        model=model_id,
-        base_url=settings.base_url,
-        api_key=settings.api_key,
-        streaming=True,
-        default_headers={
-            "User-Agent": USER_AGENT,
-            "x-opencode-session": session_id,
-        },
-        **options,
-    )
-
-
 class DeepAgentsEngine:
     """Run agent turns on a Deep Agents graph with an OpenCode chat model."""
 
@@ -185,25 +160,28 @@ class DeepAgentsEngine:
         settings: Settings,
         checkpointer: Checkpointer,
         model_factory: ModelFactory | None = None,
+        provider: str = OPENCODE,
     ) -> None:
         """Create the engine.
 
         Args:
-            settings: OpenCode base URL, API key and default model (`AGENT_MODEL`).
+            settings: Data folder with the saved keys, and the OpenCode defaults.
             checkpointer: Where conversation state is kept between turns.
             model_factory: Builds a chat model for a model id and session id; tests inject
                 a scripted model here.
+            provider: Whose models this engine runs.
 
         """
         self.settings = settings
+        self.provider = provider
         self.checkpointer = checkpointer
-        self.model_factory = model_factory or self._openai_model
+        self.model_factory = model_factory or self._provider_model
 
-    def _openai_model(
+    def _provider_model(
         self, model_id: str, session_id: str, effort: str | None = None
     ) -> BaseChatModel:
-        """Build an OpenCode chat model with the harness headers and optional thinking effort."""
-        return opencode_model(self.settings, model_id, session_id, effort)
+        """Build this provider's chat model."""
+        return chat_model(self.settings, ModelRef(self.provider, model_id), session_id, effort)
 
     def build_model(
         self, model_id: str, session_id: str, effort: str | None = None
@@ -214,9 +192,10 @@ class DeepAgentsEngine:
     def build_agent(self, request: TurnRequest, mcp_tools: list[BaseTool]) -> Any:  # noqa: ANN401
         """Create the deep agent (a compiled LangGraph graph) for one team member."""
         config = request.profile.template.config
-        model_id = resolve_model_id(
-            request.model, config.get("model_id"), self.settings.agent_model
-        )
+        # Die Vorlagen nennen OpenCode-Modelle, bei anderen Anbietern gibt es sie nicht.
+        template_model = config.get("model_id") if self.provider == OPENCODE else None
+        fallback = provider_default(self.settings, self.provider)
+        model_id = resolve_model_id(request.model, template_model, fallback)
         model = self.build_model(model_id, request.session_id, request.effort)
         permissions = protected_write_permissions()
         if request.consulted_by is not None:
@@ -296,7 +275,7 @@ class DeepAgentsEngine:
         effort: str | None,
     ) -> SubAgent:
         """Describe a subagent; it shares model and effort unless it names another model."""
-        override = plain_model_id(info.model)
+        override = plain_model_id(info.model) if self.provider == OPENCODE else None
         sub_model = (
             self.build_model(override, session_id, effort if override == model_id else None)
             if override

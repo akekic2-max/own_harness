@@ -2,14 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Agent, ModelChoice, Provider } from "@/lib/api";
+import { connection, forgetConnection } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { usePreferences, type Preferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
 import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { KeyForm } from "./onboarding/KeyForm";
+import { TeamTab } from "./TeamTab";
 
-export type SettingsTab = "models" | "display" | "data";
+export type SettingsTab = "models" | "display" | "data" | "connection" | "team";
 
 type Props = {
   tab: SettingsTab;
@@ -26,6 +30,8 @@ type Props = {
 
 export function SettingsDialog(props: Props) {
   const { t } = useT();
+  const me = useMe();
+  const ownAgents = props.agents.filter((agent) => agent.owned);
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(props.onClose);
   close.current = props.onClose;
@@ -34,6 +40,10 @@ export function SettingsDialog(props: Props) {
     { key: "models", label: t("common.settings.tab.models") },
     { key: "display", label: t("common.settings.tab.display") },
     { key: "data", label: t("common.settings.tab.data") },
+    { key: "connection", label: t("onboarding.connection.tab") },
+    ...(me.team && me.is_admin
+      ? [{ key: "team" as const, label: t("onboarding.team.tab") }]
+      : []),
   ];
 
   useEffect(() => {
@@ -77,9 +87,11 @@ export function SettingsDialog(props: Props) {
           >
             <CloseIcon />
           </button>
-          {props.tab === "models" && <ModelsTab {...props} />}
+          {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
           {props.tab === "display" && <DisplayTab />}
-          {props.tab === "data" && <DataTab {...props} />}
+          {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
+          {props.tab === "connection" && <ConnectionTab />}
+          {props.tab === "team" && <TeamTab />}
         </section>
       </div>
     </div>
@@ -98,8 +110,58 @@ const STATUS: Record<Provider["status"], { key: MessageKey; className: string }>
   missing: { key: "common.settings.providers.missing", className: "bg-active text-fg-muted" },
 };
 
+/** The key form stays folded until the admin wants to enter or change a key. */
+function ProviderKey({ provider, onSaved }: { provider: Provider; onSaved: () => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button className="btn-secondary mt-3" onClick={() => setOpen(true)}>
+        {t(provider.status === "ready" ? "onboarding.key.replace" : "onboarding.key.add")}
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3">
+      <KeyForm
+        provider={provider}
+        onSaved={() => {
+          setOpen(false);
+          onSaved();
+        }}
+      />
+    </div>
+  );
+}
+
+function ConnectionTab() {
+  const { t } = useT();
+  const me = useMe();
+  return (
+    <div className="space-y-4">
+      <h3 className="text-lg font-semibold">{t("onboarding.connection.tab")}</h3>
+      <p className="text-sm text-fg-muted">
+        {me.team
+          ? t("onboarding.connection.remote", { address: connection().url })
+          : t("onboarding.connection.local")}{" "}
+        {me.team && t("onboarding.connection.person", { name: me.name })}
+      </p>
+      <button
+        className="btn-secondary"
+        onClick={() => {
+          forgetConnection();
+          window.location.reload();
+        }}
+      >
+        {t("onboarding.connection.change")}
+      </button>
+    </div>
+  );
+}
+
 function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel }: Props) {
   const { t } = useT();
+  const me = useMe();
   return (
     <div className="space-y-8">
       <div>
@@ -130,6 +192,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
+              {me.is_admin && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
           ))}
           {providers.length === 0 && (

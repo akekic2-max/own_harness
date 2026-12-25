@@ -25,9 +25,10 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
+from harness_api.chat_models import chat_model, default_model
 from harness_api.config import DEFAULT_CURATOR_TIME, Settings
-from harness_api.engine.deep_agents import opencode_model
 from harness_api.knowledge import ensure_knowledge, ensure_rules
+from harness_api.model_access import ModelRef
 from harness_api.store import (
     CuratorRun,
     KnowledgeChange,
@@ -505,12 +506,12 @@ def _has_message_content(message: dict[str, Any]) -> bool:
 
 
 def _chat_items(
-    store: Store, cutoff: datetime | None, agent_name: AgentName
+    store: Store, cutoff: datetime | None, agent_name: AgentName, private: frozenset[str]
 ) -> list[_TranscriptItem]:
-    """Collect the rendered messages of all new 1:1 and group chats."""
+    """Collect the rendered messages of all new 1:1 and group chats that are not private."""
     items: list[_TranscriptItem] = []
     for chat in store.list_all_chats():
-        if chat.title.startswith(ROUTINE_TITLE_PREFIX):
+        if chat.title.startswith(ROUTINE_TITLE_PREFIX) or chat.id in private:
             continue
         messages = [
             message
@@ -536,7 +537,7 @@ def _chat_items(
             block = f"### {who} – {_berlin_stamp(raw_when)}\n{body}"
             items.append(_TranscriptItem(when, f"chat:{chat.id}", header, block))
     for group in store.list_groups():
-        if group.title.startswith(ROUTINE_TITLE_PREFIX):
+        if group.title.startswith(ROUTINE_TITLE_PREFIX) or group.id in private:
             continue
         messages = [
             message
@@ -582,10 +583,15 @@ def _render_items(items: Sequence[_TranscriptItem]) -> str:
     return CHATS_INTRO + "\n\n".join(sections) + "\n"
 
 
-def render_chats(store: Store, cutoff: str | None, agent_name: AgentName) -> str:
+def render_chats(
+    store: Store,
+    cutoff: str | None,
+    agent_name: AgentName,
+    private: frozenset[str] = frozenset(),
+) -> str:
     """Render new chats since `cutoff` as `/eingang/chats.md`, dropping the oldest if too big."""
     cutoff_dt = _parse_datetime(cutoff)
-    items = sorted(_chat_items(store, cutoff_dt, agent_name), key=lambda item: item.when)
+    items = sorted(_chat_items(store, cutoff_dt, agent_name, private), key=lambda item: item.when)
     if not items:
         return EMPTY_CHATS_TEXT
     selected: list[_TranscriptItem] = []
@@ -609,12 +615,13 @@ def prepare_eingang(
     data_dir: Path,
     cutoff: str | None,
     agent_name: AgentName,
+    private: frozenset[str] = frozenset(),
 ) -> tuple[str, str]:
     """Write `/eingang/meldungen.md` and `/eingang/chats.md` for one run and return both."""
     ensure_curator_workspace(data_dir)
     flags = store.list_flags("offen")
     meldungen = render_flags(flags, agent_name)
-    chats = render_chats(store, cutoff, agent_name)
+    chats = render_chats(store, cutoff, agent_name, private)
     folder = eingang_dir(data_dir)
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
@@ -697,8 +704,13 @@ class CuratorRunner:
         agent_name: AgentName | None = None,
         model_factory: ModelFactory | None = None,
         now: Callable[[], datetime] | None = None,
+        private_chats: Callable[[], frozenset[str]] = frozenset,
     ) -> None:
-        """Connect the runner to the store, settings, agent names and model factory."""
+        """Connect the runner to the store, settings, agent names and model factory.
+
+        `private_chats` names chats whose content must not end up in the shared knowledge.
+        """
+        self.private_chats = private_chats
         self.store = store
         self.settings = settings
         self.agent_name: AgentName = agent_name or (lambda agent_id: agent_id)
@@ -711,8 +723,9 @@ class CuratorRunner:
     def _default_model(
         self, model_id: str, session_id: str, effort: str | None = None
     ) -> BaseChatModel:
-        """Build the standard OpenCode chat model, exactly like a bot's default model."""
-        return opencode_model(self.settings, model_id, session_id, effort)
+        """Build the default chat model, exactly like a bot without its own model."""
+        provider = default_model(self.settings, self.settings.agent_model).provider
+        return chat_model(self.settings, ModelRef(provider, model_id), session_id, effort)
 
     def _current_time(self) -> datetime:
         """Return the current time, always timezone-aware."""
@@ -790,7 +803,11 @@ class CuratorRunner:
     async def _invoke(self) -> tuple[str, str | None]:
         """Run the curator agent once on the prepared input and return answer and error."""
         try:
-            model = self.model_factory(self.settings.agent_model, str(uuid.uuid4()), None)
+            model = self.model_factory(
+                default_model(self.settings, self.settings.agent_model).model,
+                str(uuid.uuid4()),
+                None,
+            )
             agent = self._build_agent(model)
             result = await agent.ainvoke({"messages": [HumanMessage(content=CURATOR_PROMPT)]})
         except asyncio.CancelledError:
@@ -810,7 +827,11 @@ class CuratorRunner:
             ensure_curator_workspace(self.settings.data_dir)
             clear_protocol(self.settings.data_dir)
             meldungen, chats = prepare_eingang(
-                self.store, self.settings.data_dir, cutoff, self.agent_name
+                self.store,
+                self.settings.data_dir,
+                cutoff,
+                self.agent_name,
+                self.private_chats(),
             )
             if meldungen == EMPTY_FLAGS_TEXT and chats == EMPTY_CHATS_TEXT:
                 return self._finish(run, "ok", summary=EMPTY_SUMMARY)

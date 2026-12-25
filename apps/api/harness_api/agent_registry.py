@@ -17,7 +17,7 @@ from pathlib import Path
 
 from harness_api.goals import GoalInput, write_goal
 from harness_api.knowledge import ensure_bot_memory
-from harness_api.profiles import AgentProfile, Template, default_owner, load_profiles
+from harness_api.profiles import AgentProfile, Template, load_profiles
 from harness_api.standard_instructions import with_standard_sections
 from harness_api.workspace import prepare_workspace
 
@@ -142,7 +142,7 @@ def custom_profile(agent: CustomAgent, data_dir: Path) -> AgentProfile:
 
 def add_custom_agent(
     data_dir: Path,
-    team_file: Path,
+    owner: str,
     *,
     name: str,
     tagline: str,
@@ -165,7 +165,7 @@ def add_custom_agent(
     record = CustomAgent(
         id=agent_id,
         name=name,
-        owner=default_owner(team_file),
+        owner=owner,
         label=custom_label(name),
         tagline=tagline,
         color=color,

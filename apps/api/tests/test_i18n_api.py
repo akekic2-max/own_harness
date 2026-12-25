@@ -18,7 +18,7 @@ from harness_api.curator import EMPTY_SUMMARY
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.i18n import GERMAN_TO_ENGLISH, tr
 from harness_api.main import create_app
-from harness_api.providers import KEY_HINT, NETWORK_HINT, ProviderInfo
+from harness_api.providers import NETWORK_HINT, ProviderInfo
 from harness_api.routines import EMPTY_BUFFER_MESSAGE
 from tests.conftest import ScriptedModel, make_settings, scripted
 
@@ -377,17 +377,14 @@ def test_catalog_and_provider_hints_are_translated(client: TestClient) -> None:
         label="OpenCode",
         description="Modelle über die OpenCode-API mit deinem API-Schlüssel",
         status="login",
-        hint=f"{KEY_HINT} {NETWORK_HINT}",
+        hint=NETWORK_HINT,
     )
     english = info.public("en")
     assert english["description"] == "Models via the OpenCode API with your API key"
-    assert english["hint"] == (
-        "Enter OPENCODE_API_KEY in apps/api/.env. The model list could not be loaded. "
-        "Please try again later."
-    )
+    assert english["hint"] == "The model list could not be loaded. Please try again later."
     german = info.public()
     assert german["description"] == info.description
-    assert german["hint"] == f"{KEY_HINT} {NETWORK_HINT}"
+    assert german["hint"] == NETWORK_HINT
 
 
 def test_brand_profile_role_labels_are_translated(client: TestClient, tmp_path: Path) -> None:

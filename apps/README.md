@@ -3,24 +3,26 @@
 Eine Weboberfläche, in der jedes Teammitglied mit seinem eigenen KI-Agent arbeitet.
 Eigener Code liegt nur unter `apps/`; `libs/` und `examples/` stammen aus Deep Agents und bleiben unverändert.
 
-Die App läuft vorerst nur lokal. Die täglichen Routinen (Dreaming 03:00, Kurator 04:00, Heartbeat
-08:00) laufen deshalb nur, solange das Backend auf deinem PC gestartet ist.
+Der Agent (Backend) und die Oberfläche sind zwei getrennte Programme. Der Agent läuft entweder auf
+deinem eigenen Gerät oder rund um die Uhr auf einem Server, den auch ein ganzes Team nutzen kann. Die
+täglichen Routinen (Dreaming 03:00, Kurator 04:00, Heartbeat 08:00) laufen nur, solange der Agent
+läuft.
 
 ## Voraussetzungen
 
-- Ein API-Schlüssel für die OpenCode-API (`OPENCODE_API_KEY` in `apps/api/.env`; OpenCode Go oder
-  OpenCode Console, siehe `.env.example`)
+- Ein API-Schlüssel von OpenCode, Anthropic oder Google (Gemini). Du trägst ihn beim ersten Start in
+  der Oberfläche ein.
 - Python 3.12 oder neuer und [uv](https://docs.astral.sh/uv/)
 - Node.js 20 oder neuer
 
-## Starten
+## Auf dem eigenen Gerät starten
 
 Zwei Terminals:
 
 ```bash
 # 1. Backend
 cd apps/api
-cp .env.example .env        # OPENCODE_API_KEY eintragen
+cp .env.example .env
 uv sync
 uv run --env-file .env harness-api      # läuft auf http://localhost:8000
 ```
@@ -35,6 +37,59 @@ npm run dev                 # öffnen: http://localhost:3000
 Läuft auf Port 8000 schon ein anderes Programm, setze in `apps/api/.env` z. B. `HARNESS_PORT=8010`
 und lege `apps/web/.env.local` mit `NEXT_PUBLIC_API_URL=http://localhost:8010` an.
 Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd run dev`.
+
+Beim ersten Start fragt die Oberfläche, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
+und Schlüssel, eigener Bot mit Zielen, Apps.
+
+## Auf einem Server installieren
+
+Du brauchst einen Server mit Ubuntu oder Debian (4 GB Arbeitsspeicher reichen für den Anfang) und ein
+[Tailscale](https://tailscale.com)-Netz. Auf dem Server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install.sh | sudo bash
+```
+
+Das Skript fragt nach deinem Namen, meldet den Server bei Tailscale an und zeigt am Ende Adresse und
+Zugangscode. Beides trägst du in der Oberfläche unter „Auf einem Server“ ein. Auf deinem PC muss
+Tailscale ebenfalls laufen.
+
+- **Dauerbetrieb:** Der Agent startet nach einem Absturz oder Neustart von selbst wieder. Er ist nur
+  über Tailscale erreichbar, nicht über das offene Internet.
+- **Aktualisieren:** denselben Befehl noch einmal ausführen. Daten und Zugangscodes bleiben.
+- **Sicherung:** täglich um 02:00 (Serverzeit) nach `/var/backups/marketing-harness`, die letzten sieben
+  bleiben. Sie liegen auf demselben Server; kopier sie ab und zu woanders hin. Sie enthalten Schlüssel
+  und App-Anmeldungen.
+- **Fehlersuche:** `sudo journalctl -u marketing-harness -n 50`
+
+### Vom PC auf den Server umziehen
+
+1. Backend auf dem PC beenden und nicht wieder starten, sonst laufen die Routinen doppelt.
+2. Auf dem PC in `apps/api`: `uv run --env-file .env harness-backup umzug.tar.gz`
+3. Datei auf den Server kopieren: `scp umzug.tar.gz <benutzer>@<adresse>:`
+4. Auf dem Server: `sudo bash /opt/marketing-harness/apps/restore.sh umzug.tar.gz`
+
+Vorhandene Daten auf dem Server werden dabei aufgehoben, nicht überschrieben. Einen Schlüssel, der nur
+in der `.env` auf dem PC steht, trägst du auf dem Server neu ein.
+
+## Team
+
+Auf einem Server können mehrere Personen arbeiten. Wer ihn einrichtet, ist Admin und lädt in den
+Einstellungen unter „Team“ weitere Personen ein. Jede bekommt einen eigenen Zugangscode und legt beim
+ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang zum Tailscale-Netz.
+
+- **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats, Ziele und Freigaben. Der Admin sieht
+  Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
+- **Freischalten:** Der Admin kann einen Bot für weitere Personen freischalten. Alle haben eigene Chats,
+  teilen sich aber Gedächtnis, Ziele, Dateien und verbundene Apps des Bots. Ändern oder löschen kann ihn
+  nur der Besitzer.
+- **Gemeinsam:** Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
+  ändert der Admin, ebenso den KI-Anbieter.
+- **Sperren:** Der Code gilt sofort nicht mehr, Bots und Chats bleiben erhalten. Die täglichen
+  Läufe ihrer Bots ruhen bis zu einem neuen Code. Wem ein Bot freigeschaltet ist, kann ihn weiter
+  nutzen.
+
+Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage.
 
 ## Agents anpassen
 
@@ -59,8 +114,8 @@ Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `instructions.md`), dann
    „Bot erstellen“.
 
-Fragen und Entwurf erzeugt `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
-`apps/api/.env`). Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
+Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
+`apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
 `~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
 „Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
@@ -106,8 +161,8 @@ für einen Bot.
 Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.
 Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick auf eine Kachel.
 Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für diesen Agent verbunden.
-Läuft das Backend nicht auf Port 8000, setz in `apps/api/.env` zusätzlich
-`HARNESS_PUBLIC_URL=http://localhost:<port>`. Den Katalog erweiterst du in
+Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die gibt die Anmeldung an den Agent
+weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
 Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat und werden in seiner Bibliothek unter `generated/` gespeichert. Treffer einer Suche und Vorschaubilder vorhandener Dateien, zum Beispiel aus Canva, werden nicht gespeichert.
@@ -130,23 +185,20 @@ sie erlaubst. Offene Karten zählt „Freigaben“ in der Sidebar, auch die aus 
 
 ## Modelle und Einstellungen
 
-Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" siehst du den
-Anbieter OpenCode und wählst je Agent ein Modell. Wechseln geht auch direkt im Eingabefeld.
-Neben dem Modell stellst du je Agent den Denkaufwand ein (z. B. Niedrig bis Maximal), sofern das Modell ihn unterstützt.
+Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" trägt der Admin die
+Schlüssel für OpenCode, Anthropic und Gemini ein, und du wählst je Agent ein Modell. Wechseln geht auch
+direkt im Eingabefeld. Bietet OpenCode für ein Modell mehrere Stufen an, stellst du daneben den
+Denkaufwand ein.
 
-Die Modelle kommen über die OpenCode-API: Trag `OPENCODE_API_KEY` in `apps/api/.env` ein (Vorlage:
-`.env.example`). `AGENT_MODEL` bestimmt das Standardmodell, `OPENCODE_BASE_URL` die API-Adresse
-(OpenCode Go oder OpenCode Console). Nach dem Eintragen das Backend neu starten und in den
-Einstellungen auf „Erneut prüfen" klicken. Unter „Darstellung" stellst du Design, Schriftgröße,
+Jeder Schlüssel wird beim Anbieter geprüft, bevor er in `~/.marketing-harness/providers.json` gespeichert
+wird. Diese Datei darf nur der Benutzer lesen, unter dem der Agent läuft. Ein `OPENCODE_API_KEY` in
+`apps/api/.env` gilt weiter, solange in der Oberfläche kein anderer eingetragen ist. Unter „Darstellung" stellst du Design, Schriftgröße,
 Chatbreite und die Sendetaste ein, unter „Daten" löschst du Chats oder setzt das Gedächtnis eines
 Agents zurück.
 
 ## Wichtig
 
-Alle Agents laufen auf Deep Agents (`create_deep_agent`) und rufen Modelle über die
-OpenAI-kompatible OpenCode-API mit `OPENCODE_API_KEY` auf. Der Schlüssel steht nur in
-`apps/api/.env` (nicht im Repo). Frühere Claude-, Codex- und OpenCode-CLI-Engines gibt es nicht
-mehr; die Agent-Ordner bleiben unverändert.
+Alle Agents laufen auf Deep Agents (`create_deep_agent`). Schlüssel und Zugangscodes stehen nie im Repo.
 
 ## Tests
 

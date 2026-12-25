@@ -7,6 +7,8 @@ dependencies = [
     "deepagents>=0.7.53",
     "fastapi>=0.136.0",
     "httpx>=0.28.1",
+    "langchain-anthropic>=1.9.1",
+    "langchain-google-genai>=4.6.0",
     "langchain-mcp-adapters>=0.3.2",
     "langchain-openai>=1.8.10",
     "langgraph-checkpoint-sqlite>=3.2.0",
@@ -46,6 +48,8 @@ filterwarnings = ["error"]
 
 [project.scripts]
 harness-api = "harness_api.main:run"
+harness-backup = "harness_api.backup:backup_command"
+harness-restore = "harness_api.backup:restore_command"
 
 [tool.uv.sources]
 # Use the Deep Agents SDK from this repository (libs/deepagents), not the PyPI release.

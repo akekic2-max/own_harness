@@ -110,6 +110,7 @@ function MessageBubble(props: BubbleProps) {
                 key={approval.id}
                 approval={approval}
                 agentName={agent.name}
+                canAlways={agent.owned}
                 disabled={props.deciding}
                 onDecide={(decision) => props.onDecide(approval.id, decision)}
               />

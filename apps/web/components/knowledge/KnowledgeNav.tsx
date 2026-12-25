@@ -2,6 +2,7 @@
 
 import { Fragment } from "react";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import {
   BotsIcon,
   CuratorIcon,
@@ -49,6 +50,8 @@ const ITEMS: {
   { key: "bots", labelKey: "knowledge.nav.bots", Icon: BotsIcon },
 ];
 
+const ADMIN_SECTIONS: SectionKey[] = ["meldungen", "curator"];
+
 export function KnowledgeNav({
   section,
   onSelect,
@@ -59,13 +62,16 @@ export function KnowledgeNav({
   openFlags?: number;
 }) {
   const { t } = useT();
+  const me = useMe();
+  // Meldungen und Kurator stammen aus fremden Chats und sind Sache des Admins.
+  const items = ITEMS.filter((item) => me.is_admin || !ADMIN_SECTIONS.includes(item.key));
   return (
     <nav
       aria-label={t("knowledge.window.title")}
       className="min-w-0 lg:sticky lg:top-4 lg:w-52 lg:shrink-0 lg:self-start lg:rounded-2xl lg:border lg:border-stroke lg:bg-card lg:p-1.5"
     >
       <ul className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
-        {ITEMS.map((item, index) => {
+        {items.map((item, index) => {
           const active = section === item.key;
           const badge = item.key === "meldungen" && openFlags > 0 ? openFlags : null;
           return (

@@ -17,9 +17,10 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings, load_settings
-from harness_api.engine.deep_agents import opencode_model
 from harness_api.goals import GoalInput
+from harness_api.model_access import ModelRef
 from harness_api.standard_instructions import with_standard_sections
 
 logger = logging.getLogger(__name__)
@@ -258,22 +259,22 @@ class AgentBuilder:
         """Create the builder.
 
         Args:
-            settings: Supplies `builder_model` and the OpenCode connection.
+            settings: Supplies `builder_model` and the saved provider keys.
             model_factory: Builds a chat model for a model id, session id and effort;
                 tests inject a fake model here.
 
         """
         self.settings = settings
         self.model_factory = model_factory or (
-            lambda model_id, session_id, effort: opencode_model(
-                settings, model_id, session_id, effort
+            lambda model_id, session_id, effort: chat_model(
+                settings, ModelRef(helper_model(settings).provider, model_id), session_id, effort
             )
         )
 
     def _model(self) -> BaseChatModel:
         """Build a builder chat model with its own builder session id."""
         session = f"agent-builder-{uuid.uuid4().hex}"
-        return self.model_factory(self.settings.builder_model, session, None)
+        return self.model_factory(helper_model(self.settings).model, session, None)
 
     def _complete(
         self,
@@ -288,7 +289,7 @@ class AgentBuilder:
         for attempt in (1, 2):
             try:
                 reply = self._model().invoke(prompt)
-                data = parse_json(str(reply.content))
+                data = parse_json(str(reply.text))
                 result = schema.model_validate(data)
                 if required is not None and not required(result):
                     msg = "Antwort erfüllt die Anforderung nicht"
@@ -348,7 +349,7 @@ class AgentBuilder:
                     HumanMessage(content=prompt),
                 ]
             )
-            data = parse_json(str(reply.content))
+            data = parse_json(str(reply.text))
             return AgentUiTranslation.model_validate(data)
         except Exception as failure:  # noqa: BLE001 - missing translations must not break a request
             logger.warning("Agent UI translation failed: %s", type(failure).__name__)

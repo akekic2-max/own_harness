@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { SectionBlock, StatusText, primaryButton, type HintState } from "./shared";
 
 export type RulesPageProps = {
@@ -21,6 +22,7 @@ export function RulesPage({
   onSave,
 }: RulesPageProps) {
   const { t } = useT();
+  const { is_admin: canEdit } = useMe();
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
       <SectionBlock label={t("knowledge.rules.title")}>
@@ -31,19 +33,22 @@ export function RulesPage({
             onChange={(event) => onRulesChange(event.target.value)}
             rows={14}
             disabled={loading}
+            readOnly={!canEdit}
             aria-label={t("knowledge.rules.title")}
             spellCheck={false}
             className="min-h-[45vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
           />
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={saving || loading}
-              className={primaryButton}
-            >
-              {saving ? t("knowledge.rules.saving") : t("knowledge.shared.save")}
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={saving || loading}
+                className={primaryButton}
+              >
+                {saving ? t("knowledge.rules.saving") : t("knowledge.shared.save")}
+              </button>
+            )}
             <StatusText hint={hint} />
           </div>
         </div>

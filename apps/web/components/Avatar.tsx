@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL, type Agent } from "@/lib/api";
+import type { Agent } from "@/lib/api";
+import { fileUrl } from "@/lib/connection";
 
 type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
@@ -20,7 +21,7 @@ export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
   if (agent.avatar_url && !failed) {
     return (
       <img
-        src={`${API_URL}${agent.avatar_url}`}
+        src={fileUrl(agent.avatar_url)}
         alt=""
         aria-hidden
         onError={() => setFailed(true)}

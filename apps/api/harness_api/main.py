@@ -12,22 +12,24 @@ import shutil
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import aclosing, asynccontextmanager, suppress
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from harness_api import oauth
+from harness_api.access import Permissions, PersonMiddleware, person_of
 from harness_api.agent_builder import AgentBuilder, AgentDraft, GoalAssist
 from harness_api.agent_registry import (
     ProfileRegistry,
@@ -44,6 +46,7 @@ from harness_api.brand import (
     refresh_brand_profile,
 )
 from harness_api.buffers import open_project_notes
+from harness_api.chat_models import chat_model, default_model, provider_default
 from harness_api.config import Settings, load_settings
 from harness_api.consult import ConsultBot, ConsultService, consult_message
 from harness_api.curator import (
@@ -85,8 +88,11 @@ from harness_api.knowledge import (
     write_bot_memory,
     write_rules,
 )
-from harness_api.profiles import AgentProfile, localized_ui
-from harness_api.providers import PROVIDER_KEY, Providers
+from harness_api.model_access import OPENCODE
+from harness_api.people import People, Person
+from harness_api.people_routes import people_router
+from harness_api.profiles import AgentProfile, default_owner, localized_ui
+from harness_api.providers import LABELS, Providers
 from harness_api.routines import (
     CUSTOM_KIND,
     DREAMING_DELETE_ERROR,
@@ -98,6 +104,7 @@ from harness_api.routines import (
     ensure_default_routines,
     run_scheduler,
 )
+from harness_api.setup_routes import ModelBuilder, setup_router
 from harness_api.store import (
     Chat,
     GoalUpdateRecord,
@@ -118,7 +125,20 @@ from harness_api.tools import (
 from harness_api.workspace import list_skills, prepare_workspace
 
 
-class ConnectByUrl(BaseModel):
+class ConnectApp(BaseModel):
+    """Where the app sends the person after the login: the interface on their own device."""
+
+    ui_origin: str = Field(pattern=r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+
+
+class LoginResult(BaseModel):
+    """What an app hands back after its login."""
+
+    state: str = Field(max_length=200)
+    code: str = Field(default="", max_length=4000)
+
+
+class ConnectByUrl(ConnectApp):
     """A remote MCP server the person connects by its URL."""
 
     url: str = Field(pattern=r"^https://", max_length=500)
@@ -412,8 +432,8 @@ GOAL_STATUS_ORDER = {
 
 
 def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
-    """Build the Deep Agents engine for the OpenCode provider."""
-    return {PROVIDER_KEY: DeepAgentsEngine(settings, checkpointer)}
+    """Build one Deep Agents engine per model provider."""
+    return {key: DeepAgentsEngine(settings, checkpointer, provider=key) for key in LABELS}
 
 
 def with_history(message: str, history: list[dict[str, Any]]) -> str:
@@ -529,30 +549,6 @@ def agent_json(
 
 logger = logging.getLogger(__name__)
 
-CALLBACK_HTML = """<!doctype html><html lang="{lang}"><meta charset="utf-8">
-<title>Marketing Harness</title>
-<body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
-<p>{message}<br><small>{hint}</small></p>
-<script>
-if (window.opener) {{
-  window.opener.postMessage({{type: "app-connected", ok: {ok}}}, {origin});
-  setTimeout(() => window.close(), 800);
-}}
-</script></body></html>"""
-
-
-def callback_page(origin: str, ok: bool, message: str, language: str = "de") -> str:
-    """Return the page shown in the login window after the app redirects back."""
-    from html import escape
-
-    return CALLBACK_HTML.format(
-        message=escape(tr(message, language)),
-        ok=json.dumps(ok),
-        origin=json.dumps(origin),
-        lang="en" if language == "en" else "de",
-        hint=escape(tr("Du kannst dieses Fenster schließen.", language)),
-    )
-
 
 async def supported_efforts(
     source: Providers, provider_key: str, model_id: str
@@ -585,20 +581,24 @@ def create_app(
     builder: AgentBuilder | None = None,
     brand_builder: BrandProfileBuilder | None = None,
     curator_model_factory: ModelFactory | None = None,
+    setup_model: ModelBuilder = chat_model,
 ) -> FastAPI:
     """Build the FastAPI app; tests pass their own settings, engines, provider source and builders.
 
     `engine` replaces the OpenCode provider's engine, `engines` sets engines by provider and
-    `curator_model_factory` injects the scripted model used by the curator in tests.
+    `curator_model_factory` and `setup_model` inject scripted models for the curator and onboarding.
     """
     settings = settings or load_settings()
     profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
     builder_source = builder or AgentBuilder(settings)
     brand_source = brand_builder or BrandProfileBuilder(settings)
     store = Store(settings.data_dir / "harness.sqlite")
+    admin_name = settings.admin_name or default_owner(settings.team_file)
+    people = People(store.path, admin_name, settings.access_code)
+    permissions = Permissions(people, store)
     catalog = load_catalog(settings.catalog_file)
     provider_source = providers or Providers(settings)
-    injected = {**({PROVIDER_KEY: engine} if engine else {}), **(engines or {})}
+    injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     holder: dict[str, AgentEngine] = {}
     busy: set[str] = set()
     group_busy: set[str] = set()
@@ -606,9 +606,10 @@ def create_app(
 
     def model_choice(agent_id: str) -> dict[str, str | None]:
         saved = store.agent_model(agent_id)
-        if saved and saved[0] == PROVIDER_KEY and saved[0] in holder:
-            return {"provider": PROVIDER_KEY, "model": saved[1], "effort": saved[2]}
-        return {"provider": PROVIDER_KEY, "model": "", "effort": None}
+        if saved and saved[0] in holder:
+            return {"provider": saved[0], "model": saved[1], "effort": saved[2]}
+        provider = default_model(settings, settings.agent_model).provider
+        return {"provider": provider, "model": "", "effort": None}
 
     def ensure_custom_english(profile: AgentProfile) -> AgentProfile:
         """Translate a custom bot's UI texts once on first English request and cache them."""
@@ -645,7 +646,11 @@ def create_app(
         profiles.reload()
         return profiles[profile.id] if profile.id in profiles else profile
 
-    def public_agent(profile: AgentProfile, language: Language | str = "de") -> dict[str, object]:
+    def public_agent(
+        profile: AgentProfile, person: Person, language: Language | str = "de"
+    ) -> dict[str, object]:
+        owner = people.bot_owner(profile.id)
+        profile = replace(profile, owner=owner.name)
         if language == "en" and profile.custom:
             profile = ensure_custom_english(profile)
         overrides = store.agent_settings(profile.id)
@@ -654,7 +659,8 @@ def create_app(
             avatar = settings.data_dir / "avatars" / f"{profile.id}.{overrides.avatar}"
             if avatar.is_file():
                 avatar_url = f"/api/agents/{profile.id}/avatar?v={avatar.stat().st_mtime_ns}"
-        return agent_json(profile, model_choice(profile.id), overrides.name, avatar_url, language)
+        shown = agent_json(profile, model_choice(profile.id), overrides.name, avatar_url, language)
+        return {**shown, "owned": owner == person}
 
     def profile_or_404(agent_id: str) -> AgentProfile:
         if agent_id not in profiles:
@@ -666,6 +672,11 @@ def create_app(
         if profile is None:
             return agent_id
         return store.agent_settings(profile.id).name or profile.name
+
+    def own_chats(person: Person, agent_id: str) -> list[Chat]:
+        profile_or_404(agent_id)
+        chats = store.list_chats(agent_id)
+        return [chat for chat in chats if people.chat_person(chat.id, agent_id) == person]
 
     def chat_or_404(chat_id: str) -> Chat:
         chat = store.get_chat(chat_id)
@@ -702,7 +713,7 @@ def create_app(
         session_id: str,
         resume: bool,
         *,
-        allow_consult: bool = True,
+        person: Person | None = None,
         consulted_by: str | None = None,
         heartbeat: bool = False,
         language: str = "de",
@@ -711,11 +722,13 @@ def create_app(
     ) -> tuple[str, TurnRequest]:
         """Build the provider and engine request for one turn of an agent profile.
 
-        `batch` holds the decided approvals of a paused turn, which then continues.
+        `person` is who chats; only then the bot may ask other bots. `batch` holds the decided
+        approvals of a paused turn, which then continues.
         """
         choice = model_choice(profile.id)
-        provider = choice["provider"] or PROVIDER_KEY
-        consult = consult_service_for(profile) if allow_consult and consulted_by is None else None
+        provider = choice["provider"] or OPENCODE
+        can_consult = person is not None and consulted_by is None
+        consult = consult_service_for(profile, person) if can_consult else None
         workspace = prepare_workspace(settings.data_dir, profile)
         request = TurnRequest(
             profile=profile,
@@ -744,17 +757,20 @@ def create_app(
         )
         return provider, request
 
-    def consult_bots(profile: AgentProfile) -> tuple[ConsultBot, ...]:
-        """Return the other bots of the same owner that one bot may ask."""
+    def consult_bots(profile: AgentProfile, person: Person) -> tuple[ConsultBot, ...]:
+        """Return the bots one bot may ask: same owner, and open to the person chatting."""
+        owner = people.bot_owner(profile.id)
         return tuple(
             ConsultBot(id=other.id, name=other.name, tagline=profile_tagline(other))
             for other in profiles.values()
-            if other.id != profile.id and other.owner == profile.owner
+            if other.id != profile.id
+            and people.bot_owner(other.id) == owner
+            and people.may_use(person, other.id)
         )
 
-    def consult_service_for(profile: AgentProfile) -> ConsultService:
+    def consult_service_for(profile: AgentProfile, person: Person) -> ConsultService:
         """Build the consult dependency for one asking bot."""
-        return ConsultService(bots=consult_bots(profile), run=run_consult)
+        return ConsultService(bots=consult_bots(profile, person), run=run_consult)
 
     async def run_consult(asking: AgentProfile, target: ConsultBot, question: str) -> str:
         """Run a consult on the target bot in a fresh thread and return its answer."""
@@ -764,10 +780,9 @@ def create_app(
             raise RuntimeError(msg)
         provider, request = await turn_request_for(
             profile,
-            consult_message(asking.name, profile.owner, question),
+            consult_message(asking.name, asking.owner, question),
             str(uuid.uuid4()),
             False,
-            allow_consult=False,
             consulted_by=asking.name,
         )
         engine = holder.get(provider)
@@ -799,9 +814,11 @@ def create_app(
         batch: list[dict[str, Any]] | None = None,
     ) -> tuple[str, TurnRequest]:
         """Build the engine request for one chat turn, including a model-switch reset."""
-        profile = profile_or_404(chat.agent_id)
+        person = people.chat_person(chat.id, chat.agent_id)
+        # Der Bot soll die Person kennen, mit der er spricht, nicht nur seinen Besitzer.
+        profile = replace(profile_or_404(chat.agent_id), owner=person.name)
         choice = model_choice(profile.id)
-        provider = choice["provider"] or PROVIDER_KEY
+        provider = choice["provider"] or OPENCODE
         if chat.started and chat.engine != provider:
             store.reset_session(chat.id, force=True)
             chat = chat_or_404(chat.id)
@@ -812,6 +829,7 @@ def create_app(
             message,
             chat.session_id,
             chat.started,
+            person=person,
             heartbeat=heartbeat,
             language=language,
             can_approve=True,
@@ -819,13 +837,10 @@ def create_app(
         )
 
     async def fresh_turn_request(
-        agent_id: str, message: str, language: str = "de"
+        profile: AgentProfile, message: str, language: str = "de"
     ) -> tuple[str, TurnRequest]:
         """Build the engine request for one group answer on a fresh thread."""
-        profile = profile_or_404(agent_id)
-        return await turn_request_for(
-            profile, message, str(uuid.uuid4()), False, allow_consult=False, language=language
-        )
+        return await turn_request_for(profile, message, str(uuid.uuid4()), False, language=language)
 
     async def run_chat_turn(
         chat: Chat, message: str, heartbeat: bool = False
@@ -883,11 +898,11 @@ def create_app(
             raise HTTPException(422, "Der Titel darf nicht leer sein")
         return title
 
-    def clean_group_members(agent_ids: list[str]) -> list[str]:
+    def clean_group_members(agent_ids: list[str], person: Person) -> list[str]:
         if len(set(agent_ids)) != len(agent_ids):
             raise HTTPException(422, "Jeder Bot darf nur einmal im Gruppenchat sein.")
         for agent_id in agent_ids:
-            if agent_id not in profiles:
+            if agent_id not in profiles or not people.may_use(person, agent_id):
                 raise HTTPException(422, f"Unbekannter Bot: {agent_id}")
         return list(agent_ids)
 
@@ -914,7 +929,11 @@ def create_app(
     ) -> AsyncIterator[str]:
         """Run the bot answers for one group message and stream their events."""
         try:
-            member_ids = list(group.members)
+            # Bots, die der Person inzwischen entzogen wurden, antworten nicht mehr.
+            person = people.group_owner(group.id)
+            member_ids = [item for item in group.members if people.may_use(person, item)]
+            if not member_ids:
+                return
             member_profiles = [
                 profiles[agent_id] for agent_id in member_ids if agent_id in profiles
             ]
@@ -931,12 +950,14 @@ def create_app(
                 profile = profile_or_404(agent_id)
                 prompt = build_group_prompt(
                     title=group.title,
-                    owner=profile.owner,
+                    owner=person.name,
                     speaker=profile,
                     members=member_profiles,
                     messages=store.list_group_messages(group.id),
                 )
-                provider, request = await fresh_turn_request(agent_id, prompt, language)
+                provider, request = await fresh_turn_request(
+                    replace(profile, owner=person.name), prompt, language
+                )
                 yield sse("turn", {"agent_id": agent_id, "name": profile.name})
                 state: dict[str, Any] = {}
                 async with aclosing(
@@ -955,18 +976,34 @@ def create_app(
         finally:
             group_busy.discard(group.id)
 
+    # Chats täglicher Läufe haben keinen eigenen Eintrag, sie gehören dem Besitzer des Bots. Deshalb
+    # entscheidet hier dieselbe Regel wie beim Öffnen eines Chats.
+    def private_chats() -> frozenset[str]:
+        """Return the ids of all chats and groups of the members, which only they may read."""
+        chats = {
+            chat.id
+            for chat in store.list_all_chats()
+            if not people.chat_person(chat.id, chat.agent_id).is_admin
+        }
+        groups = {
+            group.id for group in store.list_groups() if not people.group_owner(group.id).is_admin
+        }
+        return frozenset(chats | groups)
+
     runner = RoutineRunner(
         store=store,
         settings=settings,
         profiles=profiles,
         busy=busy,
         execute_turn=run_chat_turn,
+        is_resting=people.is_resting,
     )
     curator_runner = CuratorRunner(
         store=store,
         settings=settings,
         agent_name=agent_display_name,
         model_factory=curator_model_factory,
+        private_chats=private_chats,
     )
 
     @asynccontextmanager
@@ -995,13 +1032,23 @@ def create_app(
                     with suppress(asyncio.CancelledError):
                         await task
 
-    app = FastAPI(title="Marketing Harness API", lifespan=lifespan)
+    # Die Rechte gelten für alle Routen, auch für künftige: Entscheidend sind agent_id, chat_id und
+    # group_id in der Adresse.
+    app = FastAPI(
+        title="Marketing Harness API",
+        lifespan=lifespan,
+        dependencies=[Depends(permissions)],
+    )
+    # Zuerst der Zugangscode, dann CORS außen herum: So kann der Browser auch ein 401 lesen.
+    app.add_middleware(PersonMiddleware, people=people)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.web_origin],
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.include_router(setup_router(settings, provider_source, people, setup_model))
+    app.include_router(people_router(people, profiles, agent_display_name))
     app.state.routines = runner
     app.state.curator = curator_runner
     app.state.store = store
@@ -1032,12 +1079,17 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
-        return {"status": "ok", "provider": PROVIDER_KEY, "model": settings.agent_model}
+        return {"status": "ok"}
 
     @app.get("/api/agents")
     def list_agents(request: Request) -> list[dict[str, object]]:
         language = language_from(request)
-        return [public_agent(p, language) for p in profiles.values()]
+        person = person_of(request)
+        return [
+            public_agent(profile, person, language)
+            for profile in profiles.values()
+            if people.may_use(person, profile.id)
+        ]
 
     @app.post("/api/agents/builder/questions")
     def builder_questions(body: DescriptionRequest) -> dict[str, list[str]]:
@@ -1062,7 +1114,7 @@ def create_app(
         suggestions_en = [" ".join(item.split()) for item in body.suggestions_en if item.strip()]
         profile = add_custom_agent(
             settings.data_dir,
-            settings.team_file,
+            person_of(request).name,
             name=name,
             tagline=tagline,
             color=body.color.lower(),
@@ -1072,13 +1124,14 @@ def create_app(
             tagline_en=tagline_en,
             suggestions_en=suggestions_en,
         )
+        people.assign("bot", profile.id, person_of(request))
         if body.model is not None:
             store.set_agent_model(
                 profile.id, body.model.provider, body.model.model, body.model.effort
             )
         profiles.reload()
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
-        return public_agent(profile, language)
+        return public_agent(profile, person_of(request), language)
 
     @app.delete("/api/agents/{agent_id}", status_code=204)
     def delete_agent(agent_id: str) -> None:
@@ -1094,6 +1147,7 @@ def create_app(
         if not delete_custom_agent(settings.data_dir, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
         store.delete_agent(agent_id)
+        people.forget_bot(agent_id)
         for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
             path.unlink(missing_ok=True)
         profiles.reload()
@@ -1103,7 +1157,7 @@ def create_app(
         profile = profile_or_404(agent_id)
         if body.name is not None:
             store.set_agent_name(agent_id, clean_agent_name(body.name))
-        return public_agent(profile, language_from(request))
+        return public_agent(profile, person_of(request), language_from(request))
 
     @app.get("/api/agents/{agent_id}/avatar")
     def get_avatar(agent_id: str) -> FileResponse:
@@ -1132,7 +1186,7 @@ def create_app(
             old.unlink(missing_ok=True)
         (folder / f"{agent_id}.{ext}").write_bytes(data)
         store.set_agent_avatar(agent_id, ext)
-        return public_agent(profile, language_from(request))
+        return public_agent(profile, person_of(request), language_from(request))
 
     @app.delete("/api/agents/{agent_id}/avatar", status_code=204)
     def delete_avatar(agent_id: str) -> None:
@@ -1344,6 +1398,8 @@ def create_app(
         latest = store.latest_goal_updates()
         entries: list[dict[str, object]] = []
         for profile in profiles.values():
+            if not people.may_use(person_of(request), profile.id):
+                continue
             workspace = prepare_workspace(settings.data_dir, profile)
             name = agent_display_name(profile.id)
             for goal in list_goals(workspace):
@@ -1451,7 +1507,8 @@ def create_app(
         return {"status": "started"}
 
     @app.get("/api/knowledge/overview")
-    def get_knowledge_overview() -> dict[str, object]:
+    def get_knowledge_overview(request: Request) -> dict[str, object]:
+        person = person_of(request)
         agents = [
             {
                 "id": profile.id,
@@ -1459,6 +1516,7 @@ def create_app(
                 "color": str(profile.template.ui.get("color") or DEFAULT_AGENT_COLOR),
             }
             for profile in profiles.values()
+            if people.may_use(person, profile.id)
         ]
         return knowledge_overview(settings.data_dir, agents)
 
@@ -1708,7 +1766,7 @@ def create_app(
             raise HTTPException(422, "Unbekannter Anbieter")
         stored = store.agent_model(agent_id)
         same_choice = stored is not None and stored[0] == body.provider and stored[1] == body.model
-        target_model = body.model or settings.agent_model
+        target_model = body.model or provider_default(settings, body.provider)
         explicit_effort = "effort" in body.model_fields_set
         effort: str | None
         if body.effort is not None:
@@ -1728,9 +1786,9 @@ def create_app(
         return model_choice(agent_id)
 
     @app.delete("/api/agents/{agent_id}/chats", status_code=204)
-    def delete_all_chats(agent_id: str) -> None:
-        profile_or_404(agent_id)
-        store.delete_chats(agent_id)
+    def delete_all_chats(request: Request, agent_id: str) -> None:
+        for chat in own_chats(person_of(request), agent_id):
+            store.delete_chat(chat.id)
 
     @app.post("/api/agents/{agent_id}/memory/reset", status_code=204)
     def reset_memory(agent_id: str) -> None:
@@ -1755,13 +1813,14 @@ def create_app(
     @app.get("/api/agents/{agent_id}/chats")
     def list_chats(request: Request, agent_id: str) -> list[dict[str, str]]:
         language = language_from(request)
-        profile_or_404(agent_id)
-        return [chat_json(c, language) for c in store.list_chats(agent_id)]
+        return [chat_json(c, language) for c in own_chats(person_of(request), agent_id)]
 
     @app.post("/api/agents/{agent_id}/chats", status_code=201)
     def create_chat(request: Request, agent_id: str) -> dict[str, str]:
         profile_or_404(agent_id)
-        return chat_json(store.create_chat(agent_id), language_from(request))
+        chat = store.create_chat(agent_id)
+        people.assign("chat", chat.id, person_of(request))
+        return chat_json(chat, language_from(request))
 
     @app.patch("/api/chats/{chat_id}")
     def rename_chat(request: Request, chat_id: str, body: RenameChat) -> dict[str, str]:
@@ -1795,7 +1854,6 @@ def create_app(
         store.delete_chat(chat_id)
 
     pending: dict[str, oauth.PendingLogin] = {}
-    redirect_uri = f"{settings.public_url}/api/oauth/callback"
 
     @app.get("/api/tools")
     def list_catalog(request: Request) -> list[dict[str, str]]:
@@ -1836,12 +1894,12 @@ def create_app(
         store.disallow_tool(agent_id, tool)
 
     @app.post("/api/agents/{agent_id}/tools/{key}/connect")
-    async def connect_app(agent_id: str, key: str) -> dict[str, str]:
+    async def connect_app(agent_id: str, key: str, body: ConnectApp) -> dict[str, str]:
         profile_or_404(agent_id)
         if key not in catalog:
             raise HTTPException(404, "App nicht im Katalog")
         entry = catalog[key]
-        return await start_login(agent_id, key, entry.name, entry.url)
+        return await start_login(agent_id, key, entry.name, entry.url, body.ui_origin)
 
     @app.post("/api/agents/{agent_id}/tools/url")
     async def connect_by_url(agent_id: str, body: ConnectByUrl) -> dict[str, str]:
@@ -1854,28 +1912,38 @@ def create_app(
         except Exception as error:  # noqa: BLE001 - any network failure means unreachable
             raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
         if needs_login:
-            return await start_login(agent_id, key, name, body.url)
+            return await start_login(agent_id, key, name, body.url, body.ui_origin)
         store.save_connection(agent_id, key, {"name": name, "url": body.url})
         return {"status": "connected", "key": key}
 
-    async def start_login(agent_id: str, key: str, name: str, url: str) -> dict[str, str]:
+    # Nach der Anmeldung schickt die App den Browser zur Oberfläche zurück, nicht zum Agent. Der
+    # läuft vielleicht auf einem Server, den die App nicht als Rückadresse erlaubt.
+    async def start_login(
+        agent_id: str, key: str, name: str, url: str, ui_origin: str
+    ) -> dict[str, str]:
+        redirect_uri = f"{ui_origin}/api/oauth/callback"
         try:
             metadata = await oauth.discover(url)
-            client = await registered_client(metadata)
+            client = await registered_client(metadata, redirect_uri)
         except oauth.OAuthError as error:
             raise HTTPException(422, str(error)) from error
         except Exception as error:  # noqa: BLE001 - network errors are shown, not raised
             raise HTTPException(502, f"{name} ist gerade nicht erreichbar.") from error
         verifier, challenge = oauth.pkce_pair()
         state = secrets.token_urlsafe(24)
-        login = oauth.PendingLogin(agent_id, key, name, url, verifier, client, metadata)
+        login = oauth.PendingLogin(
+            agent_id, key, name, url, verifier, client, metadata, redirect_uri
+        )
         pending[state] = login
         return {
             "status": "login",
+            "state": state,
             "url": oauth.authorization_url(login, state, challenge, redirect_uri),
         }
 
-    async def registered_client(metadata: dict[str, object]) -> dict[str, object]:
+    async def registered_client(
+        metadata: dict[str, object], redirect_uri: str
+    ) -> dict[str, object]:
         issuer = str(metadata.get("issuer") or metadata["authorization_endpoint"])
         client = store.oauth_client(issuer, redirect_uri)
         if client is None:
@@ -1883,20 +1951,16 @@ def create_app(
             store.save_oauth_client(issuer, redirect_uri, client)
         return client
 
-    @app.get("/api/oauth/callback", response_class=HTMLResponse)
-    async def oauth_callback(
-        request: Request, state: str = "", code: str = "", error: str = ""
-    ) -> str:
-        language = language_from(request)
-        login = pending.pop(state, None)
-        if login is None or not code:
-            return callback_page(
-                settings.web_origin, False, error or "Anmeldung abgebrochen.", language
-            )
+    @app.post("/api/oauth/complete", status_code=204)
+    async def complete_login(body: LoginResult) -> None:
+        """Finish an app login with what the interface received from the app."""
+        login = pending.pop(body.state, None)
+        if login is None or not body.code:
+            raise HTTPException(422, "Anmeldung abgebrochen.")
         try:
-            tokens = await oauth.exchange_code(login, code, redirect_uri)
+            tokens = await oauth.exchange_code(login, body.code, login.redirect_uri)
         except oauth.OAuthError as failure:
-            return callback_page(settings.web_origin, False, str(failure), language)
+            raise HTTPException(422, str(failure)) from failure
         values = {
             "name": login.name,
             "url": login.server_url,
@@ -1905,7 +1969,6 @@ def create_app(
             **oauth.token_values(tokens),
         }
         store.save_connection(login.agent_id, login.key, values)
-        return callback_page(settings.web_origin, True, f"{login.name} ist verbunden.", language)
 
     @app.delete("/api/agents/{agent_id}/tools/{tool_key}", status_code=204)
     def disconnect_tool(agent_id: str, tool_key: str) -> None:
@@ -1937,8 +2000,13 @@ def create_app(
         return await start_turn(chat, engine_text, history, language_from(request))
 
     @app.get("/api/approvals")
-    def list_pending_approvals() -> list[dict[str, str]]:
-        return [item for item in store.pending_approvals() if item["agent_id"] in profiles]
+    def list_pending_approvals(request: Request) -> list[dict[str, str]]:
+        person = person_of(request)
+        return [
+            item
+            for item in store.pending_approvals()
+            if item["agent_id"] in profiles and permissions.sees_chat(person, item["chat_id"])
+        ]
 
     @app.post("/api/chats/{chat_id}/approvals/{approval_id}")
     async def decide_approval(
@@ -1948,6 +2016,9 @@ def create_app(
         chat = chat_or_404(chat_id)
         if chat_id in busy:
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
+        # „Immer“ gilt für alle, die den Bot nutzen, und bleibt deshalb beim Besitzer.
+        if body.decision == "always" and people.bot_owner(chat.agent_id) != person_of(request):
+            raise HTTPException(403, "Das darf nur, wem der Bot gehört.")
         batch = store.decide_approval(chat_id, approval_id, body.decision)
         if batch is None:
             raise HTTPException(409, "Diese Freigabe ist nicht mehr offen.")
@@ -1978,20 +2049,31 @@ def create_app(
         return await start_turn(chat, text, history, language_from(request))
 
     @app.get("/api/groups")
-    def list_groups() -> list[dict[str, object]]:
-        return [group_json(group) for group in store.list_groups()]
+    def list_groups(request: Request) -> list[dict[str, object]]:
+        person = person_of(request)
+        return [
+            group_json(group)
+            for group in store.list_groups()
+            if people.group_owner(group.id) == person
+        ]
 
     @app.post("/api/groups", status_code=201)
-    def create_group(body: GroupCreate) -> dict[str, object]:
+    def create_group(request: Request, body: GroupCreate) -> dict[str, object]:
+        person = person_of(request)
         title = clean_group_title(body.title)
-        members = clean_group_members(body.agent_ids)
-        return group_json(store.create_group(title, members))
+        members = clean_group_members(body.agent_ids, person)
+        group = store.create_group(title, members)
+        people.assign("group", group.id, person)
+        return group_json(group)
 
     @app.patch("/api/groups/{group_id}")
-    def update_group(group_id: str, body: GroupUpdate) -> dict[str, object]:
+    def update_group(request: Request, group_id: str, body: GroupUpdate) -> dict[str, object]:
+        person = person_of(request)
         group_or_404(group_id)
         title = clean_group_title(body.title) if body.title is not None else None
-        members = clean_group_members(body.agent_ids) if body.agent_ids is not None else None
+        members = (
+            clean_group_members(body.agent_ids, person) if body.agent_ids is not None else None
+        )
         if title is not None:
             store.rename_group(group_id, title)
         if members is not None:
@@ -2184,8 +2266,13 @@ def _apply(event: EngineEvent, answer: list[str], error: str | None) -> str | No
 def run() -> None:
     """Start the API with uvicorn (used by `uv run harness-api`)."""
     import os
+    import sys
 
     import uvicorn
 
     port = int(os.environ.get("HARNESS_PORT", "8000"))
-    uvicorn.run("harness_api.main:create_app", factory=True, host="127.0.0.1", port=port)
+    host = os.environ.get("HARNESS_HOST", "127.0.0.1")
+    # Ohne Zugangscode darf kein anderes Gerät an den Agent kommen.
+    if host not in ("127.0.0.1", "localhost") and not load_settings().access_code:
+        sys.exit("HARNESS_HOST braucht einen Zugangscode: bitte HARNESS_ACCESS_CODE setzen.")
+    uvicorn.run("harness_api.main:create_app", factory=True, host=host, port=port)

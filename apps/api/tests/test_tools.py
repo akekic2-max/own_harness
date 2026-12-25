@@ -15,6 +15,7 @@ from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
 from tests.conftest import ScriptedModel, scripted
 
+UI = {"ui_origin": "http://localhost:3000"}
 METADATA = {
     "issuer": "https://auth.example.com",
     "authorization_endpoint": "https://auth.example.com/authorize",
@@ -69,15 +70,18 @@ def client(settings: Settings, engine: RecordingEngine) -> Iterator[TestClient]:
 
 
 def login(client: TestClient, agent: str, key: str) -> None:
-    started = client.post(f"/api/agents/{agent}/tools/{key}/connect").json()
+    started = client.post(f"/api/agents/{agent}/tools/{key}/connect", json=UI).json()
     assert started["status"] == "login"
     query = parse_qs(urlsplit(started["url"]).query)
     assert query["code_challenge_method"] == ["S256"]
     assert query["client_id"] == ["client-1"]
-    page = client.get(
-        "/api/oauth/callback", params={"state": query["state"][0], "code": "the-code"}
-    )
-    assert "ist verbunden" in page.text
+    assert query["redirect_uri"] == ["http://localhost:3000/api/oauth/callback"]
+    finish(client, started["state"])
+
+
+def finish(client: TestClient, state: str) -> None:
+    done = client.post("/api/oauth/complete", json={"state": state, "code": "the-code"})
+    assert done.status_code == 204
 
 
 def test_catalog_lists_remote_apps(client: TestClient) -> None:
@@ -131,8 +135,16 @@ def test_login_connects_app_per_agent_and_reaches_deep_agent(
 
 
 def test_callback_with_unknown_state_fails(client: TestClient) -> None:
-    page = client.get("/api/oauth/callback", params={"state": "nope", "code": "x"})
-    assert "ok: false" in page.text
+    failed = client.post("/api/oauth/complete", json={"state": "nope", "code": "x"})
+    assert failed.status_code == 422
+
+
+def test_app_login_only_returns_to_the_own_device(client: TestClient) -> None:
+    response = client.post(
+        "/api/agents/kampagnen/tools/notion/connect",
+        json={"ui_origin": "https://fremde-seite.example"},
+    )
+    assert response.status_code == 422
 
 
 def test_connect_by_url_redirects_to_login(
@@ -143,12 +155,12 @@ def test_connect_by_url_redirects_to_login(
 
     monkeypatch.setattr(oauth, "needs_login", needs_login)
     started = client.post(
-        "/api/agents/visuals/tools/url", json={"url": "https://mcp.example.com/mcp"}
+        "/api/agents/visuals/tools/url", json={**UI, "url": "https://mcp.example.com/mcp"}
     ).json()
     assert started["status"] == "login"
     assert started["url"].startswith("https://auth.example.com/authorize?")
     query = parse_qs(urlsplit(started["url"]).query)
-    client.get("/api/oauth/callback", params={"state": query["state"][0], "code": "the-code"})
+    finish(client, query["state"][0])
     assert client.get("/api/agents/visuals/tools").json() == [
         {"key": "custom_mcp_example_com", "name": "Example", "allowed": []}
     ]
@@ -162,7 +174,7 @@ def test_url_of_catalog_app_uses_catalog_entry(
 
     monkeypatch.setattr(oauth, "needs_login", needs_login)
     response = client.post(
-        "/api/agents/visuals/tools/url", json={"url": "https://mcp.notion.com/mcp/"}
+        "/api/agents/visuals/tools/url", json={**UI, "url": "https://mcp.notion.com/mcp/"}
     )
     assert response.json() == {"status": "connected", "key": "notion"}
 

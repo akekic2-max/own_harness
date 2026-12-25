@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { Avatar, AvatarStack } from "./Avatar";
 import {
   AppsIcon,
@@ -437,9 +438,9 @@ function ChatItem(props: {
   );
 }
 
-function ProfileBar({ agents, agentId, toolsOpen, onOpenTools, onOpenSettings }: Props) {
+function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
   const { t } = useT();
-  const owner = agents.find((a) => a.id === agentId)?.owner ?? "";
+  const { name: owner } = useMe();
   return (
     <div className="mt-auto flex items-center gap-1 border-t border-stroke pt-2.5">
       <button
