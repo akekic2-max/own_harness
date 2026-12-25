@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
-import { APP_COLOR, tint } from "../ui";
+import { tint } from "../ui";
 import { formatGoalDate } from "./format";
 import { GoalForm } from "./GoalForm";
 import { GoalQuestion } from "./GoalQuestion";
@@ -74,7 +74,7 @@ export function GoalDetail({
   return (
     // Das geöffnete Ziel trägt die Farbe seines Bots.
     <article
-      style={{ ...tint(agent?.template.color ?? APP_COLOR), backgroundColor: "transparent" }}
+      style={{ ...(agent && tint(agent.template.color)), backgroundColor: "transparent" }}
       className="tinted"
     >
       <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">

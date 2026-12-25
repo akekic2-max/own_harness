@@ -15,7 +15,7 @@ import { CloseIcon, PlusIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { FigurePicker } from "./FigurePicker";
 import { ModelSelect } from "./ModelSelect";
-import { APP_COLOR, tint, windowCloseButton } from "./ui";
+import { windowCloseButton } from "./ui";
 
 type Props = {
   providers: Provider[];
@@ -222,14 +222,12 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     }
   }
 
-  // Das Fenster nimmt die Farbe des neuen Bots an, sobald es ihn als Entwurf gibt.
   return (
     <div
       ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-label={t("agent.new.title")}
-      style={tint(draft ? color : APP_COLOR)}
       className="tinted fixed inset-0 z-40 animate-fade overflow-y-auto text-fg"
     >
       <div className="h-14">
