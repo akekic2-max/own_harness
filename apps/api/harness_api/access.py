@@ -40,6 +40,8 @@ class PersonMiddleware:
         scope["person"] = person
         await self.app(scope, receive, send)
 
+    # Findet heraus, wer anfragt: über den Zugangscode oder, bei Bildern und Dateien, über einen
+    # Schlüssel in der Adresse, weil der Browser dort keinen Code mitschicken kann.
     def _person(self, scope: Scope) -> Person | None:
         # Auf dem eigenen Gerät gibt es keinen Code, dort ist jede Anfrage die des Besitzers.
         if self.people.admin_hash is None:
@@ -110,12 +112,15 @@ class Permissions:
             and self.people.may_use(person, chat.agent_id)
         )
 
+    # Was nur der Admin darf: bestimmte Bereiche ganz, beim gemeinsamen Wissen nur das Ändern.
     @staticmethod
     def _admin_only(method: str, path: str, reads: bool) -> bool:
         if path.startswith(_ADMIN_READS):
             return True
         return not reads and path.startswith(_ADMIN_WRITES) and (method, path) not in _MEMBER_WRITES
 
+    # Ein fremder Bot wirkt wie nicht vorhanden. Ein freigeschalteter lässt sich nutzen, aber nicht
+    # ändern.
     def _check_bot(self, person: Person, agent_id: str, path: str, reads: bool) -> None:
         if not self.people.may_use(person, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")

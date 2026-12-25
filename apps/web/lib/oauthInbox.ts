@@ -12,11 +12,13 @@ const WAIT_MS = 5 * 60_000;
 const shared = globalThis as typeof globalThis & { oauthInbox?: Map<string, OAuthResult> };
 const inbox = (shared.oauthInbox ??= new Map());
 
+/** Legt das Ergebnis ab. Holt es niemand, verschwindet es nach ein paar Minuten. */
 export function putResult(result: OAuthResult) {
   inbox.set(result.state, result);
   setTimeout(() => inbox.delete(result.state), WAIT_MS).unref();
 }
 
+/** Gibt das Ergebnis genau einmal heraus. */
 export function takeResult(state: string): OAuthResult | null {
   const result = inbox.get(state) ?? null;
   inbox.delete(state);

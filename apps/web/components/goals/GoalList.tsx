@@ -21,6 +21,8 @@ export function GoalList({
   const { t } = useT();
   if (goals.length === 0) return <p className="text-sm text-fg-muted">{t("goals.empty")}</p>;
 
+  // Reihenfolge: was auf die Person wartet, dann was läuft (Pausiertes zuletzt), dann
+  // Abgeschlossenes.
   const waiting = goals.filter((goal) => goal.waiting);
   const closed = goals.filter(isClosed);
   const running = goals

@@ -7,6 +7,10 @@ import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { KeyForm } from "./onboarding/KeyForm";
 
+/**
+ * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
+ * steht nichts zu einzelnen Apps.
+ */
 export function ToolsView({ agent }: { agent: Agent }) {
   const { t, language } = useT();
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
@@ -28,6 +32,8 @@ export function ToolsView({ agent }: { agent: Agent }) {
     refresh().catch(() => setConnections([]));
   }, [refresh]);
 
+  // Meldet sich bei der App an. Das Anmeldefenster und diese Seite reden nicht direkt miteinander,
+  // deshalb wartet finishAppLogin auf das Ergebnis.
   async function connect(target: string) {
     setError(null);
     setBusy(target);
@@ -61,6 +67,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
     await refresh();
   }
 
+  // Nimmt ein „Immer erlauben“ zurück.
   async function askAgain(tool: string) {
     await api.disallowTool(agent.id, tool);
     await refresh();
@@ -68,6 +75,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
 
   const connected = new Map(connections.map((c) => [c.key, c]));
   const catalogKeys = new Set(catalog.map((t) => t.key));
+  // Apps, die über ihre Adresse verbunden wurden und nicht im Katalog stehen.
   const custom = connections.filter((c) => !catalogKeys.has(c.key));
 
   return (
@@ -130,6 +138,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
   );
 }
 
+/** Verbindet eine App über ihre MCP-Adresse, auch wenn sie nicht im Katalog steht. */
 function UrlForm(props: {
   url: string;
   busy: boolean;
@@ -162,6 +171,7 @@ function UrlForm(props: {
   );
 }
 
+/** Eine App mit Zustand, dauerhaften Freigaben und ihren Knöpfen. */
 function AppCard(props: {
   name: string;
   description: string;
@@ -213,6 +223,7 @@ function AppCard(props: {
   );
 }
 
+/** Das Logo der App. Lässt es sich nicht laden, steht der Anfangsbuchstabe da. */
 export function AppIcon({ name, src }: { name: string; src?: string }) {
   const [failed, setFailed] = useState(false);
   if (src && !failed) {
@@ -235,6 +246,7 @@ export function AppIcon({ name, src }: { name: string; src?: string }) {
   );
 }
 
+/** Knopf auf einer App-Karte. */
 function Button(props: {
   children: React.ReactNode;
   onClick?: () => void;

@@ -26,11 +26,13 @@ def skill_router(
     """Build the routes; `Permissions` lets only the bot's owner save and delete."""
     router = APIRouter()
 
+    # Skills liegen im Ordner des Bots, deshalb brauchen ihn alle Wege hier.
     def workspace_of(agent_id: str) -> Path:
         if agent_id not in profiles:
             raise HTTPException(404, "Agent nicht gefunden")
         return prepare_workspace(data_dir, profiles[agent_id])
 
+    # „own“ markiert Skills, die aus einem Chat entstanden sind. Nur sie lassen sich löschen.
     @router.get("/api/agents/{agent_id}/skills")
     def get_skills(agent_id: str) -> list[dict[str, object]]:
         workspace = workspace_of(agent_id)
@@ -60,6 +62,7 @@ def skill_router(
         ]
         return builder.draft_skill(bot_name(chat.agent_id), "\n\n".join(lines)[-TRANSCRIPT_LIMIT:])
 
+    # Speichert den geprüften Vorschlag. Einen vorhandenen Skill überschreibt er nie.
     @router.post("/api/agents/{agent_id}/skills", status_code=201)
     def create_skill(agent_id: str, body: SkillDraft) -> dict[str, str]:
         name = save_skill(workspace_of(agent_id), body)

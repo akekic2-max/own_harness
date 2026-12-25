@@ -52,6 +52,7 @@ export function Creature({ figure, color, working = false, className = "" }: Pro
   );
 }
 
+/** Gesicht im Ruhezustand. Augen und Mund kommen aus lib/creature.ts. */
 function RestingFace({ face }: { face: Face }) {
   // Eine geschlossene Mundlinie ist ein offener, lachender Mund und wird gefüllt.
   const openMouth = face.mouth?.endsWith("Z");

@@ -43,13 +43,19 @@ const MENU_GAP = 8;
 
 type MenuPosition = { right: number; top?: number; bottom?: number; maxHeight: number };
 
+/** Anbieter und Modell in einem Text, weil jeder Eintrag der Liste genau einen Wert braucht. */
 const encode = (choice: ModelChoice) => `${choice.provider}|${choice.model}`;
 
+/**
+ * Zurück in Anbieter und Modell. Nur der erste Strich trennt, denn Modellnamen dürfen auch welche
+ * haben.
+ */
 function decode(value: string): ModelChoice {
   const [provider, ...rest] = value.split("|");
   return { provider, model: rest.join("|") };
 }
 
+/** Behält den Denkaufwand beim Wechsel nur, wenn das neue Modell ihn kennt. */
 function withSupportedEffort(providers: Provider[], choice: ModelChoice, effort?: string | null): ModelChoice {
   const supported =
     providers
@@ -60,6 +66,7 @@ function withSupportedEffort(providers: Provider[], choice: ModelChoice, effort?
 
 type Translate = (key: MessageKey, vars?: Vars) => string;
 
+/** Die Liste nach Anbietern. Ohne Schlüssel ist ein Anbieter sichtbar, aber nicht wählbar. */
 function buildGroups(providers: Provider[], t: Translate): Group[] {
   return providers.map((provider) => {
     const disabled = provider.status !== "ready";
@@ -125,10 +132,12 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
     };
   }, [open]);
 
+  // Beim Blättern mit den Pfeiltasten bleibt der markierte Eintrag im Bild.
   useEffect(() => {
     if (open && active) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [open, active, listId]);
 
+  // Öffnet nach oben oder unten, je nachdem, wo genug Platz ist.
   const show = () => {
     const rect = button.current?.getBoundingClientRect();
     if (!rect) return;

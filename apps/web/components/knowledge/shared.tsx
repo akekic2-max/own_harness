@@ -27,6 +27,7 @@ const TYPE_BADGE: Record<DocumentKind, string> = {
   md: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
 };
 
+/** Dokumenttyp nach der Dateiendung. Andere Typen nimmt das Wissen nicht an. */
 export function documentKind(name: string): DocumentKind | null {
   const suffix = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase();
   if (suffix === "pdf" || suffix === "docx" || suffix === "txt" || suffix === "md") {
@@ -35,6 +36,7 @@ export function documentKind(name: string): DocumentKind | null {
   return null;
 }
 
+/** Kleines Schild mit dem Dokumenttyp. */
 export function TypeBadge({ kind }: { kind: DocumentKind | null }) {
   const { t } = useT();
   if (!kind) {
@@ -69,6 +71,7 @@ export function formatDate(value: string, locale: string): string {
   });
 }
 
+/** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
 const DATE_TIME_FORMATS = new Map<string, Intl.DateTimeFormat>();
 
 export function formatDateTime(value: string, locale: string): string {
@@ -88,6 +91,9 @@ export function formatNumber(value: number, locale: string): string {
   return value.toLocaleString(locale);
 }
 
+/**
+ * Langer Text, gekürzt mit „Mehr anzeigen“. Der Knopf erscheint nur, wenn wirklich etwas fehlt.
+ */
 export function ExpandableText({
   text,
   emptyText = "",
@@ -112,6 +118,8 @@ export function ExpandableText({
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    // Ob Text abgeschnitten ist, hängt von der Fensterbreite ab. Deshalb wird bei jeder Änderung
+    // neu gemessen.
     const measure = () => {
       if (expanded) return;
       setTruncated(element.scrollHeight > element.clientHeight + 1);
@@ -141,6 +149,7 @@ export function ExpandableText({
   );
 }
 
+/** Fehler beim Laden mit einem Knopf zum Wiederholen. */
 export function ErrorCard({
   children,
   onRetry,
@@ -161,6 +170,7 @@ export function ErrorCard({
   );
 }
 
+/** Abschnitt mit Überschrift und Rahmen. */
 export function SectionBlock({
   label,
   children,
@@ -178,6 +188,7 @@ export function SectionBlock({
   );
 }
 
+/** Knopf „Neu auslesen“ für das Markenprofil. */
 export function RefreshButton({
   refreshing,
   onRefresh,
@@ -194,6 +205,7 @@ export function RefreshButton({
   );
 }
 
+/** Fehler beim Neu-Auslesen. Das alte Profil bleibt darüber stehen. */
 export function RefreshError({ error }: { error: string | null }) {
   const { t } = useT();
   if (!error) return null;
@@ -204,6 +216,7 @@ export function RefreshError({ error }: { error: string | null }) {
   );
 }
 
+/** Rückmeldung nach dem Speichern, Fehler in Rot. */
 export function StatusText({ hint }: { hint: HintState }) {
   if (!hint) return null;
   return (

@@ -131,6 +131,7 @@ function Section({
   );
 }
 
+/** Längerer Text in einem Rahmen, gekürzt und aufklappbar. */
 function TextCard({ text }: { text: string }) {
   return (
     <div className="rounded-2xl border border-stroke bg-card p-4">
@@ -143,6 +144,7 @@ function TextCard({ text }: { text: string }) {
   );
 }
 
+/** Graue Platzhalter, solange das Profil lädt. So springt die Seite danach nicht. */
 function BrandSkeleton() {
   const { t } = useT();
   return (

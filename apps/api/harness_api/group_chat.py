@@ -21,6 +21,8 @@ def mention_handle(name: str) -> str:
 def _mask_code(text: str) -> str:
     """Blank out fenced and inline code so mentions inside code are ignored."""
 
+    # Ersetzt Code durch Leerzeichen statt ihn zu löschen. So bleiben alle Positionen im Text
+    # gleich.
     def blank(match: re.Match[str]) -> str:
         return "".join("\n" if char == "\n" else " " for char in match.group(0))
 

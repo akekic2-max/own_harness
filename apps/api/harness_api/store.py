@@ -328,6 +328,7 @@ class Store:
             if "figure" not in setting_columns:
                 db.execute("ALTER TABLE agent_settings ADD COLUMN figure TEXT")
 
+    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path)
@@ -1187,10 +1188,12 @@ class Store:
         return messages
 
 
+# Der Bot macht erst weiter, wenn keine Karte dieser Antwort mehr offen ist.
 def _open(batch: list[dict[str, Any]]) -> bool:
     return any(item["status"] == "pending" for item in batch)
 
 
+# Die Karten gehören zur Nachricht des Bots und liegen deshalb bei ihr.
 def _save_approvals(db: sqlite3.Connection, message_id: int, batch: list[dict[str, Any]]) -> None:
     db.execute(
         "UPDATE messages SET approvals = ? WHERE id = ?",
@@ -1198,6 +1201,8 @@ def _save_approvals(db: sqlite3.Connection, message_id: int, batch: list[dict[st
     )
 
 
+# Ab hier: eine Zeile der Datenbank in das passende Objekt übersetzen. Kommt eine Spalte dazu, muss
+# sie auch hier stehen.
 def _chat(row: sqlite3.Row) -> Chat:
     return Chat(
         id=row["id"],
@@ -1286,6 +1291,7 @@ def _change(row: sqlite3.Row) -> KnowledgeChange:
     )
 
 
+# Der Titel eines neuen Chats ist der Anfang der ersten Nachricht.
 def _title(text: str) -> str:
     line = " ".join(text.split())
     return line if len(line) <= 60 else line[:57].rstrip() + "…"

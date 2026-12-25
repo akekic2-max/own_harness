@@ -1,3 +1,4 @@
+/** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
 const timestampFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** Format an ISO timestamp in Europe/Berlin as medium date and short time. */

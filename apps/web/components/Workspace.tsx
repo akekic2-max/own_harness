@@ -26,6 +26,10 @@ import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
+/**
+ * Der Hauptbildschirm. Er hält fest, welche Fenster offen sind, und gibt Daten und Aktionen an
+ * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
+ */
 export function Workspace() {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
@@ -46,12 +50,14 @@ export function Workspace() {
   const panelOpen = prefs.panelOpen;
   const approvals = useApprovals(`${ws.streaming}-${ws.chatId}`, ws.reloadChat);
   const working = useActivity(`${ws.streaming}-${groups.streaming}`);
+  // Auf dem Handy liegen Menü und Apps über dem Chat. Nach einer Auswahl machen sie Platz.
   const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
     setMenuOpen(false);
     setToolsOpen(false);
     fn(arg);
   };
 
+  // Zahl neben „Ziele“: wie viele auf eine Antwort warten.
   const refreshWaitingGoals = useCallback(() => {
     api
       .allGoals()
@@ -61,6 +67,7 @@ export function Workspace() {
       });
   }, [language]);
 
+  // Auf kleinen Bildschirmen wäre die Leiste über dem Chat im Weg.
   useEffect(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
@@ -389,6 +396,7 @@ export function Workspace() {
   );
 }
 
+/** Hinweis auf leerer Seite, solange geladen wird oder der Agent nicht erreichbar ist. */
 function Notice({ text, hint }: { text: string; hint?: string }) {
   return (
     <div className="flex h-dvh animate-fade flex-col items-center justify-center gap-1.5 px-6 text-center">

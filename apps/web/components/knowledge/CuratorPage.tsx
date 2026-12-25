@@ -44,6 +44,7 @@ const ACTION_BADGE: Record<KnowledgeChange["action"], string> = {
 const POLL_INTERVAL_MS = 5000;
 const DIFF_CELL_LIMIT = 1_000_000;
 
+/** Zerlegt Text in Zeilen. Das Zeilenende am Schluss zählt nicht als eigene Zeile. */
 function splitLines(value: string | null): string[] {
   if (!value) return [];
   const trimmed = value.endsWith("\n") ? value.slice(0, -1) : value;
@@ -117,6 +118,10 @@ export function diffLines(before: string | null, after: string | null): DiffRow[
   return rows;
 }
 
+/**
+ * Eine Änderung des Curators. Der Vergleich wird erst beim Aufklappen berechnet, weil er bei
+ * langen Texten dauert.
+ */
 function ChangeRow({
   change,
   reverting,
@@ -209,6 +214,10 @@ function ChangeRow({
   );
 }
 
+/**
+ * Der Curator pflegt nachts das gemeinsame Wissen. Hier stellt man ihn ein, startet ihn und prüft
+ * seine Änderungen.
+ */
 export function CuratorPage({
   onOpenFlags,
   onKnowledgeChanged,
@@ -269,6 +278,8 @@ export function CuratorPage({
     void loadChanges();
   }, [loadChanges, changesAttempt]);
 
+  // Solange er läuft, wird regelmäßig nachgesehen. Danach werden Änderungen und Fachwissen neu
+  // geladen.
   useEffect(() => {
     if (!polling) return;
     let active = true;
@@ -295,6 +306,8 @@ export function CuratorPage({
     };
   }, [polling, onOpenFlags, onKnowledgeChanged, loadChanges]);
 
+  // Bei schnellen Klicks hintereinander zählt nur die letzte Antwort, sonst spränge die Anzeige
+  // zurück.
   async function saveSettings(patch: CuratorPatch) {
     saveCounter.current += 1;
     const ticket = saveCounter.current;

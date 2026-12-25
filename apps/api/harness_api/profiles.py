@@ -97,6 +97,7 @@ def localized_ui(template: Template, language: str = "de") -> dict[str, Any]:
     english = ui.get("en")
     en = english if isinstance(english, dict) else {}
 
+    # Ein englischer Text zählt nur, wenn er gefüllt ist. Sonst bleibt der deutsche stehen.
     def pick(key: str) -> object | None:
         value = en.get(key)
         return value if value not in (None, "", []) else None

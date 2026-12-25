@@ -34,6 +34,7 @@ export function FigurePicker({ figure, color, onChange }: Props) {
   );
 }
 
+/** Eine Reihe zum Auswählen, einmal für die Form und einmal für das Gesicht. */
 function Row(props: {
   label: string;
   options: { figure: Figure; name: string }[];

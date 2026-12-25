@@ -1,5 +1,9 @@
 import { putResult } from "@/lib/oauthInbox";
 
+/**
+ * Diese Seite steht nur kurz im Anmeldefenster und schließt es dann von selbst. Die Sprache der
+ * Oberfläche ist hier nicht bekannt, deshalb steht der Hinweis in beiden Sprachen.
+ */
 const PAGE = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Marketing Harness</title>
 <body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
 <p>Du kannst dieses Fenster schließen. / You can close this window.</p>

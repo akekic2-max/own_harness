@@ -24,6 +24,10 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 const KEY = "preferences";
 
+/**
+ * Fehlt etwas oder ist es beschädigt, gelten die Vorgaben. So klappt es auch nach neuen
+ * Einstellungen.
+ */
 export function loadPreferences(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Preferences>;

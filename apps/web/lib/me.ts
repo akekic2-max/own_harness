@@ -9,6 +9,7 @@ export type Me = {
   team: boolean;
 };
 
+/** Die angemeldete Person, damit sie nicht durch jede Komponente gereicht werden muss. */
 export const MeContext = createContext<Me>({ name: "", is_admin: false, team: false });
 
 /** Who is using the interface. The server checks every right again. */

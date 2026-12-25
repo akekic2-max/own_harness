@@ -43,6 +43,7 @@ class Settings:
     routines_enabled: bool = True
 
 
+# Pfade ohne Laufwerk oder „/“ am Anfang gelten ab dem Ordner apps/api, egal von wo man startet.
 def _resolve(raw: str) -> Path:
     path = Path(raw).expanduser()
     return path if path.is_absolute() else API_ROOT / path

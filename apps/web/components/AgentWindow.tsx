@@ -44,6 +44,7 @@ type Tab = "general" | "instructions" | "memory" | "goals" | "routines" | "skill
 type HintState = { text: string; error: boolean } | null;
 type TFn = ReturnType<typeof useT>["t"];
 
+/** Reihenfolge der Reiter. Wem der Bot nicht gehört, der sieht nur die Ziele. */
 const TABS: { key: Tab; labelKey: MessageKey }[] = [
   { key: "general", labelKey: "agent.tabs.general" },
   { key: "instructions", labelKey: "agent.tabs.instructions" },
@@ -64,6 +65,10 @@ const fieldInput =
 const fieldTextarea =
   "w-full resize-y rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
 
+/**
+ * Fenster mit allem zu einem Bot: Allgemein, Anweisungen, Gedächtnis, Skills, Routinen und Ziele.
+ * Skills, Routinen und Ziele laden ihre Daten selbst, den Rest hält dieses Fenster.
+ */
 export function AgentWindow(props: Props) {
   const { agent, providers, onClose } = props;
   const { t, language } = useT();
@@ -96,6 +101,7 @@ export function AgentWindow(props: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  // Escape schließt das Fenster, danach liegt der Fokus wieder dort, wo er vorher war.
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus();
@@ -113,6 +119,7 @@ export function AgentWindow(props: Props) {
     setNameInput(agent.name);
   }, [agent.id, agent.name]);
 
+  // Beim Wechsel zu einem anderen Bot verschwinden alte Hinweise.
   useEffect(() => {
     setNameHint(null);
     setAvatarHint(null);
@@ -122,6 +129,7 @@ export function AgentWindow(props: Props) {
     setDeleting(false);
   }, [agent.id]);
 
+  // Anweisungen und Gedächtnis werden erst geladen, wenn man ihren Reiter öffnet.
   useEffect(() => {
     if (tab !== "instructions") return;
     let active = true;
@@ -184,6 +192,7 @@ export function AgentWindow(props: Props) {
     }
   }
 
+  // Das Bild wird vor dem Hochladen quadratisch zugeschnitten und verkleinert.
   async function chooseAvatar(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -648,6 +657,7 @@ function SkillsTab({ agent }: { agent: Agent }) {
   );
 }
 
+/** Übersetzt den Status vom Server. Einen unbekannten zeigt die Oberfläche unverändert. */
 const ROUTINE_STATUS_KEY: Record<string, MessageKey> = {
   ok: "agent.routines.status.ok",
   error: "agent.routines.status.error",
@@ -755,6 +765,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     setHint(null);
   }
 
+  // Schließt das Formular, ohne etwas zu speichern.
   function cancelEdit() {
     setEditing(null);
     setEditForm(null);
@@ -801,6 +812,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     }
   }
 
+  // Nur eigene Routinen lassen sich löschen, Dreaming und Heartbeat gehören fest zum Bot.
   async function removeRoutine(routine: Routine) {
     if (deleting || routine.kind !== "custom") return;
     if (!window.confirm(t("agent.routines.deleteConfirm", { name: routine.name }))) return;
@@ -818,6 +830,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
     }
   }
 
+  // Schickt nur geänderte Felder. Bei Dreaming und Heartbeat ist das nur die Uhrzeit.
   async function saveRoutineEdit(
     event: React.FormEvent<HTMLFormElement>,
     routine: Routine,
@@ -1213,6 +1226,7 @@ function RoutinesTab({ agentId }: { agentId: string }) {
   );
 }
 
+/** Kürzt die Meldung des letzten Laufs auf eine Zeile. */
 function truncateRoutineMessage(message: string, max = 160): string {
   const flat = message.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
@@ -1268,6 +1282,7 @@ function ConnectedApps({ agentId }: { agentId: string }) {
   );
 }
 
+/** Abschnitt mit Überschrift, in allen Reitern gleich. */
 function Section({
   label,
   action,
@@ -1290,6 +1305,7 @@ function Section({
   );
 }
 
+/** Rückmeldung nach dem Speichern, Fehler in Rot. */
 function StatusText({ hint }: { hint: HintState }) {
   if (!hint) return null;
   return (
@@ -1302,6 +1318,10 @@ function StatusText({ hint }: { hint: HintState }) {
   );
 }
 
+/**
+ * Schneidet die Mitte eines Bildes quadratisch zu und verkleinert sie auf 256 Pixel. So bleibt die
+ * Datei klein und passt in den runden Rahmen.
+ */
 async function cropToSquarePng(file: File, t: TFn): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
@@ -1335,6 +1355,7 @@ async function cropToSquarePng(file: File, t: TFn): Promise<Blob> {
   }
 }
 
+/** Lädt ein Bild fertig, bevor es gezeichnet wird. */
 function loadImage(url: string, t: TFn): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();

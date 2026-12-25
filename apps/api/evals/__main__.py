@@ -130,6 +130,7 @@ def main() -> None:
     scores: dict[str, list[Score]] = {task.id: [] for task in tasks}
     texts: dict[str, list[str | None]] = {task.id: [] for task in tasks}
 
+    # Ein einzelner Lauf. Mehrere davon laufen gleichzeitig.
     def run_job(job: tuple[Task, int]) -> tuple[Outcome, Score]:
         task, number = job
         keep = folder / task.id / f"lauf-{number}-bilder"

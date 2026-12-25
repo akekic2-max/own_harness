@@ -26,6 +26,7 @@ const secondaryButton =
 const clampWidth = (value: number) =>
   Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, value)));
 
+/** Leiste rechts im Gruppenchat: zeigt die Bots und ändert, wer mitmacht. */
 export function GroupMembersPanel({
   group,
   agents,
@@ -41,6 +42,7 @@ export function GroupMembersPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Beim Wechsel des Gruppenchats gilt eine angefangene Auswahl nicht mehr.
   useEffect(() => {
     setEditing(false);
     setSelected(group.members);
@@ -51,6 +53,7 @@ export function GroupMembersPanel({
     .map((id) => agents.find((agent) => agent.id === id))
     .filter((agent): agent is Agent => Boolean(agent));
 
+  // Bei acht Bots ist Schluss, dieselbe Grenze gilt auf dem Server.
   function toggle(id: string) {
     setSelected((list) =>
       list.includes(id)

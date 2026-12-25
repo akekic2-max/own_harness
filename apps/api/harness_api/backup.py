@@ -36,6 +36,7 @@ def create_backup(data_dir: Path, target: Path) -> Path:
     return target
 
 
+# Kopiert über SQLite statt über die Datei, damit die Sicherung auch im laufenden Betrieb stimmt.
 def _copy_database(source: Path, copy: Path) -> Path:
     with closing(sqlite3.connect(source)) as live, closing(sqlite3.connect(copy)) as clean:
         live.backup(clean)

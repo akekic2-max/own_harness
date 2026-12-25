@@ -17,6 +17,10 @@ import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import type { HintState } from "./knowledge/shared";
 import { windowBanner, windowBannerHeight, windowCloseButton } from "./ui";
 
+/**
+ * Fenster „Wissen“. Marke, Regeln und Dokumente lädt dieses Fenster selbst, damit ihr Stand beim
+ * Wechsel der Bereiche erhalten bleibt.
+ */
 export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
   const { t, language } = useT();
   const { is_admin: isAdmin } = useMe();
@@ -54,6 +58,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     active: section === "documents" || section === "brand",
   });
 
+  // Escape schließt das Fenster, danach liegt der Fokus wieder dort, wo er vorher war.
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButton.current?.focus();
@@ -147,6 +152,7 @@ export function KnowledgeWindow({ onClose }: { onClose: () => void }) {
     setSection(next);
   }
 
+  // Ohne Dokumente gibt es kein Markenprofil. Dieser Weg führt direkt zur Dateiauswahl.
   function uploadFromBrand() {
     setSection("documents");
     docs.filePicker.current?.click();

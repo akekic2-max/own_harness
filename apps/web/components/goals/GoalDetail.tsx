@@ -30,6 +30,7 @@ export function GoalDetail({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Jede Aktion läuft hierüber: nie zwei gleichzeitig, danach neu laden, Fehler anzeigen.
   async function act(action: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true);

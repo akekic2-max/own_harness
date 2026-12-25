@@ -5,6 +5,10 @@ import { api, type Flag, type FlagKind, type FlagStatus } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { ErrorCard, formatDateTime } from "./shared";
 
+/**
+ * Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. Angezeigt werden
+ * Übersetzungen.
+ */
 const FILTERS: { key: FlagStatus; labelKey: MessageKey }[] = [
   { key: "offen", labelKey: "knowledge.flags.filter.open" },
   { key: "erledigt", labelKey: "knowledge.flags.filter.done" },
@@ -29,6 +33,7 @@ const EMPTY_TEXT_KEY: Record<FlagStatus, MessageKey> = {
   verworfen: "knowledge.flags.empty.discarded",
 };
 
+/** Kleines Schild: fehlt, falsch oder widersprüchlich. */
 function KindBadge({ kind }: { kind: FlagKind }) {
   const { t } = useT();
   return (
@@ -40,6 +45,10 @@ function KindBadge({ kind }: { kind: FlagKind }) {
   );
 }
 
+/**
+ * Meldungen der Bots über Lücken und Fehler im Wissen. Der Admin kann sie verwerfen und wieder
+ * öffnen.
+ */
 export function FlagsPage({
   refreshKey,
   onChanged,
@@ -73,6 +82,7 @@ export function FlagsPage({
     };
   }, [status, attempt, refreshKey, language]);
 
+  // Danach passt die Meldung nicht mehr zum Filter und verschwindet aus der Liste.
   async function changeStatus(flag: Flag, next: "verworfen" | "offen") {
     setPendingId(flag.id);
     setActionError(null);

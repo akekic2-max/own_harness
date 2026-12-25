@@ -12,6 +12,7 @@ import {
 } from "./shared";
 import { BanIcon, CircleCheckIcon } from "./icons";
 
+/** Kopf der Markenseite: Name, Beschreibung, Stand und „Neu auslesen“. */
 export function HeaderCard({
   profile,
   documentCount,
@@ -63,6 +64,7 @@ export function HeaderCard({
   );
 }
 
+/** Kopiert einen Farbwert und zeigt kurz, dass es geklappt hat. */
 function useHexCopy(hex: string) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,6 +90,7 @@ function useHexCopy(hex: string) {
   return { copied, copy };
 }
 
+/** Alle Werte einer Farbe beim Darüberfahren. Was fehlt, wird weggelassen. */
 function colorTooltip(color: BrandColor): string {
   return [
     color.name || color.hex,
@@ -99,6 +102,7 @@ function colorTooltip(color: BrandColor): string {
     .join(" · ");
 }
 
+/** Eine Markenfarbe. Ein Klick kopiert ihren HEX-Wert. */
 export function SwatchCard({ color }: { color: BrandColor }) {
   const { t } = useT();
   const { copied, copy } = useHexCopy(color.hex);
@@ -139,6 +143,11 @@ export function SwatchCard({ color }: { color: BrandColor }) {
   );
 }
 
+/**
+ * Prüft, ob eine Schrift auf diesem Gerät vorhanden ist. Der Browser sagt das nicht zuverlässig,
+ * deshalb wird zusätzlich gemessen: Ist ein Text gleich breit wie in der Ersatzschrift, fehlt die
+ * Schrift.
+ */
 function fontLikelyInstalled(family: string): boolean {
   if (typeof document === "undefined") return true;
   try {
@@ -160,6 +169,7 @@ function fontLikelyInstalled(family: string): boolean {
   return Math.abs(context.measureText(sample).width - fallbackWidth) > 0.1;
 }
 
+/** Eine Markenschrift mit Beispiel. Fehlt sie auf dem Gerät, steht das dabei. */
 export function FontCard({ font }: { font: BrandFont }) {
   const { t } = useT();
   const family = font.family.replace(/["\\]/g, "");
@@ -218,6 +228,7 @@ export function FontCard({ font }: { font: BrandFont }) {
   );
 }
 
+/** Ob es zur Tonalität überhaupt etwas zu zeigen gibt. */
 export function hasToneContent(profile: BrandProfile): boolean {
   const tone = profile.tone;
   return Boolean(
@@ -228,6 +239,7 @@ export function hasToneContent(profile: BrandProfile): boolean {
   );
 }
 
+/** Rahmen für eine Karte zur Tonalität. */
 function ToneCard({
   title,
   children,
@@ -243,6 +255,7 @@ function ToneCard({
   );
 }
 
+/** Tonalität, Eigenschaften, Zielgruppe und Positionierung. Leere Teile fehlen ganz. */
 export function ToneCards({ profile }: { profile: BrandProfile }) {
   const { t } = useT();
   const tone = profile.tone;
@@ -303,6 +316,7 @@ export function ToneCards({ profile }: { profile: BrandProfile }) {
   return <div className="grid gap-4 md:grid-cols-2">{cards}</div>;
 }
 
+/** Liste „So ja“ oder „So nicht“ aus den Dokumenten. */
 export function GuidelineCard({
   title,
   items,

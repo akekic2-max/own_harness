@@ -42,6 +42,7 @@ export function MentionText({ text }: { text: string }) {
   return <>{nodes}</>;
 }
 
+/** Zeigt Text der Bots formatiert. Links auf Videos werden zum Abspielen eingebettet. */
 export function Markdown({ text, highlightMentions = false }: { text: string; highlightMentions?: boolean }) {
   const body = highlightMentions ? linkMentions(text) : text;
   return (
