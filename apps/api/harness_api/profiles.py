@@ -54,8 +54,9 @@ Markdown.
   status/created/updated, Abschnitte Desired outcome, Current state, Next step, Notes). Arbeite auf
   aktive Ziele hin. Wenn du daran weitergekommen bist, ändere gezielt nur Current state und Next
   step und setze updated auf das heutige Datum ({today}). Current state nennt nur, was wirklich
-  fertig ist und was noch fehlt; Vorgaben sind kein Fortschritt. status darf nur active, paused,
-  completed oder abandoned sein:
+  fertig ist und was noch fehlt; Vorgaben sind kein Fortschritt. Titel und Desired outcome
+  änderst du nur, wenn die Person genau das verlangt. status darf nur active, paused, completed
+  oder abandoned sein:
   completed erst, wenn die Abschlusskriterien aus Desired outcome erfüllt sind; paused oder
   abandoned nur auf Wunsch der Person. Lege neue Ziele nur an, wenn die Person ausdrücklich einen
   langfristigen Auftrag gibt oder deiner Frage danach zustimmt, und zwar im selben Format.

@@ -297,11 +297,14 @@ def test_goal_named_with_underscore_can_be_edited(client: TestClient, tmp_path: 
     assert client.patch(f"{GOALS}/messestand_mai", json={"status": "paused"}).status_code == 200
 
 
+@pytest.mark.parametrize(
+    "added", ["Versand jetzt immer mittwochs, 9 Uhr", "Versand nie dienstags, 9 Uhr"]
+)
 def test_note_added_while_dreaming_stays_but_a_rearranged_one_goes(
-    settings: Settings, tmp_path: Path
+    settings: Settings, tmp_path: Path, added: str
 ) -> None:
     rearranged = "- Versand immer dienstags, 9 Uhr (Nutzer, 2026-12-23, DM)"
-    new = "- 2026-12-23 | Chat | Nutzer | Vorgabe | Versand jetzt immer mittwochs, 9 Uhr"
+    new = f"- 2026-12-23 | Chat | Nutzer | Vorgabe | {added}"
     buffer_text = f"# Projekt Newsletter\n\n{rearranged}\n{new}\n"
     model = scripted(writes("/memories/user/projects/newsletter.md", buffer_text), "Fertig.", "Ok.")
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
@@ -312,7 +315,7 @@ def test_note_added_while_dreaming_stays_but_a_rearranged_one_goes(
         assert dream(client).last_status == "ok"
     text = buffer.read_text(encoding="utf-8")
     assert new in text
-    assert "dienstags" not in text
+    assert "immer dienstags" not in text
 
 
 def test_new_night_starts_fresh_and_the_control_knows_the_run(
