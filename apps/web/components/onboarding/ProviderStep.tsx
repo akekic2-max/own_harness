@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type Provider } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { KeyForm } from "./KeyForm";
+import { ProviderKeyForm } from "./KeyForm";
 import { StepCard } from "./StepCard";
 
 /** The admin picks who delivers the AI model, enters the key and chooses the default model. */
@@ -61,7 +61,7 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
         ))}
       </div>
       {provider && provider.status !== "ready" && (
-        <KeyForm
+        <ProviderKeyForm
           key={provider.key}
           provider={provider}
           onSaved={(saved) => {

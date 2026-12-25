@@ -98,7 +98,18 @@ URL_KEYS = {
     "file",
 }
 THUMB_KEYS = {"thumbnail", "thumbnails", "thumbnailurl", "thumburl"}
-SKIP_KEYS = {"type", "id", "base64", "blob", "mimetype", "mediatype", "contenttype"}
+# „input“ und „recipe“ wiederholen nur den Auftrag, samt Vorlagen, die schon da waren.
+SKIP_KEYS = {
+    "type",
+    "id",
+    "base64",
+    "blob",
+    "mimetype",
+    "mediatype",
+    "contenttype",
+    "input",
+    "recipe",
+}
 
 HTTPS_URL_RE = re.compile(r"https://[^\s\"'<>\\]+")
 MARKDOWN_IMAGE_RE = re.compile(

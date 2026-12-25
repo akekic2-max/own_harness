@@ -100,7 +100,7 @@ const de = {
 
   "tools.title": "Apps für {name}",
   "tools.description":
-    "Apps werden per MCP angebunden und gelten nur für diesen Agent. Nach dem Verbinden meldest du dich direkt bei der App an.",
+    "Apps werden per MCP angebunden und gelten nur für diesen Agent. Nach dem Verbinden meldest du dich direkt bei der App an oder trägst ihren API-Schlüssel ein.",
   "tools.customAddress": "Eigene MCP-Adresse",
   "tools.disconnect": "Trennen",
   "tools.connect": "Verbinden",
@@ -218,7 +218,7 @@ const en: Record<keyof typeof de, string> = {
 
   "tools.title": "Apps for {name}",
   "tools.description":
-    "Apps connect via MCP and apply only to this agent. After connecting, you sign in directly with the app.",
+    "Apps connect via MCP and apply only to this agent. After connecting, you sign in directly with the app or enter its API key.",
   "tools.customAddress": "Custom MCP address",
   "tools.disconnect": "Disconnect",
   "tools.connect": "Connect",

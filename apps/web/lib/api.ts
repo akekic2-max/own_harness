@@ -293,6 +293,8 @@ export type CatalogTool = {
   description: string;
   domain: string;
   url: string;
+  /** Where to create an API key; empty for apps with a login. */
+  key_page: string;
 };
 
 export type Connection = {
@@ -513,6 +515,8 @@ export const api = {
       `/api/agents/${agentId}/tools/url`,
       json("POST", { url, ui_origin: window.location.origin }),
     ),
+  connectWithKey: (agentId: string, app: string, key: string) =>
+    request<void>(`/api/agents/${agentId}/tools/${app}/key`, json("PUT", { key })),
   completeLogin: (result: { state: string; code: string }) =>
     request<void>("/api/oauth/complete", json("POST", result)),
   disconnect: (agentId: string, key: string) =>

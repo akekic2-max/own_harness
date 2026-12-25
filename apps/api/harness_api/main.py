@@ -38,6 +38,7 @@ from harness_api.agent_registry import (
     load_custom_agents,
     save_custom_agent_ui_translation,
 )
+from harness_api.app_keys import accepts_key
 from harness_api.approvals import Decision
 from harness_api.brand import (
     BrandProfileBuilder,
@@ -128,6 +129,12 @@ class ConnectApp(BaseModel):
     """Where the app sends the person after the login: the interface on their own device."""
 
     ui_origin: str = Field(pattern=r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+
+
+class AppKey(BaseModel):
+    """The API key of an app that is connected without a login."""
+
+    key: str = Field(min_length=1, max_length=400, pattern=r"^[\x21-\x7e]+$")
 
 
 class LoginResult(BaseModel):
@@ -699,10 +706,14 @@ def create_app(
                 except Exception:  # noqa: BLE001 - a broken app must not block the chat
                     logger.warning("Could not refresh token for %s", key, exc_info=True)
                     continue
+            entry = catalog.get(key)
             servers[key] = McpServer(
                 values.get("name", key),
                 server_config(values),
-                tuple(catalog[key].no_approval) if key in catalog else (),
+                tuple(entry.no_approval) if entry else (),
+                tuple(entry.tools) if entry else (),
+                tuple(entry.library_tools) if entry else (),
+                entry.hint if entry else "",
             )
         return servers
 
@@ -1876,6 +1887,26 @@ def create_app(
         entry = catalog[key]
         return await start_login(agent_id, key, entry.name, entry.url, body.ui_origin)
 
+    # Der Schlüssel wird erst bei der App geprüft und nur gespeichert, wenn sie ihn annimmt.
+    @app.put("/api/agents/{agent_id}/tools/{key}/key", status_code=204)
+    async def connect_with_key(agent_id: str, key: str, body: AppKey) -> None:
+        """Connect an app of the catalog with an API key instead of a login."""
+        profile_or_404(agent_id)
+        entry = catalog.get(key)
+        if entry is None or not entry.key_page:
+            raise HTTPException(404, "App nicht im Katalog")
+        name = entry.name
+        try:
+            accepted = await accepts_key(entry, body.key)
+        except Exception as error:  # noqa: BLE001 - any failure means the check did not work
+            raise HTTPException(502, f"{name} ist gerade nicht erreichbar.") from error
+        if not accepted:
+            raise HTTPException(
+                422, "Dieser Schlüssel wurde abgelehnt. Bitte prüfe, ob er vollständig ist."
+            )
+        values = {"name": name, "url": entry.url, "token": body.key}
+        store.save_connection(agent_id, key, values)
+
     @app.post("/api/agents/{agent_id}/tools/url")
     async def connect_by_url(agent_id: str, body: ConnectByUrl) -> dict[str, str]:
         profile_or_404(agent_id)
@@ -1896,6 +1927,10 @@ def create_app(
     async def start_login(
         agent_id: str, key: str, name: str, url: str, ui_origin: str
     ) -> dict[str, str]:
+        if key in catalog and catalog[key].key_page:
+            raise HTTPException(
+                422, f"{name} verbindest du unten in der Liste mit einem Schlüssel."
+            )
         redirect_uri = f"{ui_origin}/api/oauth/callback"
         try:
             metadata = await oauth.discover(url)

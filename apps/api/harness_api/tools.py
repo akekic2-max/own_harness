@@ -1,8 +1,9 @@
 """App catalog (remote MCP servers) and the per-agent connections built from it.
 
-Every app is an official remote MCP server. Connecting means logging in via OAuth; the access
-token is then sent as a bearer header. Custom apps are added by URL: with OAuth if the server
-asks for it, otherwise with an optional token.
+Every app is an official remote MCP server. Connecting means logging in via OAuth, or entering an
+API key for apps with a `key_page`; the token or key is then sent as a bearer header.
+Custom apps are added by URL: with OAuth if the server asks for it, otherwise with an optional
+token.
 """
 
 import json
@@ -42,6 +43,16 @@ class CatalogApp:
     """English catalog description; empty falls back to the German one."""
     no_approval: tuple[str, ...] = ()
     """Tools that run without an approval card although the server does not mark them read-only."""
+    key_page: str = ""
+    """Where to create an API key; set for apps that are connected by key instead of a login."""
+    key_check: str = ""
+    """The app's own tool that reports whether the key is valid."""
+    tools: tuple[str, ...] = ()
+    """The only tools the agent gets; empty means all. Every tool costs tokens in each request."""
+    library_tools: tuple[str, ...] = ()
+    """The only tools whose media goes into the library; empty means every tool that creates."""
+    hint: str = ""
+    """What an agent needs to know before it uses the app, e.g. what costs money."""
 
     def public(self, language: Language | str = "de") -> dict[str, str]:
         """Return what the frontend shows in the requested UI language."""
@@ -54,6 +65,7 @@ class CatalogApp:
             "description": description,
             "domain": self.domain,
             "url": self.url,
+            "key_page": self.key_page,
         }
 
 
