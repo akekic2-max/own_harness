@@ -7,7 +7,7 @@ import { figureOf } from "@/lib/creature";
 import { useIsWorking } from "@/lib/useActivity";
 import { Creature } from "./Creature";
 
-type Size = "xs" | "sm" | "md" | "lg" | "xl";
+type Size = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 
 const SIZES: Record<Size, string> = {
   xs: "h-5 w-5",
@@ -15,6 +15,7 @@ const SIZES: Record<Size, string> = {
   md: "h-9 w-9",
   lg: "h-12 w-12",
   xl: "h-20 w-20",
+  "2xl": "h-28 w-28",
 };
 
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */

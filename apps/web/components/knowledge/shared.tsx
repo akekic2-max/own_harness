@@ -159,7 +159,7 @@ export function ErrorCard({
 }) {
   const { t } = useT();
   return (
-    <div className="rounded-2xl border border-stroke bg-card p-5" role="alert">
+    <div className="rounded-2xl surface p-5" role="alert">
       <p className="text-sm text-danger">{children}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className={`${secondaryButton} mt-3`}>
@@ -183,7 +183,7 @@ export function SectionBlock({
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm text-fg-muted">{label}</h2>
       </div>
-      <div className="rounded-2xl border border-stroke bg-card px-4 py-3.5">{children}</div>
+      <div className="rounded-2xl surface px-4 py-3.5">{children}</div>
     </section>
   );
 }
@@ -205,7 +205,7 @@ export function RefreshButton({
   );
 }
 
-/** Fehler beim Neu-Auslesen. Das alte Profil bleibt darüber stehen. */
+/** Fehler beim Neu-Auslesen. Das bisherige Profil bleibt trotzdem sichtbar. */
 export function RefreshError({ error }: { error: string | null }) {
   const { t } = useT();
   if (!error) return null;

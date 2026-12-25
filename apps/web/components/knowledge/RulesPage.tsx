@@ -55,7 +55,7 @@ export function RulesPage({
         </div>
       </SectionBlock>
 
-      <aside className="h-fit rounded-2xl border border-stroke bg-card p-4 lg:mt-7">
+      <aside className="h-fit rounded-2xl surface p-4 lg:mt-7">
         <h2 className="text-sm font-medium">{t("knowledge.rules.tipsTitle")}</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-fg-muted">
           <li>{t("knowledge.rules.tipBullets")}</li>

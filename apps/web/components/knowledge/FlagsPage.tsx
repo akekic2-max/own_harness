@@ -139,7 +139,7 @@ export function FlagsPage({
         ) : flags.length === 0 ? (
           <p className="text-sm text-fg-muted">{t(EMPTY_TEXT_KEY[status])}</p>
         ) : (
-          <ul className="divide-y divide-stroke overflow-hidden rounded-2xl border border-stroke bg-card">
+          <ul className="divide-y divide-stroke overflow-hidden rounded-2xl surface">
             {flags.map((flag) => (
               <li key={flag.id} className="px-4 py-3.5">
                 <div className="flex flex-wrap items-center gap-2">

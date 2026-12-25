@@ -102,7 +102,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
           <p className="text-sm text-fg-muted">{t("knowledge.fachwissen.empty")}</p>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-            <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke bg-card lg:max-h-[70vh] lg:overflow-y-auto">
+            <ul className="divide-y divide-stroke overflow-hidden rounded-xl surface lg:max-h-[70vh] lg:overflow-y-auto">
               {entries.map((entry) => {
                 const active = entry.path === selected;
                 return (
@@ -129,7 +129,7 @@ export function FachwissenPage({ refreshKey = 0 }: { refreshKey?: number }) {
               })}
             </ul>
 
-            <article className="min-w-0 rounded-2xl border border-stroke bg-card px-5 py-4">
+            <article className="min-w-0 rounded-2xl surface px-5 py-4">
               {selectedEntry ? (
                 fileState?.content !== undefined ? (
                   fileState.content.trim() === "" ? (

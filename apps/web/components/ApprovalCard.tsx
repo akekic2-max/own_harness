@@ -37,7 +37,7 @@ export function ApprovalCard({
   if (approval.status !== "pending") {
     const allowed = ["approved", "always", "edited"].includes(approval.status);
     return (
-      <details className="group rounded-xl border border-stroke bg-card px-4 py-2.5 text-sm">
+      <details className="group rounded-xl surface px-4 py-2.5 text-sm">
         <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
           {allowed && <CheckIcon className="h-4 w-4 shrink-0 text-success" />}
           <span className="shrink-0 text-fg-muted">{t(RESULT[approval.status])}</span>
@@ -59,7 +59,7 @@ export function ApprovalCard({
   return (
     <section
       aria-label={t("chat.approval.title", { name: agentName })}
-      className="rounded-2xl border border-warning/40 bg-card p-4"
+      className="rounded-2xl surface border-warning/50! p-5"
     >
       <p className="flex items-center gap-2 text-sm text-fg-muted">
         <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
@@ -150,7 +150,7 @@ function Details({ approval }: { approval: Approval }) {
     return <p className="mt-3 text-sm text-fg-muted">{t("chat.approval.noArgs")}</p>;
   }
   return (
-    <dl className="mt-3 max-h-80 space-y-2.5 overflow-y-auto rounded-lg bg-field px-3.5 py-3 text-sm">
+    <dl className="mt-3 max-h-80 space-y-2.5 overflow-y-auto rounded-lg bg-card px-3.5 py-3 text-sm">
       {approval.args.map((arg) => (
         <div key={arg.name}>
           <dt className="text-xs font-medium text-fg-muted">{arg.name}</dt>

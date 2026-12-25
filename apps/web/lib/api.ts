@@ -60,6 +60,8 @@ export type GoalUpdate = {
   done: string;
   state: string;
   needs_user: string | null;
+  /** What the person answered to `needs_user`. */
+  answer: string | null;
   source: GoalUpdateSource;
 };
 
@@ -591,6 +593,8 @@ export const api = {
     request<void>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`, {
       method: "DELETE",
     }),
+  goalUpdates: (agentId: string, slug: string) =>
+    request<GoalUpdate[]>(`/api/agents/${agentId}/goals/${slug}/updates`),
   runGoal: (agentId: string, slug: string) =>
     request<unknown>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/run`, {
       method: "POST",
