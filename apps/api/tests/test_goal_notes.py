@@ -12,7 +12,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.dreaming import missing
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.main import create_app, mentioned_files
+from harness_api.library import mentioned_files
+from harness_api.main import create_app
 from harness_api.profiles import load_profiles
 from harness_api.routines import DREAMING_KIND, DREAMING_PROMPT
 from harness_api.standard_instructions import (

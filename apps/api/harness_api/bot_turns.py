@@ -25,7 +25,6 @@ from harness_api.people import People, Person
 from harness_api.profiles import AgentProfile
 from harness_api.store import Store
 from harness_api.tools import CatalogApp, server_config
-from harness_api.workspace import prepare_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +120,7 @@ class BotTurns:
             msg = f"Kein Agent für Anbieter {provider}."
             raise RuntimeError(msg)
         can_consult = person is not None and consulted_by is None
-        workspace = prepare_workspace(self.settings.data_dir, profile)
+        workspace = self.bots.workspace(profile.id)
         servers = await self.apps(profile.id)
         orders = OrderBook(self.store, profile.id) if APP_KEY in servers else None
         allowed = frozenset(item["tool"] for item in self.store.allowed_tools(profile.id))

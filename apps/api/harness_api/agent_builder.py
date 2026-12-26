@@ -132,6 +132,13 @@ Regeln:
   Passwörter, Zugangsdaten oder persönlichen Daten."""
 
 
+class BuilderAnswer(BaseModel):
+    """One answered follow-up question from the builder model."""
+
+    question: str = Field(max_length=500)
+    answer: str = Field(default="", max_length=1000)
+
+
 class GoalDraft(BaseModel):
     """Draft text of one long-term goal, returned by the builder model."""
 

@@ -6,7 +6,7 @@ knowledge, bot names, prompts to models and stored content stay in their own lan
 """
 
 import re
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import Request
 
@@ -292,3 +292,13 @@ def localize_chat_title(title: str, language: str | None = DEFAULT_LANGUAGE) -> 
         # "Routine" is the same word in English; the routine name stays unchanged.
         return prefix + title[len(prefix) :]
     return title
+
+
+# Fehler sind auf Deutsch gespeichert und werden erst beim Anzeigen übersetzt.
+def localize_message(
+    item: dict[str, Any], language: str | None = DEFAULT_LANGUAGE
+) -> dict[str, Any]:
+    """Translate the error of a stored message for display."""
+    if language != "en" or not item.get("error"):
+        return item
+    return {**item, "error": tr(str(item["error"]), language)}
