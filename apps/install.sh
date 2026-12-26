@@ -14,6 +14,8 @@ APP=/opt/marketing-harness
 DATA=/var/lib/marketing-harness
 BACKUPS=/var/backups/marketing-harness
 CONFIG=/etc/marketing-harness.env
+UPDATE_REQUEST="$DATA/update-request"
+UPDATE_STATUS=/var/lib/marketing-harness-update/status.json
 PORT=8000
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -80,8 +82,14 @@ write_config() {
       echo "HARNESS_PORT=$PORT"
     } >>"$CONFIG"
   fi
-  sed -i '/^HARNESS_HOST=/d' "$CONFIG"
-  echo "HARNESS_HOST=$ADDRESS" >>"$CONFIG"
+  # Diese Angaben gelten immer so, wie sie zuletzt installiert wurden.
+  sed -i -E '/^HARNESS_(HOST|REF|UPDATE_REQUEST|UPDATE_STATUS)=/d' "$CONFIG"
+  {
+    echo "HARNESS_HOST=$ADDRESS"
+    echo "HARNESS_REF=$REF"
+    echo "HARNESS_UPDATE_REQUEST=$UPDATE_REQUEST"
+    echo "HARNESS_UPDATE_STATUS=$UPDATE_STATUS"
+  } >>"$CONFIG"
 }
 
 # systemd startet den Agent nach einem Neustart oder Absturz wieder. Er darf nur in seinen
@@ -132,11 +140,34 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+  # Der Agent darf sich nicht selbst ändern. Er legt nur eine Datei als Wunsch ab, das Update macht
+  # dann dieser Dienst. Was in der Datei steht, spielt keine Rolle.
+  cat >/etc/systemd/system/marketing-harness-update.path <<UNIT
+[Unit]
+Description=Marketing Harness: wartet auf den Update-Knopf
+
+[Path]
+PathExists=$UPDATE_REQUEST
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat >/etc/systemd/system/marketing-harness-update.service <<UNIT
+[Unit]
+Description=Marketing Harness: Update
+
+[Service]
+Type=oneshot
+EnvironmentFile=$CONFIG
+Environment=HOME=/root
+ExecStart=/bin/bash $APP/apps/update.sh run
+UNIT
   install -d -m 700 -o harness -g harness "$BACKUPS"
   systemctl daemon-reload
   systemctl enable -q marketing-harness.service marketing-harness-backup.timer
   systemctl restart marketing-harness.service
   systemctl start marketing-harness-backup.timer
+  systemctl enable -q --now marketing-harness-update.path
 }
 
 wait_until_ready() {
@@ -164,9 +195,10 @@ main() {
   find_address
   install_app
   write_config
+  HARNESS_UPDATE_STATUS="$UPDATE_STATUS" bash "$APP/apps/update.sh" report "${HARNESS_PHASE:-idle}"
   write_services
   wait_until_ready
   show_result
 }
 
-main "$@"
+main "$@"; exit

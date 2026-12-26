@@ -12,8 +12,9 @@ import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
 import { TeamTab } from "./TeamTab";
+import { UpdateTab } from "./UpdateTab";
 
-export type SettingsTab = "models" | "display" | "data" | "connection" | "team";
+export type SettingsTab = "models" | "display" | "data" | "connection" | "team" | "update";
 
 type Props = {
   tab: SettingsTab;
@@ -48,6 +49,7 @@ export function SettingsDialog(props: Props) {
     ...(me.team && me.is_admin
       ? [{ key: "team" as const, label: t("onboarding.team.tab") }]
       : []),
+    { key: "update", label: t("common.settings.tab.update") },
   ];
 
   useEffect(() => {
@@ -96,6 +98,7 @@ export function SettingsDialog(props: Props) {
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
           {props.tab === "connection" && <ConnectionTab />}
           {props.tab === "team" && <TeamTab />}
+          {props.tab === "update" && <UpdateTab />}
         </section>
       </div>
     </div>

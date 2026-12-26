@@ -130,6 +130,7 @@ from harness_api.tools import (
     load_catalog,
     server_config,
 )
+from harness_api.updates import Updates, update_files, update_router
 from harness_api.workspace import list_skills, prepare_workspace
 
 
@@ -1114,6 +1115,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(setup_router(settings, provider_source, people, setup_model))
+    app.include_router(update_router(Updates(update_files())))
     app.include_router(people_router(people, profiles, agent_display_name))
     app.include_router(
         skill_router(settings.data_dir, store, profiles, builder_source, agent_display_name)
@@ -1151,8 +1153,8 @@ def create_app(
 
     # Damit prüft das Installationsskript, ob der Agent läuft. Geht ohne Zugangscode.
     @app.get("/api/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    def health() -> dict[str, object]:
+        return {"status": "ok", "busy": any(turns > 0 for turns in working.values())}
 
     # --- Bots: anzeigen, anlegen, ändern, löschen ---
     @app.get("/api/agents")
