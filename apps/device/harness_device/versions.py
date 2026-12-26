@@ -1,0 +1,77 @@
+"""Make a version ready to run, switch to it and clean up old ones."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+from harness_device import autostart, places
+from harness_device.node import NODE, NPM, with_node
+from harness_device.places import CURRENT, HOME, LOGS, VERSIONS, WINDOWS, write
+from harness_device.releases import Release, download
+from harness_device.settings import app_environment, tool_environment
+
+UV = HOME / "bin" / ("uv.exe" if WINDOWS else "uv")
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
+
+
+class StepError(RuntimeError):
+    """A step of the installation failed; details are in the log."""
+
+
+def _run(command: list[str], folder: Path, env: dict[str, str]) -> None:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    with (LOGS / "install.log").open("ab") as log:
+        done = subprocess.run(
+            command, cwd=folder, env=env, stdout=log, stderr=log, creationflags=_NO_WINDOW
+        )
+    if done.returncode:
+        msg = f"{Path(command[0]).stem} ist fehlgeschlagen. Details: {LOGS / 'install.log'}"
+        raise StepError(msg)
+
+
+# Ab hier arbeitet schon der Code der neuen Version. Sie weiß selbst am besten, was sie braucht.
+def fetch(release: Release) -> Path:
+    """Download a version and let it prepare itself."""
+    LOGS.mkdir(parents=True, exist_ok=True)
+    (LOGS / "install.log").unlink(missing_ok=True)
+    folder = download(release)
+    try:
+        device = folder / "apps" / "device"
+        _run([str(UV), "sync", "--frozen", "--no-dev"], device, tool_environment())
+        python = places.script(device / ".venv", "python")
+        _run([str(python), "-m", "harness_device", "prepare"], device, tool_environment())
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return folder
+
+
+def prepare(folder: Path) -> None:
+    """Install the packages of agent and interface and build the interface."""
+    env = with_node(app_environment())
+    _run([str(UV), "sync", "--frozen", "--no-dev"], folder / "apps" / "api", env)
+    web = folder / "apps" / "web"
+    _run([*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"], web, env)
+    _run([str(NODE), "node_modules/next/dist/bin/next", "build"], web, env)
+
+
+def back_up(folder: Path) -> None:
+    """Save all data before another version works with it."""
+    command = places.script(folder / "apps" / "api" / ".venv", "harness-backup")
+    places.BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _run([str(command), str(places.BACKUPS)], folder / "apps" / "api", app_environment())
+
+
+def activate(folder: Path) -> None:
+    """Make a version the one that starts from now on."""
+    write(CURRENT, folder.name)
+    autostart.enable(folder)
+
+
+# Die vorige Version bleibt liegen. Unter Windows lässt sich ein Ordner in Benutzung nicht löschen,
+# er verschwindet dann beim nächsten Update.
+def remove_old(*keep: Path) -> None:
+    """Delete all versions but these."""
+    for folder in VERSIONS.iterdir():
+        if folder not in keep:
+            shutil.rmtree(folder, ignore_errors=True)

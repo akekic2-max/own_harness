@@ -8,14 +8,51 @@ deinem eigenen Gerät oder rund um die Uhr auf einem Server, den auch ein ganzes
 täglichen Routinen (Dreaming 03:00, Kurator 04:00, Heartbeat 08:00) laufen nur, solange der Agent
 läuft.
 
-## Voraussetzungen
+Du brauchst nur einen API-Schlüssel von OpenCode, Anthropic oder Google (Gemini). Du trägst ihn beim
+ersten Start in der Oberfläche ein.
 
-- Ein API-Schlüssel von OpenCode, Anthropic oder Google (Gemini). Du trägst ihn beim ersten Start in
-  der Oberfläche ein.
-- Python 3.12 oder neuer und [uv](https://docs.astral.sh/uv/)
-- Node.js 20 oder neuer
+## Auf dem eigenen Gerät installieren
 
-## Auf dem eigenen Gerät starten
+Ein Befehl installiert Agent und Oberfläche samt Python und Node.js, startet beides und öffnet die
+Oberfläche im Browser. Das dauert ein paar Minuten und braucht keine Adminrechte.
+
+**Windows** (PowerShell oder Eingabeaufforderung):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
+```
+
+**Mac und Linux** (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh
+```
+
+Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
+selbst im Hintergrund.
+
+- **Aktualisieren:** in den Einstellungen unter „Updates“. Der Knopf erscheint, sobald es auf `main`
+  etwas Neues gibt. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
+  Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und
+  repariert eine kaputte Installation.
+- **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
+  `%USERPROFILE%\.marketing-harness-app\harness.cmd stop` und `start`.
+- **Entfernen:** denselben Befehl mit `uninstall`, danach den Ordner `.marketing-harness-app` löschen.
+  Bots und Chats liegen getrennt davon in `.marketing-harness` und bleiben.
+- **Einstellungen:** Was sonst in `apps/api/.env` steht, kommt in
+  `.marketing-harness-app/settings.env`. Ist ein Port belegt, setze dort oder vor dem Befehl
+  `HARNESS_PORT` (Agent, sonst 8000) oder `HARNESS_WEB_PORT` (Oberfläche, sonst 3000). Danach den
+  Installationsbefehl neu ausführen.
+- **Fehlersuche:** Protokolle in `.marketing-harness-app/logs`, Sicherungen in `backups`. Die
+  Sicherungen enthalten Schlüssel, gib sie nicht weiter.
+
+Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
+„Wächter“ am Laufen.
+
+## Aus dem Projektordner starten
+
+Zum Entwickeln. Du brauchst Python 3.12 oder neuer, [uv](https://docs.astral.sh/uv/) und Node.js 20
+oder neuer. Eine installierte Harness beendest du vorher, sonst sind die Ports belegt.
 
 Zwei Terminals:
 
@@ -58,7 +95,9 @@ Tailscale ebenfalls laufen.
 
 - **Dauerbetrieb:** Der Agent startet nach einem Absturz oder Neustart von selbst wieder. Er ist nur
   über Tailscale erreichbar, nicht über das offene Internet.
-- **Aktualisieren:** denselben Befehl noch einmal ausführen. Daten und Zugangscodes bleiben.
+- **Aktualisieren:** als Admin in den Einstellungen unter „Updates“ oder denselben Befehl noch einmal
+  ausführen. Daten und Zugangscodes bleiben. Server, die vor dem Update-Knopf eingerichtet wurden,
+  brauchen den Befehl einmal.
 - **Sicherung:** täglich um 02:00 (Serverzeit) nach `/var/backups/marketing-harness`, die letzten sieben
   bleiben. Sie liegen auf demselben Server; kopier sie ab und zu woanders hin. Sie enthalten Schlüssel
   und App-Anmeldungen.
@@ -66,8 +105,11 @@ Tailscale ebenfalls laufen.
 
 ### Vom PC auf den Server umziehen
 
-1. Backend auf dem PC beenden und nicht wieder starten, sonst laufen die Routinen doppelt.
-2. Auf dem PC in `apps/api`: `uv run --env-file .env harness-backup umzug.tar.gz`
+1. Backend auf dem PC beenden und nicht wieder starten, sonst laufen die Routinen doppelt. Bei einer
+   installierten Harness: `HARNESS_ROUTINES=off` in `settings.env` eintragen, dann `stop` und `start`.
+2. Auf dem PC in `apps/api`: `uv run --env-file .env harness-backup umzug.tar.gz`. Bei einer
+   installierten Harness liegt nach jedem Update eine Sicherung in `.marketing-harness-app/backups`;
+   der Installationsbefehl legt auch eine frische an.
 3. Datei auf den Server kopieren: `scp umzug.tar.gz <benutzer>@<adresse>:`
 4. Auf dem Server: `sudo bash /opt/marketing-harness/apps/restore.sh umzug.tar.gz`
 
@@ -261,8 +303,12 @@ Alle Agents laufen auf Deep Agents (`create_deep_agent`). Schlüssel und Zugangs
 
 ```bash
 cd apps/api && uv run pytest && uv run ruff check .
+cd apps/device && uv run pytest && uv run ruff check .
 cd apps/web && npm run lint
 ```
+
+`.github/workflows/installation.yml` führt die Installationsbefehle und den Update-Knopf auf frischen
+Rechnern mit Windows, Mac und Linux wirklich aus.
 
 ## Bots evaluieren
 

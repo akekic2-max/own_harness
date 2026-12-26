@@ -1,0 +1,89 @@
+# Prüft die Installationsbefehle und den Update-Knopf auf echten Rechnern.
+#
+# Jeder Rechner ist frisch, wie der eines neuen Nutzers. Installiert wird genau der Stand, der
+# geprüft wird, mit demselben Befehl wie in apps/README.md. Läuft nur, wenn sich etwas ändert, das
+# die Installation betrifft.
+name: Installation
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/installation.yml
+      - apps/device/**
+      - apps/install*
+      - apps/update.sh
+      - apps/api/pyproject.toml
+      - apps/api/uv.lock
+      - apps/api/harness_api/updates.py
+      - apps/web/package-lock.json
+      - apps/web/next.config.ts
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installation-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HARNESS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+  RAW: https://raw.githubusercontent.com/akekic2-max/own_harness
+
+jobs:
+  device:
+    name: Gerät (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.HARNESS_REF }}
+      - name: Installieren (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: powershell -ExecutionPolicy ByPass -c "irm %RAW%/%HARNESS_REF%/apps/install-device.ps1 | iex"
+      - name: Installieren (Mac und Linux)
+        if: runner.os != 'Windows'
+        run: curl -fsSL "$RAW/$HARNESS_REF/apps/install-device.sh" | sh
+      - name: Update, Absturz, Beenden und Starten
+        run: python apps/device/tests/live_check.py
+        env:
+          PYTHONUTF8: "1"
+      - name: Protokolle
+        if: failure()
+        shell: bash
+        run: tail -n 60 ~/.marketing-harness-app/logs/*
+
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Der Server holt den Code mit git, das braucht einen Branch.
+    env:
+      HARNESS_REF: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.HARNESS_REF }}
+      # Ohne Tailscale: HARNESS_HOST setzt die Adresse selbst.
+      - name: Installieren
+        run: |
+          curl -fsSL "$RAW/$HARNESS_REF/apps/install.sh" |
+            sudo HARNESS_REF="$HARNESS_REF" HARNESS_HOST=127.0.0.1 HARNESS_ADMIN_NAME=Test bash
+      - name: Update über den Knopf
+        run: |
+          code="$(sudo sed -n 's/^HARNESS_ACCESS_CODE=//p' /etc/marketing-harness.env)"
+          sudo python3 apps/device/tests/live_check.py --api http://127.0.0.1:8000 --code "$code"
+      - name: Protokolle
+        if: failure()
+        run: sudo journalctl -u 'marketing-harness*' -n 100 --no-pager

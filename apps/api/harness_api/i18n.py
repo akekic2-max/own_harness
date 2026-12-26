@@ -186,6 +186,16 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen.": (
         "The model list could not be loaded. Please try again later."
     ),
+    # Updates
+    "Diese Harness lässt sich hier nicht aktualisieren.": "This harness cannot be updated here.",
+    "Das Update läuft schon.": "The update is already running.",
+    "Das Update wurde unterbrochen.": "The update was interrupted.",
+    "Das Update ist fehlgeschlagen. Die bisherige Version läuft weiter.": (
+        "The update failed. The previous version keeps running."
+    ),
+    "Die neue Version ist nicht gestartet. Die bisherige läuft weiter.": (
+        "The new version did not start. The previous one keeps running."
+    ),
     # Agent engine errors and status lines
     "Kein gültiger API-Schlüssel. Bitte in den Einstellungen unter „Modelle“ eintragen.": (
         "No valid API key. Please enter it in the settings under “Models”."
