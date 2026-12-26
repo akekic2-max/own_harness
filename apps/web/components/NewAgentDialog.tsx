@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   api,
-  type AgentDraft,
   type GoalDraft,
   type ModelChoice,
   type NewAgentPayload,
@@ -52,7 +51,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [description, setDescription] = useState("");
   const [questions, setQuestions] = useState<string[]>([]);
   const [answers, setAnswers] = useState<string[]>([]);
-  const [draft, setDraft] = useState<AgentDraft | null>(null);
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [color, setColor] = useState(BOT_COLORS[0]);
@@ -107,7 +105,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     };
   }, []);
 
-  // Schritt 1 zu 2: Die KI stellt Rückfragen. Ein älterer Entwurf passt danach nicht mehr.
+  // Schritt 1 zu 2: Die KI stellt Rückfragen.
   async function loadQuestions() {
     if (description.trim().length < 20 || busy !== null) return;
     setBusy("questions");
@@ -116,7 +114,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       const data = await api.agentQuestions(description.trim());
       setQuestions(data.questions);
       setAnswers(data.questions.map(() => ""));
-      setDraft(null);
       setStep(2);
     } catch (failure) {
       setError((failure as Error).message);
@@ -138,7 +135,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
           answer: (answers[index] ?? "").trim(),
         })),
       );
-      setDraft(result);
       setName(result.name);
       setTagline(result.tagline);
       setColor(result.color);
@@ -169,7 +165,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   // Ganz leere Ziele werden weggelassen. Halb ausgefüllte sind ein Fehler, damit nichts verloren
   // geht.
   async function createAgent() {
-    if (!draft || busy !== null) return;
+    if (busy !== null) return;
     const trimmedName = name.trim();
     const trimmedTagline = tagline.trim();
     if (!trimmedName || !trimmedTagline || !instructions.trim()) {

@@ -234,7 +234,7 @@ class AgentDraft(BaseModel):
 
 
 class AgentUiTranslation(BaseModel):
-    """English UI texts of an existing custom agent, returned by the builder model."""
+    """English tagline of an existing custom agent, returned by the builder model."""
 
     tagline_en: str = Field(min_length=1, max_length=120)
 
@@ -350,9 +350,8 @@ class AgentBuilder:
         return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
 
     def translate_ui(self, tagline: str) -> AgentUiTranslation | None:
-        """Translate an existing bot's German UI texts into English, or return None on failure."""
-        payload = json.dumps({"tagline": tagline}, ensure_ascii=False)
-        prompt = f"Deutsche UI-Texte:\n{payload}"
+        """Translate an existing bot's German tagline into English, or return None on failure."""
+        prompt = f"Deutsche Kurzbeschreibung:\n{tagline}"
         try:
             reply = self._model().invoke(
                 [

@@ -191,7 +191,7 @@ def delete_custom_agent(data_dir: Path, agent_id: str) -> bool:
 
 
 def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_en: str) -> bool:
-    """Store one custom agent's English UI texts; return False when the agent is unknown."""
+    """Store one custom agent's English tagline; return False when the agent is unknown."""
     custom = load_custom_agents(data_dir)
     updated: list[CustomAgent] = []
     found = False

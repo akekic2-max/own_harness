@@ -208,6 +208,25 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
     assert german[created["id"]]["template"]["tagline"] == DRAFT["tagline"]
 
 
+def test_bots_with_stored_suggestions_still_load(settings: Settings) -> None:
+    record = {
+        "id": "alt-1234",
+        "name": "Alt-Agent",
+        "owner": "Admir",
+        "tagline": "Alter Bot",
+        "tagline_en": "Old bot",
+        "suggestions": ["Schreib den Newsletter"],
+        "suggestions_en": ["Write the newsletter"],
+    }
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "custom_agents.json").write_text(json.dumps([record]), encoding="utf-8")
+    with make_client(settings) as test_client:
+        english = {a["id"]: a for a in test_client.get("/api/agents", headers=EN).json()}
+    template = english["alt-1234"]["template"]
+    assert template["tagline"] == "Old bot"
+    assert "suggestions" not in template
+
+
 def test_custom_agent_lazy_translation_runs_once_and_is_cached(
     client: TestClient, builder_model: ScriptedModel, tmp_path: Path
 ) -> None:

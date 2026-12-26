@@ -91,7 +91,7 @@ class AgentView:
         return {**shown, "owned": owner == person, "figure": overrides.figure}
 
     def _with_english(self, profile: AgentProfile) -> AgentProfile:
-        """Translate a custom bot's UI texts once on first English request and cache them."""
+        """Translate a custom bot's tagline once on first English request and cache them."""
         english = profile.template.ui.get("en")
         en = english if isinstance(english, dict) else {}
         if en.get("tagline"):
