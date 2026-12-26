@@ -35,7 +35,7 @@ class Conversations:
         self.people = people
         self.bots = bots
         self.turns = turns
-        self.busy: set[str] = set()
+        self._busy: set[str] = set()
 
     def get(self, chat_id: str) -> Chat:
         """Return a chat, or raise 404."""
@@ -44,10 +44,15 @@ class Conversations:
             raise HTTPException(404, "Chat nicht gefunden")
         return chat
 
+    def is_answering(self, chat_id: str) -> bool:
+        """Return whether a bot is answering in this chat right now."""
+        return chat_id in self._busy
+
     def bot_is_answering(self, agent_id: str) -> bool:
         """Return whether a bot is answering in any chat right now."""
         return any(
-            chat and chat.agent_id == agent_id for chat in map(self.store.get_chat, list(self.busy))
+            chat and chat.agent_id == agent_id
+            for chat in map(self.store.get_chat, list(self._busy))
         )
 
     # Bei Anhängen sieht die Person nur die Namen, der Bot bekommt die Pfade.
@@ -144,7 +149,7 @@ class Conversations:
     def _idle(self, chat_id: str) -> Chat:
         """Return a chat in which nobody answers right now, or raise 404 or 409."""
         chat = self.get(chat_id)
-        if chat_id in self.busy:
+        if self.is_answering(chat_id):
             raise HTTPException(409, "Der Agent antwortet in diesem Chat noch")
         return chat
 
@@ -161,7 +166,7 @@ class Conversations:
         heartbeat: bool = False,
     ) -> AsyncIterator[str]:
         """Occupy the chat, prepare the turn and return its events."""
-        self.busy.add(chat.id)
+        self._busy.add(chat.id)
         try:
             provider = self.turns.provider(chat.agent_id)
             turn = await self._prepare(
@@ -174,7 +179,7 @@ class Conversations:
                 heartbeat=heartbeat,
             )
         except BaseException:
-            self.busy.discard(chat.id)
+            self._busy.discard(chat.id)
             raise
         return self._stream(chat.id, provider, turn)
 
@@ -251,18 +256,22 @@ class Conversations:
             error = "Abgebrochen"
             raise
         finally:
-            self.store.add_message(
-                chat_id,
-                "assistant",
-                "".join(answer),
-                error,
-                media or None,
-                consults=consults or None,
-                approvals=approvals or None,
-            )
-            if error is not None and not turn.request.resume:
-                self.store.reset_thread(chat_id)
-            self.busy.discard(chat_id)
+            # Auch wenn das Speichern scheitert, etwa bei voller Festplatte, wird der Chat frei.
+            # Sonst bliebe er bis zum Neustart gesperrt.
+            try:
+                self.store.add_message(
+                    chat_id,
+                    "assistant",
+                    "".join(answer),
+                    error,
+                    media or None,
+                    consults=consults or None,
+                    approvals=approvals or None,
+                )
+                if error is not None and not turn.request.resume:
+                    self.store.reset_thread(chat_id)
+            finally:
+                self._busy.discard(chat_id)
 
 
 async def _nothing_to_say() -> AsyncIterator[str]:

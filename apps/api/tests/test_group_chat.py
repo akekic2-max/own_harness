@@ -468,7 +468,8 @@ def test_cancelled_group_stream_stores_abgebrochen_and_clears_busy(
         assert messages[-1]["agent_id"] == "kampagnen"
         assert messages[-1]["content"] == "Teilantwort"
         assert messages[-1]["error"] == "Abgebrochen"
-        assert app.state.group_busy == set()
+        again = client.post(f"/api/groups/{group['id']}/messages", json={"content": "Hallo"})
+        assert again.status_code == 200
 
 
 def test_group_crud_validation_and_last_message(client: TestClient, app: FastAPI) -> None:
@@ -571,17 +572,7 @@ def test_group_crud_validation_and_last_message(client: TestClient, app: FastAPI
     assert client.get(f"/api/groups/{group['id']}/messages").status_code == 404
 
 
-def test_group_busy_and_minimum_bots_conflicts(client: TestClient, app: FastAPI) -> None:
-    group = group_of(client)
-    app.state.group_busy.add(group["id"])
-    try:
-        busy = client.post(f"/api/groups/{group['id']}/messages", json={"content": "Hallo"})
-    finally:
-        app.state.group_busy.discard(group["id"])
-    assert busy.status_code == 409
-    assert busy.json()["detail"] == "Im Gruppenchat antwortet gerade ein Bot."
-    assert client.get(f"/api/groups/{group['id']}/messages").json() == []
-
+def test_group_needs_at_least_two_bots(client: TestClient) -> None:
     def add_agent(name: str) -> str:
         created = client.post(
             "/api/agents",
@@ -608,30 +599,6 @@ def test_group_busy_and_minimum_bots_conflicts(client: TestClient, app: FastAPI)
     refused = client.post(f"/api/groups/{custom_group['id']}/messages", json={"content": "Hallo"})
     assert refused.status_code == 409
     assert refused.json()["detail"] == "Der Gruppenchat braucht mindestens zwei Bots."
-
-
-def test_delete_agent_blocked_while_group_busy(client: TestClient, app: FastAPI) -> None:
-    created = client.post(
-        "/api/agents",
-        json={
-            "name": "Busy Bot",
-            "tagline": "Wird gebraucht",
-            "color": "#654321",
-            "instructions": "# Rolle\n\nTeste.",
-        },
-    )
-    agent_id = created.json()["id"]
-    group = group_of(client, title="Busy", members=[agent_id, "kampagnen"])
-    app.state.group_busy.add(group["id"])
-    try:
-        blocked = client.delete(f"/api/agents/{agent_id}")
-    finally:
-        app.state.group_busy.discard(group["id"])
-    assert blocked.status_code == 409
-    assert blocked.json()["detail"] == "Der Agent arbeitet gerade"
-    assert client.delete(f"/api/agents/{agent_id}").status_code == 204
-    remaining = next(item for item in client.get("/api/groups").json() if item["id"] == group["id"])
-    assert remaining["members"] == ["kampagnen"]
 
 
 def test_store_groups_members_messages_and_delete(tmp_path: Path) -> None:

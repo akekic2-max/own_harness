@@ -118,7 +118,7 @@ def create_app(
         store=store,
         settings=settings,
         profiles=profiles,
-        busy=conversations.busy,
+        is_answering=conversations.is_answering,
         execute_turn=conversations.run,
         is_resting=people.is_resting,
     )
@@ -208,7 +208,6 @@ def create_app(
     app.state.routines = runner
     app.state.curator = curator_runner
     app.state.store = store
-    app.state.group_busy = groups.busy
 
     # Fehlertexte stehen im Code auf Deutsch und werden erst hier übersetzt, an einer Stelle für
     # alle.

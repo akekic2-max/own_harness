@@ -486,6 +486,30 @@ def test_consult_tracker_waits_for_complete_streamed_arguments() -> None:
     ]
 
 
+# Manche Modelle schicken zuerst nur den Namen des Werkzeugs und die Angaben erst danach. Ohne
+# Warten stünde im Chat „?“ statt des Bots, und die Frage fehlte.
+def test_consult_tracker_waits_when_the_name_comes_before_the_arguments() -> None:
+    from harness_api.engine.deep_agents import ConsultTracker
+
+    async def runner(asking: Any, target: Any, question: str) -> str:
+        return "ok"
+
+    bots = (ConsultBot("visuals", "Visuals-Agent", "Bilder"),)
+    tracker = ConsultTracker(ConsultService(bots=bots, run=runner))
+    name = {"name": "frage_bot", "args": "", "id": "c1", "index": 0}
+    arguments = {"name": None, "args": '{"bot": "visuals", "frage": "F?"}', "id": None, "index": 0}
+
+    assert tracker.events(AIMessageChunk(content="", tool_call_chunks=[name]), {}) == []
+    (event,) = tracker.events(AIMessageChunk(content="", tool_call_chunks=[arguments]), {})
+    assert event.data == {
+        "id": "c1",
+        "agent_id": "visuals",
+        "name": "Visuals-Agent",
+        "question": "F?",
+        "status": "running",
+    }
+
+
 def test_store_migrates_consults_column_and_roundtrips(tmp_path: Path) -> None:
     path = tmp_path / "harness.sqlite"
     legacy = sqlite3.connect(path)

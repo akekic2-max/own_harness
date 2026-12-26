@@ -7,6 +7,7 @@ dafür blockieren sie die Bot-Ordner im Datenordner.
 
 import asyncio
 import json
+import sqlite3
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -182,6 +183,37 @@ def test_bot_can_not_be_deleted_or_reset_while_it_answers(
     assert client.delete(f"/api/agents/{bot}").status_code == 204
 
 
+def test_group_chat_and_its_bots_are_occupied_while_it_answers(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    body = {"name": "Eigener", "tagline": "Test", "color": "#123456", "instructions": "# Rolle"}
+    bot = client.post("/api/agents", json=body).json()["id"]
+    members = {"title": "Team", "agent_ids": [bot, "kampagnen"]}
+    group = client.post("/api/groups", json=members).json()["id"]
+    path = f"/api/groups/{group}/messages"
+    with answering(engine, lambda: client.post(path, json={"content": "Erste"})):
+        refused = client.post(path, json={"content": "Zweite"})
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == "Im Gruppenchat antwortet gerade ein Bot."
+        blocked = client.delete(f"/api/agents/{bot}")
+        assert (blocked.status_code, blocked.json()["detail"]) == (409, "Der Agent arbeitet gerade")
+    contents = [m["content"] for m in client.get(path).json()]
+    assert contents == ["Erste", "Anfang. Ende."]
+    assert client.delete(f"/api/agents/{bot}").status_code == 204
+
+
+def test_routine_does_not_start_while_its_chat_answers(
+    client: TestClient, app: FastAPI, engine: PausingEngine
+) -> None:
+    body = {"name": "Morgenbrief", "prompt": "Los.", "time": "08:30"}
+    created = client.post("/api/agents/visuals/routines", json=body).json()
+    store = app.state.store
+    ran = client.portal.call(app.state.routines.run_routine, store.get_routine(created["id"]))
+    with answering(engine, lambda: send(client, ran.chat_id)):
+        refused = client.post(f"/api/agents/visuals/routines/{ran.id}/run")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "Die Routine läuft gerade")
+
+
 def test_leaving_keeps_the_partial_answer_and_frees_the_chat(
     client: TestClient, app: FastAPI, engine: PausingEngine
 ) -> None:
@@ -344,3 +376,29 @@ def test_leaving_a_group_chat_frees_it(
     with answering(engine, lambda: client.post(path, json={"content": "Weiter"})):
         assert client.post(path, json={"content": "Zu früh"}).status_code == 409
     assert client.post(path, json={"content": "Danach"}).status_code == 200
+
+
+# Lässt sich die Antwort nicht speichern, etwa bei voller Festplatte, darf der Chat nicht bis zum
+# Neustart gesperrt bleiben.
+def test_chat_is_free_again_when_the_answer_cannot_be_saved(
+    client: TestClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = app.state.store
+    save = store.add_message
+
+    def full_disk(chat_id: str, role: str, *args: Any, **kwargs: Any) -> Any:
+        if role == "assistant":
+            raise sqlite3.OperationalError("database or disk is full")
+        return save(chat_id, role, *args, **kwargs)
+
+    body = {"name": "Morgenbrief", "prompt": "Los.", "time": "08:30"}
+    created = client.post("/api/agents/visuals/routines", json=body).json()
+    run = app.state.routines.run_routine
+
+    with monkeypatch.context() as broken:
+        broken.setattr(store, "add_message", full_disk)
+        failed = client.portal.call(run, store.get_routine(created["id"]))
+    assert failed.last_status == "error"
+
+    assert client.portal.call(run, failed).last_status == "ok"
+    assert send(client, failed.chat_id).status_code == 200

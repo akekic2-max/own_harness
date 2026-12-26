@@ -170,7 +170,7 @@ def routine_router(
         bots.get(agent_id)
         routine = routine_or_404(agent_id, routine_id)
         if routine.id in runner.running or (
-            routine.chat_id and routine.chat_id in conversations.busy
+            routine.chat_id and conversations.is_answering(routine.chat_id)
         ):
             raise HTTPException(409, "Die Routine läuft gerade")
         if not runner.start(routine):
