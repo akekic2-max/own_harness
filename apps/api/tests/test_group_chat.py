@@ -14,7 +14,8 @@ from harness_api.config import API_ROOT, Settings
 from harness_api.engine import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.group_chat import build_group_prompt, find_mentions, mention_handle
-from harness_api.main import _stream_group_bot, create_app
+from harness_api.group_conversations import _stream_group_bot
+from harness_api.main import create_app
 from harness_api.profiles import load_profiles
 from harness_api.store import Store
 from tests.conftest import ScriptedModel, scripted
