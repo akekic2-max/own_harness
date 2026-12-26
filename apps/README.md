@@ -178,9 +178,9 @@ nur, wem der Bot gehört.
 Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
-2. Rückfragen beantworten; leere Felder bedeuten, dass die KI sinnvolle Annahmen trifft.
-3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `instructions.md`), dann
-   „Bot erstellen“.
+2. Rückfragen beantworten, eine nach der anderen; was du überspringst, ergänzt die KI sinnvoll.
+3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Form, Gesicht, Farbe, Ziele, Anweisungen,
+   Modell), dann „Bot erstellen“.
 
 Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
 `apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,

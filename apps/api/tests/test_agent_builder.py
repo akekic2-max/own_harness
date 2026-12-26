@@ -22,7 +22,6 @@ DRAFT = {
     "name": "Newsletter-Agent",
     "tagline": "Schreibt monatliche Newsletter für Bestandskunden",
     "tagline_en": "Writes monthly newsletters for existing customers",
-    "color": "#2563eb",
     "instructions": (
         "# Newsletter-Agent\n\n"
         "Du bist der Newsletter-Agent und schreibst kurze monatliche Newsletter.\n\n"
@@ -165,10 +164,10 @@ def test_draft_retries_after_invalid_json_then_returns_valid_draft(
 
 
 def test_draft_retries_after_schema_error(client: TestClient, builder_model: ScriptedModel) -> None:
-    builder_model.replies = replies(json.dumps({**DRAFT, "color": "#123456"}), json.dumps(DRAFT))
+    builder_model.replies = replies(json.dumps({**DRAFT, "name": "x" * 61}), json.dumps(DRAFT))
     response = client.post("/api/agents/builder/draft", json={"description": DESCRIPTION})
     assert response.status_code == 200
-    assert response.json()["color"] == "#2563eb"
+    assert response.json()["name"] == DRAFT["name"]
     assert len(builder_model.prompts) == 2
 
 

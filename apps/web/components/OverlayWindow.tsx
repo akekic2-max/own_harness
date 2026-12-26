@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
 import { windowCloseButton } from "./ui";
@@ -26,14 +26,16 @@ export function OverlayWindow({
   const { t } = useT();
   const closeButton = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // Schon beim ersten Zeichnen gemerkt, denn ein Feld im Fenster kann den Fokus gleich danach holen.
+  const [previous] = useState(() => document.activeElement);
+  const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
   // Escape schließt das Fenster; danach liegt der Fokus wieder dort, wo er vorher war.
   // Liegt noch ein Dialog darüber, gilt Escape nur ihm.
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButton.current?.focus();
+    if (!dialog.current?.contains(document.activeElement)) closeButton.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector('[aria-modal="true"]')) return;
       closeRef.current();
@@ -41,9 +43,9 @@ export function OverlayWindow({
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      previous?.focus();
+      if (previous instanceof HTMLElement) previous.focus();
     };
-  }, []);
+  }, [previous]);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -51,6 +53,7 @@ export function OverlayWindow({
 
   return (
     <div
+      ref={dialog}
       role="dialog"
       aria-label={label}
       className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-pane text-fg shadow-pane md:inset-y-2 md:right-2 md:left-(--sidebar-width) md:z-10 md:rounded-2xl"

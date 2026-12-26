@@ -192,7 +192,7 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
             "name": draft["name"],
             "tagline": draft["tagline"],
             "tagline_en": draft["tagline_en"],
-            "color": draft["color"],
+            "color": "#2563eb",
             "instructions": draft["instructions"],
             "goals": DRAFT["goals"],
         },

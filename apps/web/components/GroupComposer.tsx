@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mentionHandle, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
+import { isSendKey } from "@/lib/sendKey";
 import { Avatar } from "./Avatar";
 import { SendIcon, StopIcon } from "./Icons";
 
@@ -145,12 +146,9 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
         return;
       }
     }
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      const ctrl = event.ctrlKey || event.metaKey;
-      if (prefs.sendKey === "enter" || ctrl) {
-        event.preventDefault();
-        submit();
-      }
+    if (isSendKey(event, prefs.sendKey)) {
+      event.preventDefault();
+      submit();
     }
     if (event.key === "Escape" && streaming) onStop();
   }

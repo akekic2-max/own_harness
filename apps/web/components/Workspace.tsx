@@ -29,7 +29,7 @@ import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 /** Bereiche, die über dem Chat liegen. Es ist immer höchstens einer offen. */
-type Area = "agent" | "goals" | "knowledge" | "approvals";
+type Area = "new" | "agent" | "goals" | "knowledge" | "approvals";
 
 /**
  * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
@@ -43,7 +43,6 @@ export function Workspace() {
   const [area, setArea] = useState<Area | null>(null);
   // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
-  const [newAgentOpen, setNewAgentOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -176,10 +175,8 @@ export function Workspace() {
               setToolsOpen(true);
             }}
             knowledgeOpen={area === "knowledge"}
-            onNewAgent={() => {
-              closeArea();
-              setNewAgentOpen(true);
-            }}
+            newAgentOpen={area === "new"}
+            onNewAgent={() => showArea("new")}
             onOpenKnowledge={() => showArea("knowledge")}
             goalsOpen={area === "goals"}
             waitingGoals={waitingGoals.length}
@@ -361,10 +358,10 @@ export function Workspace() {
             onClose={closeArea}
           />
         )}
-        {newAgentOpen && (
+        {!tourOpen && area === "new" && (
           <NewAgentDialog
             providers={providers}
-            onClose={() => setNewAgentOpen(false)}
+            onClose={closeArea}
             onCreated={async (payload) => {
               await ws.addAgent(payload);
               setToolsOpen(false);

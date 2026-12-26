@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
+import { isSendKey } from "@/lib/sendKey";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
@@ -62,12 +63,9 @@ export function Composer(props: Props) {
 
   // Je nach Einstellung sendet Enter oder Strg+Enter. Escape stoppt die Antwort.
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      const ctrl = event.ctrlKey || event.metaKey;
-      if (prefs.sendKey === "enter" || ctrl) {
-        event.preventDefault();
-        submit();
-      }
+    if (isSendKey(event, prefs.sendKey)) {
+      event.preventDefault();
+      submit();
     }
     if (event.key === "Escape" && streaming) onStop();
   }

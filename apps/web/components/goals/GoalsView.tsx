@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type Agent, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { ChevronIcon, PlusIcon } from "../Icons";
+import { BackButton } from "../BackButton";
+import { PlusIcon } from "../Icons";
 import { GoalDetail } from "./GoalDetail";
 import { GoalList } from "./GoalList";
 import { GoalsSummary } from "./GoalsSummary";
@@ -91,14 +92,9 @@ export function GoalsView({
     const goal = goals.find((item) => item.agent_id === page.agentId && item.slug === page.slug);
     return (
       <>
-        <button
-          type="button"
-          onClick={() => setPage({ kind: "list" })}
-          className="-ml-2 mb-5 inline-flex h-8 items-center gap-1 rounded-lg pr-3 pl-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
-        >
-          <ChevronIcon className="h-4 w-4 rotate-90" />
+        <BackButton onClick={() => setPage({ kind: "list" })} className="mb-5">
           {t("goals.detail.back")}
-        </button>
+        </BackButton>
         {problem}
         {goal ? (
           <GoalDetail

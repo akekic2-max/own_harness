@@ -35,18 +35,6 @@ QUESTIONS_ERROR = "Die Rückfragen konnten nicht erstellt werden. Bitte erneut v
 SKILL_DRAFT_ERROR = "Der Skill konnte nicht entworfen werden. Bitte erneut versuchen."
 GOAL_ASSIST_ERROR = "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut versuchen."
 
-# Fixed palette of eight colours offered for new agents (kept in sync with NewAgentDialog).
-PALETTE = (
-    "#2563eb",
-    "#16a34a",
-    "#c026d3",
-    "#dc2626",
-    "#d97706",
-    "#0891b2",
-    "#7c3aed",
-    "#db2777",
-)
-
 Models = Callable[[str, str, str | None], BaseChatModel]
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
@@ -60,7 +48,7 @@ gültigem JSON:
 
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
-{"name": "...", "tagline": "...", "tagline_en": "...", "color": "#...",
+{"name": "...", "tagline": "...", "tagline_en": "...",
  "instructions": "# ...",
  "goals": [{"title": "...", "desired_outcome": "...", "next_step": "..."}]}
 
@@ -68,7 +56,6 @@ Regeln:
 - name: kurzer Name wie "Newsletter-Agent", höchstens 60 Zeichen.
 - tagline: sehr kurze Kurzbeschreibung, höchstens 60 Zeichen.
 - tagline_en: englische Fassung von tagline, höchstens 60 Zeichen.
-- color: genau eine dieser Farben: FARBEN.
 - instructions: vollständige Anweisungen für die Datei instructions.md auf Deutsch im Stil der
   vorhandenen Agenten: Überschrift "# <Name>", kurze Rolle ("Du bist ..."), danach die
   Abschnitte "## Aufgaben", "## Arbeitsweise", "## Ausgabeformat" und "## Grenzen" mit
@@ -198,7 +185,6 @@ class AgentDraft(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     tagline: str = Field(min_length=1, max_length=60)
     tagline_en: str = Field(min_length=1, max_length=120)
-    color: str = Field(min_length=7, max_length=7)
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(min_length=1, max_length=3)
 
@@ -211,16 +197,6 @@ class AgentDraft(BaseModel):
             msg = "value must not be empty"
             raise ValueError(msg)
         return cleaned
-
-    # Nur Farben, die auch die Oberfläche anbietet.
-    @field_validator("color")
-    @classmethod
-    def _palette_color(cls, value: str) -> str:
-        color = value.strip().lower()
-        if color not in PALETTE:
-            msg = "color must be one of the palette colours"
-            raise ValueError(msg)
-        return color
 
     # Ohne Anweisungen hätte der Bot keine Aufgabe.
     @field_validator("instructions")
@@ -335,17 +311,18 @@ class AgentBuilder:
         return result.questions
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
-        """Return a draft name, tagline, colour, instructions.md text and goals."""
+        """Return a draft name, tagline, instructions.md text and goals."""
         text = _clean_description(description)
         rendered = _render_answers(answers)
-        system = DRAFT_SYSTEM.replace("FARBEN", ", ".join(PALETTE))
         prompt = (
             "Beschreibung des Nutzers:\n"
             f"<Beschreibung>\n{text}\n</Beschreibung>\n\n"
             f"Antworten auf Rückfragen:\n{rendered}"
         )
         draft = self._complete(
-            [SystemMessage(content=system), HumanMessage(content=prompt)], AgentDraft, DRAFT_ERROR
+            [SystemMessage(content=DRAFT_SYSTEM), HumanMessage(content=prompt)],
+            AgentDraft,
+            DRAFT_ERROR,
         )
         return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
 
