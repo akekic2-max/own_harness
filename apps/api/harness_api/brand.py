@@ -16,6 +16,7 @@ apart from it (see `brand_edits`) and lie on top of what the documents say.
 import json
 import logging
 import re
+import threading
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -984,8 +985,19 @@ def localize_brand_profile(profile: dict[str, Any], language: str = "de") -> dic
     }
 
 
+# Das Auslesen dauert. Liefen zwei gleichzeitig, könnte das ältere zuletzt speichern, und im
+# Markenprofil stünde wieder, was in einem inzwischen gelöschten Dokument stand. Deshalb wartet
+# das spätere und liest die Dokumente erst, wenn es dran ist.
+_one_refresh_at_a_time = threading.Lock()
+
+
 def refresh_brand_profile(data_dir: Path, builder: BrandProfileBuilder) -> dict[str, Any]:
     """Re-extract all documents, synthesize and persist the brand profile."""
+    with _one_refresh_at_a_time:
+        return _read_documents_again(data_dir, builder)
+
+
+def _read_documents_again(data_dir: Path, builder: BrandProfileBuilder) -> dict[str, Any]:
     colors, fonts, doc_texts = collect_candidates(data_dir)
     parts = builder.synthesize(colors, fonts, doc_texts)
     profile: dict[str, Any] = {

@@ -1,5 +1,6 @@
 import base64
 import json
+import threading
 from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
@@ -27,7 +28,7 @@ from harness_api.brand import (
 )
 from harness_api.config import Settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.knowledge import add_document
+from harness_api.knowledge import add_document, delete_document
 from harness_api.main import create_app
 from tests.conftest import ScriptedModel, make_settings, scripted
 
@@ -579,6 +580,34 @@ def test_refresh_brand_profile_derives_tone_and_brand_fields_from_text_only(
     assert "## Über die Marke" in markdown
     assert "## Tonalität" in markdown
     assert "### Vermeiden" in markdown
+
+
+# Wird ein Dokument gelöscht, während es noch ausgelesen wird, zählt der Stand nach dem Löschen.
+def test_document_deleted_during_a_refresh_leaves_no_colours(tmp_path: Path) -> None:
+    reading, go_on = threading.Event(), threading.Event()
+
+    class SlowFirstRead(BrandProfileBuilder):
+        def synthesize(self, colors: list, fonts: list, doc_texts: list) -> dict:
+            if doc_texts:
+                reading.set()
+                go_on.wait(timeout=5)
+            return super().synthesize(colors, fonts, doc_texts)
+
+    builder = SlowFirstRead(make_settings(tmp_path, api_key=None))
+    entry = add_document(tmp_path, "ci.txt", b"Markenfarbe #0327B5")
+    older = threading.Thread(target=refresh_brand_profile, args=(tmp_path, builder))
+    newer = threading.Thread(target=refresh_brand_profile, args=(tmp_path, builder))
+
+    older.start()
+    assert reading.wait(timeout=5)
+    delete_document(tmp_path, str(entry["id"]))
+    newer.start()
+    newer.join(timeout=0.5)
+    go_on.set()
+    older.join(timeout=5)
+    newer.join(timeout=5)
+
+    assert load_brand_profile(tmp_path)["colors"] == []
 
 
 def test_brand_prompt_prefers_tone_documents_and_caps_text(tmp_path: Path) -> None:
