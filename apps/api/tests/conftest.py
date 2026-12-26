@@ -1,4 +1,8 @@
-from collections.abc import Iterator
+import asyncio
+import threading
+from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +12,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from harness_api.config import API_ROOT, Settings
+from harness_api.engine import EngineEvent, TurnRequest
 
 
 class ScriptedModel(BaseChatModel):
@@ -58,3 +63,44 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return make_settings(tmp_path)
+
+
+class PausingEngine:
+    """Meldet erst `first` und wartet danach, bis der Test die Antwort zu Ende laufen lässt."""
+
+    def __init__(self) -> None:
+        self.requests: list[TurnRequest] = []
+        self.first = EngineEvent("text", "Anfang. ")
+        self.failure: Exception | None = None
+        self.waiting = threading.Event()
+        self.release = threading.Event()
+        self.release.set()
+
+    async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
+        self.requests.append(request)
+        yield self.first
+        self.waiting.set()
+        # Mit Zeitlimit: Lässt die App eine Anfrage zu viel durch, soll der Test scheitern statt
+        # für immer zu warten.
+        async with asyncio.timeout(5):
+            while not self.release.is_set():
+                await asyncio.sleep(0.01)
+        if self.failure:
+            raise self.failure
+        yield EngineEvent("text", "Ende.")
+        yield EngineEvent("done")
+
+
+@contextmanager
+def answering(engine: PausingEngine, ask: Callable[[], Any]) -> Iterator[Future[Any]]:
+    """Halte eine Antwort mittendrin an, solange der Block läuft."""
+    engine.waiting.clear()
+    engine.release.clear()
+    with ThreadPoolExecutor(1) as pool:
+        sent = pool.submit(ask)
+        try:
+            assert engine.waiting.wait(5)
+            yield sent
+        finally:
+            engine.release.set()
+        sent.result(5)

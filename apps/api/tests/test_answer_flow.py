@@ -1,14 +1,15 @@
 """Der Ablauf einer Bot-Antwort von außen: gleichzeitige Nachrichten, Abbruch, Freigabe, Fehler.
 
-Alle Tests gehen über die Adressen der App. So prüfen sie das Verhalten und nicht den Aufbau
-dahinter, der sich ändern darf.
+Die Tests gehen über die Adressen der App. So prüfen sie das Verhalten und nicht den Aufbau
+dahinter, der sich ändern darf. Nur ein Fehler bei der Vorbereitung lässt sich so nicht auslösen,
+dafür blockieren sie die Bot-Ordner im Datenordner.
 """
 
 import asyncio
 import json
-import threading
-from collections.abc import AsyncIterator, Callable, Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
+import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
@@ -17,8 +18,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from harness_api.config import Settings
-from harness_api.engine import EngineEvent, TurnRequest
+from harness_api.engine import EngineEvent
 from harness_api.main import create_app
+from tests.conftest import PausingEngine, answering
 
 ANSWERING = "Der Agent antwortet in diesem Chat noch"
 CARD = {
@@ -30,29 +32,6 @@ CARD = {
     "args": [],
     "status": "pending",
 }
-
-
-class PausingEngine:
-    """Meldet erst `first` und wartet danach, bis der Test die Antwort zu Ende laufen lässt."""
-
-    def __init__(self) -> None:
-        self.requests: list[TurnRequest] = []
-        self.first = EngineEvent("text", "Anfang. ")
-        self.failure: Exception | None = None
-        self.waiting = threading.Event()
-        self.release = threading.Event()
-        self.release.set()
-
-    async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
-        self.requests.append(request)
-        yield self.first
-        self.waiting.set()
-        while not self.release.is_set():
-            await asyncio.sleep(0.01)
-        if self.failure:
-            raise self.failure
-        yield EngineEvent("text", "Ende.")
-        yield EngineEvent("done")
 
 
 @pytest.fixture
@@ -75,27 +54,50 @@ def new_chat(client: TestClient, agent: str = "visuals") -> str:
     return client.post(f"/api/agents/{agent}/chats").json()["id"]
 
 
+def new_group(client: TestClient) -> str:
+    members = {"title": "Team", "agent_ids": ["kampagnen", "visuals"]}
+    return client.post("/api/groups", json=members).json()["id"]
+
+
+def use_provider(client: TestClient, provider: str) -> None:
+    choice = {"provider": provider, "model": f"{provider}-test"}
+    assert client.put("/api/agents/visuals/model", json=choice).status_code == 200
+
+
 def send(client: TestClient, chat: str, content: str = "Hallo") -> Any:
     return client.post(f"/api/chats/{chat}/messages", json={"content": content})
+
+
+def approve(client: TestClient, chat: str) -> Any:
+    path = f"/api/chats/{chat}/approvals/{CARD['id']}"
+    return client.post(path, json={"decision": "approved"})
 
 
 def messages(client: TestClient, chat: str) -> list[dict[str, Any]]:
     return client.get(f"/api/chats/{chat}/messages").json()
 
 
+def wait_until(ready: Callable[[], Any]) -> None:
+    """Wait up to five seconds for something that happens in the background."""
+    end = time.monotonic() + 5
+    while not ready():
+        assert time.monotonic() < end, "nicht rechtzeitig fertig"
+        time.sleep(0.01)
+
+
+def transcript(message: str) -> str:
+    """Return the earlier conversation a bot gets with a message when it starts afresh."""
+    return message.split("<verlauf>\n")[1].split("\n</verlauf>")[0]
+
+
+# Liegt am Platz der Bot-Ordner eine Datei, kann die App keine Antwort vorbereiten.
 @contextmanager
-def answering(engine: PausingEngine, ask: Callable[[], Any]) -> Iterator[Future[Any]]:
-    """Halte eine Antwort mittendrin an, solange der Block läuft."""
-    engine.waiting.clear()
-    engine.release.clear()
-    with ThreadPoolExecutor(1) as pool:
-        sent = pool.submit(ask)
-        try:
-            assert engine.waiting.wait(5)
-            yield sent
-        finally:
-            engine.release.set()
-        sent.result(5)
+def broken_preparation(settings: Settings) -> Iterator[None]:
+    """Let every preparation of an answer fail while the block runs."""
+    blocker = settings.data_dir / "agents"
+    blocker.write_text("kein Ordner", encoding="utf-8")
+    yield
+    blocker.unlink()
 
 
 # TestClient liest eine Antwort immer bis zum Ende. Ein geschlossenes Browserfenster lässt sich
@@ -148,13 +150,23 @@ def test_second_message_is_refused_while_the_bot_answers(
     with answering(engine, lambda: send(client, chat, "Erste")):
         refused = send(client, chat, "Zweite")
         assert (refused.status_code, refused.json()["detail"]) == (409, ANSWERING)
-        assert client.post(f"/api/chats/{chat}/regenerate").status_code == 409
-        # Ein anderer Chat desselben Bots ist davon nicht betroffen, er wartet nur hier im Test.
-        assert messages(client, new_chat(client)) == []
+        again = client.post(f"/api/chats/{chat}/regenerate")
+        assert (again.status_code, again.json()["detail"]) == (409, ANSWERING)
 
     assert [m["content"] for m in messages(client, chat)] == ["Erste", "Anfang. Ende."]
     assert len(engine.requests) == 1
     assert send(client, chat, "Dritte").status_code == 200
+
+
+def test_another_chat_of_the_same_bot_can_answer_meanwhile(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    first, second = new_chat(client), new_chat(client)
+    with ThreadPoolExecutor(1) as pool, answering(engine, lambda: send(client, first)):
+        other = pool.submit(send, client, second)
+        wait_until(lambda: len(engine.requests) == 2)
+    assert other.result(5).status_code == 200
+    assert messages(client, second)[-1]["content"] == "Anfang. Ende."
 
 
 def test_bot_can_not_be_deleted_or_reset_while_it_answers(
@@ -208,13 +220,8 @@ def test_card_survives_leaving_and_continues_the_same_thread(
     (card,) = client.get("/api/approvals").json()
 
     engine.first = EngineEvent("text", "Gesendet. ")
-    path = f"/api/chats/{chat}/approvals/{card['id']}"
-
-    def approve() -> Any:
-        return client.post(path, json={"decision": "approved"})
-
-    with answering(engine, approve) as sent:
-        assert approve().json()["detail"] == ANSWERING
+    with answering(engine, lambda: approve(client, chat)) as sent:
+        assert approve(client, chat).json()["detail"] == ANSWERING
     assert sent.result().status_code == 200
     paused, resumed = engine.requests
     assert resumed.resume and resumed.thread_id == paused.thread_id
@@ -222,6 +229,7 @@ def test_card_survives_leaving_and_continues_the_same_thread(
     assert resumed.decisions is not None
     assert resumed.decisions[card["id"]]["status"] == "approved"
     assert resumed.paused_tools == {"mail_send"}
+    assert resumed.goal_updates is None
     assert messages(client, chat)[-1]["content"] == "Gesendet. Ende."
 
 
@@ -237,25 +245,34 @@ def test_failed_answer_frees_the_chat(client: TestClient, engine: PausingEngine)
 # Scheitert schon die Vorbereitung, beginnt nie eine Antwort, die den Chat wieder freigeben könnte.
 def test_failed_preparation_frees_the_chat(client: TestClient, settings: Settings) -> None:
     chat = new_chat(client)
-    blocker = settings.data_dir / "agents"
-    blocker.write_text("kein Ordner", encoding="utf-8")
-    assert send(client, chat).status_code == 500
-    blocker.unlink()
+    with broken_preparation(settings):
+        assert send(client, chat).status_code == 500
     assert send(client, chat).status_code == 200
 
 
+def test_failed_preparation_frees_the_group_chat(client: TestClient, settings: Settings) -> None:
+    path = f"/api/groups/{new_group(client)}/messages"
+    with broken_preparation(settings):
+        client.post(path, json={"content": "Hallo"})
+        assert [item["role"] for item in client.get(path).json()] == ["user"]
+    assert client.post(path, json={"content": "Noch einmal"}).status_code == 200
+    assert client.get(path).json()[-1]["content"] == "Anfang. Ende."
+
+
 def test_another_provider_starts_fresh_with_the_history(
-    client: TestClient, app: FastAPI, engine: PausingEngine
+    client: TestClient, engine: PausingEngine
 ) -> None:
     chat = new_chat(client)
     send(client, chat, "Erste")
-    app.state.store.set_agent_model("visuals", "gemini", "gemini-test", None)
+    use_provider(client, "gemini")
     send(client, chat, "Zweite")
     first, second = engine.requests
     assert not second.resume
     assert second.thread_id != first.thread_id
     assert second.model == "gemini-test"
-    assert "Nutzer: Erste\n\nAgent: Anfang. Ende." in second.message
+    # Die neue Frage steht nur am Ende und nicht auch noch im Verlauf.
+    assert transcript(second.message) == "Nutzer: Erste\n\nAgent: Anfang. Ende."
+    assert second.message.endswith("Neue Nachricht:\nZweite")
 
 
 def test_regenerate_asks_again_without_the_old_answer(
@@ -269,12 +286,58 @@ def test_regenerate_asks_again_without_the_old_answer(
     assert [m["content"] for m in messages(client, chat)] == ["Idee", "Anfang. Ende."]
 
 
+# Den Verlauf bekommt der Bot nur, wenn er neu beginnt, hier nach einem Wechsel des Anbieters.
+def test_regenerate_brings_only_what_came_before_the_question(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    chat = new_chat(client)
+    send(client, chat, "Erste")
+    send(client, chat, "Idee")
+    use_provider(client, "gemini")
+    client.post(f"/api/chats/{chat}/regenerate")
+    message = engine.requests[-1].message
+    assert transcript(message) == "Nutzer: Erste\n\nAgent: Anfang. Ende."
+    assert message.endswith("noch einmal neu und anders:\nIdee")
+
+
+def test_every_answer_uses_the_language_of_the_interface(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    client.headers["X-UI-Language"] = "en"
+    chat = new_chat(client)
+    engine.first = EngineEvent("approval", data=dict(CARD))
+    send(client, chat)
+    engine.first = EngineEvent("text", "Start. ")
+    approve(client, chat)
+    other = new_chat(client)
+    send(client, other)
+    client.post(f"/api/chats/{other}/regenerate")
+    client.post(f"/api/groups/{new_group(client)}/messages", json={"content": "Hello"})
+    assert [r.language for r in engine.requests] == ["en"] * 5
+
+
+# Nur damit kann der Bot nach der Freigabe noch melden, was er am Ziel erreicht hat.
+def test_goal_run_keeps_its_report_tool_after_an_approval(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    goal = {"title": "Messe", "desired_outcome": "Stand gebucht", "next_step": "Angebot"}
+    assert client.post("/api/agents/visuals/goals", json=goal).status_code == 201
+    engine.first = EngineEvent("approval", data=dict(CARD))
+    client.post("/api/agents/visuals/goals/messe/run")
+    wait_until(lambda: client.get("/api/approvals").json())
+    wait_until(lambda: not client.get("/api/goals").json()[0]["working"])
+    (card,) = client.get("/api/approvals").json()
+    engine.first = EngineEvent("text", "Gebucht. ")
+    assert approve(client, card["chat_id"]).status_code == 200
+    paused, resumed = engine.requests
+    assert paused.goal_updates is not None
+    assert resumed.goal_updates is not None
+
+
 def test_leaving_a_group_chat_frees_it(
     client: TestClient, app: FastAPI, engine: PausingEngine
 ) -> None:
-    members = {"title": "Team", "agent_ids": ["kampagnen", "visuals"]}
-    group = client.post("/api/groups", json=members).json()["id"]
-    path = f"/api/groups/{group}/messages"
+    path = f"/api/groups/{new_group(client)}/messages"
     leave_during_answer(client, app, engine, path)
     answer = client.get(path).json()[-1]
     assert (answer["content"], answer["error"]) == ("Anfang. ", "Abgebrochen")
