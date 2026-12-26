@@ -26,6 +26,7 @@ type Props = {
   onSetModel: (agentId: string, choice: ModelChoice) => Promise<void>;
   onDeleteAllChats: (agentId: string) => Promise<void>;
   onResetMemory: (agentId: string) => Promise<void>;
+  onStartTour: () => void;
 };
 
 /**
@@ -92,7 +93,7 @@ export function SettingsDialog(props: Props) {
             <CloseIcon />
           </button>
           {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
-          {props.tab === "display" && <DisplayTab />}
+          {props.tab === "display" && <DisplayTab onStartTour={props.onStartTour} />}
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
           {props.tab === "connection" && <ConnectionTab />}
           {props.tab === "team" && <TeamTab />}
@@ -267,8 +268,8 @@ function Hint({ text }: { text: string }) {
   );
 }
 
-/** Sprache, Design, Schriftgröße, Breite und Sendetaste. Das gilt nur in diesem Browser. */
-function DisplayTab() {
+/** Sprache, Design, Schriftgröße, Breite, Sendetaste und die Tour. Das gilt nur in diesem Browser. */
+function DisplayTab({ onStartTour }: { onStartTour: () => void }) {
   const { t } = useT();
   const { prefs, update } = usePreferences();
   return (
@@ -322,6 +323,12 @@ function DisplayTab() {
         ]}
         onChange={(sendKey) => update({ sendKey })}
       />
+      <div>
+        <button className="btn-secondary" onClick={onStartTour}>
+          {t("tour.restart")}
+        </button>
+        <p className="mt-1.5 text-sm text-fg-muted">{t("tour.restart.hint")}</p>
+      </div>
     </div>
   );
 }

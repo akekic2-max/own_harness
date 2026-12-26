@@ -17,12 +17,13 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
+import { Tour } from "@/components/Tour";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
-import { usePreferences } from "@/lib/preferences";
+import { loadPreferences, usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
@@ -45,6 +46,7 @@ export function Workspace() {
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
   const { t, language } = useT();
@@ -75,6 +77,11 @@ export function Workspace() {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
 
+  // Beim ersten Start folgt die Tour direkt auf die Einrichtung.
+  useEffect(() => {
+    if (!loadPreferences().tourSeen) setTourOpen(true);
+  }, []);
+
   useEffect(() => {
     refreshWaitingGoals();
   }, [refreshWaitingGoals]);
@@ -91,6 +98,15 @@ export function Workspace() {
     setArea(next);
   };
   const closeArea = () => showArea(null);
+
+  // Die Tour zeigt auf das Eingabefeld im Chat, also muss der Chat zu sehen sein.
+  const startTour = () => {
+    setSettings(null);
+    closeArea();
+    groups.close();
+    setToolsOpen(false);
+    setTourOpen(true);
+  };
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
   if (!ws.agent) return <Notice text={t("common.loading")} />;
@@ -377,6 +393,17 @@ export function Workspace() {
             onSetModel={ws.setAgentModel}
             onDeleteAllChats={ws.deleteAllChats}
             onResetMemory={api.resetMemory}
+            onStartTour={startTour}
+          />
+        )}
+        {tourOpen && (
+          <Tour
+            onStop={(stop) => setMenuOpen(stop !== "chat")}
+            onClose={() => {
+              setMenuOpen(false);
+              setTourOpen(false);
+              update({ tourSeen: true });
+            }}
           />
         )}
       </div>

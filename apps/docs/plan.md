@@ -175,6 +175,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
      Die Schriften von Yaasa
      (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
+12. ✅ **Kurze Tour** – sechs Stationen zum Durchklicken (`components/Tour.tsx`), einmal nach der
+   Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
+   - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
 
 ## Prüfung pro Schritt
 
