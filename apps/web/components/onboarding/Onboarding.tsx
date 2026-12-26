@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
@@ -91,22 +91,10 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
       </div>
     );
   }
-  return (
-    <>
-      <StepCard
-        title={t("onboarding.bot.title", { name: me?.name ?? "" })}
-        text={t("onboarding.bot.text")}
-      >
-        <button className="btn-primary" onClick={() => setCreating(true)}>
-          {t("onboarding.bot.create")}
-        </button>
-        {canSkipBot && (
-          <button className="btn-secondary" onClick={finish}>
-            {t("onboarding.bot.skip")}
-          </button>
-        )}
-      </StepCard>
-      {creating && (
+  if (creating) {
+    return (
+      // Hier gibt es noch keine Seitenleiste, neben der das Fenster Platz lassen müsste.
+      <div style={{ "--sidebar-width": "0.5rem" } as CSSProperties} className="tinted min-h-dvh">
         <NewAgentDialog
           providers={providers}
           onClose={() => setCreating(false)}
@@ -117,7 +105,22 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
             setStep("apps");
           }}
         />
+      </div>
+    );
+  }
+  return (
+    <StepCard
+      title={t("onboarding.bot.title", { name: me?.name ?? "" })}
+      text={t("onboarding.bot.text")}
+    >
+      <button className="btn-primary" onClick={() => setCreating(true)}>
+        {t("onboarding.bot.create")}
+      </button>
+      {canSkipBot && (
+        <button className="btn-secondary" onClick={finish}>
+          {t("onboarding.bot.skip")}
+        </button>
       )}
-    </>
+    </StepCard>
   );
 }

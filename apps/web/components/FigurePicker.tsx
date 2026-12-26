@@ -18,7 +18,7 @@ export function FigurePicker({ figure, color, onChange }: Props) {
   const faceName = (key: FaceKey) => t(`agent.figure.face.${key}`);
   const shared = { selected: figure, color, onChange };
   return (
-    <div className="space-y-3">
+    <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
       <Row
         {...shared}
         label={t("agent.figure.shape")}
@@ -29,7 +29,6 @@ export function FigurePicker({ figure, color, onChange }: Props) {
         label={t("agent.figure.face")}
         options={FACE_KEYS.map((face) => ({ figure: { ...figure, face }, name: faceName(face) }))}
       />
-      <p className="text-xs text-fg-muted">{t("agent.figure.hint")}</p>
     </div>
   );
 }
@@ -43,9 +42,10 @@ function Row(props: {
   onChange: (figure: Figure) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="space-y-1.5">
+    <div role="group" aria-label={props.label} className="min-w-0">
       <span className="block text-[0.8125rem] font-medium text-fg-muted">{props.label}</span>
-      <div className="flex flex-wrap gap-2">
+      {/* Sechs gleich breite Plätze, damit die Reihe auch auf dem Handy nicht umbricht. */}
+      <div className="-mx-1.5 mt-2 grid max-w-84 grid-cols-6 gap-0.5">
         {props.options.map(({ figure, name }) => (
           <button
             key={figureText(figure)}
@@ -54,9 +54,9 @@ function Row(props: {
             aria-label={name}
             title={name}
             aria-pressed={figureText(figure) === figureText(props.selected)}
-            className="rounded-xl border-2 border-transparent p-1.5 hover:bg-hover aria-pressed:border-fg aria-pressed:bg-active"
+            className="rounded-xl p-1.5 hover:bg-hover aria-pressed:bg-active aria-pressed:shadow-[inset_0_0_0_2px_var(--ink)]"
           >
-            <Creature figure={figure} color={props.color} className="h-12 w-12" />
+            <Creature figure={figure} color={props.color} className="h-auto w-full" />
           </button>
         ))}
       </div>

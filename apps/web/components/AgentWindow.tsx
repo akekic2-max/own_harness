@@ -361,11 +361,14 @@ export function AgentWindow(props: Props) {
                   {agent.avatar_url ? (
                     <p className="text-xs text-fg-muted">{t("agent.figure.hidden")}</p>
                   ) : (
-                    <FigurePicker
-                      figure={figureOf(agent)}
-                      color={agent.template.color}
-                      onChange={(figure) => void changeFigure(figureText(figure))}
-                    />
+                    <>
+                      <FigurePicker
+                        figure={figureOf(agent)}
+                        color={agent.template.color}
+                        onChange={(figure) => void changeFigure(figureText(figure))}
+                      />
+                      <p className="text-xs text-fg-muted">{t("agent.figure.hint")}</p>
+                    </>
                   )}
                   <StatusText hint={avatarHint} />
                 </div>

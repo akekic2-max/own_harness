@@ -48,6 +48,7 @@ type Props = {
   onOpenApprovals: () => void;
   onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
+  newAgentOpen: boolean;
   onNewAgent: () => void;
 };
 
@@ -65,7 +66,8 @@ export function Sidebar(props: Props) {
         <button
           type="button"
           onClick={props.onNewAgent}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+          aria-current={props.newAgentOpen ? "page" : undefined}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
         >
           <PlusIcon />
           {t("common.sidebar.newBot")}

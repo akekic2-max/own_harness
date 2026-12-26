@@ -168,7 +168,6 @@ export type RoutinePatch = Partial<{
 export type AgentDraft = {
   name: string;
   tagline: string;
-  color: string;
   instructions: string;
   goals: GoalDraft[];
 };

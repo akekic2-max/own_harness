@@ -8,8 +8,7 @@ export const SHAPE_KEYS = ["ball", "cushion", "mountain", "egg", "clover", "bell
 // Gesichter in Ruhe. Jedes soll freundlich oder entspannt wirken, keines traurig oder böse.
 export const FACE_KEYS = ["calm", "happy", "relaxed", "friendly", "wink", "beaming"] as const;
 
-// Farben zur Auswahl, dieselben wie PALETTE in `harness_api/agent_builder.py`. Eine neue Farbe
-// braucht auch neue Bilder.
+// Farben zur Auswahl. Eine neue Farbe braucht auch neue Bilder.
 export const BOT_COLORS = [
   "#2563eb",
   "#16a34a",
@@ -55,3 +54,5 @@ export function figureOf(agent: { id: string; figure: string | null }): Figure {
 }
 
 export const randomFigure = () => figureFor(String(Math.random()));
+
+export const randomColor = () => BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
