@@ -49,7 +49,9 @@ def encoded(data: bytes) -> str:
 
 
 def upload(client: TestClient, name: str, data: bytes):
-    return client.post("/api/knowledge/documents", json={"name": name, "data": encoded(data)})
+    return client.post(
+        "/api/knowledge/documents", json={"name": name, "data": encoded(data)}
+    )
 
 
 def tiny_pdf(fonts: tuple[str, ...] = ("Helvetica",), text: str = "Marke") -> bytes:
@@ -63,7 +65,11 @@ def tiny_pdf(fonts: tuple[str, ...] = ("Helvetica",), text: str = "Marke") -> by
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 200] "
         b"/Resources << /Font << " + font_refs + b" >> >> /Contents 4 0 R >>",
-        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Length "
+        + str(len(stream)).encode()
+        + b" >>\nstream\n"
+        + stream
+        + b"\nendstream",
     ]
     for font in fonts:
         objects.append(
@@ -183,7 +189,9 @@ def test_validate_model_output_drops_hallucinated_entries() -> None:
             "sources": ["ci.pdf"],
         }
     ]
-    fonts = [{"family": "Oswald", "styles": ["Regular"], "count": 2, "sources": ["ci.pdf"]}]
+    fonts = [
+        {"family": "Oswald", "styles": ["Regular"], "count": 2, "sources": ["ci.pdf"]}
+    ]
     raw = {
         "colors": [
             {"hex": "#0327B5", "name": "Markenblau", "role": "Primärfarbe"},
@@ -269,7 +277,6 @@ def test_brand_endpoints_and_upload_regeneration(client: TestClient, tmp_path: P
         "notes": "",
         "updated_at": None,
         "generated_by": None,
-        "edited": [],
     }
 
     first = upload(client, "ci.txt", SAMPLE_TEXT.encode("utf-8"))
@@ -581,7 +588,9 @@ def test_brand_prompt_prefers_tone_documents_and_caps_text(tmp_path: Path) -> No
     filler = "q" * 20_000
     tone_text = "Tonalität: Wir schreiben kurz und direkt."
 
-    result = builder.synthesize([], [], [("handbuch.txt", filler), ("voice.txt", tone_text)])
+    result = builder.synthesize(
+        [], [], [("handbuch.txt", filler), ("voice.txt", tone_text)]
+    )
 
     assert result["generated_by"] == "ki"
     assert result["tone"] is None

@@ -11,7 +11,6 @@ from harness_device import keeper as keeper_module
 from harness_device import places, releases, settings
 from harness_device.keeper import Keeper
 
-
 FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
 <entry><id>tag:github.com,2008:Grit::Commit/{"a" * 40}</id>
 <title>neu</title><updated>2026-12-26T10:00:00Z</updated></entry>

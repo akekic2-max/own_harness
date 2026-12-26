@@ -13,7 +13,6 @@ from harness_api.main import create_app
 from harness_api.updates import UpdateFiles, Updates, newest_in
 from tests.conftest import make_settings
 
-
 FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
 <entry><id>tag:github.com,2008:Grit::Commit/{"a" * 40}</id>
 <title>neu</title><updated>2026-12-26T10:00:00Z</updated></entry>

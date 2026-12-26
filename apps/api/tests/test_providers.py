@@ -168,7 +168,7 @@ def test_old_stored_provider_falls_back_to_opencode_and_default_model(tmp_path: 
     )
     seen_models: list[str] = []
 
-    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
+    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
         seen_models.append(model_id)
         return scripted("Antwort")
 
@@ -187,7 +187,7 @@ def test_per_agent_model_choice_overrides_default(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, agent_model="test-default-model")
     seen_models: list[str] = []
 
-    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
+    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
         seen_models.append(model_id)
         return scripted("Antwort")
 
@@ -310,7 +310,9 @@ def test_model_effort_resets_or_keeps_on_model_change(tmp_path: Path, model: Scr
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     path = "/api/agents/kampagnen/model"
     with TestClient(create_app(settings, engine, providers=provider_source)) as client:
-        first = client.put(path, json={"provider": "opencode", "model": "alpha", "effort": "high"})
+        first = client.put(
+            path, json={"provider": "opencode", "model": "alpha", "effort": "high"}
+        )
         assert first.json()["effort"] == "high"
 
         reset = client.put(path, json={"provider": "opencode", "model": "beta"})
@@ -328,8 +330,8 @@ def test_stored_effort_reaches_engine(tmp_path: Path, model: ScriptedModel) -> N
     settings = make_settings(tmp_path)
     calls: list[tuple[str, str, str | None]] = []
 
-    def factory(model_id: str, thread_id: str, effort: str | None) -> ScriptedModel:
-        calls.append((model_id, thread_id, effort))
+    def factory(model_id: str, session_id: str, effort: str | None) -> ScriptedModel:
+        calls.append((model_id, session_id, effort))
         return model
 
     provider_source = Providers(settings, transport=mock_transport([]))
