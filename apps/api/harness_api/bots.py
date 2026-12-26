@@ -1,0 +1,32 @@
+"""Look up a bot by its id."""
+
+from collections.abc import Mapping
+
+from fastapi import HTTPException
+
+from harness_api.knowledge_origin import DELETED_BOT
+from harness_api.profiles import AgentProfile
+from harness_api.store import Store
+
+
+class Bots:
+    """All bots of the team, with the names people gave them."""
+
+    def __init__(self, profiles: Mapping[str, AgentProfile], store: Store) -> None:
+        """Use these profiles and the names stored for them."""
+        self.profiles = profiles
+        self.store = store
+
+    def get(self, agent_id: str) -> AgentProfile:
+        """Return a bot's profile, or raise 404."""
+        if agent_id not in self.profiles:
+            raise HTTPException(404, "Agent nicht gefunden")
+        return self.profiles[agent_id]
+
+    # Der Name, den die Person ihrem Bot gegeben hat, sonst der aus der Vorlage.
+    def name(self, agent_id: str) -> str:
+        """Return the name to show for a bot, also for a deleted one."""
+        profile = self.profiles.get(agent_id)
+        if profile is None:
+            return DELETED_BOT
+        return self.store.agent_settings(profile.id).name or profile.name
