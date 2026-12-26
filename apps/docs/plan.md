@@ -175,16 +175,15 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
      Die Schriften von Yaasa
      (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
-12. ✅ **Kurze Tour** – sechs Stationen zum Durchklicken (`components/Tour.tsx`), einmal nach der
-   Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
-   - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
-
 12. **Installation mit einem Befehl und Update-Knopf** – für das eigene Gerät (Windows, Mac, Linux),
    der Knopf auch für den Server.
    - `apps/device/` bringt Python und Node.js mit und legt jede Version in einen eigenen Ordner.
      Darum läuft die App beim Update weiter und kann zurück auf die vorige Version.
    - Der Knopf legt nur eine Datei ab. Das Update macht der Wächter, auf dem Server `apps/update.sh`.
    - Neu ist, was auf `main` liegt. Eigene Versionsnummern gibt es bewusst nicht.
+13. ✅ **Kurze Tour** – sechs Stationen zum Durchklicken (`components/Tour.tsx`), einmal nach der
+   Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
+   - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
 
 ## Prüfung pro Schritt
 
