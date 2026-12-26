@@ -49,7 +49,8 @@ export function AskPage({
   function onKeyDown(event: React.KeyboardEvent) {
     if (!isSendKey(event, prefs.sendKey)) return;
     event.preventDefault();
-    if (!locked) onNext();
+    // Eine gehaltene Taste würde sonst die nächsten Fragen gleich mit überspringen.
+    if (!locked && !event.repeat) onNext();
   }
 
   return (

@@ -43,6 +43,8 @@ export function Workspace() {
   const [area, setArea] = useState<Area | null>(null);
   // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
+  // Ein angefangener Bot bleibt erhalten, wenn man zwischendurch woanders nachsieht.
+  const [newBotStarted, setNewBotStarted] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -176,7 +178,10 @@ export function Workspace() {
             }}
             knowledgeOpen={area === "knowledge"}
             newAgentOpen={area === "new"}
-            onNewAgent={() => showArea("new")}
+            onNewAgent={() => {
+              setNewBotStarted(true);
+              showArea("new");
+            }}
             onOpenKnowledge={() => showArea("knowledge")}
             goalsOpen={area === "goals"}
             waitingGoals={waitingGoals.length}
@@ -358,10 +363,15 @@ export function Workspace() {
             onClose={closeArea}
           />
         )}
-        {!tourOpen && area === "new" && (
+        {newBotStarted && (
           <NewAgentDialog
             providers={providers}
-            onClose={closeArea}
+            hidden={tourOpen || area !== "new"}
+            onClose={() => {
+              setNewBotStarted(false);
+              // Während der Bot angelegt wird, kann schon ein anderer Bereich offen sein.
+              setArea((open) => (open === "new" ? null : open));
+            }}
             onCreated={async (payload) => {
               await ws.addAgent(payload);
               setToolsOpen(false);

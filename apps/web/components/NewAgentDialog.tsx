@@ -14,6 +14,8 @@ import { OverlayWindow } from "./OverlayWindow";
 
 type Props = {
   providers: Provider[];
+  /** Ein anderer Bereich ist offen. Die Eingaben bleiben so lange erhalten. */
+  hidden?: boolean;
   onClose: () => void;
   onCreated: (payload: NewAgentPayload) => Promise<unknown>;
 };
@@ -22,7 +24,7 @@ type Props = {
  * Neuer Bot in drei Schritten: beschreiben, Rückfragen beantworten, Entwurf prüfen. Gespeichert
  * wird erst ganz am Ende.
  */
-export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
+export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }: Props) {
   const { t } = useT();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [description, setDescription] = useState("");
@@ -111,6 +113,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     else setStep(1);
   }
 
+  if (hidden) return null;
   const picture = (
     <Creature
       figure={bot.figure}
