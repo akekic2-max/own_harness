@@ -1,0 +1,129 @@
+"""Click through a real installation: look for an update, run it, survive a crash, stop and start.
+
+Runs after the install command (see .github/workflows/installation.yml). Give it the address of the
+agent and, for a server, the access code.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home() / ".marketing-harness-app"
+LIMIT = 15 * 60
+
+
+def ask(url: str, code: str = "", method: str = "GET") -> bytes:
+    """Send one request like the interface does."""
+    headers = {"Authorization": f"Bearer {code}"} if code else {}
+    request = urllib.request.Request(url, headers=headers, method=method)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=15) as response:
+        return response.read()
+
+
+def wait_for(what: str, check) -> None:  # noqa: ANN001
+    """Repeat until the check is true; errors count as „not yet“."""
+    end = time.monotonic() + LIMIT
+    while time.monotonic() < end:
+        try:
+            if check():
+                print(f"ok: {what}", flush=True)
+                return
+        except OSError:
+            pass
+        time.sleep(1)
+    sys.exit(f"FEHLER: {what}")
+
+
+# Das Gerät hat gerade den neuesten Stand installiert. Damit es etwas zu aktualisieren gibt, trägt
+# der Test eine ältere Version als installiert ein. Alles danach ist echt.
+def pretend_old(status: Path) -> None:
+    """Make the installed version look old."""
+    value = json.loads(status.read_text(encoding="utf-8")) | {"version": "alt"}
+    status.write_text(json.dumps(value), encoding="utf-8")
+
+
+def check_update(api: str, code: str, status: Path) -> None:
+    """Press the button and watch until the new version runs."""
+    pretend_old(status)
+    before = json.loads(ask(f"{api}/api/update", code))
+    if not before["available"]:
+        sys.exit(f"FEHLER: Update nicht erkannt: {before}")
+    ask(f"{api}/api/update", code, "PUT")
+    phases: list[str] = []
+
+    def done() -> bool:
+        now = json.loads(ask(f"{api}/api/update", code))
+        if not phases or phases[-1] != now["phase"]:
+            phases.append(now["phase"])
+        if now["error"]:
+            sys.exit(f"FEHLER: {now}")
+        return now["phase"] == "idle" and now["version"] != "alt"
+
+    wait_for("Update über den Knopf", done)
+    print(f"    Ablauf: {phases}")
+
+
+def control(command: str) -> None:
+    """Run the small control command a person would use."""
+    name = "harness.cmd" if os.name == "nt" else "harness"
+    subprocess.run([str(HOME / name), command], check=True)
+
+
+def answers(url: str) -> bool:
+    """Whether someone answers at this address."""
+    try:
+        return bool(ask(url))
+    except OSError:
+        return False
+
+
+def kill_agent() -> None:
+    """End the agent the hard way, like a crash."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/IM", "harness-api.exe"], check=True)
+    else:
+        subprocess.run(["pkill", "-9", "-f", "bin/harness-api"], check=True)
+
+
+def check_device(api: str, web: str) -> None:
+    """Check everything on a person's own device."""
+    wait_for("Oberfläche antwortet", lambda: b"<html" in ask(web))
+    first = (HOME / "current").read_text()
+    check_update(api, "", HOME / "update-status.json")
+    if (HOME / "current").read_text() == first:
+        sys.exit("FEHLER: Es läuft noch der alte Ordner")
+    if not list((HOME / "backups").glob("*.tar.gz")):
+        sys.exit("FEHLER: keine Sicherung")
+    kill_agent()
+    time.sleep(2)
+    wait_for("Agent startet nach einem Absturz neu", lambda: answers(f"{api}/api/health"))
+    control("stop")
+    if answers(web) or answers(f"{api}/api/health"):
+        sys.exit("FEHLER: läuft nach dem Beenden weiter")
+    control("start")
+    wait_for("Start nach dem Beenden", lambda: b"<html" in ask(web))
+    control("uninstall")
+
+
+def main() -> None:
+    """Read the arguments and run the matching check."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="http://localhost:8000")
+    parser.add_argument("--web", default="http://localhost:3000")
+    parser.add_argument("--code", default="", help="nur für einen Server")
+    args = parser.parse_args()
+    if args.code:
+        status = Path("/var/lib/marketing-harness-update/status.json")
+        check_update(args.api, args.code, status)
+    else:
+        check_device(args.api, args.web)
+
+
+if __name__ == "__main__":
+    main()

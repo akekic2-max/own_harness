@@ -1,4 +1,4 @@
-import { connection, fileUrl } from "./connection";
+import { connection, fileUrl, LOCAL_URL } from "./connection";
 import { translate } from "./i18n";
 import { loadPreferences } from "./preferences";
 
@@ -13,6 +13,23 @@ export type Template = {
   color: string;
   suggestions: string[];
 };
+
+/** Which version runs and how far an update is. */
+export type UpdateStatus =
+  | { managed: false }
+  | {
+      managed: true;
+      /** Date of the installed version. */
+      date: string;
+      phase: "idle" | "preparing" | "waiting" | "restarting";
+      error: string | null;
+      latest_date: string | null;
+      /** Null when GitHub could not be asked. */
+      available: boolean | null;
+    };
+
+/** What to update: the harness on this device, or the agent on a server. */
+export type UpdatePlace = "device" | "server";
 
 /** A workflow as the person edits it. */
 export type SkillDraft = { title: string; description: string; steps: string };
@@ -483,9 +500,11 @@ export type StreamHandlers = {
   onApproval?: (approval: Approval) => void;
 };
 
+type Address = { url: string; code: string };
+
 /** Send a request to the agent with the access code and the current UI language. */
-function callAgent(path: string, init?: RequestInit): Promise<Response> {
-  const { url, code } = connection();
+function callAgent(path: string, init?: RequestInit, agent: Address = connection()): Promise<Response> {
+  const { url, code } = agent;
   const headers = new Headers(init?.headers);
   if (code) headers.set("Authorization", `Bearer ${code}`);
   headers.set("X-UI-Language", loadPreferences().language);
@@ -493,8 +512,8 @@ function callAgent(path: string, init?: RequestInit): Promise<Response> {
 }
 
 /** Eine normale Anfrage. Fehler kommen als Ausnahme mit einem Text, den man anzeigen kann. */
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await callAgent(path, init);
+async function request<T>(path: string, init?: RequestInit, agent?: Address): Promise<T> {
+  const response = await callAgent(path, init, agent);
   if (!response.ok) {
     throw new Error(await errorText(response));
   }
@@ -513,6 +532,11 @@ async function errorText(response: Response): Promise<string> {
   }
 }
 
+// Ist die App mit einem Server verbunden, läuft die Oberfläche trotzdem auf diesem Gerät. Beide
+// lassen sich deshalb getrennt aktualisieren.
+const updateAddress = (place: UpdatePlace) =>
+  place === "device" ? { url: LOCAL_URL, code: "" } : connection();
+
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
   setup: () => request<Setup>("/api/setup"),
@@ -520,6 +544,10 @@ export const api = {
     request<Provider>(`/api/providers/${provider}/key`, json("PUT", { key })),
   saveDefaultModel: (choice: { provider: string; model: string }) =>
     request<void>("/api/setup/model", json("PUT", choice)),
+  updateStatus: (place: UpdatePlace) =>
+    request<UpdateStatus>("/api/update", undefined, updateAddress(place)),
+  startUpdate: (place: UpdatePlace) =>
+    request<void>("/api/update", { method: "PUT" }, updateAddress(place)),
   people: () => request<TeamPerson[]>("/api/people"),
   invitePerson: (name: string) =>
     request<{ name: string; code: string }>("/api/people", json("POST", { name })),

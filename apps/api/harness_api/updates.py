@@ -1,0 +1,121 @@
+"""Is there a newer version, and how far is an update? The update itself runs outside the agent."""
+
+import json
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from time import monotonic, time
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, HTTPException, Request
+
+from harness_api.i18n import language_from, tr
+
+REPO = "akekic2-max/own_harness"
+# GitHub erlaubt ohne Anmeldung 60 Anfragen pro Stunde. So oft fragt die App nie nach.
+_ASK_AGAIN_AFTER = 120
+# Ein Update, das so lange nichts mehr meldet, wurde unterbrochen, etwa durch einen Neustart.
+_STALE_AFTER = 45 * 60
+
+Latest = Callable[[str], dict[str, str]]
+
+
+@dataclass(frozen=True)
+class UpdateFiles:
+    """The two files through which the agent and the updater talk to each other."""
+
+    request: Path
+    status: Path
+    ref: str = "main"
+
+
+# Der Agent kann sich nicht selbst austauschen, während er läuft. Auf dem eigenen Gerät macht das
+# der Wächter (apps/device), auf einem Server ein Dienst des Systems (apps/update.sh). Fehlen die
+# Angaben, läuft die Harness aus dem Projektordner, und es gibt nichts zu aktualisieren.
+def update_files() -> UpdateFiles | None:
+    """Read from the environment where the updater listens."""
+    env = os.environ.get
+    request, status = env("HARNESS_UPDATE_REQUEST"), env("HARNESS_UPDATE_STATUS")
+    if not request or not status:
+        return None
+    return UpdateFiles(Path(request), Path(status), env("HARNESS_REF") or "main")
+
+
+def latest_on_github(ref: str) -> dict[str, str]:
+    """Return version and date of the newest state."""
+    response = httpx.get(f"https://api.github.com/repos/{REPO}/commits/{ref}", timeout=10)
+    response.raise_for_status()
+    commit = response.json()
+    return {"version": commit["sha"], "date": commit["commit"]["committer"]["date"]}
+
+
+class Updates:
+    """Looks for new versions and passes the wish to update on."""
+
+    def __init__(self, files: UpdateFiles | None, latest: Latest = latest_on_github) -> None:
+        """Use these files; tests pass their own answer for GitHub."""
+        self.files = files
+        self._latest = latest
+        self._answer: dict[str, str] | None = None
+        self._asked_at = 0.0
+
+    def status(self) -> dict[str, Any]:
+        """Return everything the interface shows."""
+        if self.files is None:
+            return {"managed": False}
+        current = self._current()
+        newest = self._newest() if current["phase"] == "idle" else None
+        return {
+            "managed": True,
+            **current,
+            "latest_date": newest["date"] if newest else None,
+            "available": newest["version"] != current["version"] if newest else None,
+        }
+
+    # Der Wächter löscht den Wunsch, sobald er anfängt. Bis dahin gilt das Update als begonnen.
+    def _current(self) -> dict[str, Any]:
+        status = json.loads(self.files.status.read_text(encoding="utf-8"))
+        if self.files.request.exists():
+            return status | {"phase": "preparing", "error": None}
+        stale = time() - self.files.status.stat().st_mtime > _STALE_AFTER
+        if status["phase"] != "idle" and stale:
+            return status | {"phase": "idle", "error": "Das Update wurde unterbrochen."}
+        return status
+
+    def _newest(self) -> dict[str, str] | None:
+        if self._answer is None or monotonic() - self._asked_at > _ASK_AGAIN_AFTER:
+            try:
+                self._answer = self._latest(self.files.ref)
+                self._asked_at = monotonic()
+            except (httpx.HTTPError, KeyError, ValueError):
+                return None
+        return self._answer
+
+    def request(self) -> None:
+        """Ask the updater to begin."""
+        if self.files is None:
+            raise HTTPException(409, "Diese Harness lässt sich hier nicht aktualisieren.")
+        if self._current()["phase"] != "idle":
+            raise HTTPException(409, "Das Update läuft schon.")
+        self.files.request.touch()
+
+
+def update_router(updates: Updates) -> APIRouter:
+    """Build the routes behind the update button."""
+    router = APIRouter()
+
+    @router.get("/api/update")
+    def status(request: Request) -> dict[str, Any]:
+        answer = updates.status()
+        if answer.get("error"):
+            answer["error"] = tr(answer["error"], language_from(request))
+        return answer
+
+    @router.put("/api/update", status_code=202)
+    def start() -> dict[str, str]:
+        updates.request()
+        return {"status": "started"}
+
+    return router
