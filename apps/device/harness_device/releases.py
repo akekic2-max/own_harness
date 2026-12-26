@@ -1,6 +1,7 @@
 """Find the newest version on GitHub and download it."""
 
 import json
+import re
 import shutil
 import ssl
 import tempfile
@@ -27,20 +28,27 @@ class Release:
     date: str
 
 
-def _open(url: str, accept: str = "*/*"):  # noqa: ANN202 - the type of urlopen has no public name
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "marketing-harness", "Accept": accept}
-    )
+def _open(url: str):  # noqa: ANN202 - the type of urlopen has no public name
+    request = urllib.request.Request(url, headers={"User-Agent": "marketing-harness"})
     context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     return urllib.request.urlopen(request, timeout=60, context=context)
 
 
+# Der Feed statt der GitHub-API: Die erlaubt nur 60 Anfragen pro Stunde für alle Geräte hinter
+# demselben Internetanschluss zusammen, in einem Büro wäre das schnell aufgebraucht.
 def latest(ref: str) -> Release:
     """Return the newest version of a branch."""
-    url = f"https://api.github.com/repos/{REPO}/commits/{ref}"
-    with _open(url, "application/vnd.github+json") as response:
-        commit = json.load(response)
-    return Release(commit["sha"], commit["commit"]["committer"]["date"])
+    with _open(f"https://github.com/{REPO}/commits/{ref}.atom") as response:
+        return newest_in(response.read().decode())
+
+
+def newest_in(feed: str) -> Release:
+    """Return the first commit of a GitHub feed."""
+    commit = re.search(r"Grit::Commit/([0-9a-f]{40}).*?<updated>([^<]+)", feed, re.DOTALL)
+    if commit is None:
+        msg = "GitHub nennt gerade keine Version."
+        raise OSError(msg)
+    return Release(*commit.groups())
 
 
 # Jede Version bekommt einen eigenen Ordner. Die laufende bleibt unberührt, bis die neue fertig ist.

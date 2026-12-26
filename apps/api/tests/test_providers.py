@@ -310,9 +310,7 @@ def test_model_effort_resets_or_keeps_on_model_change(tmp_path: Path, model: Scr
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     path = "/api/agents/kampagnen/model"
     with TestClient(create_app(settings, engine, providers=provider_source)) as client:
-        first = client.put(
-            path, json={"provider": "opencode", "model": "alpha", "effort": "high"}
-        )
+        first = client.put(path, json={"provider": "opencode", "model": "alpha", "effort": "high"})
         assert first.json()["effort"] == "high"
 
         reset = client.put(path, json={"provider": "opencode", "model": "beta"})

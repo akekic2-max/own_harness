@@ -12,6 +12,17 @@ from harness_device import places, releases, settings
 from harness_device.keeper import Keeper
 
 
+FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
+<entry><id>tag:github.com,2008:Grit::Commit/{"a" * 40}</id>
+<title>neu</title><updated>2026-12-26T10:00:00Z</updated></entry>
+<entry><id>tag:github.com,2008:Grit::Commit/{"b" * 40}</id>
+<title>alt</title><updated>2026-12-25T10:00:00Z</updated></entry></feed>"""
+
+
+def test_reads_the_newest_commit_from_the_feed() -> None:
+    assert releases.newest_in(FEED) == releases.Release("a" * 40, "2026-12-26T10:00:00Z")
+
+
 def test_unpacks_only_what_is_needed(tmp_path: Path) -> None:
     file = io.BytesIO()
     with zipfile.ZipFile(file, "w") as archive:

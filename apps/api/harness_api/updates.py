@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from harness_api.i18n import language_from, tr
 
 REPO = "akekic2-max/own_harness"
-# GitHub erlaubt ohne Anmeldung 60 Anfragen pro Stunde. So oft fragt die App nie nach.
+# So viele Sekunden gilt eine Antwort von GitHub.
 _ASK_AGAIN_AFTER = 120
 # Ein Update, das so lange nichts mehr meldet, wurde unterbrochen, etwa durch einen Neustart.
 _STALE_AFTER = 45 * 60
@@ -43,12 +44,22 @@ def update_files() -> UpdateFiles | None:
     return UpdateFiles(Path(request), Path(status), env("HARNESS_REF") or "main")
 
 
+# Der Feed statt der GitHub-API: Die erlaubt nur 60 Anfragen pro Stunde für alle Geräte hinter
+# demselben Internetanschluss zusammen.
 def latest_on_github(ref: str) -> dict[str, str]:
     """Return version and date of the newest state."""
-    response = httpx.get(f"https://api.github.com/repos/{REPO}/commits/{ref}", timeout=10)
+    response = httpx.get(f"https://github.com/{REPO}/commits/{ref}.atom", timeout=10)
     response.raise_for_status()
-    commit = response.json()
-    return {"version": commit["sha"], "date": commit["commit"]["committer"]["date"]}
+    return newest_in(response.text)
+
+
+def newest_in(feed: str) -> dict[str, str]:
+    """Return version and date of the first commit in a GitHub feed."""
+    commit = re.search(r"Grit::Commit/([0-9a-f]{40}).*?<updated>([^<]+)", feed, re.DOTALL)
+    if commit is None:
+        msg = "GitHub feed without a commit"
+        raise ValueError(msg)
+    return {"version": commit[1], "date": commit[2]}
 
 
 class Updates:
@@ -89,7 +100,7 @@ class Updates:
             try:
                 self._answer = self._latest(self.files.ref)
                 self._asked_at = monotonic()
-            except (httpx.HTTPError, KeyError, ValueError):
+            except (httpx.HTTPError, ValueError):
                 return None
         return self._answer
 

@@ -10,8 +10,19 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from harness_api.main import create_app
-from harness_api.updates import UpdateFiles, Updates
+from harness_api.updates import UpdateFiles, Updates, newest_in
 from tests.conftest import make_settings
+
+
+FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
+<entry><id>tag:github.com,2008:Grit::Commit/{"a" * 40}</id>
+<title>neu</title><updated>2026-12-26T10:00:00Z</updated></entry>
+<entry><id>tag:github.com,2008:Grit::Commit/{"b" * 40}</id>
+<title>alt</title><updated>2026-12-25T10:00:00Z</updated></entry></feed>"""
+
+
+def test_reads_the_newest_commit_from_the_feed() -> None:
+    assert newest_in(FEED) == {"version": "a" * 40, "date": "2026-12-26T10:00:00Z"}
 
 
 def make_files(tmp_path: Path, phase: str = "idle") -> UpdateFiles:
