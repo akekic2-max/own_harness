@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
+import { StatusLine } from "@/components/goals/StatusLine";
 import { api, type Agent, type Provider } from "@/lib/api";
 import { savedConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
@@ -61,7 +62,14 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
 
   const finish = () => me && onReady(me);
 
-  if (step === "checking") return <StepCard title={t("common.loading")} />;
+  // Das Laden dauert meist nur kurz. Eine kleine Zeile genügt, eine ganze Karte würde nur aufblitzen.
+  if (step === "checking") {
+    return (
+      <main className="flex min-h-dvh items-center justify-center p-6">
+        <StatusLine text={t("common.loading")} />
+      </main>
+    );
+  }
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;
