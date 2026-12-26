@@ -12,6 +12,7 @@ import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
 import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
@@ -109,7 +110,7 @@ export function Workspace() {
   };
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
-  if (!ws.agent) return <Notice text={t("common.loading")} />;
+  if (!ws.agent) return <LoadingScreen />;
   const agent = ws.agent;
   const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;

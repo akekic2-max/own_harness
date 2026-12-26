@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
 import { api, type Agent, type Provider } from "@/lib/api";
@@ -61,7 +62,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
 
   const finish = () => me && onReady(me);
 
-  if (step === "checking") return <StepCard title={t("common.loading")} />;
+  if (step === "checking") return <LoadingScreen />;
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;
