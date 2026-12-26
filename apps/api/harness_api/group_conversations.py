@@ -32,7 +32,7 @@ class GroupConversations:
         self.people = people
         self.bots = bots
         self.turns = turns
-        self.busy: set[str] = set()
+        self._busy: set[str] = set()
 
     def get(self, group_id: str) -> Group:
         """Return a group chat, or raise 404."""
@@ -43,7 +43,7 @@ class GroupConversations:
 
     def bot_is_answering(self, agent_id: str) -> bool:
         """Return whether a group chat with this bot is answering right now."""
-        groups = map(self.store.get_group, list(self.busy))
+        groups = map(self.store.get_group, list(self._busy))
         return any(group and agent_id in group.members for group in groups)
 
     def send(self, group_id: str, content: str, language: str) -> AsyncIterator[str]:
@@ -51,10 +51,10 @@ class GroupConversations:
         group = self.get(group_id)
         if len(group.members) < 2:
             raise HTTPException(409, "Der Gruppenchat braucht mindestens zwei Bots.")
-        if group_id in self.busy:
+        if group_id in self._busy:
             raise HTTPException(409, "Im Gruppenchat antwortet gerade ein Bot.")
         self.store.add_group_message(group_id, "user", content)
-        self.busy.add(group_id)
+        self._busy.add(group_id)
         return self._stream(group, content, language)
 
     async def _stream(self, group: Group, content: str, language: str) -> AsyncIterator[str]:
@@ -109,7 +109,7 @@ class GroupConversations:
                         queue.append(mentioned)
             yield sse("done", {"replies": replies, "limit_reached": bool(queue)})
         finally:
-            self.busy.discard(group.id)
+            self._busy.discard(group.id)
 
 
 async def _stream_group_bot(

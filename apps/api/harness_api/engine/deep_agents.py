@@ -567,8 +567,11 @@ class ConsultTracker:
                 entry["args"] += fragment
             if entry["name"] != CONSULT_TOOL_NAME or entry["id"] in self.calls:
                 continue
+            # Ohne Angaben ist noch offen, welcher Bot gefragt wird. Manche Modelle schicken sie
+            # erst nach dem Namen des Werkzeugs, und leer gelesen stünde im Chat nur „?“. Dann
+            # schlägt das Lesen fehl, und der nächste Teil wird abgewartet.
             try:
-                parsed = json.loads(entry["args"] or "{}")
+                parsed = json.loads(entry["args"])
             except json.JSONDecodeError:
                 continue
             if not isinstance(parsed, dict):

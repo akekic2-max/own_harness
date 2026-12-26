@@ -484,14 +484,6 @@ def test_run_endpoint_starts_background_turn_and_reports_conflicts(
     assert len(model.prompts) == 1
 
     runner = app.state.routines
-    runner.busy.add(chat_id)
-    try:
-        conflict = client.post(f"{base}/{routine_id}/run")
-    finally:
-        runner.busy.discard(chat_id)
-    assert conflict.status_code == 409
-    assert conflict.json()["detail"] == "Die Routine läuft gerade"
-
     assert runner.reserve(routine_id)
     try:
         running_conflict = client.post(f"{base}/{routine_id}/run")

@@ -200,20 +200,21 @@ class RoutineRunner:
         store: Store,
         settings: Settings,
         profiles: Mapping[str, AgentProfile],
-        busy: set[str],
+        is_answering: Callable[[str], bool],
         execute_turn: TurnRunner,
         now: Callable[[], datetime] | None = None,
         is_resting: Callable[[str], bool] = lambda _: False,
     ) -> None:
-        """Connect the runner to the store, profiles, busy chats and turn executor.
+        """Connect the runner to the store, profiles and turn executor.
 
-        `is_resting` tells which bots must not start their scheduled runs.
+        `is_answering` tells whether a bot answers in a chat right now, `is_resting` tells which
+        bots must not start their scheduled runs.
         """
         self.is_resting = is_resting
         self.store = store
         self.settings = settings
         self.profiles = profiles
-        self.busy = busy
+        self.is_answering = is_answering
         self.execute_turn = execute_turn
         self.now = now or (lambda: datetime.now(UTC))
         self.running: set[str] = set()
@@ -304,7 +305,7 @@ class RoutineRunner:
     def _routine_busy(self, routine: Routine) -> bool:
         """Return whether the routine's chat is answering right now."""
         current = self.store.get_routine(routine.id)
-        return current is not None and current.chat_id in self.busy
+        return bool(current and current.chat_id and self.is_answering(current.chat_id))
 
     def _awaits_approval(self, chat_id: str) -> bool:
         """Return whether a chat has an undecided approval card."""
@@ -383,7 +384,7 @@ class RoutineRunner:
                 return self._record(routine, "skipped", EMPTY_BUFFER_MESSAGE)
             message = DREAMING_PROMPT if routine.kind == DREAMING_KIND else routine.prompt
         chat = self._routine_chat(routine)
-        if chat.id in self.busy:
+        if self.is_answering(chat.id):
             return routine
         if routine.kind != HEARTBEAT_KIND:
             self.store.reset_thread(chat.id, force=True)
