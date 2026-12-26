@@ -139,15 +139,8 @@ const de = {
   "new.progress": "Fortschritt",
   "new.description": "Beschreibung",
   "new.heading": "Was soll der Bot für dich tun?",
-  "new.example.newsletter.label": "Newsletter schreiben",
-  "new.example.newsletter.text":
+  "new.placeholder":
     "Schreibt unseren monatlichen Newsletter für Bestandskunden, freundlich und kurz, und schlägt Betreffzeilen vor.",
-  "new.example.support.label": "Kundenanfragen beantworten",
-  "new.example.support.text":
-    "Beantwortet Kundenanfragen zu unseren Produkten freundlich und verweist bei Problemen an den Support.",
-  "new.example.linkedin.label": "LinkedIn-Posts planen",
-  "new.example.linkedin.text":
-    "Plant unsere LinkedIn-Posts für die nächsten zwei Wochen und schreibt gleich die Texte.",
   "new.minChars": "Mindestens 20 Zeichen.",
   "new.continue": "Weiter",
   "new.thinking": "Ich überlege Rückfragen …",
@@ -163,7 +156,6 @@ const de = {
   "new.tagline": "Kurzbeschreibung",
   "new.color": "Farbe",
   "new.colorAria": "Farbe {color}",
-  "new.suggestions": "Beispielaufträge",
   "new.goals": "Ziele",
   "new.goalsEmpty": "Noch keine Ziele. Du kannst bis zu {max} Ziele hinzufügen.",
   "new.goalNumber": "Ziel {n}",
@@ -323,15 +315,8 @@ const en: Record<keyof typeof de, string> = {
   "new.progress": "Progress",
   "new.description": "Description",
   "new.heading": "What should the bot do for you?",
-  "new.example.newsletter.label": "Write newsletter",
-  "new.example.newsletter.text":
+  "new.placeholder":
     "Writes our monthly newsletter for existing customers, friendly and short, and suggests subject lines.",
-  "new.example.support.label": "Answer customer enquiries",
-  "new.example.support.text":
-    "Answers customer enquiries about our products in a friendly way and refers problems to support.",
-  "new.example.linkedin.label": "Plan LinkedIn posts",
-  "new.example.linkedin.text":
-    "Plans our LinkedIn posts for the next two weeks and writes the texts right away.",
   "new.minChars": "At least 20 characters.",
   "new.continue": "Continue",
   "new.thinking": "Thinking of follow-up questions …",
@@ -347,7 +332,6 @@ const en: Record<keyof typeof de, string> = {
   "new.tagline": "Tagline",
   "new.color": "Colour",
   "new.colorAria": "Colour {color}",
-  "new.suggestions": "Example tasks",
   "new.goals": "Goals",
   "new.goalsEmpty": "No goals yet. You can add up to {max} goals.",
   "new.goalNumber": "Goal {n}",

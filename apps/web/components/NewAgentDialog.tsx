@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   api,
-  type AgentDraft,
   type GoalDraft,
   type ModelChoice,
   type NewAgentPayload,
@@ -25,21 +24,6 @@ type Props = {
 
 type Step = 1 | 2 | 3;
 type Busy = "questions" | "draft" | "create" | null;
-
-const EXAMPLES: { labelKey: MessageKey; textKey: MessageKey }[] = [
-  {
-    labelKey: "agent.new.example.newsletter.label",
-    textKey: "agent.new.example.newsletter.text",
-  },
-  {
-    labelKey: "agent.new.example.support.label",
-    textKey: "agent.new.example.support.text",
-  },
-  {
-    labelKey: "agent.new.example.linkedin.label",
-    textKey: "agent.new.example.linkedin.text",
-  },
-];
 
 const STEPS: { step: Step; labelKey: MessageKey }[] = [
   { step: 1, labelKey: "agent.new.step.describe" },
@@ -67,7 +51,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   const [description, setDescription] = useState("");
   const [questions, setQuestions] = useState<string[]>([]);
   const [answers, setAnswers] = useState<string[]>([]);
-  const [draft, setDraft] = useState<AgentDraft | null>(null);
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
   const [color, setColor] = useState(BOT_COLORS[0]);
@@ -122,7 +105,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
     };
   }, []);
 
-  // Schritt 1 zu 2: Die KI stellt Rückfragen. Ein älterer Entwurf passt danach nicht mehr.
+  // Schritt 1 zu 2: Die KI stellt Rückfragen.
   async function loadQuestions() {
     if (description.trim().length < 20 || busy !== null) return;
     setBusy("questions");
@@ -131,7 +114,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
       const data = await api.agentQuestions(description.trim());
       setQuestions(data.questions);
       setAnswers(data.questions.map(() => ""));
-      setDraft(null);
       setStep(2);
     } catch (failure) {
       setError((failure as Error).message);
@@ -153,7 +135,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
           answer: (answers[index] ?? "").trim(),
         })),
       );
-      setDraft(result);
       setName(result.name);
       setTagline(result.tagline);
       setColor(result.color);
@@ -184,7 +165,7 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
   // Ganz leere Ziele werden weggelassen. Halb ausgefüllte sind ein Fehler, damit nichts verloren
   // geht.
   async function createAgent() {
-    if (!draft || busy !== null) return;
+    if (busy !== null) return;
     const trimmedName = name.trim();
     const trimmedTagline = tagline.trim();
     if (!trimmedName || !trimmedTagline || !instructions.trim()) {
@@ -210,7 +191,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
         tagline: trimmedTagline,
         color,
         figure: figureText(figure),
-        suggestions: draft.suggestions,
         instructions,
         goals: filledGoals,
         model,
@@ -266,23 +246,10 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   onChange={(event) => setDescription(event.target.value)}
                   rows={5}
                   maxLength={2000}
-                  placeholder={t("agent.new.example.newsletter.text")}
+                  placeholder={t("agent.new.placeholder")}
                   aria-label={t("agent.new.heading")}
                   className="min-h-[140px] w-full resize-y rounded-xl border border-stroke bg-field p-3 text-sm leading-relaxed focus-field"
                 />
-                <div className="flex flex-wrap gap-2">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example.labelKey}
-                      type="button"
-                      onClick={() => setDescription(t(example.textKey))}
-                      title={t(example.textKey)}
-                      className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs font-medium text-fg-muted hover:border-stroke-strong hover:text-fg"
-                    >
-                      {t(example.labelKey)}
-                    </button>
-                  ))}
-                </div>
                 <ErrorText error={error} />
                 <div className="flex flex-wrap items-center gap-3">
                   <button
@@ -409,23 +376,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       />
                     </div>
                   </div>
-                  {draft && draft.suggestions.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
-                        {t("agent.new.suggestions")}
-                      </span>
-                      <ul className="flex flex-wrap gap-2">
-                        {draft.suggestions.map((suggestion) => (
-                          <li
-                            key={suggestion}
-                            className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs text-fg-muted"
-                          >
-                            {suggestion}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                 </div>
               </Section>
 

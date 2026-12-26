@@ -177,7 +177,7 @@ nur, wem der Bot gehört.
 
 Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 
-1. Beschreiben, was er tun soll (mindestens 20 Zeichen oder einen Beispiel-Vorschlag antippen).
+1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Rückfragen beantworten; leere Felder bedeuten, dass die KI sinnvolle Annahmen trifft.
 3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Farbe, Modell, `instructions.md`), dann
    „Bot erstellen“.

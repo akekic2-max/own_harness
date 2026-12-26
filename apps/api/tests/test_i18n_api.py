@@ -29,7 +29,6 @@ NEW_AGENT = {
     "name": "Newsletter-Agent",
     "tagline": "Schreibt monatliche Newsletter",
     "color": "#2563eb",
-    "suggestions": ["Schreib den Newsletter", "Schlage Betreffzeilen vor"],
     "instructions": "# Newsletter-Agent\n\nDu bist der Newsletter-Agent.\n",
 }
 
@@ -38,8 +37,6 @@ DRAFT = {
     "tagline": "Schreibt monatliche Newsletter",
     "tagline_en": "Writes monthly newsletters",
     "color": "#2563eb",
-    "suggestions": ["Schreib den Newsletter", "Schlage Betreffzeilen vor", "Kürze den Text"],
-    "suggestions_en": ["Write the newsletter", "Suggest subject lines", "Shorten the text"],
     "instructions": "# Newsletter-Agent\n\nDu bist der Newsletter-Agent.\n",
     "goals": [
         {
@@ -52,11 +49,6 @@ DRAFT = {
 
 TRANSLATION = {
     "tagline_en": "Writes monthly newsletters for existing customers",
-    "suggestions_en": [
-        "Write the monthly newsletter",
-        "Suggest three subject lines",
-        "Shorten the text to 300 words",
-    ],
 }
 
 
@@ -175,20 +167,12 @@ def test_team_agents_list_uses_english_ui_texts(client: TestClient) -> None:
     kampagnen = english["kampagnen"]["template"]
     assert kampagnen["label"] == "Campaigns"
     assert kampagnen["tagline"] == "Plans and creates marketing campaigns"
-    assert kampagnen["suggestions"] == [
-        "Plan a campaign for our new product launch",
-        "Write three variants for a LinkedIn post",
-        "Create an editorial calendar for the next four weeks",
-    ]
     assert english["konkurrenz"]["template"]["label"] == "Competitor analysis"
     assert english["visuals"]["template"]["tagline"] == "Develops images and videos with AI"
 
     german = {agent["id"]: agent for agent in client.get("/api/agents").json()}
     assert german["kampagnen"]["template"]["label"] == "Kampagnen"
     assert german["kampagnen"]["template"]["tagline"] == "Plant und erstellt Marketingkampagnen"
-    assert german["kampagnen"]["template"]["suggestions"][0] == (
-        "Plane eine Kampagne für unseren neuen Produktlaunch"
-    )
 
 
 def test_builder_draft_delivers_english_fields_and_create_stores_them(
@@ -201,8 +185,6 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
     assert draft_response.status_code == 200
     draft = draft_response.json()
     assert draft["tagline_en"] == DRAFT["tagline_en"]
-    assert draft["suggestions_en"] == DRAFT["suggestions_en"]
-    assert len(draft["suggestions_en"]) == 3
 
     created = create_custom_agent(
         client,
@@ -211,8 +193,6 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
             "tagline": draft["tagline"],
             "tagline_en": draft["tagline_en"],
             "color": draft["color"],
-            "suggestions": draft["suggestions"],
-            "suggestions_en": draft["suggestions_en"],
             "instructions": draft["instructions"],
             "goals": DRAFT["goals"],
         },
@@ -221,14 +201,30 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
 
     records = json.loads((tmp_path / "custom_agents.json").read_text(encoding="utf-8"))
     assert records[0]["tagline_en"] == DRAFT["tagline_en"]
-    assert records[0]["suggestions_en"] == DRAFT["suggestions_en"]
 
     english = {a["id"]: a for a in client.get("/api/agents", headers=EN).json()}
     assert english[created["id"]]["template"]["tagline"] == DRAFT["tagline_en"]
-    assert english[created["id"]]["template"]["suggestions"] == DRAFT["suggestions_en"]
     german = {a["id"]: a for a in client.get("/api/agents").json()}
     assert german[created["id"]]["template"]["tagline"] == DRAFT["tagline"]
-    assert german[created["id"]]["template"]["suggestions"] == DRAFT["suggestions"]
+
+
+def test_bots_with_stored_suggestions_still_load(settings: Settings) -> None:
+    record = {
+        "id": "alt-1234",
+        "name": "Alt-Agent",
+        "owner": "Admir",
+        "tagline": "Alter Bot",
+        "tagline_en": "Old bot",
+        "suggestions": ["Schreib den Newsletter"],
+        "suggestions_en": ["Write the newsletter"],
+    }
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "custom_agents.json").write_text(json.dumps([record]), encoding="utf-8")
+    with make_client(settings) as test_client:
+        english = {a["id"]: a for a in test_client.get("/api/agents", headers=EN).json()}
+    template = english["alt-1234"]["template"]
+    assert template["tagline"] == "Old bot"
+    assert "suggestions" not in template
 
 
 def test_custom_agent_lazy_translation_runs_once_and_is_cached(
@@ -240,12 +236,10 @@ def test_custom_agent_lazy_translation_runs_once_and_is_cached(
     builder_model.replies = replies(json.dumps(TRANSLATION, ensure_ascii=False))
     first = {a["id"]: a for a in client.get("/api/agents", headers=EN).json()}
     assert first[created["id"]]["template"]["tagline"] == TRANSLATION["tagline_en"]
-    assert first[created["id"]]["template"]["suggestions"] == TRANSLATION["suggestions_en"]
     assert len(builder_model.prompts) == 1
 
     records = json.loads((tmp_path / "custom_agents.json").read_text(encoding="utf-8"))
     assert records[0]["tagline_en"] == TRANSLATION["tagline_en"]
-    assert records[0]["suggestions_en"] == TRANSLATION["suggestions_en"]
 
     second = {a["id"]: a for a in client.get("/api/agents", headers=EN).json()}
     assert second[created["id"]]["template"]["tagline"] == TRANSLATION["tagline_en"]
@@ -253,7 +247,6 @@ def test_custom_agent_lazy_translation_runs_once_and_is_cached(
 
     german = {a["id"]: a for a in client.get("/api/agents").json()}
     assert german[created["id"]]["template"]["tagline"] == NEW_AGENT["tagline"]
-    assert german[created["id"]]["template"]["suggestions"] == NEW_AGENT["suggestions"]
 
 
 def test_custom_agent_translation_failure_falls_back_and_retries_after_ten_minutes(

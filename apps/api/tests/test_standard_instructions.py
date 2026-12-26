@@ -55,7 +55,6 @@ def test_create_agent_writes_standard_sections_and_buffer(
         "name": "Newsletter-Agent",
         "tagline": "Schreibt Newsletter",
         "color": "#2563eb",
-        "suggestions": [],
         "instructions": "# Newsletter-Agent\n\nDu schreibst Newsletter.\n",
         "goals": [],
     }

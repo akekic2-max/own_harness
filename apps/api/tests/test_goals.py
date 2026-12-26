@@ -325,7 +325,6 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
         "name": "Newsletter-Agent",
         "tagline": "Schreibt monatliche Newsletter",
         "color": "#2563eb",
-        "suggestions": [],
         "instructions": "# Newsletter-Agent\n\nDu schreibst Newsletter.\n",
         "goals": [
             {
@@ -561,7 +560,6 @@ def test_new_agent_does_not_inherit_legacy_owner_memory(
         "name": "Frischer Agent",
         "tagline": "Neu",
         "color": "#2563eb",
-        "suggestions": [],
         "instructions": "# Frischer Agent\n",
         "goals": [],
     }

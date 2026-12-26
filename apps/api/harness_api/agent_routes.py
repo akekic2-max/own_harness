@@ -66,12 +66,6 @@ class NewAgent(BaseModel):
     tagline: str = Field(min_length=1, max_length=120)
     tagline_en: str | None = Field(default=None, max_length=120)
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
-    suggestions: list[Annotated[str, Field(max_length=200)]] = Field(
-        default_factory=list, max_length=6
-    )
-    suggestions_en: list[Annotated[str, Field(max_length=200)]] = Field(
-        default_factory=list, max_length=6
-    )
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(default_factory=list, max_length=5)
     model: ModelChoice | None = None
@@ -152,20 +146,16 @@ def agent_router(
             raise HTTPException(422, "Die Kurzbeschreibung darf nicht leer sein")
         if body.model is not None and body.model.provider not in turns.engines:
             raise HTTPException(422, "Unbekannter Anbieter")
-        suggestions = [" ".join(item.split()) for item in body.suggestions if item.strip()]
         tagline_en = " ".join((body.tagline_en or "").split())
-        suggestions_en = [" ".join(item.split()) for item in body.suggestions_en if item.strip()]
         profile = add_custom_agent(
             settings.data_dir,
             person_of(request).name,
             name=name,
             tagline=tagline,
             color=body.color.lower(),
-            suggestions=suggestions,
             instructions=body.instructions,
             goals=body.goals,
             tagline_en=tagline_en,
-            suggestions_en=suggestions_en,
         )
         people.assign("bot", profile.id, person_of(request))
         if body.model is not None:

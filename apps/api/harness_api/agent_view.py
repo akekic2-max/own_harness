@@ -44,7 +44,6 @@ def agent_json(
             "label": ui.get("label", profile.template.key),
             "tagline": ui.get("tagline", profile.template.config.get("description", "")),
             "color": ui.get("color", "#525252"),
-            "suggestions": ui.get("suggestions", []),
         },
         "skills": [s.name for s in list_skills(profile.template.path)],
     }
@@ -92,10 +91,10 @@ class AgentView:
         return {**shown, "owned": owner == person, "figure": overrides.figure}
 
     def _with_english(self, profile: AgentProfile) -> AgentProfile:
-        """Translate a custom bot's UI texts once on first English request and cache them."""
+        """Translate a custom bot's tagline once on first English request and cache them."""
         english = profile.template.ui.get("en")
         en = english if isinstance(english, dict) else {}
-        if en.get("tagline") and en.get("suggestions"):
+        if en.get("tagline"):
             return profile
         record = next(
             (agent for agent in load_custom_agents(self.data_dir) if agent.id == profile.id),
@@ -103,13 +102,13 @@ class AgentView:
         )
         if record is None:
             return profile
-        if record.tagline_en and record.suggestions_en:
+        if record.tagline_en:
             self.profiles.reload()
             return self.profiles[profile.id] if profile.id in self.profiles else profile
         if monotonic() < self.failed_until.get(profile.id, 0.0):
             return profile
         try:
-            translated = self.builder.translate_ui(record.tagline, record.suggestions)
+            translated = self.builder.translate_ui(record.tagline)
         except Exception:  # noqa: BLE001 - a failed translation must not break the request
             logger.warning("Agent UI translation failed for %s", profile.id, exc_info=True)
             translated = None
@@ -120,7 +119,6 @@ class AgentView:
             self.data_dir,
             profile.id,
             tagline_en=translated.tagline_en,
-            suggestions_en=translated.suggestions_en,
         )
         self.failed_until.pop(profile.id, None)
         self.profiles.reload()

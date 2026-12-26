@@ -61,7 +61,6 @@ gültigem JSON:
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
 {"name": "...", "tagline": "...", "tagline_en": "...", "color": "#...",
- "suggestions": ["...", "...", "..."], "suggestions_en": ["...", "...", "..."],
  "instructions": "# ...",
  "goals": [{"title": "...", "desired_outcome": "...", "next_step": "..."}]}
 
@@ -70,8 +69,6 @@ Regeln:
 - tagline: sehr kurze Kurzbeschreibung, höchstens 60 Zeichen.
 - tagline_en: englische Fassung von tagline, höchstens 60 Zeichen.
 - color: genau eine dieser Farben: FARBEN.
-- suggestions: genau 3 kurze Beispielaufträge auf Deutsch.
-- suggestions_en: genau 3 kurze Beispielaufträge auf Englisch (Übersetzung von suggestions).
 - instructions: vollständige Anweisungen für die Datei instructions.md auf Deutsch im Stil der
   vorhandenen Agenten: Überschrift "# <Name>", kurze Rolle ("Du bist ..."), danach die
   Abschnitte "## Aufgaben", "## Arbeitsweise", "## Ausgabeformat" und "## Grenzen" mit
@@ -85,10 +82,9 @@ Regeln:
   konkrete Schritt.
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
-UI_TRANSLATION_SYSTEM = """Du übersetzt die kurzen UI-Texte eines Bots ins Englische.
-Du bekommst eine deutsche Kurzbeschreibung und bis zu drei deutsche Beispielaufträge.
+UI_TRANSLATION_SYSTEM = """Du übersetzt die deutsche Kurzbeschreibung eines Bots ins Englische.
 Übersetze sie knapp und natürlich, ohne Zusätze. Antworte ausschließlich mit gültigem JSON:
-{"tagline_en": "...", "suggestions_en": ["...", "...", "..."]}"""
+{"tagline_en": "..."}"""
 
 GOAL_ASSIST_SYSTEM = (
     "Hilf dem Nutzer, ein langfristiges Ziel für den Bot {name} sauber zu formulieren, und "
@@ -203,8 +199,6 @@ class AgentDraft(BaseModel):
     tagline: str = Field(min_length=1, max_length=60)
     tagline_en: str = Field(min_length=1, max_length=120)
     color: str = Field(min_length=7, max_length=7)
-    suggestions: list[str] = Field(min_length=3, max_length=3)
-    suggestions_en: list[str] = Field(min_length=3, max_length=3)
     instructions: str = Field(min_length=1, max_length=50_000)
     goals: list[GoalInput] = Field(min_length=1, max_length=3)
 
@@ -228,16 +222,6 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return color
 
-    # Vorschläge stehen als Knöpfe im leeren Chat, deshalb kurz und einzeilig.
-    @field_validator("suggestions", "suggestions_en")
-    @classmethod
-    def _clean_suggestions(cls, values: list[str]) -> list[str]:
-        cleaned = [" ".join(value.split()) for value in values]
-        if any(not value or len(value) > 200 for value in cleaned):
-            msg = "suggestions must be non-empty and at most 200 characters"
-            raise ValueError(msg)
-        return cleaned
-
     # Ohne Anweisungen hätte der Bot keine Aufgabe.
     @field_validator("instructions")
     @classmethod
@@ -250,10 +234,9 @@ class AgentDraft(BaseModel):
 
 
 class AgentUiTranslation(BaseModel):
-    """English UI texts of an existing custom agent, returned by the builder model."""
+    """English tagline of an existing custom agent, returned by the builder model."""
 
     tagline_en: str = Field(min_length=1, max_length=120)
-    suggestions_en: list[str] = Field(min_length=3, max_length=3)
 
     # Für die englische Fassung gelten dieselben Regeln wie für die deutsche.
     @field_validator("tagline_en")
@@ -262,15 +245,6 @@ class AgentUiTranslation(BaseModel):
         cleaned = " ".join(value.split())
         if not cleaned:
             msg = "value must not be empty"
-            raise ValueError(msg)
-        return cleaned
-
-    @field_validator("suggestions_en")
-    @classmethod
-    def _clean_suggestions(cls, values: list[str]) -> list[str]:
-        cleaned = [" ".join(value.split()) for value in values]
-        if any(not value or len(value) > 200 for value in cleaned):
-            msg = "suggestions must be non-empty and at most 200 characters"
             raise ValueError(msg)
         return cleaned
 
@@ -361,7 +335,7 @@ class AgentBuilder:
         return result.questions
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
-        """Return a draft name, tagline, colour, suggestions, instructions.md text and goals."""
+        """Return a draft name, tagline, colour, instructions.md text and goals."""
         text = _clean_description(description)
         rendered = _render_answers(answers)
         system = DRAFT_SYSTEM.replace("FARBEN", ", ".join(PALETTE))
@@ -375,12 +349,9 @@ class AgentBuilder:
         )
         return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
 
-    def translate_ui(self, tagline: str, suggestions: list[str]) -> AgentUiTranslation | None:
-        """Translate an existing bot's German UI texts into English, or return None on failure."""
-        payload = json.dumps(
-            {"tagline": tagline, "suggestions": list(suggestions)}, ensure_ascii=False
-        )
-        prompt = f"Deutsche UI-Texte:\n{payload}"
+    def translate_ui(self, tagline: str) -> AgentUiTranslation | None:
+        """Translate an existing bot's German tagline into English, or return None on failure."""
+        prompt = f"Deutsche Kurzbeschreibung:\n{tagline}"
         try:
             reply = self._model().invoke(
                 [

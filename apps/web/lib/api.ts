@@ -11,7 +11,6 @@ export type Template = {
   label: string;
   tagline: string;
   color: string;
-  suggestions: string[];
 };
 
 /** Which version runs and how far an update is. */
@@ -170,7 +169,6 @@ export type AgentDraft = {
   name: string;
   tagline: string;
   color: string;
-  suggestions: string[];
   instructions: string;
   goals: GoalDraft[];
 };
@@ -179,7 +177,6 @@ export type NewAgentPayload = {
   name: string;
   tagline: string;
   color: string;
-  suggestions: string[];
   instructions: string;
   goals: GoalDraft[];
   model?: ModelChoice;
