@@ -23,14 +23,13 @@ type Props = {
   messages: Message[];
   activity: string | null;
   streaming: boolean;
-  onSuggestion: (text: string) => void;
   onRegenerate: () => void;
   onDecide: (approvalId: string, decision: ApprovalDecision) => void;
 };
 
-/** Der Verlauf eines Chats. Ein leerer Chat zeigt den Bot und seine Vorschläge. */
+/** Der Verlauf eines Chats. Ein leerer Chat zeigt nur den Bot. */
 export function ChatView(props: Props) {
-  const { agent, messages, activity, streaming, onSuggestion } = props;
+  const { agent, messages, activity, streaming } = props;
   const { t } = useT();
   const [savingSkill, setSavingSkill] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -40,7 +39,7 @@ export function ChatView(props: Props) {
   }, [messages, activity]);
 
   if (messages.length === 0) {
-    return <EmptyState agent={agent} onSuggestion={onSuggestion} />;
+    return <EmptyState agent={agent} />;
   }
   return (
     <div className="mx-auto w-full max-w-(--chat-width) space-y-9 px-5 py-8">
@@ -307,25 +306,14 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
   );
 }
 
-/** Startbild eines neuen Chats mit Vorschlägen zum Antippen. */
-function EmptyState({ agent, onSuggestion }: Pick<Props, "agent" | "onSuggestion">) {
+/** Startbild eines neuen Chats: Figur, Name und Kurzbeschreibung des Bots. */
+function EmptyState({ agent }: Pick<Props, "agent">) {
   return (
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
       <Avatar agent={agent} size="2xl" />
       <div>
         <h1 className="text-3xl font-semibold">{agent.name}</h1>
         <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
-      </div>
-      <div className="stagger grid w-full gap-3 sm:grid-cols-3">
-        {agent.template.suggestions.map((text) => (
-          <button
-            key={text}
-            onClick={() => onSuggestion(text)}
-            className="flex h-full flex-col justify-start rounded-xl surface p-3.5 text-left text-sm leading-snug text-fg-muted hover:text-fg"
-          >
-            {text}
-          </button>
-        ))}
       </div>
     </div>
   );

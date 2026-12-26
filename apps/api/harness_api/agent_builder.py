@@ -228,7 +228,7 @@ class AgentDraft(BaseModel):
             raise ValueError(msg)
         return color
 
-    # Vorschläge stehen als Knöpfe im leeren Chat, deshalb kurz und einzeilig.
+    # Die Beispielaufträge stehen in der Vorschau des neuen Bots, deshalb kurz und einzeilig.
     @field_validator("suggestions", "suggestions_en")
     @classmethod
     def _clean_suggestions(cls, values: list[str]) -> list[str]:

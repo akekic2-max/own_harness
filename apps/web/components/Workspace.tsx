@@ -270,7 +270,6 @@ export function Workspace() {
                     messages={ws.messages}
                     activity={ws.activity}
                     streaming={ws.streaming}
-                    onSuggestion={(text) => void ws.send(text)}
                     onRegenerate={() => void ws.regenerate()}
                     onDecide={(id, decision) => void ws.decide(id, decision)}
                   />
