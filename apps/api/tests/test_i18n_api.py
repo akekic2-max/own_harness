@@ -99,7 +99,7 @@ def create_custom_agent(test_client: TestClient, payload: dict[str, object] | No
 
 
 def test_error_details_follow_header_language(client: TestClient, settings: Settings) -> None:
-    # 404 from main.py (agent lookup)
+    # 404 from bots.py (agent lookup)
     english = client.post("/api/agents/nope/chats", headers=EN)
     assert english.status_code == 404
     assert english.json()["detail"] == "Agent not found"
@@ -107,7 +107,7 @@ def test_error_details_follow_header_language(client: TestClient, settings: Sett
     assert german.status_code == 404
     assert german.json()["detail"] == "Agent nicht gefunden"
 
-    # 409 from main.py (regenerate without an answer)
+    # 409 from conversations.py (regenerate without an answer)
     chat = client.post("/api/agents/kampagnen/chats").json()
     english_conflict = client.post(f"/api/chats/{chat['id']}/regenerate", headers=EN)
     assert english_conflict.status_code == 409
@@ -146,7 +146,7 @@ def test_error_details_follow_header_language(client: TestClient, settings: Sett
     assert german_revert.status_code == 404
     assert german_revert.json()["detail"] == "Änderung nicht gefunden"
 
-    # 403 from main.py (team agent cannot be deleted)
+    # 403 from agent_routes.py (team agent cannot be deleted)
     english_team = client.delete("/api/agents/kampagnen", headers=EN)
     assert english_team.status_code == 403
     assert english_team.json()["detail"] == "This agent belongs to the team and cannot be deleted."
@@ -263,7 +263,7 @@ def test_custom_agent_translation_failure_falls_back_and_retries_after_ten_minut
 ) -> None:
     created = create_custom_agent(client)
     clock = [1000.0]
-    monkeypatch.setattr("harness_api.main.monotonic", lambda: clock[0])
+    monkeypatch.setattr("harness_api.agent_view.monotonic", lambda: clock[0])
 
     builder_model.replies = iter([])
     first = {a["id"]: a for a in client.get("/api/agents", headers=EN).json()}

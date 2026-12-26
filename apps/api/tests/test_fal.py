@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 
-from harness_api import main, media
+from harness_api import app_routes, media
 from harness_api.engine import deep_agents
 from harness_api.engine.base import McpServer
 from harness_api.main import create_app
@@ -69,7 +69,7 @@ def client(
         calls.append(str(request.url))
         return httpx.Response(200, headers={"content-type": "image/png"}, content=b"\x89PNG")
 
-    monkeypatch.setattr(main, "accepts_key", accepts_key)
+    monkeypatch.setattr(app_routes, "accepts_key", accepts_key)
     monkeypatch.setattr(deep_agents, "load_mcp_tools", load)
     monkeypatch.setattr(
         media,

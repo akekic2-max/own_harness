@@ -135,6 +135,20 @@ ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang
 
 Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage.
 
+## Aufbau des Agents
+
+Der Code liegt in `apps/api/harness_api/`. `main.py` setzt die Teile nur zusammen und startet sie.
+
+- **`*_routes.py`:** die Adressen für die Oberfläche, eine Datei je Thema (etwa Chats, Ziele, Wissen). Sie
+  nehmen Anfragen an und geben Antworten zurück, der Ablauf dahinter steht woanders.
+- **`conversations.py` und `group_conversations.py`:** der Ablauf einer Antwort im Chat und im
+  Gruppenchat. Nur sie wissen, wo gerade geantwortet wird.
+- **`bot_turns.py`:** bereitet jede Antwort vor: Modell, Apps, Werkzeuge und welche Bots gefragt werden
+  dürfen.
+- **`bots.py`:** findet einen Bot mit Name und Ordner. **`shared_documents.py`** hält das Markenprofil aktuell,
+  wenn sich Dokumente ändern.
+- **`engine/`:** die Anbindung an Deep Agents.
+
 ## Agents anpassen
 
 Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
