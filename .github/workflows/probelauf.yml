@@ -6,43 +6,16 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: windows-latest
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
-      - name: Bestehende App vortäuschen, installieren
-        shell: powershell
-        run: |
-          mkdir "$HOME\.marketing-harness" | Out-Null
-          Set-Content "$HOME\.marketing-harness\echt.txt" "bleibt"
-          $p="$HOME\harness-probelauf"; mkdir $p -Force | Out-Null
-          $env:USERPROFILE=$p; $env:HOMEPATH=$p.Substring(2); $env:HARNESS_PORT="8020"; $env:HARNESS_WEB_PORT="3020"
-          powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
-      - name: Prüfen
-        shell: powershell
-        run: |
-          (Invoke-WebRequest http://localhost:3020 -UseBasicParsing).StatusCode
-          (Invoke-WebRequest http://localhost:8020/api/setup -UseBasicParsing).Content
-          (Invoke-WebRequest http://localhost:8020/api/update -UseBasicParsing).Content
-          dir "$HOME" -Force | select Name
-          dir "$HOME\harness-probelauf" -Force | select Name
-          dir "$HOME\.marketing-harness" -Force | select Name
-          if (Test-Path "$HOME\.marketing-harness-app") { throw "falscher Ordner" }
-          if (-not (Test-Path "$HOME\harness-probelauf\.marketing-harness")) { throw "Daten am falschen Ort" }
-      - name: Entfernen
-        shell: powershell
-        run: |
-          $p="$HOME\harness-probelauf"; $env:USERPROFILE=$p; & "$p\.marketing-harness-app\harness.cmd" uninstall; Remove-Item $p -Recurse -Force
-          if (Test-Path $p) { throw "Ordner noch da" }
-          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run
-          dir "$HOME\.marketing-harness"
-      # Echte Installation: läuft der Eintrag für den automatischen Start?
-      - name: Autostart
-        shell: powershell
-        run: |
-          powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
-          & "$HOME\.marketing-harness-app\harness.cmd" stop
-          $c=(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run)."marketing-harness"; $c
-          ([wmiclass]"Win32_Process").Create($c).ReturnValue
-          Start-Sleep 45
-          (Invoke-WebRequest http://localhost:3000 -UseBasicParsing).StatusCode
-          (Invoke-WebRequest http://localhost:8000/api/health -UseBasicParsing).Content
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh
+      - run: |
+          cat ~/Library/LaunchAgents/marketing-harness.plist
+          plutil -lint ~/Library/LaunchAgents/marketing-harness.plist
+          python3 apps/device/tests/live_check.py
+      - if: failure()
+        run: tail -n 60 ~/.marketing-harness-app/logs/*
