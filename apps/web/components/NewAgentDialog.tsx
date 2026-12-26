@@ -26,21 +26,6 @@ type Props = {
 type Step = 1 | 2 | 3;
 type Busy = "questions" | "draft" | "create" | null;
 
-const EXAMPLES: { labelKey: MessageKey; textKey: MessageKey }[] = [
-  {
-    labelKey: "agent.new.example.newsletter.label",
-    textKey: "agent.new.example.newsletter.text",
-  },
-  {
-    labelKey: "agent.new.example.support.label",
-    textKey: "agent.new.example.support.text",
-  },
-  {
-    labelKey: "agent.new.example.linkedin.label",
-    textKey: "agent.new.example.linkedin.text",
-  },
-];
-
 const STEPS: { step: Step; labelKey: MessageKey }[] = [
   { step: 1, labelKey: "agent.new.step.describe" },
   { step: 2, labelKey: "agent.new.step.questions" },
@@ -210,7 +195,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
         tagline: trimmedTagline,
         color,
         figure: figureText(figure),
-        suggestions: draft.suggestions,
         instructions,
         goals: filledGoals,
         model,
@@ -266,23 +250,10 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                   onChange={(event) => setDescription(event.target.value)}
                   rows={5}
                   maxLength={2000}
-                  placeholder={t("agent.new.example.newsletter.text")}
+                  placeholder={t("agent.new.placeholder")}
                   aria-label={t("agent.new.heading")}
                   className="min-h-[140px] w-full resize-y rounded-xl border border-stroke bg-field p-3 text-sm leading-relaxed focus-field"
                 />
-                <div className="flex flex-wrap gap-2">
-                  {EXAMPLES.map((example) => (
-                    <button
-                      key={example.labelKey}
-                      type="button"
-                      onClick={() => setDescription(t(example.textKey))}
-                      title={t(example.textKey)}
-                      className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs font-medium text-fg-muted hover:border-stroke-strong hover:text-fg"
-                    >
-                      {t(example.labelKey)}
-                    </button>
-                  ))}
-                </div>
                 <ErrorText error={error} />
                 <div className="flex flex-wrap items-center gap-3">
                   <button
@@ -409,23 +380,6 @@ export function NewAgentDialog({ providers, onClose, onCreated }: Props) {
                       />
                     </div>
                   </div>
-                  {draft && draft.suggestions.length > 0 && (
-                    <div className="space-y-1.5">
-                      <span className="block text-[0.8125rem] font-medium text-fg-muted">
-                        {t("agent.new.suggestions")}
-                      </span>
-                      <ul className="flex flex-wrap gap-2">
-                        {draft.suggestions.map((suggestion) => (
-                          <li
-                            key={suggestion}
-                            className="rounded-full border border-stroke bg-pane px-3 py-1 text-xs text-fg-muted"
-                          >
-                            {suggestion}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
                 </div>
               </Section>
 

@@ -23,16 +23,6 @@ DRAFT = {
     "tagline": "Schreibt monatliche Newsletter für Bestandskunden",
     "tagline_en": "Writes monthly newsletters for existing customers",
     "color": "#2563eb",
-    "suggestions": [
-        "Schreib unseren Monatsnewsletter",
-        "Schlage drei Betreffzeilen vor",
-        "Kürze den Text auf 300 Wörter",
-    ],
-    "suggestions_en": [
-        "Write our monthly newsletter",
-        "Suggest three subject lines",
-        "Shorten the text to 300 words",
-    ],
     "instructions": (
         "# Newsletter-Agent\n\n"
         "Du bist der Newsletter-Agent und schreibst kurze monatliche Newsletter.\n\n"
@@ -53,7 +43,6 @@ NEW_AGENT = {
     "name": "Newsletter-Agent",
     "tagline": "Schreibt monatliche Newsletter",
     "color": "#2563eb",
-    "suggestions": ["Schreib den Newsletter", "Schlage Betreffzeilen vor"],
     "instructions": INSTRUCTIONS,
 }
 
@@ -253,7 +242,6 @@ def test_create_agent_persists_workspace_and_lists_custom(
     assert created["custom"] is True
     assert created["template"]["color"] == "#2563eb"
     assert created["template"]["tagline"] == NEW_AGENT["tagline"]
-    assert created["template"]["suggestions"] == NEW_AGENT["suggestions"]
 
     workspace = tmp_path / "agents" / created["id"]
     assert (workspace / "instructions.md").read_text(encoding="utf-8") == with_standard_sections(
@@ -276,7 +264,6 @@ def test_create_agent_persists_workspace_and_lists_custom(
     assert records[0]["name"] == "Newsletter-Agent"
     assert records[0]["owner"] == "Admir"
     assert records[0]["label"] == "Newsletter"
-    assert records[0]["suggestions"] == NEW_AGENT["suggestions"]
     assert records[0]["created_at"]
 
     agents = client.get("/api/agents").json()
@@ -336,8 +323,6 @@ def test_create_agent_validates_fields(client: TestClient) -> None:
         {**NEW_AGENT, "tagline": ""},
         {**NEW_AGENT, "tagline": "x" * 121},
         {**NEW_AGENT, "color": "blue"},
-        {**NEW_AGENT, "suggestions": ["x" * 201]},
-        {**NEW_AGENT, "suggestions": ["ok"] * 7},
         {**NEW_AGENT, "instructions": ""},
         {**NEW_AGENT, "instructions": "x" * 50_001},
         {**NEW_AGENT, "goals": [{"title": "", "desired_outcome": "x", "next_step": "y"}]},

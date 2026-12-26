@@ -11,7 +11,7 @@ import secrets
 import shutil
 import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -36,10 +36,8 @@ class CustomAgent:
     label: str
     tagline: str
     color: str
-    suggestions: list[str]
     created_at: str
     tagline_en: str = ""
-    suggestions_en: list[str] = field(default_factory=list)
 
 
 def _slug(value: str, fallback: str) -> str:
@@ -79,12 +77,6 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
             created_at = str(item.get("created_at", ""))
         except KeyError:
             continue
-        suggestions = [
-            str(value) for value in item.get("suggestions", []) if isinstance(value, str)
-        ]
-        suggestions_en = [
-            str(value) for value in item.get("suggestions_en", []) if isinstance(value, str)
-        ]
         agents.append(
             CustomAgent(
                 id=agent_id,
@@ -93,10 +85,8 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
                 label=str(item.get("label") or custom_label(name)),
                 tagline=tagline,
                 color=color,
-                suggestions=suggestions,
                 created_at=created_at,
                 tagline_en=str(item.get("tagline_en") or ""),
-                suggestions_en=suggestions_en,
             )
         )
     return agents
@@ -120,13 +110,11 @@ def custom_profile(agent: CustomAgent, data_dir: Path) -> AgentProfile:
         "label": agent.label,
         "tagline": agent.tagline,
         "color": agent.color,
-        "suggestions": agent.suggestions,
     }
-    if agent.tagline_en or agent.suggestions_en:
+    if agent.tagline_en:
         ui["en"] = {
             "label": agent.label,
             "tagline": agent.tagline_en,
-            "suggestions": agent.suggestions_en,
         }
     config: dict[str, object] = {
         "name": agent.name,
@@ -147,11 +135,9 @@ def add_custom_agent(
     name: str,
     tagline: str,
     color: str,
-    suggestions: list[str],
     instructions: str,
     goals: Sequence[GoalInput] = (),
     tagline_en: str = "",
-    suggestions_en: Sequence[str] = (),
 ) -> AgentProfile:
     """Create a custom agent workspace and record, returning its profile."""
     custom = load_custom_agents(data_dir)
@@ -169,10 +155,8 @@ def add_custom_agent(
         label=custom_label(name),
         tagline=tagline,
         color=color,
-        suggestions=list(suggestions),
         created_at=datetime.now(UTC).isoformat(),
         tagline_en=tagline_en,
-        suggestions_en=list(suggestions_en),
     )
     workspace = data_dir / "agents" / agent_id
     workspace.mkdir(parents=True, exist_ok=True)
@@ -206,22 +190,14 @@ def delete_custom_agent(data_dir: Path, agent_id: str) -> bool:
     return True
 
 
-def save_custom_agent_ui_translation(
-    data_dir: Path, agent_id: str, *, tagline_en: str, suggestions_en: Sequence[str]
-) -> bool:
+def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_en: str) -> bool:
     """Store one custom agent's English UI texts; return False when the agent is unknown."""
     custom = load_custom_agents(data_dir)
     updated: list[CustomAgent] = []
     found = False
     for agent in custom:
         if agent.id == agent_id:
-            updated.append(
-                replace(
-                    agent,
-                    tagline_en=tagline_en,
-                    suggestions_en=list(suggestions_en),
-                )
-            )
+            updated.append(replace(agent, tagline_en=tagline_en))
             found = True
         else:
             updated.append(agent)

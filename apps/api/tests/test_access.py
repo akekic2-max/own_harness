@@ -19,7 +19,6 @@ BOT = {
     "name": "Texter",
     "tagline": "Schreibt Texte",
     "color": "#2563eb",
-    "suggestions": [],
     "instructions": "Du schreibst kurze, klare Texte für das Marketing.",
 }
 

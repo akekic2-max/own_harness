@@ -88,7 +88,7 @@ class Template:
 def localized_ui(template: Template, language: str = "de") -> dict[str, Any]:
     """Return the template's UI texts in the requested language, falling back to German.
 
-    English texts live in `ui.en` (`label`, `tagline`, `suggestions`); `description_en`
+    English texts live in `ui.en` (`label`, `tagline`); `description_en`
     is the optional English description used when no English tagline is set.
     """
     ui = template.ui
@@ -113,9 +113,6 @@ def localized_ui(template: Template, language: str = "de") -> dict[str, Any]:
         description_en = template.config.get("description_en")
         if isinstance(description_en, str) and description_en.strip():
             localized["tagline"] = description_en
-    suggestions = pick("suggestions")
-    if isinstance(suggestions, list) and suggestions:
-        localized["suggestions"] = suggestions
     return localized
 
 
