@@ -17,7 +17,7 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
-import { Tour } from "@/components/Tour";
+import { Tour } from "@/components/tour/Tour";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -99,7 +99,7 @@ export function Workspace() {
   };
   const closeArea = () => showArea(null);
 
-  // Die Tour zeigt auf das Eingabefeld im Chat, also muss der Chat zu sehen sein.
+  // Nach der Tour soll der Chat zu sehen sein, egal was vorher offen war.
   const startTour = () => {
     setSettings(null);
     closeArea();
@@ -340,11 +340,11 @@ export function Workspace() {
             onOpenKnowledge={() => showArea("knowledge")}
           />
         )}
-        {area === "knowledge" && <KnowledgeWindow agents={ws.agents} onClose={closeArea} />}
-        {area === "goals" && (
+        {!tourOpen && area === "knowledge" && <KnowledgeWindow agents={ws.agents} onClose={closeArea} />}
+        {!tourOpen && area === "goals" && (
           <GoalsWindow agents={ws.agents} onClose={closeArea} onWaiting={setWaitingGoals} />
         )}
-        {area === "approvals" && (
+        {!tourOpen && area === "approvals" && (
           <ApprovalsWindow
             agents={ws.agents}
             open={approvals.open}
@@ -398,9 +398,10 @@ export function Workspace() {
         )}
         {tourOpen && (
           <Tour
-            onStop={(stop) => setMenuOpen(stop !== "chat")}
+            agents={ws.agents}
+            onArea={setArea}
             onClose={() => {
-              setMenuOpen(false);
+              setArea(null);
               setTourOpen(false);
               update({ tourSeen: true });
             }}

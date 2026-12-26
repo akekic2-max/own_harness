@@ -72,7 +72,6 @@ export function Sidebar(props: Props) {
         </button>
         <button
           type="button"
-          data-tour="knowledge"
           onClick={props.onOpenKnowledge}
           aria-current={props.knowledgeOpen ? "page" : undefined}
           className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
@@ -82,7 +81,6 @@ export function Sidebar(props: Props) {
         </button>
         <button
           type="button"
-          data-tour="goals"
           onClick={props.onOpenGoals}
           aria-current={props.goalsOpen ? "page" : undefined}
           className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
@@ -105,7 +103,6 @@ export function Sidebar(props: Props) {
         </button>
         <button
           type="button"
-          data-tour="approvals"
           onClick={props.onOpenApprovals}
           aria-current={props.approvalsOpen ? "page" : undefined}
           className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
@@ -298,7 +295,7 @@ function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, o
   const { t } = useT();
   const working = useContext(WorkingAgents);
   return (
-    <section data-tour="bots">
+    <section>
       <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
       <ul className="space-y-px">
         {agents.map((agent) => (
@@ -481,7 +478,7 @@ function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
   const { t } = useT();
   const { name: owner } = useMe();
   return (
-    <div data-tour="profile" className="mt-auto flex items-center gap-1 border-t border-stroke pt-2.5">
+    <div className="mt-auto flex items-center gap-1 border-t border-stroke pt-2.5">
       <button
         onClick={onOpenSettings}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 pr-2 pl-1.5 text-left hover:bg-hover"
