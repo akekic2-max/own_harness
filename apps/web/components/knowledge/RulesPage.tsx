@@ -6,8 +6,8 @@ import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
 import { Markdown } from "../Markdown";
-import { Entry } from "./Entry";
 import { SectionHead } from "./ListSection";
+import { RuleList } from "./RuleList";
 import { RulesForm } from "./RulesForm";
 import { parseRules, rulesBody } from "./rules";
 import { EditButton, ErrorCard } from "./shared";
@@ -66,19 +66,7 @@ export function RulesPage() {
             }}
           />
         ) : rules ? (
-          <ol className="stagger space-y-3">
-            {rules.map((rule, index) => (
-              <li key={index} className="tint-card flex gap-4 rounded-2xl px-5 py-4">
-                <span
-                  aria-hidden
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pane text-xs font-semibold text-fg-muted tabular-nums"
-                >
-                  {index + 1}
-                </span>
-                <Entry text={rule} />
-              </li>
-            ))}
-          </ol>
+          <RuleList rules={rules} />
         ) : (
           <div className="prose-quiet-code max-w-[46rem] wrap-anywhere">
             <Markdown text={rulesBody(content)} />

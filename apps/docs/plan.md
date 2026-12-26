@@ -181,8 +181,9 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Darum läuft die App beim Update weiter und kann zurück auf die vorige Version.
    - Der Knopf legt nur eine Datei ab. Das Update macht der Wächter, auf dem Server `apps/update.sh`.
    - Neu ist, was auf `main` liegt. Eigene Versionsnummern gibt es bewusst nicht.
-13. ✅ **Kurze Tour** – sechs Stationen zum Durchklicken (`components/Tour.tsx`), einmal nach der
-   Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
+13. ✅ **Kurze Tour** – erklärt Ziele, Freigaben und Wissen in je einem Schritt, mit
+   gekennzeichneten Beispielen aus denselben Bauteilen wie die echten Seiten (`components/tour/`).
+   Einmal nach der Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
    - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
 
 ## Prüfung pro Schritt

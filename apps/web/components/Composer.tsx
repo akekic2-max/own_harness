@@ -101,7 +101,6 @@ export function Composer(props: Props) {
   return (
     <div className="mx-auto w-full max-w-(--chat-width) px-5 pb-3">
       <div
-        data-tour="chat"
         className="rounded-3xl border border-stroke bg-raised p-2 shadow-composer focus-within:border-stroke-strong"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
