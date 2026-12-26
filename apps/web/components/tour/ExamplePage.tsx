@@ -6,26 +6,26 @@ import { useT } from "@/lib/i18n";
 import { ApprovalCard } from "../ApprovalCard";
 import { GoalList } from "../goals/GoalList";
 import { PlusIcon } from "../Icons";
-import { BotIcon } from "../knowledge/BotIcon";
-import { BrandSheet } from "../knowledge/BrandSheet";
-import { ChangeDetails } from "../knowledge/ChangeDetails";
-import { KnowledgeNav, type SectionKey } from "../knowledge/KnowledgeNav";
-import { ListRow } from "../knowledge/ListSection";
+import { KnowledgeNav } from "../knowledge/KnowledgeNav";
 import { RuleList } from "../knowledge/RuleList";
-import { TypeTile } from "../knowledge/shared";
-import { approval, brand, learned, runningGoal, waitingGoal } from "./examples";
-import type { TourStep } from "./steps";
+import { approval, runningGoal, waitingGoal } from "./examples";
+
+/** The areas the tour explains, one step each. The names match the areas of the main screen. */
+export const TOUR_AREAS = ["goals", "approvals", "knowledge"] as const;
+
+export type TourArea = (typeof TOUR_AREAS)[number];
 
 const nothing = () => {};
 
 /**
  * Ein Bereich mit erfundenen Inhalten, denn bei neuen Nutzern ist er noch leer. Gebaut ist er aus
- * denselben Teilen wie der echte. Solange die Tour läuft, lässt sich darin nichts anklicken.
+ * denselben Teilen wie der echte. `data-tour` markiert, was die Tour hervorhebt. Solange sie läuft,
+ * lässt sich darin nichts anklicken.
  */
-export function ExamplePage({ step, agents }: { step: TourStep; agents: Agent[] }) {
-  if (step.area === "goals") return <Goals agents={agents} />;
-  if (step.area === "approvals") return <Approvals agent={agents[0]} />;
-  return <Knowledge section={step.name} agents={agents} />;
+export function ExamplePage({ area, agents }: { area: TourArea; agents: Agent[] }) {
+  if (area === "goals") return <Goals agents={agents} />;
+  if (area === "approvals") return <Approvals agent={agents[0]} />;
+  return <Knowledge />;
 }
 
 /** Überschrift mit dem Hinweis, dass alles darunter nur ein Beispiel ist. */
@@ -45,22 +45,20 @@ function Head({ title, children }: { title: string; children?: ReactNode }) {
 
 function Goals({ agents }: { agents: Agent[] }) {
   const { t } = useT();
-  const list = { agents, onOpen: nothing };
   return (
     <>
       <Head title={t("goals.window.title")}>
-        <span data-tour="newGoal" className="btn-primary inline-flex items-center gap-1.5">
+        <span className="btn-primary inline-flex items-center gap-1.5">
           <PlusIcon className="h-4 w-4" />
           {t("goals.new.button")}
         </span>
       </Head>
-      <div className="space-y-10">
-        <div data-tour="question">
-          <GoalList {...list} goals={[waitingGoal(t, agents[agents.length - 1])]} />
-        </div>
-        <div data-tour="goal">
-          <GoalList {...list} goals={[runningGoal(t, agents[0])]} />
-        </div>
+      <div data-tour>
+        <GoalList
+          agents={agents}
+          goals={[waitingGoal(t, agents[agents.length - 1]), runningGoal(t, agents[0])]}
+          onOpen={nothing}
+        />
       </div>
     </>
   );
@@ -71,11 +69,11 @@ function Approvals({ agent }: { agent: Agent }) {
   return (
     <>
       <Head title={t("chat.approvals.title")} />
-      <div data-tour="approval">
+      <div data-tour>
         <ApprovalCard
           approval={approval(t)}
           agentName={agent.name}
-          canAlways
+          canAlways={agent.owned}
           disabled={false}
           onDecide={nothing}
         />
@@ -84,41 +82,15 @@ function Approvals({ agent }: { agent: Agent }) {
   );
 }
 
-function Knowledge({ section, agents }: { section: SectionKey; agents: Agent[] }) {
+/** Die Regeln stehen stellvertretend für alle Reiter, denn sie versteht man auf einen Blick. */
+function Knowledge() {
   const { t } = useT();
   return (
     <>
       <Head title={t("knowledge.window.title")} />
-      <div data-tour={section} className="space-y-9">
-        <KnowledgeNav section={section} onSelect={nothing} />
-        {section === "brand" && (
-          <BrandSheet profile={brand(t)} canEdit={false} onEdit={async () => {}} />
-        )}
-        {section === "rules" && (
-          <RuleList rules={[t("tour.example.rule.1"), t("tour.example.rule.2")]} />
-        )}
-        {section === "documents" && (
-          <ul className="divide-y divide-stroke">
-            {[t("tour.example.document.1"), t("tour.example.document.2")].map((name) => (
-              <ListRow key={name} icon={<TypeTile name={name} />} title={name} meta="">
-                {() => null}
-              </ListRow>
-            ))}
-          </ul>
-        )}
-        {section === "learned" && (
-          <ul>
-            <ListRow
-              icon={<BotIcon agent={agents[0]} />}
-              title={t("tour.example.learned.title")}
-              line={t("tour.example.learned.reason")}
-              meta=""
-              startOpen
-            >
-              {() => <ChangeDetails change={learned(t)} title="" onChanged={nothing} />}
-            </ListRow>
-          </ul>
-        )}
+      <div data-tour className="space-y-9">
+        <KnowledgeNav section="rules" onSelect={nothing} />
+        <RuleList rules={[t("tour.example.rule.1"), t("tour.example.rule.2")]} />
       </div>
     </>
   );

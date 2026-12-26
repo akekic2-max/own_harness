@@ -3,10 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { useMe } from "@/lib/me";
 import { OverlayWindow } from "../OverlayWindow";
-import { ExamplePage } from "./ExamplePage";
-import { STEPS, type TourArea } from "./steps";
+import { ExamplePage, TOUR_AREAS, type TourArea } from "./ExamplePage";
 
 const CARD_WIDTH = 320;
 /** Reicht für Titel, Text und Knöpfe, auch wenn der Text umbricht. */
@@ -16,8 +14,8 @@ const GAP = 14;
 const PADDING = 12;
 
 /**
- * Erklärt Ziele, Freigaben und Wissen von innen: Die Tour zeigt den Bereich mit einem Beispiel, hebt
- * darin eine Stelle hervor und sagt, wozu sie da ist. Ein echtes <dialog> sperrt solange alles
+ * Erklärt Ziele, Freigaben und Wissen in je einem Schritt: Die Tour zeigt den Bereich mit einem
+ * Beispiel und sagt, wozu er da ist. Bewusst knapp, Einzelheiten stehen in den Bereichen selbst. Ein echtes <dialog> sperrt solange alles
  * dahinter und hält den Fokus.
  */
 export function Tour(props: {
@@ -27,16 +25,13 @@ export function Tour(props: {
   onClose: () => void;
 }) {
   const { t } = useT();
-  const { is_admin: isAdmin } = useMe();
-  // Die Bots lernen aus den Chats des Admins, und nur er kann Gelerntes rückgängig machen.
-  const steps = STEPS.filter((entry) => entry.name !== "learned" || isAdmin);
   const [index, setIndex] = useState(0);
   const [spot, setSpot] = useState<DOMRect | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
   const example = useRef<HTMLDivElement>(null);
-  const step = steps[index];
-  const last = index === steps.length - 1;
+  const area = TOUR_AREAS[index];
+  const last = index === TOUR_AREAS.length - 1;
   const { onArea } = props;
 
   useEffect(() => {
@@ -47,15 +42,13 @@ export function Tour(props: {
     return () => element?.close();
   }, []);
 
-  useEffect(() => onArea(step.area), [step.area]);
+  useEffect(() => onArea(area), [area]);
 
   // Misst die Stelle neu, sobald sich ihre Größe ändert, etwa weil das Fenster schmaler wird.
   useLayoutEffect(() => {
-    const target = example.current?.querySelector(`[data-tour="${step.name}"]`);
+    const target = example.current?.querySelector("[data-tour]");
     if (!target) return;
     target.scrollIntoView({ block: "nearest" });
-    // Auf dem Handy passen nicht alle Reiter von „Wissen“ nebeneinander.
-    target.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     const measure = () => setSpot(target.getBoundingClientRect());
     measure();
     const observer = new ResizeObserver(measure);
@@ -65,16 +58,16 @@ export function Tour(props: {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [step.name]);
+  }, [area]);
 
   const go = (by: number) =>
-    setIndex((current) => Math.min(steps.length - 1, Math.max(0, current + by)));
+    setIndex((current) => Math.min(TOUR_AREAS.length - 1, Math.max(0, current + by)));
 
   return (
     <>
-      <OverlayWindow label={t("tour.example")} scrollKey={step.area} onClose={props.onClose}>
+      <OverlayWindow label={t("tour.example")} scrollKey={area} onClose={props.onClose}>
         <div ref={example}>
-          <ExamplePage step={step} agents={props.agents} />
+          <ExamplePage area={area} agents={props.agents} />
         </div>
       </OverlayWindow>
       <dialog
@@ -105,10 +98,10 @@ export function Tour(props: {
         >
           <div aria-live="polite">
             <p className="text-xs font-medium text-fg-subtle">
-              {t("tour.progress", { step: index + 1, total: steps.length })}
+              {t("tour.progress", { step: index + 1, total: TOUR_AREAS.length })}
             </p>
-            <h2 className="mt-1 text-lg font-semibold">{t(`tour.${step.name}.title`)}</h2>
-            <p className="mt-1.5 text-sm text-fg-muted">{t(`tour.${step.name}.text`)}</p>
+            <h2 className="mt-1 text-lg font-semibold">{t(`tour.${area}.title`)}</h2>
+            <p className="mt-1.5 text-sm text-fg-muted">{t(`tour.${area}.text`)}</p>
           </div>
           <div className="mt-5 flex items-center gap-2">
             {!last && (
@@ -141,20 +134,13 @@ export function Tour(props: {
   );
 }
 
-/** Rechts neben der Stelle, wenn dort Platz ist. Sonst darüber oder darunter. */
+/** Mittig unter der Stelle. Reicht der Platz dort nicht, liegt die Karte unten auf ihr. */
 function cardPosition(spot: DOMRect): CSSProperties {
   const { innerWidth, innerHeight } = window;
   const width = Math.min(CARD_WIDTH, innerWidth - 2 * GAP);
-  const lowerHalf = spot.top + spot.height / 2 > innerHeight / 2;
-
-  if (spot.right + PADDING + 2 * GAP + width <= innerWidth) {
-    const left = spot.right + PADDING + GAP;
-    if (lowerHalf) return { width, left, bottom: innerHeight - spot.bottom - PADDING };
-    return { width, left, top: spot.top - PADDING };
-  }
-  const centered = spot.left + (spot.width - width) / 2;
-  const left = Math.min(innerWidth - width - GAP, Math.max(GAP, centered));
-  // Ist die Stelle fast so hoch wie das Fenster, liegt die Karte unten auf ihr.
-  if (lowerHalf && spot.top > CARD_HEIGHT) return { width, left, bottom: innerHeight - spot.top + PADDING + GAP };
-  return { width, left, top: Math.min(spot.bottom + PADDING + GAP, innerHeight - CARD_HEIGHT) };
+  return {
+    width,
+    left: spot.left + (spot.width - width) / 2,
+    top: Math.min(spot.bottom + PADDING + GAP, innerHeight - CARD_HEIGHT),
+  };
 }

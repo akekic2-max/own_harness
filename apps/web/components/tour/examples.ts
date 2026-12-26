@@ -1,10 +1,4 @@
-import type {
-  Agent,
-  Approval,
-  BrandProfile,
-  DashboardGoal,
-  KnowledgeChange,
-} from "@/lib/api";
+import type { Agent, Approval, DashboardGoal } from "@/lib/api";
 import type { useT } from "@/lib/i18n";
 
 type T = ReturnType<typeof useT>["t"];
@@ -64,38 +58,4 @@ export const approval = (t: T): Approval => ({
     { name: t("tour.example.approval.subject"), value: t("tour.example.approval.subjectValue") },
   ],
   status: "pending",
-});
-
-const color = (hex: string, name: string) => ({ hex, name, role: null, rgb: null, cmyk: null, sources: [] });
-
-export const brand = (t: T): BrandProfile => ({
-  brand_name: t("tour.example.brand.name"),
-  description: t("tour.example.brand.description"),
-  colors: [
-    color("#1F4D3A", t("tour.example.brand.color.1")),
-    color("#E8B04A", t("tour.example.brand.color.2")),
-  ],
-  fonts: [],
-  tone: { summary: t("tour.example.brand.tone"), traits: [], do: [], dont: [], examples: [] },
-  brief: null,
-  audience: null,
-  positioning: null,
-  notes: "",
-  updated_at: null,
-  generated_by: null,
-  edited: [],
-});
-
-export const learned = (t: T): KnowledgeChange => ({
-  id: 0,
-  run_id: null,
-  path: "",
-  action: "updated",
-  reason: "",
-  source: "",
-  before: t("tour.example.learned.before"),
-  after: t("tour.example.learned.after"),
-  created_at: NOW(),
-  reverted_at: null,
-  agents: [],
 });
