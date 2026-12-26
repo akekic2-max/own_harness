@@ -78,8 +78,6 @@ from harness_api.group_conversations import GroupConversations
 from harness_api.i18n import Language, language_from, localize_chat_title, tr
 from harness_api.knowledge import (
     KnowledgeError,
-    add_document,
-    delete_document,
     document_file,
     document_text,
     fachwissen_overview,
@@ -109,6 +107,7 @@ from harness_api.routines import (
     run_scheduler,
 )
 from harness_api.setup_routes import ModelBuilder, setup_router
+from harness_api.shared_documents import SharedDocuments
 from harness_api.skill_routes import skill_router
 from harness_api.sse import event_response
 from harness_api.store import (
@@ -600,6 +599,7 @@ def create_app(
     profiles = ProfileRegistry(settings.team_file, settings.templates_dir, settings.data_dir)
     builder_source = builder or AgentBuilder(settings)
     brand_source = brand_builder or BrandProfileBuilder(settings)
+    documents = SharedDocuments(settings.data_dir, brand_source)
     store = Store(settings.data_dir / "harness.sqlite")
     admin_name = settings.admin_name or default_owner(settings.team_file)
     people = People(store.path, admin_name, settings.access_code)
@@ -1358,8 +1358,7 @@ def create_app(
     def list_knowledge_documents() -> list[dict[str, object]]:
         return list_documents(settings.data_dir)
 
-    # Speichert Original und Text. Das Markenprofil entsteht danach im Hintergrund, damit niemand
-    # darauf warten muss.
+    # Speichert Original und Text.
     @app.post("/api/knowledge/documents", status_code=201)
     def upload_knowledge_document(
         body: KnowledgeUpload, background_tasks: BackgroundTasks
@@ -1369,18 +1368,14 @@ def create_app(
         except binascii.Error as error:
             raise HTTPException(422, "Datei konnte nicht gelesen werden") from error
         try:
-            entry = add_document(settings.data_dir, body.name, data)
+            return documents.add(body.name, data, background_tasks.add_task)
         except KnowledgeError as error:
             raise HTTPException(error.status_code, str(error)) from error
-        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
-        return entry
 
-    # Auch hier wird das Markenprofil neu gelesen, sonst stünde darin noch, was im Dokument stand.
     @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
     def remove_knowledge_document(doc_id: str, background_tasks: BackgroundTasks) -> None:
-        if not delete_document(settings.data_dir, doc_id):
+        if not documents.remove(doc_id, background_tasks.add_task):
             raise HTTPException(404, "Dokument nicht gefunden")
-        background_tasks.add_task(refresh_brand_profile, settings.data_dir, brand_source)
 
     # Das Original immer als Download, nie im Browser geöffnet: Eine Datei könnte Skripte
     # enthalten.
