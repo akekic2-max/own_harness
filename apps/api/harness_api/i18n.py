@@ -123,6 +123,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Der Admin muss {name} zuerst einrichten.": "The admin has to set up {name} first.",
     "Anmeldung abgebrochen.": "Sign-in cancelled.",
     "{name} ist verbunden.": "{name} is connected.",
+    "Der erste Schlüssel beginnt mit xoxb-, der zweite mit xapp-.": (
+        "The first key starts with xoxb-, the second with xapp-."
+    ),
     "Slack lehnt einen der Schlüssel ab ({reason}).": "Slack rejects one of the keys ({reason}).",
     "Slack ist gerade nicht erreichbar.": "Slack cannot be reached right now.",
     # Knowledge documents

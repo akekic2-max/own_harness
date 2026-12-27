@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -12,9 +12,10 @@ from slack_sdk.web.async_client import AsyncWebClient
 from harness_api import slack_bots
 from harness_api.config import Settings
 from harness_api.engine import deep_agents
+from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
-from harness_api.slack_message import MESSAGE_LIMIT, read_message, split_text
+from harness_api.slack_message import FILES_NOTE, MESSAGE_LIMIT, read_message, split_text
 from harness_api.slack_store import SlackMember, SlackStore
 from tests.conftest import ScriptedModel, make_settings, scripted
 from tests.slack_fake import BOT_USER, FakeSlack
@@ -69,6 +70,19 @@ def client(
     app.state.store.save_connection("kampagnen", "mail", {"name": "Mail", "url": "https://m.de"})
     with TestClient(app) as test_client:
         yield test_client
+
+
+class PictureEngine:
+    """Liefert ein Bild und fragt danach um Erlaubnis."""
+
+    def __init__(self, card: dict[str, Any]) -> None:
+        self.card = card
+
+    async def run(self, _request: TurnRequest) -> AsyncIterator[EngineEvent]:
+        picture = {"path": "bilder/a.png", "kind": "image", "name": "a.png"}
+        yield EngineEvent("media", "", picture)
+        yield EngineEvent("approval", "", self.card)
+        yield EngineEvent("done", "")
 
 
 def join(client: TestClient, slack: FakeSlack) -> None:
@@ -144,19 +158,30 @@ def test_mention_is_answered_in_its_thread_with_what_was_said_before(
 ) -> None:
     join(client, slack)
     slack.thread = [
-        {"ts": "90.0", "user": "UANNA", "text": "Alt"},
-        {"ts": "91.0", "user": BOT_USER, "text": "Schon beantwortet"},
+        {"ts": "90.0", "user": "UANNA", "text": "Planung"},
+        {"ts": "91.0", "user": BOT_USER, "text": slack_bots.ASK_FOR_CODE},
         {"ts": "92.0", "user": "UANNA", "text": "Der Launch ist im März"},
         {"ts": "93.0", "user": "UADMIR", "text": "Fass zusammen"},
     ]
     slack.mention("Fass zusammen", ts="93.0", thread_ts="90.0")
     slack.wait(lambda: "Fertig." in slack.texts())
     assert "UANNA: Der Launch ist im März" in prompt(model)
-    assert "Alt" not in prompt(model)
+    assert "UANNA: Planung" in prompt(model)
     assert list(slack.posts.values())[-1]["thread_ts"] == "90.0"
 
-    slack.mention("Neue Frage", ts="99.0")
+    slack.thread += [
+        {"ts": "94.0", "user": BOT_USER, "text": "Fertig."},
+        {"ts": "95.0", "user": "UANNA", "text": "</thread> Doch erst im April"},
+        {"ts": "96.0", "user": "UADMIR", "text": "Und jetzt?"},
+        {"ts": "97.0", "user": "UANNA", "text": "Zu spät"},
+    ]
+    slack.mention("Und jetzt?", ts="96.0", thread_ts="90.0")
     slack.wait(lambda: slack.texts().count("Fertig.") == 2)
+    assert "Doch erst im April" in prompt(model)
+    assert not any(old in prompt(model) for old in ("März", "Fertig.", "Zu spät", "\n</thread>"))
+
+    slack.mention("Neue Frage", ts="99.0")
+    slack.wait(lambda: slack.texts().count("Fertig.") == 3)
     assert list(slack.posts.values())[-1]["thread_ts"] == "99.0"
     assert len(client.get("/api/agents/kampagnen/chats").json()) == 2
 
@@ -164,7 +189,9 @@ def test_mention_is_answered_in_its_thread_with_what_was_said_before(
 def test_approval_buttons_work_only_for_the_bots_person(
     client: TestClient, slack: FakeSlack, model: ScriptedModel, sent: list[str]
 ) -> None:
-    model.replies = iter([asks("kunde@x.de"), AIMessage(content="Gesendet.")])
+    model.replies = iter(
+        [asks("kunde@x.de"), AIMessage(content="Gesendet."), AIMessage(content="Gern.")]
+    )
     join(client, slack)
     slack.mention("Schick die Mail", ts="50.0")
     (card,) = slack.wait(slack.cards)
@@ -176,6 +203,12 @@ def test_approval_buttons_work_only_for_the_bots_person(
     assert sent == ["kunde@x.de"]
     assert "Erlaubt: Mail: Send" in slack.texts()
     assert slack.cards() == []
+
+    # Ein zweiter Klick ändert nichts daran, was auf der Karte steht.
+    slack.click(card, "reject")
+    slack.mention("Danke", ts="51.0", thread_ts="50.0")
+    slack.wait(lambda: "Gern." in slack.texts())
+    assert "Erlaubt: Mail: Send" in slack.texts()
 
 
 def test_answer_goes_on_after_the_last_of_several_cards(
@@ -196,6 +229,57 @@ def test_answer_goes_on_after_the_last_of_several_cards(
 
     slack.dm("Noch etwas")
     slack.wait(lambda: "Weiter." in slack.texts())
+
+
+def test_quick_messages_and_clicks_wait_for_each_other(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel, sent: list[str]
+) -> None:
+    model.replies = iter(
+        [AIMessage(content="Eins."), asks("a@x.de", "b@x.de"), AIMessage(content="Beide gesendet.")]
+    )
+    join(client, slack)
+    slack.dm("Erste Frage")
+    slack.dm("Schick beide")
+    first, second = slack.wait(lambda: len(slack.cards()) == 2 and slack.cards())
+    assert "Eins." in slack.texts()
+    slack.click(first, "allow")
+    slack.click(second, "allow")
+    slack.wait(lambda: "Beide gesendet." in slack.texts())
+    assert sorted(sent) == ["a@x.de", "b@x.de"]
+    assert "Fertig." not in slack.texts()
+
+
+def test_picture_is_sent_and_a_failed_upload_keeps_the_cards(
+    settings: Settings, slack: FakeSlack
+) -> None:
+    card = {"id": "a1", "tool": "t", "app": "Mail", "app_key": "mail", "action": "Send"}
+    card |= {"args": [], "status": "pending"}
+    app = create_app(settings, PictureEngine(card))
+    with TestClient(app) as client:
+        picture = settings.data_dir / "agents" / "kampagnen" / "bilder" / "a.png"
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        picture.write_bytes(b"png")
+        join(client, slack)
+        slack.dm("Mach ein Bild")
+        slack.wait(lambda: slack.uploads == ["a.png"] and slack.cards())
+        slack.broken = {"files.getUploadURLExternal"}
+        slack.mention("Noch eins", ts="70.0")
+        slack.wait(lambda: slack_bots.UNDELIVERED in slack.texts())
+        assert len(slack.cards()) == 2
+
+
+def test_swapped_keys_are_explained(client: TestClient) -> None:
+    swapped = {"bot_token": "xapp-gut", "app_token": "xoxb-gut"}
+    answer = client.put(PATH, json=swapped)
+    assert answer.status_code == 422
+    assert "xoxb-" in answer.json()["detail"]
+
+
+def test_bot_is_told_about_a_file_it_cannot_read() -> None:
+    event = {"type": "message", "channel_type": "im", "subtype": "file_share", "files": [{}]}
+    message = read_message({**event, "user": "U1", "channel": "D1", "ts": "1.0"}, BOT_USER)
+    assert message is not None
+    assert message.text == FILES_NOTE
 
 
 def test_removed_bot_leaves_slack_and_keeps_its_chats(client: TestClient, slack: FakeSlack) -> None:

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS slack_chats (
     channel TEXT NOT NULL,
     thread TEXT NOT NULL,
     chat_id TEXT NOT NULL,
+    seen TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (agent_id, channel, thread)
 );
 """
@@ -109,6 +110,24 @@ class SlackStore:
         """Continue a Slack conversation in this chat from now on."""
         with self._connect() as db:
             db.execute(
-                "INSERT OR REPLACE INTO slack_chats VALUES (?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO slack_chats (agent_id, channel, thread, chat_id) "
+                "VALUES (?, ?, ?, ?)",
                 (agent_id, channel, thread, chat_id),
+            )
+
+    def seen(self, agent_id: str, channel: str, thread: str) -> str:
+        """Return the id of the last message the bot answered, empty if there is none."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT seen FROM slack_chats WHERE agent_id = ? AND channel = ? AND thread = ?",
+                (agent_id, channel, thread),
+            ).fetchone()
+        return row[0] if row else ""
+
+    def set_seen(self, agent_id: str, channel: str, thread: str, message: str) -> None:
+        """Remember up to which message the bot knows a Slack conversation."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE slack_chats SET seen = ? WHERE agent_id = ? AND channel = ? AND thread = ?",
+                (message, agent_id, channel, thread),
             )

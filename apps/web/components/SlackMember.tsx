@@ -15,7 +15,14 @@ export function SlackMember({ agent }: { agent: Agent }) {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(
-    () => api.slack(agent.id).then(setSlack).catch((failure: Error) => setError(failure.message)),
+    async () => {
+      try {
+        setSlack(await api.slack(agent.id));
+        setError(null);
+      } catch (failure) {
+        setError((failure as Error).message);
+      }
+    },
     [agent.id],
   );
   // Ob der Code in Slack angekommen ist oder die Verbindung steht, erfährt die Seite nur durch Nachfragen.

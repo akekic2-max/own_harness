@@ -87,6 +87,8 @@ class Conversations:
         args: Mapping[str, str],
         message: str,
         language: str,
+        *,
+        attended: bool = True,
     ) -> AsyncIterator[str]:
         """Store one decision; the turn continues once its whole batch is decided."""
         chat = self._idle(chat_id)
@@ -119,7 +121,15 @@ class Conversations:
             item.kind == HEARTBEAT_KIND and item.chat_id == chat_id
             for item in self.store.list_routines(chat.agent_id)
         )
-        return await self._start(chat, "", [], language=language, batch=batch, heartbeat=heartbeat)
+        return await self._start(
+            chat,
+            "",
+            [],
+            language=language,
+            batch=batch,
+            heartbeat=heartbeat,
+            attended=attended,
+        )
 
     # Nach einer Freigabe geht das nicht, weil die Aktion schon ausgeführt sein kann und sonst
     # doppelt liefe.

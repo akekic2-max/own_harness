@@ -12,12 +12,14 @@ from harness_api.people import People
 from harness_api.slack_bots import SlackBots, rejection
 from harness_api.slack_message import create_link
 
+WRONG_KEYS = "Der erste Schlüssel beginnt mit xoxb-, der zweite mit xapp-."
+
 
 class SlackTokens(BaseModel):
     """The two keys of the bot's Slack app."""
 
-    bot_token: str = Field(max_length=400, pattern=r"^xoxb-[\x21-\x7e]+$")
-    app_token: str = Field(max_length=400, pattern=r"^xapp-[\x21-\x7e]+$")
+    bot_token: str = Field(max_length=400)
+    app_token: str = Field(max_length=400)
 
 
 def slack_router(bots: Bots, people: People, slack: SlackBots) -> APIRouter:
@@ -43,6 +45,9 @@ def slack_router(bots: Bots, people: People, slack: SlackBots) -> APIRouter:
     @router.put("/api/agents/{agent_id}/slack", status_code=204)
     async def add(agent_id: str, body: SlackTokens) -> None:
         bots.get(agent_id)
+        # Vertauschte Schlüssel sind der häufigste Fehler, deshalb ein eigener Satz dafür.
+        if not (body.bot_token.startswith("xoxb-") and body.app_token.startswith("xapp-")):
+            raise HTTPException(422, WRONG_KEYS)
         try:
             await slack.add(agent_id, body.bot_token, body.app_token)
         except Exception as error:  # noqa: BLE001 - any network failure means unreachable

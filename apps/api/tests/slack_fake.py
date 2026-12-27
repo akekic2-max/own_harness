@@ -22,6 +22,7 @@ class FakeSlack:
         self.thread: list[dict[str, Any]] = []
         self.uploads: list[str] = []
         self.acknowledged: list[str] = []
+        self.broken: set[str] = set()
         self.url = ""
         self._ids = itertools.count(1)
         self._socket: web.WebSocketResponse | None = None
@@ -123,7 +124,10 @@ class FakeSlack:
         token = body.get("token") or request.headers.get("Authorization", "")[7:]
         if token not in GOOD:
             return web.json_response({"ok": False, "error": "invalid_auth"})
-        return web.json_response({"ok": True, **self._answer(request.match_info["method"], body)})
+        method = request.match_info["method"]
+        if method in self.broken:
+            return web.json_response({"ok": False, "error": "internal_error"})
+        return web.json_response({"ok": True, **self._answer(method, body)})
 
     def _answer(self, method: str, body: dict[str, Any]) -> dict[str, Any]:
         match method:

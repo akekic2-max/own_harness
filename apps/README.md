@@ -280,7 +280,9 @@ Code schicken. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
   „Immer“ gehen in der Harness.
 - **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
 - **Dauerbetrieb:** Er antwortet nur, solange die Harness läuft. Eine Adresse im Internet braucht sie nicht.
-- **Noch nicht:** Anhänge aus Slack liest er nicht.
+- **Entfernen:** „Aus Slack entfernen“ trennt den Bot. Die Slack-App löschst du unter api.slack.com/apps.
+- **Noch nicht:** Anhänge aus Slack liest er nicht, und seine festen Sätze dort sind immer deutsch.
+  Entscheidest du eine Freigabe in der Harness, steht die Antwort nur dort.
 
 ## Tools anbinden
 

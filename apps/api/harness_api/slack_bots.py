@@ -3,10 +3,10 @@
 import asyncio
 import logging
 import secrets
-from collections.abc import AsyncIterator, Coroutine
+from collections import defaultdict
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import suppress
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
@@ -33,6 +33,7 @@ from harness_api.slack_message import (
     split_text,
     with_thread,
 )
+from harness_api.slack_place import Place
 from harness_api.slack_store import SlackMember, SlackStore
 from harness_api.store import Store
 
@@ -45,8 +46,22 @@ NOT_FOR_YOU = "Ich antworte hier nur der Person, die mich eingerichtet hat."
 RESTING = "Ich bin gerade pausiert."
 FAILED = "Das hat nicht geklappt. Bitte versuche es noch einmal."
 EXPIRED = "Diese Freigabe ist nicht mehr offen."
-TROUBLE = {"ratelimited", "internal_error", "fatal_error", "service_unavailable", "request_timeout"}
 MORE_CARDS = "Ich warte noch auf deine Antwort bei den anderen Freigaben."
+INTERRUPTED = "Ich wurde unterbrochen, weil die Harness beendet wurde."
+# Hier wäre „versuche es noch einmal“ falsch: Eine erlaubte Aktion ist schon ausgeführt.
+UNDELIVERED = (
+    "Ich bin fertig, konnte aber nicht alles hierher schicken. Du findest es in der Harness."
+)
+RESULTS = {"rejected": "Abgelehnt", "expired": "Abgelaufen", "responded": "Beantwortet"}
+
+TEMPORARY_ERRORS = {
+    "ratelimited",
+    "internal_error",
+    "fatal_error",
+    "service_unavailable",
+    "request_timeout",
+}
+STOP_SECONDS = 5
 
 
 def web_client(token: str) -> AsyncWebClient:
@@ -59,7 +74,7 @@ def rejection(error: SlackApiError) -> str | None:
     """Return why Slack rejects a key, or None if Slack only has trouble right now."""
     data = error.response.data
     reason = data.get("error") if isinstance(data, dict) else None
-    return None if reason in TROUBLE else reason
+    return None if reason in TEMPORARY_ERRORS else reason
 
 
 @dataclass
@@ -70,46 +85,6 @@ class Line:
     web: AsyncWebClient
     bot_user: str
     connecting: asyncio.Task[None]
-
-
-@dataclass(frozen=True)
-class Place:
-    """The Slack conversation an answer goes to."""
-
-    web: AsyncWebClient
-    channel: str
-    thread: str
-
-    async def post(self, text: str) -> str:
-        """Write a message and return its id."""
-        posted = await self.web.chat_postMessage(
-            channel=self.channel, thread_ts=self.thread or None, markdown_text=text
-        )
-        return posted["ts"]
-
-    async def post_card(self, blocks: list[dict[str, Any]], notification: str) -> None:
-        """Write a message with buttons."""
-        await self.web.chat_postMessage(
-            channel=self.channel, thread_ts=self.thread or None, blocks=blocks, text=notification
-        )
-
-    async def change(self, message: str, text: str) -> None:
-        """Replace a text the bot wrote."""
-        await self.web.chat_update(channel=self.channel, ts=message, markdown_text=text)
-
-    # Ohne die leere Liste blieben die Knöpfe stehen.
-    async def close_card(self, message: str, result: str) -> None:
-        """Replace a card and its buttons with what was decided."""
-        await self.web.chat_update(channel=self.channel, ts=message, text=result, blocks=[])
-
-    async def upload(self, file: Path) -> None:
-        """Send a picture or video."""
-        await self.web.files_upload_v2(
-            file=str(file),
-            filename=file.name,
-            channel=self.channel,
-            thread_ts=self.thread or None,
-        )
 
 
 class SlackBots:
@@ -127,6 +102,8 @@ class SlackBots:
         self._lines: dict[str, Line] = {}
         self._starting: set[asyncio.Task[None]] = set()
         self._answers: set[asyncio.Task[None]] = set()
+        # In einem Chat läuft immer nur eine Antwort. Wer inzwischen schreibt oder klickt, wartet.
+        self._turns: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     # Jeder Bot startet für sich. Ist Slack gerade nicht erreichbar, hält das die App nicht auf.
     def start(self) -> None:
@@ -141,6 +118,9 @@ class SlackBots:
         """Close all connections."""
         for task in [*self._starting, *self._answers]:
             task.cancel()
+        # Laufende Antworten sagen in Slack noch, dass sie abbrechen.
+        if self._answers:
+            await asyncio.wait(self._answers, timeout=STOP_SECONDS)
         for agent_id in list(self._lines):
             await self._close(agent_id)
 
@@ -216,7 +196,7 @@ class SlackBots:
         if line is None:
             return
         line.connecting.cancel()
-        with suppress(asyncio.CancelledError):
+        with suppress(Exception, asyncio.CancelledError):
             await line.connecting
         await line.socket.close()
 
@@ -238,16 +218,17 @@ class SlackBots:
             if refusal:
                 await place.post(refusal)
                 return
-            text = with_thread(message, await _thread_before(line, message), line.bot_user)
             chat_id = self._chat(agent_id, message)
-            note = await place.post(WORKING)
-            try:
-                # Angebote für Routinen brauchen eine eigene Karte, die gibt es in Slack nicht.
-                answer = await self.chats.send(chat_id, text, [], "de", attended=False)
-            except HTTPException as error:
-                await place.change(note, error.detail)
-                return
-            await self._reply(agent_id, place, chat_id, note, answer)
+            async with self._turns[chat_id]:
+                text = await self._question(agent_id, line, message)
+
+                async def begin() -> AsyncIterator[str]:
+                    # Angebote für Routinen brauchen eine Karte, die es in Slack nicht gibt.
+                    answer = await self.chats.send(chat_id, text, [], "de", attended=False)
+                    self.members.set_seen(agent_id, message.channel, message.thread, message.ts)
+                    return answer
+
+                await self._answer(agent_id, place, chat_id, begin)
         except Exception:
             logger.exception("Could not answer a Slack message for %s", agent_id)
             with suppress(Exception):
@@ -263,38 +244,29 @@ class SlackBots:
         if chat is None or chat.agent_id != agent_id:
             return
         place = Place(line.web, decision.channel, decision.thread)
-        card = next(
-            (
-                item
-                for item in self.store.pending_approvals()
-                if item["chat_id"] == chat.id and item["id"] == decision.approval_id
-            ),
-            None,
-        )
-        try:
-            if card is None:
-                await place.close_card(decision.card, EXPIRED)
-                return
-            note = await place.post(WORKING)
-            try:
-                answer = await self.chats.decide(
-                    chat.id,
-                    decision.approval_id,
-                    self.people.bot_owner(agent_id),
-                    "approved" if decision.allowed else "rejected",
-                    {},
-                    "",
-                    "de",
-                )
-            except HTTPException as error:
-                await place.change(note, error.detail)
-                return
-            # Ab hier muss die Antwort zu Ende laufen, sonst bliebe der Chat gesperrt. Eine Karte,
-            # die sich nicht ändern lässt, darf sie nicht aufhalten.
+
+        async def begin() -> AsyncIterator[str]:
+            answer = await self.chats.decide(
+                chat.id,
+                decision.approval_id,
+                self.people.bot_owner(agent_id),
+                "approved" if decision.allowed else "rejected",
+                {},
+                "",
+                "de",
+                attended=False,
+            )
+            # Eine Karte, die sich nicht ändern lässt, darf die Antwort nicht aufhalten.
             with suppress(Exception):
-                result = "Erlaubt" if decision.allowed else "Abgelehnt"
-                await place.close_card(decision.card, f"{result}: {approval_title(card)}")
-            await self._reply(agent_id, place, chat.id, note, answer)
+                await place.close_card(decision.card, self._result(decision))
+            return answer
+
+        try:
+            async with self._turns[chat.id]:
+                if self._is_open(decision):
+                    await self._answer(agent_id, place, chat.id, begin)
+                else:
+                    await place.close_card(decision.card, self._result(decision))
         except Exception:
             logger.exception("Could not carry out a Slack approval for %s", agent_id)
             with suppress(Exception):
@@ -323,28 +295,89 @@ class SlackBots:
             return NOT_FOR_YOU
         return RESTING if self.people.is_resting(agent_id) else None
 
-    async def _reply(
-        self, agent_id: str, place: Place, chat_id: str, note: str, answer: AsyncIterator[str]
+    def _approval(self, decision: SlackDecision) -> dict[str, Any] | None:
+        """Return the approval a card in Slack stands for."""
+        return next(
+            (
+                item
+                for item in self.store.approvals()
+                if item["chat_id"] == decision.chat_id and item["id"] == decision.approval_id
+            ),
+            None,
+        )
+
+    def _is_open(self, decision: SlackDecision) -> bool:
+        approval = self._approval(decision)
+        return approval is not None and approval["status"] == "pending"
+
+    # Entschieden werden kann auch in der Harness. Die Karte zeigt, was wirklich gilt.
+    def _result(self, decision: SlackDecision) -> str:
+        """Return what a decided card says from now on."""
+        approval = self._approval(decision)
+        if approval is None:
+            return EXPIRED
+        return f"{RESULTS.get(approval['status'], 'Erlaubt')}: {approval_title(approval)}"
+
+    async def _question(self, agent_id: str, line: Line, message: SlackMessage) -> str:
+        """Return the text for the bot, with what is new in the thread."""
+        if not message.in_thread:
+            return message.text
+        seen = self.members.seen(agent_id, message.channel, message.thread)
+        replies: list[dict[str, Any]] = []
+        pages = await line.web.conversations_replies(channel=message.channel, ts=message.thread)
+        async for page in pages:
+            replies.extend(page["messages"])
+        return with_thread(message, replies, line.bot_user, seen)
+
+    async def _answer(
+        self,
+        agent_id: str,
+        place: Place,
+        chat_id: str,
+        begin: Callable[[], Awaitable[AsyncIterator[str]]],
     ) -> None:
-        """Wait for the bot's answer and write it in place of the note."""
-        still_waiting = pending(self.store.list_messages(chat_id)[-1])
-        async for _ in answer:
-            pass
-        stored = self.store.list_messages(chat_id)[-1]
-        # Nach einem Klick kann dieselbe Antwort noch auf andere Karten warten. Die stehen schon da.
-        if still_waiting:
-            await place.change(note, MORE_CARDS)
+        """Let the bot work and write its answer in place of a note."""
+        note = await place.post(WORKING)
+        try:
+            answer = await begin()
+            # Nach einem Klick kann dieselbe Antwort noch auf andere Karten warten.
+            still_waiting = bool(pending(self.store.list_messages(chat_id)[-1]))
+            async for _ in answer:
+                pass
+        except HTTPException as error:
+            await place.change(note, error.detail)
             return
+        except asyncio.CancelledError:
+            with suppress(Exception):
+                await place.change(note, INTERRUPTED)
+            raise
+        except Exception:
+            logger.exception("A Slack answer of %s failed", agent_id)
+            await place.change(note, FAILED)
+            return
+        try:
+            if still_waiting:
+                await place.change(note, MORE_CARDS)
+            else:
+                await self._deliver(agent_id, place, chat_id, note)
+        except Exception:
+            logger.exception("Could not deliver a Slack answer of %s", agent_id)
+            await place.post(UNDELIVERED)
+
+    # Karten kommen vor Dateien. Scheitert eine Datei, kann man trotzdem noch entscheiden.
+    async def _deliver(self, agent_id: str, place: Place, chat_id: str, note: str) -> None:
+        """Write the stored answer with its cards and files."""
+        stored = self.store.list_messages(chat_id)[-1]
         first, *rest = split_text(answer_text(stored))
         await place.change(note, first)
         for piece in rest:
             await place.post(piece)
+        for approval in pending(stored):
+            await place.post_card(approval_blocks(chat_id, approval), approval_title(approval))
         for item in stored["media"] or []:
             file = find_library_file(self.bots.workspace(agent_id), item["path"])
             if file:
                 await place.upload(file)
-        for approval in pending(stored):
-            await place.post_card(approval_blocks(chat_id, approval), approval_title(approval))
 
     # Den Chat kann die Person auch in der Harness öffnen. Löscht sie ihn dort, beginnt ein neuer.
     def _chat(self, agent_id: str, message: SlackMessage) -> str:
@@ -355,13 +388,3 @@ class SlackBots:
         self.people.assign("chat", chat.id, self.people.bot_owner(agent_id))
         self.members.set_chat(agent_id, message.channel, message.thread, chat.id)
         return chat.id
-
-
-async def _thread_before(line: Line, message: SlackMessage) -> list[dict[str, Any]]:
-    """Return what is in the thread in which the bot was mentioned."""
-    replies: list[dict[str, Any]] = []
-    if message.earlier:
-        pages = await line.web.conversations_replies(channel=message.channel, ts=message.thread)
-        async for page in pages:
-            replies.extend(page["messages"])
-    return replies

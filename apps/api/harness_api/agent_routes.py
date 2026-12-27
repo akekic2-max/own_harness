@@ -176,9 +176,9 @@ def agent_router(
             raise HTTPException(403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden.")
         if conversations.bot_is_answering(agent_id) or groups.bot_is_answering(agent_id):
             raise HTTPException(409, "Der Agent arbeitet gerade")
+        await slack.remove(agent_id)
         if not delete_custom_agent(settings.data_dir, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
-        await slack.remove(agent_id)
         store.delete_agent(agent_id)
         people.forget_bot(agent_id)
         for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
