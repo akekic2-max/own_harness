@@ -5,21 +5,26 @@ in the chat, and only the person's yes creates the routines. The person never ha
 "Routine".
 """
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from langchain.agents.middleware import InterruptOnConfig
 from langchain.tools.tool_node import ToolCallRequest
 from langchain_core.tools import BaseTool, StructuredTool
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
 
 from harness_api.routines import CUSTOM_KIND, ROUTINE_TITLE_PREFIX, TIME_PATTERN
 from harness_api.store import Store
 
 OFFER_TOOL_NAME = "routine_anbieten"
 OFFER_DESCRIPTION = (
-    "Bietet der Person an, eine Aufgabe ab jetzt jeden Tag von allein zu erledigen. Die Person "
+    "Bietet der Person an, eine Aufgabe ab jetzt jeden Tag von allein zu erledigen. Nur für "
+    "Tägliches, nie für Wöchentliches oder einmalige Termine und Erinnerungen. Die Person "
     "sieht eine Karte mit Ja und Nein. Erst nach ihrem Ja wird es eingerichtet. Mehrmals täglich "
     "geht mit mehreren Uhrzeiten in einem Aufruf."
+)
+ONLY_DAILY = (
+    "Nur Tägliches ist möglich. Sage der Person ehrlich, dass das nicht geht, und biete nichts "
+    "Tägliches als Ersatz an."
 )
 OFFER_PROMPT = (
     "## Wiederkehrendes anbieten\n\n"
@@ -28,15 +33,18 @@ OFFER_PROMPT = (
     "- Die Person möchte etwas täglich oder mehrmals täglich haben.\n"
     "- In deinen Anweisungen steht eine tägliche Aufgabe, die noch nicht eingerichtet ist.\n"
     "- Die Person bittet zum wiederholten Mal um dasselbe, und jeden Tag wäre es nützlich.\n\n"
-    "Erledige zuerst, worum die Person gerade bittet, und biete es danach an, höchstens eine "
-    "Sache pro Antwort. Geht es nur um die Einrichtung selbst, biete es sofort an. Bei einmaligen "
-    "Aufgaben bietest du nichts an. Nennt niemand eine Uhrzeit, schlage eine passende vor, statt "
-    "zu fragen. Schreib vor dem Aufruf höchstens einen einfachen Satz und frage nicht zusätzlich "
-    "im Text um Erlaubnis, das macht die Karte. Sprich dabei nicht von „Routine“, „Tool“ oder "
-    "„einrichten“, sondern davon, was du jeden Tag erledigst. Behaupte nie, etwas laufe schon "
-    "täglich, bevor die Person Ja gesagt hat. Geht sie nicht darauf ein, biete es in diesem "
+    "Bittet die Person auch jetzt um ein Ergebnis, schreib es zuerst vollständig in deine Antwort "
+    "und rufe erst danach das Tool auf. Biete höchstens eine Sache pro Antwort an. Nennt niemand eine Uhrzeit, schlage eine passende vor, statt "
+    "zu fragen. Schreib vor dem Aufruf genau einen einfachen Satz als Angebot, etwa: „Das kann ich "
+    "dir auch jeden Morgen schicken.“ Es ist noch nichts beschlossen, schreib also nicht, dass du "
+    "es ab jetzt machst. Frage nicht zusätzlich im Text um Erlaubnis, das macht die Karte. Die "
+    "Wörter „Routine“, „Karte“, „Tool“ und „einrichten“ kommen darin nicht vor. Stimmt die Person "
+    "im Text zu, statt zu klicken, rufe das Tool noch einmal auf und bitte sie, auf „Ja, gerne“ zu "
+    "klicken. Geht sie nicht darauf ein, biete es in diesem "
     "Gespräch nicht noch einmal an.\n\n"
-    "Andere Abstände, etwa wöchentlich, gehen nicht. Sage das ehrlich, wenn jemand danach fragt. "
+    "Wöchentliches, andere Abstände und einmalige Erinnerungen gehen nicht. Möchte jemand so "
+    "etwas, sage das ehrlich, hilf mit dem, was du jetzt gleich tun kannst, und biete nichts "
+    "Tägliches als Ersatz an, weder mit dem Tool noch im Text. "
     "Ändern, ausschalten und löschen kann die Person es selbst: beim Bot unter „Routinen“."
 )
 
@@ -47,6 +55,13 @@ Time = Annotated[str, StringConstraints(strip_whitespace=True, pattern=TIME_PATT
 class RoutineOffer(BaseModel):
     """Arguments of the routine_anbieten tool."""
 
+    # Der Bot muss sich hier festlegen. Sonst macht er aus „jeden Montag“ gern etwas Tägliches.
+    rhythmus: Literal["taeglich", "woechentlich", "einmalig", "anderer"] = Field(
+        description=(
+            "Wie oft die Person es wirklich haben möchte: „jeden Montag“ ist woechentlich, "
+            "„morgen um 9“ ist einmalig. Nur taeglich ist möglich, auch mehrmals am Tag."
+        )
+    )
     name: Annotated[Text, Field(max_length=50)] = Field(
         description="Kurzer Name in einfachen Worten, z. B. „Bericht zu den Wettbewerbern“."
     )
@@ -65,6 +80,13 @@ class RoutineOffer(BaseModel):
     uhrzeiten: Annotated[list[Time], Field(min_length=1, max_length=6)] = Field(
         description='Uhrzeiten als HH:MM in deutscher Zeit, z. B. ["08:00", "16:00"].'
     )
+
+    @field_validator("rhythmus")
+    @classmethod
+    def _only_daily(cls, value: str) -> str:
+        if value != "taeglich":
+            raise ValueError(ONLY_DAILY)
+        return value
 
 
 # Unbrauchbare Angaben sollen nicht erst nach dem Ja der Person auffallen. Dann hält nichts an, das
@@ -128,10 +150,10 @@ class RoutineOffers:
         """Return the tool; it runs only after the person's yes."""
 
         def routine_anbieten(
-            name: str, beschreibung: str, auftrag: str, uhrzeiten: list[str]
+            rhythmus: str, name: str, beschreibung: str, auftrag: str, uhrzeiten: list[str]
         ) -> str:
             """Create one routine per time after the person agreed."""
-            del beschreibung  # Steht nur auf der Karte.
+            del rhythmus, beschreibung  # Nur zum Prüfen und für die Karte.
             return self._create(name, auftrag, sorted(set(uhrzeiten)))
 
         args_schema: Any = RoutineOffer

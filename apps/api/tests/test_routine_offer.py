@@ -18,6 +18,7 @@ from tests.conftest import ScriptedModel, scripted
 from tests.test_approvals import asks, cards, decide, events, new_chat, send, text
 
 OFFER = {
+    "rhythmus": "taeglich",
     "name": "Bericht zu ofinto",
     "beschreibung": "Du bekommst einen Bericht zu den Anzeigen von ofinto.",
     "auftrag": "Suche neue Anzeigen von ofinto und fasse sie zusammen.",
@@ -104,7 +105,7 @@ def test_offer_always_needs_its_own_yes(client: TestClient, model: ScriptedModel
 
 
 @pytest.mark.parametrize("times", [["8 Uhr"], [], ["24:00"]])
-def test_unusable_offer_goes_back_to_the_bot_without_a_card(
+def test_unusable_times_go_back_to_the_bot_without_a_card(
     client: TestClient, model: ScriptedModel, times: list[str]
 ) -> None:
     model.replies = iter([offers(uhrzeiten=times), AIMessage(content="Moment.")])
@@ -112,6 +113,16 @@ def test_unusable_offer_goes_back_to_the_bot_without_a_card(
     assert cards(stream) == []
     assert text(stream).endswith("Moment.")
     assert "uhrzeiten" in str(model.prompts[-1][-1].content)
+    assert own_routines(client) == []
+
+
+def test_weekly_or_single_wishes_never_become_daily(
+    client: TestClient, model: ScriptedModel
+) -> None:
+    model.replies = iter([offers(rhythmus="woechentlich"), AIMessage(content="Das geht nicht.")])
+    stream = send(client, new_chat(client))
+    assert cards(stream) == []
+    assert "Nur Tägliches ist möglich" in str(model.prompts[-1][-1].content)
     assert own_routines(client) == []
 
 
