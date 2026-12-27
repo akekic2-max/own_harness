@@ -90,12 +90,10 @@ def test_no_sets_up_nothing_and_is_remembered_in_other_chats(
     assert own_routines(client) == []
     send(client, new_chat(client))
     assert "schon angeboten" in system_prompt(model)
-    assert OFFER["beschreibung"] in system_prompt(model)
+    assert f"{OFFER['beschreibung']} Antwort: Nein" in system_prompt(model)
 
 
-def test_typed_no_and_deleted_work_are_not_offered_again(
-    client: TestClient, model: ScriptedModel
-) -> None:
+def test_every_answer_is_known_in_other_chats(client: TestClient, model: ScriptedModel) -> None:
     model.replies = iter(
         [offers(), AIMessage(content="Gut."), offers(name="Tipp"), *[AIMessage(content="Ja?")] * 3]
     )
@@ -105,13 +103,18 @@ def test_typed_no_and_deleted_work_are_not_offered_again(
     (card,) = cards(send(client, chat))
     decide(client, chat, card, "approved")
     send(client, new_chat(client))
-    assert f"- Bericht zu ofinto: {OFFER['beschreibung']}" in system_prompt(model)
-    assert "- Tipp:" not in system_prompt(model)
+    prompt = system_prompt(model)
+    assert f"- Bericht zu ofinto (16:00, 08:00): {OFFER['beschreibung']} Antwort: kein Ja" in prompt
+    assert f"- Tipp (16:00, 08:00): {OFFER['beschreibung']} Antwort: Ja" in prompt
+    assert "- Tipp (08:00), täglich 08:00 Uhr" in prompt
 
+    # Gelöscht heißt beendet: Nur noch das Angebot ist bekannt.
     for routine in own_routines(client):
         client.delete(f"/api/agents/kampagnen/routines/{routine['id']}")
     send(client, new_chat(client))
-    assert "- Tipp:" in system_prompt(model)
+    prompt = system_prompt(model)
+    assert "schon eingerichtet" not in prompt
+    assert "- Tipp (16:00, 08:00)" in prompt
 
 
 def test_offer_always_needs_its_own_yes(client: TestClient, model: ScriptedModel) -> None:

@@ -1,9 +1,9 @@
 import type { Approval } from "./api";
 
-/** The tool a bot offers daily work with; its card looks different from app approvals. */
+/** Mit diesem Tool bietet ein Bot Tägliches an. Die Karte sieht anders aus als bei Apps. */
 export const ROUTINE_OFFER_TOOL = "routine_anbieten";
 
-/** Read what the bot offers from its card. The server has already checked the details. */
+/** Liest das Angebot aus der Karte. Der Server hat die Angaben schon geprüft. */
 export function offeredRoutine(approval: Approval) {
   const value = (name: string) => approval.args.find((arg) => arg.name === name)?.value ?? "";
   const times = JSON.parse(value("uhrzeiten") || "[]") as string[];

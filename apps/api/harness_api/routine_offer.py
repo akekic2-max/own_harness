@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field, StringConstraints, ValidationError, field
 from harness_api.routines import CUSTOM_KIND, ROUTINE_TITLE_PREFIX, TIME_PATTERN
 from harness_api.store import Store
 
+# Was der Bot über das Tool erfährt. Wann er etwas anbietet, steht in der Anweisung, weil er dafür
+# das ganze Gespräch beurteilen muss.
 OFFER_TOOL_NAME = "routine_anbieten"
 OFFER_DESCRIPTION = (
     "Bietet der Person an, eine Aufgabe ab jetzt jeden Tag von allein zu erledigen. Nur für "
@@ -49,6 +51,11 @@ OFFER_PROMPT = (
     "Ändern, ausschalten und löschen kann die Person es selbst: beim Bot unter „Routinen“."
 )
 
+# So steht die Antwort der Person später in der Anweisung. Alles andere, etwa eine Nachricht statt
+# eines Klicks, ist kein Ja.
+ANSWERS = {"approved": "Ja", "rejected": "Nein", "responded": "wollte etwas ändern"}
+
+# Leerzeichen allein sind keine Angabe, und eine Uhrzeit muss der Zeitplan lesen können.
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Time = Annotated[str, StringConstraints(strip_whitespace=True, pattern=TIME_PATTERN)]
 
@@ -101,12 +108,7 @@ def _is_usable(request: ToolCallRequest) -> bool:
     return True
 
 
-# Bei mehreren Uhrzeiten steht die Uhrzeit im Namen, damit man die Routinen auseinanderhält.
-def _routine_name(name: str, time: str, times: list[str]) -> str:
-    """Return the name of the routine for one of the offered times."""
-    return name if len(set(times)) == 1 else f"{name} ({time})"
-
-
+# Alles, was ein Bot zu seinen Angeboten braucht, an einer Stelle: Anweisung, Tool und Pause.
 class RoutineOffers:
     """What one bot may offer its owner: the tool, its card and what is already settled."""
 
@@ -138,29 +140,32 @@ class RoutineOffers:
             ]
             heading = "Das ist schon eingerichtet, biete es nicht noch einmal an:"
             parts.append("\n".join([heading, *lines]))
-        if settled := self._settled({routine.name for routine in running}):
+        if offered := self._offered():
             heading = (
-                "Das hast du schon angeboten, und es läuft nicht: Die Person wollte es nicht oder "
-                "hat es beendet. Biete es nur wieder an, wenn sie selbst danach fragt:"
+                "Das hast du schon angeboten. Biete es nur wieder an, wenn die Person selbst "
+                "danach fragt. Das gilt auch nach einem Ja, wenn es nicht mehr eingerichtet ist, "
+                "denn dann hat sie es beendet:"
             )
-            parts.append("\n".join([heading, *settled]))
+            parts.append("\n".join([heading, *offered]))
         return "\n\n".join(parts)
 
-    # Ein Nein kann auch getippt sein, und eine angenommene Aufgabe kann wieder gelöscht sein.
-    # Beides zählt wie ein Klick auf Nein.
-    def _settled(self, running: set[str]) -> list[str]:
-        """Return the answered offers that are not running, without repeats."""
+    # Hier steht nur, was die Person geantwortet hat. Ob es noch läuft, zeigt die Liste der
+    # Routinen: Die Person kann sie umbenennen oder löschen, am Namen ließe sich das nicht sicher ablesen.
+    def _offered(self) -> list[str]:
+        """Return the answered offers with the person's answer, without repeats."""
         lines = []
         for card in self.store.approvals():
             if card["agent_id"] != self.agent_id or card["tool"] != OFFER_TOOL_NAME:
                 continue
+            if card["status"] == "pending":
+                continue
             args = {arg["name"]: arg["value"] for arg in card["args"]}
-            times = json.loads(args["uhrzeiten"])
-            names = {_routine_name(args["name"], time, times) for time in times}
-            if card["status"] != "pending" and not names & running:
-                lines.append(f"- {args['name']}: {args['beschreibung']}")
+            times = ", ".join(json.loads(args["uhrzeiten"]))
+            answer = ANSWERS.get(card["status"], "kein Ja")
+            lines.append(f"- {args['name']} ({times}): {args['beschreibung']} Antwort: {answer}")
         return list(dict.fromkeys(lines))
 
+    # Läuft erst nach dem Ja, weil `pause` den Aufruf vorher anhält.
     def tool(self) -> BaseTool:
         """Return the tool; it runs only after the person's yes."""
 
@@ -189,7 +194,7 @@ class RoutineOffers:
         for time in times:
             self.store.create_routine(
                 self.agent_id,
-                name=_routine_name(name, time, times),
+                name=name if len(times) == 1 else f"{name} ({time})",
                 kind=CUSTOM_KIND,
                 prompt=task,
                 time=time,
