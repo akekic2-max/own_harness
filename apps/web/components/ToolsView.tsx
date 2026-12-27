@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
+import { api, type Agent, type AppClient, type CatalogTool, type Connection } from "@/lib/api";
 import { finishAppLogin } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
@@ -54,7 +54,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
       const result = await api.connectUrl(agent.id, target);
       if (result.status === "login" && result.url && result.state && popup) {
         popup.location.href = result.url;
-        await finishAppLogin(result.state);
+        if (await finishAppLogin(result.state)) setOwnApp(null);
       }
       popup?.close();
       setBusy(null);
@@ -74,11 +74,10 @@ export function ToolsView({ agent }: { agent: Agent }) {
   }
 
   // Speichert die eigene App des Teams und meldet sich gleich damit an.
-  async function connectOwnApp(tool: CatalogTool, client: { client_id: string; client_secret: string }) {
+  async function connectOwnApp(tool: CatalogTool, client: AppClient) {
     await connect(tool.url, async () => {
       await api.saveAppClient(tool.key, client);
       await loadCatalog();
-      setOwnApp(null);
     });
   }
 

@@ -337,6 +337,9 @@ export type CatalogTool = {
   app_saved: boolean;
 };
 
+/** The team's own app at a service like Slack. */
+export type AppClient = { client_id: string; client_secret: string };
+
 export type Connection = {
   key: string;
   name: string;
@@ -600,7 +603,7 @@ export const api = {
     ),
   connectWithKey: (agentId: string, app: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${app}/key`, json("PUT", { key })),
-  saveAppClient: (app: string, client: { client_id: string; client_secret: string }) =>
+  saveAppClient: (app: string, client: AppClient) =>
     request<void>(`/api/tools/${app}/client`, json("PUT", client)),
   completeLogin: (result: { state: string; code: string }) =>
     request<void>("/api/oauth/complete", json("POST", result)),

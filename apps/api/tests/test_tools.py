@@ -256,6 +256,15 @@ def test_slack_logs_in_with_the_teams_own_app(client: TestClient, fake_oauth: li
     assert [app["key"] for app in client.get("/api/agents/kampagnen/tools").json()] == ["slack"]
 
 
+def test_slack_address_always_starts_the_login(client: TestClient, fake_oauth: list[str]) -> None:
+    client.put("/api/tools/slack/client", json=SLACK_CLIENT)
+    body = {**UI, "url": "https://mcp.slack.com/mcp/"}
+    started = client.post("/api/agents/kampagnen/tools/url", json=body).json()
+    assert started["status"] == "login"
+    query = parse_qs(urlsplit(started["url"]).query)
+    assert query["resource"] == ["https://mcp.slack.com/mcp"]
+
+
 def test_only_apps_without_registration_take_an_own_client(client: TestClient) -> None:
     assert client.put("/api/tools/notion/client", json=SLACK_CLIENT).status_code == 404
 

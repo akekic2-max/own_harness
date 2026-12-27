@@ -51,6 +51,11 @@ class ConnectByUrl(ConnectApp):
     name: str = Field(default="", max_length=60)
 
 
+# Die eigene App eines Teams gilt für jede Rückadresse auf dem Gerät. Als Aussteller steht bei ihr
+# die MCP-Adresse, weil sie schon gespeichert wird, bevor die Anmeldung der App bekannt ist.
+ANY_REDIRECT = ""
+
+
 def app_router(
     data_dir: Path,
     store: Store,
@@ -81,11 +86,10 @@ def app_router(
         entry = catalog.get(key)
         if entry is None or not entry.create_app:
             raise HTTPException(404, "App nicht im Katalog")
-        store.save_oauth_client(entry.url, "", body.model_dump())
+        store.save_oauth_client(entry.url, ANY_REDIRECT, body.model_dump())
 
-    # Die eigene App gilt für jede Rückadresse auf dem Gerät, deshalb bleibt diese Angabe leer.
     def own_client(entry: CatalogApp) -> dict[str, Any] | None:
-        return store.oauth_client(entry.url, "") if entry.create_app else None
+        return store.oauth_client(entry.url, ANY_REDIRECT) if entry.create_app else None
 
     # Das Logo wird einmal von der Seite der App geholt und danach aus dem Datenordner geliefert.
     @router.get("/api/tools/{key}/icon", response_model=None)
@@ -159,13 +163,17 @@ def app_router(
         entry = find_by_url(catalog, body.url)
         key = entry.key if entry else custom_key(body.name or urlsplit(body.url).hostname or "")
         name = body.name or (entry.name if entry else app_name_from_url(body.url))
+        url = entry.url if entry else body.url
+        # Wer eine eigene App braucht, verlangt immer eine Anmeldung.
+        if entry and entry.create_app:
+            return await start_login(agent_id, key, name, url, body.ui_origin)
         try:
-            needs_login = await oauth.needs_login(body.url)
+            needs_login = await oauth.needs_login(url)
         except Exception as error:  # noqa: BLE001 - any network failure means unreachable
             raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
         if needs_login:
-            return await start_login(agent_id, key, name, body.url, body.ui_origin)
-        store.save_connection(agent_id, key, {"name": name, "url": body.url})
+            return await start_login(agent_id, key, name, url, body.ui_origin)
+        store.save_connection(agent_id, key, {"name": name, "url": url})
         return {"status": "connected", "key": key}
 
     # Nach der Anmeldung schickt die App den Browser zur Oberfläche zurück, nicht zum Agent. Der
@@ -173,11 +181,11 @@ def app_router(
     async def start_login(
         agent_id: str, key: str, name: str, url: str, ui_origin: str
     ) -> dict[str, str]:
-        if key in catalog and catalog[key].key_page:
+        entry = catalog.get(key)
+        if entry and entry.key_page:
             raise HTTPException(
                 422, f"{name} verbindest du unten in der Liste mit einem Schlüssel."
             )
-        entry = catalog.get(key)
         client = own_client(entry) if entry else None
         if entry and entry.create_app and client is None:
             raise HTTPException(422, f"Der Admin muss {name} zuerst einrichten.")

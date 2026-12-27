@@ -63,8 +63,6 @@
               "groups:history",
               "users:read",
               "files:read",
-              "canvases:read",
-              "canvases:write",
               "chat:write"
             ]
           }

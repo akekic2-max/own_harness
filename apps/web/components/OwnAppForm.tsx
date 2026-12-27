@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { CatalogTool } from "@/lib/api";
+import type { AppClient, CatalogTool } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Field } from "./onboarding/StepCard";
 
@@ -12,13 +12,15 @@ import { Field } from "./onboarding/StepCard";
 export function OwnAppForm(props: {
   tool: CatalogTool;
   busy: boolean;
-  onSubmit: (client: { client_id: string; client_secret: string }) => void;
+  onSubmit: (client: AppClient) => void;
 }) {
   const { t } = useT();
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
   const name = props.tool.name;
 
+  // Der Knopf bleibt auch während der Anmeldung nutzbar: Eine falsche Client ID meldet nur Slack in
+  // seinem Fenster, und dann soll man sie gleich verbessern können.
   function submit(event: FormEvent) {
     event.preventDefault();
     props.onSubmit({ client_id: clientId.trim(), client_secret: secret.trim() });
@@ -41,7 +43,7 @@ export function OwnAppForm(props: {
       </ol>
       <Field label="Client ID" value={clientId} onChange={setClientId} />
       <Field label="Client Secret" value={secret} secret onChange={setSecret} />
-      <button type="submit" disabled={props.busy} className="btn-primary">
+      <button type="submit" className="btn-primary">
         {props.busy ? t("common.tools.connecting") : t("common.tools.connect")}
       </button>
     </form>
