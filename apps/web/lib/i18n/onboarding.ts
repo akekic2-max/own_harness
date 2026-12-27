@@ -4,7 +4,7 @@ const de = {
   "welcome.text": "Sag ihnen, was du erreichen willst. Sie arbeiten jeden Tag daran weiter und fragen dich, bevor sie etwas verschicken.",
   "welcome.go": "Los geht’s",
   "ready.title": "{name} ist bereit.",
-  "ready.text": "Am besten lernst du deinen Bot kennen, indem du ihm gleich etwas zu tun gibst.",
+  "ready.text": "Am besten lernst du den Bot kennen, indem du ihm gleich etwas zu tun gibst.",
   "ready.start": "Erste Aufgabe geben",
   "ready.tour": "Erst kurz umsehen",
 
@@ -74,7 +74,7 @@ const en: Record<keyof typeof de, string> = {
   "welcome.text": "Tell them what you want to achieve. They keep working on it every day and ask you before they send anything.",
   "welcome.go": "Let’s go",
   "ready.title": "{name} is ready.",
-  "ready.text": "The best way to get to know your bot is to give it something to do right away.",
+  "ready.text": "The best way to get to know the bot is to give it something to do right away.",
   "ready.start": "Give the first task",
   "ready.tour": "Take a quick look first",
 

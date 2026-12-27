@@ -75,10 +75,10 @@ Läuft auf Port 8000 schon ein anderes Programm, setze in `apps/api/.env` z. B. 
 und lege `apps/web/.env.local` mit `NEXT_PUBLIC_API_URL=http://localhost:8010` an.
 Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd run dev`.
 
-Beim ersten Start fragt die Oberfläche, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
+Beim ersten Start begrüßt die Oberfläche, fragt, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
 und Schlüssel, eigener Bot, Apps.
 Am Ende steht der fertige Bot, auf Wunsch mit einer kurzen Tour. Unter „Einstellungen“ →
-„Darstellung“ lässt sie sich noch einmal starten.
+„Darstellung“ lässt sie sich jederzeit starten.
 
 ## Auf einem Server installieren
 

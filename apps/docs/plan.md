@@ -188,7 +188,7 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    einer Karte an (`routine_anbieten`). Das Wort „Routine“ muss dafür niemand kennen.
    - Die Karte nutzt dieselbe Pause wie die Freigaben. Erst das Ja des Besitzers legt Routinen an.
    - Was schon läuft oder abgelehnt wurde, steht in jedem Chat im Auftrag des Bots.
-15. **Einstieg für neue Nutzer** – die Einrichtung beginnt mit einer Begrüßung, die sagt, wofür die App
+15. ✅ **Einstieg für neue Nutzer** – die Einrichtung beginnt mit einer Begrüßung, die sagt, wofür die App
    da ist, und endet mit dem fertigen Bot. Von dort geht es direkt zur ersten Aufgabe oder in die Tour.
 
 ## Prüfung pro Schritt

@@ -11,6 +11,7 @@ import { MeContext, type Me } from "@/lib/me";
  */
 export default function Page() {
   const [me, setMe] = useState<Me | null>(null);
+  // Der Wunsch nach der Tour fällt in der Einrichtung, starten kann sie erst der Hauptbildschirm.
   const [withTour, setWithTour] = useState(false);
   if (!me) {
     return (
