@@ -42,10 +42,10 @@
     {
       "key": "slack",
       "name": "Slack",
-      "description": "Der Bot durchsucht dein Slack und sendet Nachrichten in deinem Namen",
+      "description": "Der Bot durchsucht Slack und schreibt in deinem Namen. Willst du ihn in Slack mit @ anschreiben, nimm ganz oben „In Slack hinzufügen“.",
       "url": "https://mcp.slack.com/mcp",
       "domain": "slack.com",
-      "description_en": "The bot searches your Slack and sends messages in your name",
+      "description_en": "The bot searches Slack and writes in your name. To message the bot in Slack with @, use “Add to Slack” at the top of this page.",
       "create_app": "https://api.slack.com/apps?new_app=1&manifest_json=",
       "manifest": {
         "display_information": { "name": "Marketing Harness" },
