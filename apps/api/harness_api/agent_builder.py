@@ -38,13 +38,26 @@ GOAL_ASSIST_ERROR = "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut 
 Models = Callable[[str, str, str | None], BaseChatModel]
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
-QUESTIONS_SYSTEM = """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
-Stelle 2 bis 4 kurze Rückfragen auf Deutsch, die Rolle, Zielgruppe, Tonalität, gewünschte
-Ergebnisse und Grenzen klären. Eine der Rückfragen muss immer klären, was der Bot langfristig
-erreichen soll und woran man erkennt, dass es erledigt ist. Frage nur, was die Beschreibung
-noch offen lässt, und wiederhole nicht, was dort schon steht. Antworte ausschließlich mit
-gültigem JSON:
+# Die Fragen stehen groß auf der Seite und sollen auf einen Blick zu verstehen sein. Die Regel gilt
+# für einen neuen Bot und für ein neues Ziel.
+QUESTION_STYLE = """So sieht jede Rückfrage aus:
+- Ein einziger kurzer Satz mit höchstens 10 Wörtern, in einfacher Sprache.
+- Sie fragt genau eine Sache. Verbinde nie zwei Fragen mit "und".
+- Keine Beispiele, keine Klammern, keine Erklärungen.
+Gut: "Für wen schreibt der Bot?" oder "Wie oft soll der Bericht kommen?"
+Schlecht: "Wer ist die Zielgruppe (z. B. Kunden, Partner), und welcher Ton passt zu ihr?"
+"""
+
+QUESTIONS_SYSTEM = (
+    """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
+Stelle 2 bis 4 Rückfragen auf Deutsch, zum Beispiel zu Zielgruppe, Ton, gewünschten Ergebnissen
+oder Grenzen. Eine davon fragt immer, was der Bot langfristig erreichen soll. Frage nur, was die
+Beschreibung noch offen lässt, und wiederhole nicht, was dort schon steht.
+"""
+    + QUESTION_STYLE
+    + """Antworte ausschließlich mit gültigem JSON:
 {"questions": ["Frage 1", "Frage 2"]}"""
+)
 
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
@@ -88,7 +101,8 @@ GOAL_ASSIST_SYSTEM = (
     "Wenn Antworten auf Rückfragen vorliegen oder nichts Wesentliches fehlt: stelle keine "
     "Rückfragen (questions: []) und gib den vollständigen Entwurf in draft. Sonst: stelle 1 bis "
     "3 kurze Rückfragen und setze draft auf null.\n"
-    "Antworte ausschließlich mit gültigem JSON in genau einem dieser Formate:\n"
+    + QUESTION_STYLE
+    + "Antworte ausschließlich mit gültigem JSON in genau einem dieser Formate:\n"
     '{"questions": ["Frage 1", "Frage 2"], "draft": null}\n'
     '{"questions": [], "draft": {"title": "...", "desired_outcome": "...", '
     '"next_step": "..."}}\n'

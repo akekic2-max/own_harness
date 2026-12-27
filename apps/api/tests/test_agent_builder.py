@@ -105,7 +105,7 @@ def test_questions_endpoint_returns_questions(
     assert DESCRIPTION in prompt
     system_prompt = str(builder_model.prompts[0][0].content)
     assert "langfristig" in system_prompt
-    assert "erledigt" in system_prompt
+    assert "höchstens 10 Wörtern" in system_prompt
 
 
 def test_questions_accepts_fenced_json_and_validates_description(
