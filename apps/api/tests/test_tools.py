@@ -1,7 +1,10 @@
+import asyncio
+import json
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.tools import BaseTool
@@ -208,3 +211,59 @@ def test_declared_icons_prefers_largest_and_resolves_urls() -> None:
         "https://www.example.com/favicon-16.png",
         "https://www.example.com/img/fav.svg",
     ]
+
+
+SLACK_CLIENT = {"client_id": "111.222", "client_secret": "geheim"}
+
+
+def slack(client: TestClient) -> dict:
+    return next(app for app in client.get("/api/tools").json() if app["key"] == "slack")
+
+
+def test_slack_link_creates_an_app_with_the_scopes_the_login_asks_for(
+    client: TestClient, fake_oauth: list[str]
+) -> None:
+    page = parse_qs(urlsplit(slack(client)["app_page"]).query)
+    manifest = json.loads(page["manifest_json"][0])
+    assert manifest["settings"]["is_mcp_enabled"] is True
+    client.put("/api/tools/slack/client", json=SLACK_CLIENT)
+
+    started = client.post("/api/agents/kampagnen/tools/slack/connect", json=UI).json()
+
+    query = parse_qs(urlsplit(started["url"]).query)
+    assert query["scope"][0].split() == manifest["oauth_config"]["scopes"]["user"]
+
+
+def test_slack_logs_in_with_the_teams_own_app(client: TestClient, fake_oauth: list[str]) -> None:
+    connect = "/api/agents/kampagnen/tools/slack/connect"
+    assert slack(client)["app_saved"] is False
+    missing = client.post(connect, json=UI)
+    assert missing.status_code == 422
+    assert missing.json()["detail"] == "Der Admin muss Slack zuerst einrichten."
+
+    assert client.put("/api/tools/slack/client", json=SLACK_CLIENT).status_code == 204
+    assert slack(client)["app_saved"] is True
+    assert "geheim" not in client.get("/api/tools").text
+
+    # Die eigene App gilt für jede Rückadresse auf dem Gerät.
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3001"):
+        started = client.post(connect, json={"ui_origin": origin}).json()
+        query = parse_qs(urlsplit(started["url"]).query)
+        assert query["client_id"] == ["111.222"]
+        assert "geheim" not in started["url"]
+        finish(client, started["state"])
+    assert fake_oauth == []  # nothing was registered automatically
+    assert [app["key"] for app in client.get("/api/agents/kampagnen/tools").json()] == ["slack"]
+
+
+def test_only_apps_without_registration_take_an_own_client(client: TestClient) -> None:
+    assert client.put("/api/tools/notion/client", json=SLACK_CLIENT).status_code == 404
+
+
+def test_login_error_with_status_200_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def post(*_: object, **__: object) -> httpx.Response:
+        return httpx.Response(200, json={"ok": False, "error": "bad_client_secret"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    with pytest.raises(oauth.OAuthError, match="bad_client_secret"):
+        asyncio.run(oauth._token_request("https://slack.com/token", SLACK_CLIENT, {}))

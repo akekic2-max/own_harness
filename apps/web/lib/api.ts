@@ -331,6 +331,10 @@ export type CatalogTool = {
   url: string;
   /** Where to create an API key; empty for apps with a login. */
   key_page: string;
+  /** Where the admin creates the team's own app first; empty if the app needs none. */
+  app_page: string;
+  /** Whether the team's own app is already saved. */
+  app_saved: boolean;
 };
 
 export type Connection = {
@@ -596,6 +600,8 @@ export const api = {
     ),
   connectWithKey: (agentId: string, app: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${app}/key`, json("PUT", { key })),
+  saveAppClient: (app: string, client: { client_id: string; client_secret: string }) =>
+    request<void>(`/api/tools/${app}/client`, json("PUT", client)),
   completeLogin: (result: { state: string; code: string }) =>
     request<void>("/api/oauth/complete", json("POST", result)),
   disconnect: (agentId: string, key: string) =>

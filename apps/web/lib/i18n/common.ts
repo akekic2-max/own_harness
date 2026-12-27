@@ -129,6 +129,9 @@ const de = {
   "tools.askAgain": "Wieder nachfragen: {action}",
   "tools.urlPlaceholder": "MCP-Adresse, z. B. https://mcp.notion.com/mcp",
   "tools.urlAria": "MCP-Adresse der App",
+  "tools.ownApp.create": "App bei {name} anlegen",
+  "tools.ownApp.copy": "Dort unter „Basic Information“ Client ID und Client Secret kopieren und hier eintragen.",
+  "tools.ownApp.change": "App-Daten ändern",
 
   "error.serverConnection": "Die Verbindung zum Server ist fehlgeschlagen.",
   "error.noAgent": "Kein Agent gewählt",
@@ -266,6 +269,9 @@ const en: Record<keyof typeof de, string> = {
   "tools.askAgain": "Ask again: {action}",
   "tools.urlPlaceholder": "MCP address, e.g. https://mcp.notion.com/mcp",
   "tools.urlAria": "MCP address of the app",
+  "tools.ownApp.create": "Create the app at {name}",
+  "tools.ownApp.copy": "Copy the Client ID and Client Secret from “Basic Information” there and enter them here.",
+  "tools.ownApp.change": "Change app details",
 
   "error.serverConnection": "Could not connect to the server.",
   "error.noAgent": "No agent selected",

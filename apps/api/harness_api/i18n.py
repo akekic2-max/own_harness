@@ -120,6 +120,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Anmeldung bei der App fehlgeschlagen ({status_code}).": (
         "Sign-in with the app failed ({status_code})."
     ),
+    "Der Admin muss {name} zuerst einrichten.": "The admin has to set up {name} first.",
     "Anmeldung abgebrochen.": "Sign-in cancelled.",
     "{name} ist verbunden.": "{name} is connected.",
     # Knowledge documents

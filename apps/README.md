@@ -273,6 +273,19 @@ Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die g
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
+**Slack** lässt nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
+
+1. Auf der Kachel „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
+   dort nur noch den Workspace wählen und bestätigen.
+2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Kachel eintragen und
+   „Verbinden“ klicken.
+
+Danach meldet sich jede Person für ihren Bot nur noch bei Slack an. Der Bot durchsucht und liest Kanäle,
+die diese Person sieht, auch private, aber keine Direktnachrichten. Nachrichten sendet er in ihrem Namen,
+nach einer Freigabe. Ist ein Bot für andere freigeschaltet, nutzen sie dieselbe Slack-Anmeldung. Die
+Rechte stehen in `apps/api/mcp_catalog.json` unter `manifest`. Je nach Einstellung muss ein
+Slack-Admin die App erst zulassen.
+
 **fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick auf der
 Kachel auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
 trag ihn dort ein. Er wird bei fal.ai geprüft und gilt nur für diesen Agent. fal.ai rechnet jede

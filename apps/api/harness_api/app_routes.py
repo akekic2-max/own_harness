@@ -30,6 +30,13 @@ class AppKey(BaseModel):
     key: str = Field(min_length=1, max_length=400, pattern=r"^[\x21-\x7e]+$")
 
 
+class AppClient(BaseModel):
+    """The team's own app at a service that does not let programs register themselves."""
+
+    client_id: str = Field(min_length=1, max_length=200, pattern=r"^[\x21-\x7e]+$")
+    client_secret: str = Field(min_length=1, max_length=200, pattern=r"^[\x21-\x7e]+$")
+
+
 class LoginResult(BaseModel):
     """What an app hands back after its login."""
 
@@ -59,9 +66,26 @@ def app_router(
 
     # Alle Apps aus mcp_catalog.json. Für eine neue App reicht dort ein Eintrag.
     @router.get("/api/tools")
-    def list_catalog(request: Request) -> list[dict[str, str]]:
+    def list_catalog(request: Request) -> list[dict[str, Any]]:
         language = language_from(request)
-        return [entry.public(language) for entry in catalog.values()]
+        return [
+            {**entry.public(language), "app_saved": own_client(entry) is not None}
+            for entry in catalog.values()
+        ]
+
+    # Slack kennt nur Programme, die jemand dort angelegt hat. Das macht der Admin einmal, danach
+    # melden sich alle Bots des Teams damit an.
+    @router.put("/api/tools/{key}/client", status_code=204)
+    def save_own_client(key: str, body: AppClient) -> None:
+        """Save the ID and secret of the team's own app."""
+        entry = catalog.get(key)
+        if entry is None or not entry.create_app:
+            raise HTTPException(404, "App nicht im Katalog")
+        store.save_oauth_client(entry.url, "", body.model_dump())
+
+    # Die eigene App gilt für jede Rückadresse auf dem Gerät, deshalb bleibt diese Angabe leer.
+    def own_client(entry: CatalogApp) -> dict[str, Any] | None:
+        return store.oauth_client(entry.url, "") if entry.create_app else None
 
     # Das Logo wird einmal von der Seite der App geholt und danach aus dem Datenordner geliefert.
     @router.get("/api/tools/{key}/icon", response_model=None)
@@ -153,10 +177,14 @@ def app_router(
             raise HTTPException(
                 422, f"{name} verbindest du unten in der Liste mit einem Schlüssel."
             )
+        entry = catalog.get(key)
+        client = own_client(entry) if entry else None
+        if entry and entry.create_app and client is None:
+            raise HTTPException(422, f"Der Admin muss {name} zuerst einrichten.")
         redirect_uri = f"{ui_origin}/api/oauth/callback"
         try:
             metadata = await oauth.discover(url)
-            client = await registered_client(metadata, redirect_uri)
+            client = client or await registered_client(metadata, redirect_uri)
         except oauth.OAuthError as error:
             raise HTTPException(422, str(error)) from error
         except Exception as error:  # noqa: BLE001 - network errors are shown, not raised
@@ -170,7 +198,9 @@ def app_router(
         return {
             "status": "login",
             "state": state,
-            "url": oauth.authorization_url(login, state, challenge, redirect_uri),
+            "url": oauth.authorization_url(
+                login, state, challenge, redirect_uri, entry.scopes if entry else ()
+            ),
         }
 
     # Jede App kennt uns nur nach einer einmaligen Registrierung. Sie wird gespeichert und danach

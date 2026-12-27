@@ -40,6 +40,40 @@
       "hint": "Jede Erstellung bei fal.ai kostet Geld. Wähle das Modell mit recommend_model, wenn die Person keines nennt. Frage danach mit estimate_cost den Preis ab und nenne ihn kurz im Text, bevor du submit_jobs aufrufst. Kennt fal.ai den Preis nicht, sage das. Erstelle nur so viele Bilder oder Videos wie gewünscht. Bestelle immer mit submit_jobs, auch ein einzelnes Bild und auch, wenn recommend_model run_model nennt: requests ist eine Liste mit index, endpoint_id, input und, falls genannt, decision_id. Hole die Ergebnisse mit wait_for_jobs. Läuft ein Auftrag noch, starte ihn nie neu, denn jeder Start kostet erneut. Dauert er länger als etwa drei Minuten, beende deine Antwort und sage, dass das Ergebnis von selbst in die Bibliothek kommt. Fertige Bilder und Videos landen automatisch dort."
     },
     {
+      "key": "slack",
+      "name": "Slack",
+      "description": "Kanäle durchsuchen und lesen, Nachrichten senden",
+      "url": "https://mcp.slack.com/mcp",
+      "domain": "slack.com",
+      "description_en": "Search and read channels, send messages",
+      "create_app": "https://api.slack.com/apps?new_app=1&manifest_json=",
+      "manifest": {
+        "display_information": { "name": "Marketing Harness" },
+        "oauth_config": {
+          "redirect_urls": ["http://localhost", "http://127.0.0.1"],
+          "scopes": {
+            "user": [
+              "search:read.public",
+              "search:read.private",
+              "search:read.files",
+              "search:read.users",
+              "channels:read",
+              "groups:read",
+              "channels:history",
+              "groups:history",
+              "users:read",
+              "files:read",
+              "canvases:read",
+              "canvases:write",
+              "chat:write"
+            ]
+          }
+        },
+        "settings": { "is_mcp_enabled": true }
+      },
+      "hint": "Nachrichten in Slack erscheinen im Namen der Person, deren Slack verbunden ist. Suche Kanal oder Empfänger zuerst, statt eine ID zu raten. Gibt es mehrere passende, frage nach. Direktnachrichten kannst du nicht lesen."
+    },
+    {
       "key": "notion",
       "name": "Notion",
       "description": "Seiten und Datenbanken lesen und bearbeiten",

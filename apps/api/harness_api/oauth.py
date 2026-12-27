@@ -9,6 +9,7 @@ import base64
 import hashlib
 import secrets
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -139,7 +140,13 @@ def pkce_pair() -> tuple[str, str]:
     return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def authorization_url(login: PendingLogin, state: str, challenge: str, redirect_uri: str) -> str:
+def authorization_url(
+    login: PendingLogin,
+    state: str,
+    challenge: str,
+    redirect_uri: str,
+    scopes: Sequence[str] = (),
+) -> str:
     """Build the URL of the app's login page."""
     params = {
         "response_type": "code",
@@ -150,8 +157,9 @@ def authorization_url(login: PendingLogin, state: str, challenge: str, redirect_
         "state": state,
         "resource": login.server_url,
     }
-    scopes = login.metadata.get("scopes_supported")
-    if scopes and "offline_access" in scopes:
+    if scopes:
+        params["scope"] = " ".join(scopes)
+    elif "offline_access" in (login.metadata.get("scopes_supported") or []):
         params["scope"] = "offline_access"
     return f"{login.metadata['authorization_endpoint']}?{urlencode(params)}"
 
@@ -191,7 +199,12 @@ async def _token_request(
     if response.status_code >= 400:
         msg = f"Anmeldung bei der App fehlgeschlagen ({response.status_code})."
         raise OAuthError(msg)
-    return response.json()
+    tokens = response.json()
+    # Slack meldet auch Fehler mit Status 200. Der Grund steht dann nur im Inhalt.
+    if "access_token" not in tokens:
+        msg = f"Anmeldung bei der App fehlgeschlagen ({tokens.get('error', 'kein Token')})."
+        raise OAuthError(msg)
+    return tokens
 
 
 def token_values(tokens: dict[str, Any], keep_refresh: str | None = None) -> dict[str, Any]:

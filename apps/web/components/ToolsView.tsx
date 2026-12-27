@@ -5,7 +5,9 @@ import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
 import { finishAppLogin } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { KeyForm } from "./onboarding/KeyForm";
+import { OwnAppForm } from "./OwnAppForm";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
@@ -13,6 +15,7 @@ import { KeyForm } from "./onboarding/KeyForm";
  */
 export function ToolsView({ agent }: { agent: Agent }) {
   const { t, language } = useT();
+  const { is_admin: isAdmin } = useMe();
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [url, setUrl] = useState("");
@@ -20,26 +23,34 @@ export function ToolsView({ agent }: { agent: Agent }) {
   const [error, setError] = useState<string | null>(null);
   /** The app whose key is being entered. */
   const [keyApp, setKeyApp] = useState<string | null>(null);
+  /** The app whose own client at the service is being entered. */
+  const [ownApp, setOwnApp] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setConnections(await api.connections(agent.id));
   }, [agent.id, language]);
 
+  const loadCatalog = useCallback(
+    () => api.catalog().then(setCatalog).catch(() => setCatalog([])),
+    [language],
+  );
   useEffect(() => {
-    api.catalog().then(setCatalog).catch(() => setCatalog([]));
-  }, [language]);
+    void loadCatalog();
+  }, [loadCatalog]);
   useEffect(() => {
     refresh().catch(() => setConnections([]));
   }, [refresh]);
 
   // Meldet sich bei der App an. Das Anmeldefenster und diese Seite reden nicht direkt miteinander,
   // deshalb wartet finishAppLogin auf das Ergebnis.
-  async function connect(target: string) {
+  // `prepare` läuft davor, aber erst nach dem Öffnen des Fensters, sonst blockiert es der Browser.
+  async function connect(target: string, prepare?: () => Promise<void>) {
     setError(null);
     setBusy(target);
     // Open the login window right away so the browser does not block it as a pop-up.
     const popup = window.open("", "app-login", "width=520,height=720");
     try {
+      await prepare?.();
       const result = await api.connectUrl(agent.id, target);
       if (result.status === "login" && result.url && result.state && popup) {
         popup.location.href = result.url;
@@ -62,6 +73,15 @@ export function ToolsView({ agent }: { agent: Agent }) {
     await refresh();
   }
 
+  // Speichert die eigene App des Teams und meldet sich gleich damit an.
+  async function connectOwnApp(tool: CatalogTool, client: { client_id: string; client_secret: string }) {
+    await connect(tool.url, async () => {
+      await api.saveAppClient(tool.key, client);
+      await loadCatalog();
+      setOwnApp(null);
+    });
+  }
+
   async function disconnect(key: string) {
     await api.disconnect(agent.id, key);
     await refresh();
@@ -71,6 +91,13 @@ export function ToolsView({ agent }: { agent: Agent }) {
   async function askAgain(tool: string) {
     await api.disallowTool(agent.id, tool);
     await refresh();
+  }
+
+  // Je nach App kommt zuerst ein Formular oder gleich die Anmeldung.
+  function start(tool: CatalogTool) {
+    if (tool.key_page) setKeyApp(tool.key);
+    else if (tool.app_page && !tool.app_saved && isAdmin) setOwnApp(tool.key);
+    else void connect(tool.url);
   }
 
   const connected = new Map(connections.map((c) => [c.key, c]));
@@ -126,10 +153,23 @@ export function ToolsView({ agent }: { agent: Agent }) {
                 keyPage={tool.key_page}
                 onSave={(key) => connectWithKey(tool.key, key)}
               />
+            ) : ownApp === tool.key ? (
+              <OwnAppForm
+                tool={tool}
+                busy={busy === tool.url}
+                onSubmit={(client) => void connectOwnApp(tool, client)}
+              />
             ) : (
-              <Button onClick={() => (tool.key_page ? setKeyApp(tool.key) : connect(tool.url))}>
-                {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
-              </Button>
+              <>
+                <Button onClick={() => start(tool)}>
+                  {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
+                </Button>
+                {tool.app_saved && isAdmin && (
+                  <Button variant="ghost" onClick={() => setOwnApp(tool.key)}>
+                    {t("common.tools.ownApp.change")}
+                  </Button>
+                )}
+              </>
             )}
           </AppCard>
         ))}
