@@ -45,24 +45,26 @@ export function QuestionsStep({
       onNext={() => (last ? onDone() : onOpen(current + 1))}
     >
       <div className="mt-4 flex items-center justify-center">
-        {questions.map((question, index) => (
-          <button
-            key={index}
-            type="button"
-            disabled={busy}
-            onClick={() => onOpen(index)}
-            aria-label={t("agent.new.questionOf", { n: index + 1, total: questions.length })}
-            title={question}
-            aria-current={index === current ? "step" : undefined}
-            className="group px-1 py-2"
-          >
-            <span
-              className={`block h-2 rounded-full bg-primary ${
-                index === current ? "w-6" : "w-2 opacity-25 group-hover:opacity-60"
-              }`}
-            />
-          </button>
-        ))}
+        {/* Bei nur einer Frage gibt es nichts zu wechseln. */}
+        {questions.length > 1 &&
+          questions.map((question, index) => (
+            <button
+              key={index}
+              type="button"
+              disabled={busy}
+              onClick={() => onOpen(index)}
+              aria-label={t("agent.new.questionOf", { n: index + 1, total: questions.length })}
+              title={question}
+              aria-current={index === current ? "step" : undefined}
+              className="group px-1 py-2"
+            >
+              <span
+                className={`block h-2 rounded-full bg-primary ${
+                  index === current ? "w-6" : "w-2 opacity-25 group-hover:opacity-60"
+                }`}
+              />
+            </button>
+          ))}
       </div>
     </AskPage>
   );

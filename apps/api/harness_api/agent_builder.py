@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 
 MAX_DESCRIPTION_CHARS = 2000
 MAX_ANSWER_CHARS = 1000
-MAX_QUESTIONS = 4
-MIN_QUESTIONS = 2
+# Wer einen Bot anlegt, soll schnell fertig sein. Details lassen sich im Entwurf ändern.
+MAX_QUESTIONS = 2
 DRAFT_ERROR = "Der Entwurf konnte nicht erstellt werden. Bitte erneut versuchen."
 QUESTIONS_ERROR = "Die Rückfragen konnten nicht erstellt werden. Bitte erneut versuchen."
 SKILL_DRAFT_ERROR = "Der Skill konnte nicht entworfen werden. Bitte erneut versuchen."
@@ -38,13 +38,29 @@ GOAL_ASSIST_ERROR = "Der Zielentwurf konnte nicht erstellt werden. Bitte erneut 
 Models = Callable[[str, str, str | None], BaseChatModel]
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
-QUESTIONS_SYSTEM = """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
-Stelle 2 bis 4 kurze Rückfragen auf Deutsch, die Rolle, Zielgruppe, Tonalität, gewünschte
-Ergebnisse und Grenzen klären. Eine der Rückfragen muss immer klären, was der Bot langfristig
-erreichen soll und woran man erkennt, dass es erledigt ist. Frage nur, was die Beschreibung
-noch offen lässt, und wiederhole nicht, was dort schon steht. Antworte ausschließlich mit
-gültigem JSON:
+# Die Fragen stehen groß auf der Seite und sollen auf einen Blick zu verstehen sein. Die Regel gilt
+# für einen neuen Bot und für ein neues Ziel.
+QUESTION_STYLE = """So sieht jede Rückfrage aus:
+- Ein einziger kurzer Satz mit höchstens 10 Wörtern, in einfacher Sprache.
+- Sie fragt genau eine Sache. Verbinde nie zwei Fragen mit "und".
+- Keine Beispiele, keine Klammern, keine Erklärungen.
+- Sprich die Person mit "du" an, nie mit "Sie".
+Gut: "Welche Themen sollen vorkommen?" oder "Wie oft soll der Bericht kommen?"
+Schlecht: "Wer ist die Zielgruppe (z. B. Kunden, Partner), und welcher Ton passt zu ihr?"
+"""
+
+QUESTIONS_SYSTEM = (
+    """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
+Stelle höchstens zwei Rückfragen auf Deutsch. Die erste fragt immer, welches Ergebnis der Bot
+liefern soll. Die zweite stellst du nur, wenn eine Angabe fehlt, ohne die der Bot nicht arbeiten
+kann, zum Beispiel welche Wettbewerber er beobachten soll. Frage nicht nach Details wie Ton, Stil,
+Zielgruppe oder Grenzen; dafür triffst du später selbst sinnvolle Annahmen. Wiederhole nicht, was
+in der Beschreibung schon steht.
+"""
+    + QUESTION_STYLE
+    + """Antworte ausschließlich mit gültigem JSON:
 {"questions": ["Frage 1", "Frage 2"]}"""
+)
 
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
@@ -67,6 +83,9 @@ Regeln:
   Beschreibung und den Antworten. title ist das langfristige Ziel, desired_outcome das
   gewünschte Endergebnis inklusive klarer, prüfbarer Abschlusskriterien und next_step der erste
   konkrete Schritt.
+- Zahlen, Fristen und Zielwerte in den Zielen: nur solche, die in der Beschreibung oder den
+  Antworten stehen. Erfinde keine, auch nicht bei leeren Antworten. Ohne Vorgabe formulierst du
+  das Kriterium ohne Zahl, zum Beispiel "Jede Übersicht nennt ihre Quellen".
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
 UI_TRANSLATION_SYSTEM = """Du übersetzt die deutsche Kurzbeschreibung eines Bots ins Englische.
@@ -88,7 +107,8 @@ GOAL_ASSIST_SYSTEM = (
     "Wenn Antworten auf Rückfragen vorliegen oder nichts Wesentliches fehlt: stelle keine "
     "Rückfragen (questions: []) und gib den vollständigen Entwurf in draft. Sonst: stelle 1 bis "
     "3 kurze Rückfragen und setze draft auf null.\n"
-    "Antworte ausschließlich mit gültigem JSON in genau einem dieser Formate:\n"
+    + QUESTION_STYLE
+    + "Antworte ausschließlich mit gültigem JSON in genau einem dieser Formate:\n"
     '{"questions": ["Frage 1", "Frage 2"], "draft": null}\n'
     '{"questions": [], "draft": {"title": "...", "desired_outcome": "...", '
     '"next_step": "..."}}\n'
@@ -228,7 +248,7 @@ class AgentUiTranslation(BaseModel):
 class _QuestionList(BaseModel):
     """Follow-up questions returned by the builder model."""
 
-    questions: list[str] = Field(min_length=MIN_QUESTIONS, max_length=MAX_QUESTIONS)
+    questions: list[str] = Field(min_length=1)
 
     # Wie bei den Rückfragen zu einem Ziel: kurz und nicht leer.
     @field_validator("questions")
@@ -301,14 +321,15 @@ class AgentBuilder:
         raise HTTPException(502, error)
 
     def follow_up_questions(self, description: str) -> list[str]:
-        """Return 2 to 4 short German questions that clarify the described agent."""
+        """Return one or two short German questions that clarify the described agent."""
         text = _clean_description(description)
         result = self._complete(
             [SystemMessage(content=QUESTIONS_SYSTEM), HumanMessage(content=text)],
             _QuestionList,
             QUESTIONS_ERROR,
         )
-        return result.questions
+        # Stellt die KI doch mehr Fragen, zählen die ersten. Die wichtigste steht immer vorne.
+        return result.questions[:MAX_QUESTIONS]
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
         """Return a draft name, tagline, instructions.md text and goals."""
@@ -387,7 +408,7 @@ class AgentBuilder:
 
 
 def follow_up_questions(description: str, *, builder: AgentBuilder | None = None) -> list[str]:
-    """Ask the builder model for 2 to 4 German follow-up questions about a description."""
+    """Ask the builder model for one or two German follow-up questions about a description."""
     return (builder or AgentBuilder(load_settings())).follow_up_questions(description)
 
 
