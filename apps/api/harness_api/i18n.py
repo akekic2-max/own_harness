@@ -123,6 +123,8 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Der Admin muss {name} zuerst einrichten.": "The admin has to set up {name} first.",
     "Anmeldung abgebrochen.": "Sign-in cancelled.",
     "{name} ist verbunden.": "{name} is connected.",
+    "Slack lehnt einen der Schlüssel ab ({reason}).": "Slack rejects one of the keys ({reason}).",
+    "Slack ist gerade nicht erreichbar.": "Slack cannot be reached right now.",
     # Knowledge documents
     "Die Datei ist kein gültiges PDF.": "The file is not a valid PDF.",
     "Die PDF-Datei konnte nicht gelesen werden.": "The PDF file could not be read.",

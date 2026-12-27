@@ -57,7 +57,13 @@ class Conversations:
 
     # Bei Anhängen sieht die Person nur die Namen, der Bot bekommt die Pfade.
     async def send(
-        self, chat_id: str, content: str, files: list[str], language: str
+        self,
+        chat_id: str,
+        content: str,
+        files: list[str],
+        language: str,
+        *,
+        attended: bool = True,
     ) -> AsyncIterator[str]:
         """Store a message and return the bot's answer as events."""
         chat = self._idle(chat_id)
@@ -70,7 +76,7 @@ class Conversations:
             )
         history = self.store.list_messages(chat_id)
         self.store.add_message(chat_id, "user", shown)
-        return await self._start(chat, engine_text, history, language=language)
+        return await self._start(chat, engine_text, history, language=language, attended=attended)
 
     async def decide(
         self,

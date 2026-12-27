@@ -264,6 +264,24 @@ Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „R
 wem der Bot gehört, und nie in Gruppenchats oder täglichen Läufen. Andere Abstände, etwa wöchentlich, gibt
 es nicht.
 
+## Bot in Slack
+
+Ein Bot kann Mitglied in deinem Slack-Workspace werden. Dort schreibst du ihm direkt oder holst ihn mit
+`/invite` in einen Kanal und erwähnst ihn mit @. Er antwortet im Thread, mit seinem Wissen und seinen Apps.
+
+Unter „Apps verbinden“ klickst du oben auf „In Slack hinzufügen“ und folgst den drei Schritten: die
+Slack-App über den fertig ausgefüllten Link anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen
+Code schicken. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
+
+- **Wer ihn nutzen darf:** nur die Person, die ihm den Code geschickt hat. Seine Antworten in einem Kanal
+  sehen dort alle.
+- **Was er liest:** nur Nachrichten an ihn und den Thread, in dem du ihn erwähnst.
+- **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
+  „Immer“ gehen in der Harness.
+- **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
+- **Dauerbetrieb:** Er antwortet nur, solange die Harness läuft. Eine Adresse im Internet braucht sie nicht.
+- **Noch nicht:** Anhänge aus Slack liest er nicht.
+
 ## Tools anbinden
 
 Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.
@@ -273,7 +291,8 @@ Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die g
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
 
-**Slack** lässt nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
+**Slack** als App ist etwas anderes als ein Bot in Slack: Der Bot sucht und schreibt dann in deinem Namen.
+Slack lässt dafür nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
 
 1. Auf der Kachel „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
    dort nur noch den Workspace wählen und bestätigen.

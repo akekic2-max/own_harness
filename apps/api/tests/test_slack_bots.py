@@ -1,0 +1,251 @@
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage
+from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.checkpoint.memory import InMemorySaver
+from slack_sdk.web.async_client import AsyncWebClient
+
+from harness_api import slack_bots
+from harness_api.config import Settings
+from harness_api.engine import deep_agents
+from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.main import create_app
+from harness_api.slack_message import MESSAGE_LIMIT, read_message, split_text
+from harness_api.slack_store import SlackMember, SlackStore
+from tests.conftest import ScriptedModel, make_settings, scripted
+from tests.slack_fake import BOT_USER, FakeSlack
+
+PATH = "/api/agents/kampagnen/slack"
+TOKENS = {"bot_token": "xoxb-gut", "app_token": "xapp-gut"}
+
+
+@pytest.fixture
+def slack(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSlack]:
+    # Das Slack-Paket schickt sonst auch Aufrufe ans eigene Gerät über einen Proxy.
+    for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    fake = FakeSlack()
+    fake.start()
+    monkeypatch.setattr(
+        slack_bots,
+        "web_client",
+        lambda token: AsyncWebClient(token=token, base_url=f"{fake.url}/api/"),
+    )
+    yield fake
+    fake.stop()
+
+
+@pytest.fixture
+def model() -> ScriptedModel:
+    return scripted()
+
+
+@pytest.fixture
+def sent(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Eine verbundene Mail-App; die Liste zeigt, was wirklich gesendet wurde."""
+    mails: list[str] = []
+
+    async def send(to: str) -> str:
+        mails.append(to)
+        return "ok"
+
+    async def load(_servers: object) -> list[BaseTool]:
+        return [StructuredTool.from_function(coroutine=send, name="mail_send", description="x")]
+
+    monkeypatch.setattr(deep_agents, "load_mcp_tools", load)
+    return mails
+
+
+@pytest.fixture
+def client(
+    settings: Settings, model: ScriptedModel, slack: FakeSlack, sent: list[str]
+) -> Iterator[TestClient]:
+    engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
+    app = create_app(settings, engine)
+    app.state.store.save_connection("kampagnen", "mail", {"name": "Mail", "url": "https://m.de"})
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def join(client: TestClient, slack: FakeSlack) -> None:
+    """Fügt den Bot hinzu und beweist mit dem Code, wem er gehört."""
+    assert client.put(PATH, json=TOKENS).status_code == 204
+    slack.dm(client.get(PATH).json()["code"])
+    slack.wait(lambda: slack_bots.LINKED in slack.texts())
+
+
+def asks(*recipients: str) -> AIMessage:
+    calls = [{"name": "mail_send", "args": {"to": to}, "id": to} for to in recipients]
+    return AIMessage(content="", tool_calls=calls)
+
+
+def prompt(model: ScriptedModel, index: int = -1) -> str:
+    return str(model.prompts[index][-1].content)
+
+
+def test_link_creates_an_app_named_like_the_bot(client: TestClient) -> None:
+    link = client.get(PATH).json()["create_link"]
+    manifest = parse_qs(urlsplit(link).query)["manifest_json"][0]
+    assert "Kampagnen-Agent" in manifest
+    assert '"socket_mode_enabled": true' in manifest
+
+
+def test_slack_rejects_a_wrong_key_and_nothing_is_saved(client: TestClient) -> None:
+    for wrong in ({"bot_token": "xoxb-falsch"}, {"app_token": "xapp-falsch"}):
+        answer = client.put(PATH, json={**TOKENS, **wrong})
+        assert answer.status_code == 422
+        assert "invalid_auth" in answer.json()["detail"]
+    assert client.get(PATH).json()["member"] is False
+
+
+def test_bot_answers_only_after_the_code_and_only_its_person(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    client.put(PATH, json=TOKENS)
+    code = client.get(PATH).json()["code"]
+    slack.dm("Hallo", user="UFREMD")
+    slack.wait(lambda: slack_bots.ASK_FOR_CODE in slack.texts())
+    # Im Kanal kann jeder den Code mitlesen, deshalb zählt er dort nicht.
+    slack.mention(code, user="UFREMD")
+    slack.wait(lambda: slack.texts().count(slack_bots.ASK_FOR_CODE) == 2)
+
+    slack.dm(code)
+    slack.wait(lambda: slack_bots.LINKED in slack.texts())
+    assert client.get(PATH).json()["code"] is None
+
+    slack.dm(code, user="UFREMD")
+    slack.wait(lambda: slack_bots.NOT_FOR_YOU in slack.texts())
+    assert model.prompts == []
+
+
+def test_direct_messages_continue_one_chat_that_is_also_in_the_harness(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    model.replies = iter([AIMessage(content="**Erste**"), AIMessage(content="Zweite")])
+    join(client, slack)
+    slack.dm("Eins &amp; zwei")
+    slack.wait(lambda: "**Erste**" in slack.texts())
+    slack.dm("Drei")
+    slack.wait(lambda: "Zweite" in slack.texts())
+
+    (chat,) = client.get("/api/agents/kampagnen/chats").json()
+    messages = client.get(f"/api/chats/{chat['id']}/messages").json()
+    assert [m["content"] for m in messages] == ["Eins & zwei", "**Erste**", "Drei", "Zweite"]
+    assert len(slack.acknowledged) == 3
+    assert slack_bots.WORKING not in slack.texts()
+
+
+def test_mention_is_answered_in_its_thread_with_what_was_said_before(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    join(client, slack)
+    slack.thread = [
+        {"ts": "90.0", "user": "UANNA", "text": "Alt"},
+        {"ts": "91.0", "user": BOT_USER, "text": "Schon beantwortet"},
+        {"ts": "92.0", "user": "UANNA", "text": "Der Launch ist im März"},
+        {"ts": "93.0", "user": "UADMIR", "text": "Fass zusammen"},
+    ]
+    slack.mention("Fass zusammen", ts="93.0", thread_ts="90.0")
+    slack.wait(lambda: "Fertig." in slack.texts())
+    assert "UANNA: Der Launch ist im März" in prompt(model)
+    assert "Alt" not in prompt(model)
+    assert list(slack.posts.values())[-1]["thread_ts"] == "90.0"
+
+    slack.mention("Neue Frage", ts="99.0")
+    slack.wait(lambda: slack.texts().count("Fertig.") == 2)
+    assert list(slack.posts.values())[-1]["thread_ts"] == "99.0"
+    assert len(client.get("/api/agents/kampagnen/chats").json()) == 2
+
+
+def test_approval_buttons_work_only_for_the_bots_person(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel, sent: list[str]
+) -> None:
+    model.replies = iter([asks("kunde@x.de"), AIMessage(content="Gesendet.")])
+    join(client, slack)
+    slack.mention("Schick die Mail", ts="50.0")
+    (card,) = slack.wait(slack.cards)
+    assert "to: kunde@x.de" in card["blocks"][0]["text"]["text"]
+
+    slack.click(card, "allow", user="UFREMD")
+    slack.click(card, "allow")
+    slack.wait(lambda: "Gesendet." in slack.texts())
+    assert sent == ["kunde@x.de"]
+    assert "Erlaubt: Mail: Send" in slack.texts()
+    assert slack.cards() == []
+
+
+def test_answer_goes_on_after_the_last_of_several_cards(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel, sent: list[str]
+) -> None:
+    model.replies = iter(
+        [asks("a@x.de", "b@x.de"), AIMessage(content="Erledigt."), AIMessage(content="Weiter.")]
+    )
+    join(client, slack)
+    slack.dm("Schick beide")
+    first, second = slack.wait(lambda: len(slack.cards()) == 2 and slack.cards())
+    slack.click(first, "reject")
+    slack.wait(lambda: slack_bots.MORE_CARDS in slack.texts())
+    assert sent == []
+    slack.click(second, "allow")
+    slack.wait(lambda: "Erledigt." in slack.texts())
+    assert sent == ["b@x.de"]
+
+    slack.dm("Noch etwas")
+    slack.wait(lambda: "Weiter." in slack.texts())
+
+
+def test_removed_bot_leaves_slack_and_keeps_its_chats(client: TestClient, slack: FakeSlack) -> None:
+    join(client, slack)
+    slack.dm("Hallo")
+    slack.wait(lambda: "Fertig." in slack.texts())
+    assert client.get(PATH).json()["online"] is True
+    assert client.delete(PATH).status_code == 204
+    slack.wait(lambda: not slack.connected)
+    assert client.get(PATH).json()["member"] is False
+    assert len(client.get("/api/agents/kampagnen/chats").json()) == 1
+
+
+def test_bot_reconnects_when_the_app_starts(settings: Settings, slack: FakeSlack) -> None:
+    app = create_app(settings, engines={})
+    member = SlackMember("kampagnen", "xoxb-gut", "xapp-gut", "code", "UADMIR")
+    SlackStore(settings.data_dir / "harness.sqlite").save(member)
+    with TestClient(app) as client:
+        slack.wait(lambda: client.get(PATH).json()["online"])
+
+
+def test_only_the_owner_sees_the_code(tmp_path: Any, slack: FakeSlack) -> None:
+    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Admir")
+    with TestClient(create_app(settings, DeepAgentsEngine(settings, InMemorySaver()))) as client:
+        admin = {"Authorization": "Bearer admin-code"}
+        mia = client.post("/api/people", json={"name": "Mia"}, headers=admin).json()
+        shared = {"person_ids": [mia["id"]]}
+        client.put("/api/people/bots/kampagnen", json=shared, headers=admin)
+        client.put(PATH, json=TOKENS, headers=admin)
+        guest = {"Authorization": f"Bearer {mia['code']}"}
+        assert client.get(PATH, headers=guest).status_code == 403
+        assert client.put(PATH, json=TOKENS, headers=guest).status_code == 403
+        assert client.get(PATH, headers=admin).json()["code"]
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"type": "message", "channel_type": "im", "bot_id": "B1"},
+        {"type": "message", "channel_type": "im", "subtype": "message_changed"},
+        {"type": "message", "channel_type": "channel"},
+    ],
+)
+def test_other_messages_are_ignored(event: dict[str, Any]) -> None:
+    rest = {"user": "U1", "channel": "C1", "ts": "1.0", "text": "Hallo"}
+    assert read_message({**rest, **event}, BOT_USER) is None
+
+
+def test_long_answers_are_cut_between_paragraphs() -> None:
+    text = "\n\n".join(["Absatz " * 500] * 8)
+    pieces = split_text(text)
+    assert all(len(piece) <= MESSAGE_LIMIT for piece in pieces)
+    assert "\n\n".join(pieces) == text

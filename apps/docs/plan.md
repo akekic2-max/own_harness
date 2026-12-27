@@ -196,6 +196,13 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Getestet: Anmeldung, Suche und Senden mit Freigabe gegen ein nachgestelltes Slack.
    - Offen: Test mit echtem Slack (braucht einen Workspace und die angelegte App). Bis dahin gilt
      die App nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+17. **Bot als Mitglied in Slack** – mit @ ansprechen, Antwort im Thread, eine Slack-App je Bot. Vorbild ist
+   LangSmith Fleet von LangChain.
+   - Die Verbindung geht von der Harness aus (Socket Mode), darum klappt sie auch auf dem eigenen PC.
+   - Er antwortet nur der Person, die den Code aus der Harness geschickt hat. Weitere Personen sind
+     bewusst noch nicht vorgesehen.
+   - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
+   - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
 
 ## Prüfung pro Schritt
 

@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { KeyForm } from "./onboarding/KeyForm";
 import { OwnAppForm } from "./OwnAppForm";
+import { SlackMember } from "./SlackMember";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
@@ -113,6 +114,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
       {!agent.owned && (
         <p className="mt-4 text-sm">{t("onboarding.apps.shared", { name: agent.owner })}</p>
       )}
+      {agent.owned && <SlackMember key={agent.id} agent={agent} />}
       {agent.owned && <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -42,10 +42,10 @@
     {
       "key": "slack",
       "name": "Slack",
-      "description": "Kanäle durchsuchen und lesen, Nachrichten senden",
+      "description": "Der Bot durchsucht dein Slack und sendet Nachrichten in deinem Namen",
       "url": "https://mcp.slack.com/mcp",
       "domain": "slack.com",
-      "description_en": "Search and read channels, send messages",
+      "description_en": "The bot searches your Slack and sends messages in your name",
       "create_app": "https://api.slack.com/apps?new_app=1&manifest_json=",
       "manifest": {
         "display_information": { "name": "Marketing Harness" },
