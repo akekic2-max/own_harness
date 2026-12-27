@@ -30,7 +30,7 @@ const de = {
   "wait.retry": "Erneut prüfen",
 
   "bot.title": "Willkommen, {name}",
-  "bot.text": "Leg jetzt deinen eigenen Bot an. Du beschreibst, was er tun soll, und bekommst einen Vorschlag mit Rolle und ersten Zielen.",
+  "bot.text": "Leg jetzt deinen eigenen Bot an. Du beschreibst, was er tun soll, und bekommst einen Vorschlag, den du noch ändern kannst.",
   "bot.create": "Bot anlegen",
   "bot.skip": "Später",
   "apps.text": "Verbinde die Apps, mit denen dein Bot arbeiten soll. Das geht auch später.",
@@ -92,7 +92,7 @@ const en: Record<keyof typeof de, string> = {
   "wait.retry": "Check again",
 
   "bot.title": "Welcome, {name}",
-  "bot.text": "Create your own bot now. Describe what it should do and get a draft with a role and first goals.",
+  "bot.text": "Create your own bot now. Describe what it should do and get a draft you can still change.",
   "bot.create": "Create bot",
   "bot.skip": "Later",
   "apps.text": "Connect the apps your bot should work with. You can also do this later.",

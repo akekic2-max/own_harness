@@ -56,7 +56,6 @@ def test_create_agent_writes_standard_sections_and_buffer(
         "tagline": "Schreibt Newsletter",
         "color": "#2563eb",
         "instructions": "# Newsletter-Agent\n\nDu schreibst Newsletter.\n",
-        "goals": [],
     }
 
     agent_id = client.post("/api/agents", json=payload).json()["id"]

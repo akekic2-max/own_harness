@@ -79,8 +79,8 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
      ersten Start übernommen, Altdatei bleibt liegen.
    - Ziele: `/memories/user/goals/<slug>.md` mit Status (active, paused, completed, abandoned),
      Abschlusskriterium, aktuellem Stand, nächstem Schritt; immer im Prompt, Agent aktualisiert sie.
-   - „Neuer Bot“: höchstens zwei Rückfragen, die erste zum gewünschten Ergebnis; Entwurf
-     liefert 1–3 bearbeitbare Ziele; Erstellen legt die Zieldateien an. Agent-Fenster zeigt Ziele.
+   - „Neuer Bot“: höchstens zwei Rückfragen, die erste zum gewünschten Ergebnis. Ziele
+     und Routinen kommen dabei nicht vor. Agent-Fenster zeigt Ziele.
    - Umgesetzt: Zielformat nach Spezifikation (Frontmatter status/created/updated, Desired outcome,
      Current state, Next step), Reiter „Ziele“ mit Hinzufügen/Bearbeiten, Standardabschnitte
      „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill

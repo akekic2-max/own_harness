@@ -27,13 +27,6 @@ DRAFT = {
         "Du bist der Newsletter-Agent und schreibst kurze monatliche Newsletter.\n\n"
         "## Arbeitsweise\n\n- Schreibe freundlich und kurz.\n"
     ),
-    "goals": [
-        {
-            "title": "Monatlicher Newsletter erscheint pünktlich",
-            "desired_outcome": "Jeden Monat liegt ein fertiger Newsletter vor.",
-            "next_step": "Zielgruppe und Rhythmus mit der Person klären.",
-        }
-    ],
 }
 
 INSTRUCTIONS = DRAFT["instructions"]
@@ -156,17 +149,10 @@ def test_draft_retries_after_invalid_json_then_returns_valid_draft(
     assert response.json() == {
         **DRAFT,
         "instructions": with_standard_sections(INSTRUCTIONS),
-        "goals": DRAFT["goals"],
     }
-    assert response.json()["goals"][0]["desired_outcome"] == (
-        "Jeden Monat liegt ein fertiger Newsletter vor."
-    )
-    assert "desired_outcome" in response.json()["goals"][0]
-    assert "done_when" not in response.json()["goals"][0]
+    # Ziele legt die Person später selbst an, der Entwurf enthält keine.
     system_prompt = str(builder_model.prompts[0][0].content)
-    assert '"desired_outcome"' in system_prompt
-    assert "done_when" not in system_prompt
-    assert "Abschlusskriterien" in system_prompt
+    assert '"goals"' not in system_prompt
     assert len(builder_model.prompts) == 2
     first = str(builder_model.prompts[0][-1].content)
     assert "Bestandskunden" in first and "(keine Angabe" in first
@@ -179,17 +165,6 @@ def test_draft_retries_after_schema_error(client: TestClient, builder_model: Scr
     response = client.post("/api/agents/builder/draft", json={"description": DESCRIPTION})
     assert response.status_code == 200
     assert response.json()["name"] == DRAFT["name"]
-    assert len(builder_model.prompts) == 2
-
-
-def test_draft_retries_when_goals_are_missing(
-    client: TestClient, builder_model: ScriptedModel
-) -> None:
-    without_goals = {key: value for key, value in DRAFT.items() if key != "goals"}
-    builder_model.replies = replies(json.dumps(without_goals), json.dumps(DRAFT))
-    response = client.post("/api/agents/builder/draft", json={"description": DESCRIPTION})
-    assert response.status_code == 200
-    assert response.json()["goals"] == DRAFT["goals"]
     assert len(builder_model.prompts) == 2
 
 
@@ -335,23 +310,6 @@ def test_create_agent_validates_fields(client: TestClient) -> None:
         {**NEW_AGENT, "color": "blue"},
         {**NEW_AGENT, "instructions": ""},
         {**NEW_AGENT, "instructions": "x" * 50_001},
-        {**NEW_AGENT, "goals": [{"title": "", "desired_outcome": "x", "next_step": "y"}]},
-        {**NEW_AGENT, "goals": [{"title": "x" * 121, "desired_outcome": "x", "next_step": "y"}]},
-        {
-            **NEW_AGENT,
-            "goals": [{"title": "T", "desired_outcome": "x" * 1001, "next_step": "y"}],
-        },
-        {
-            **NEW_AGENT,
-            "goals": [{"title": "T", "desired_outcome": "x", "next_step": "y" * 501}],
-        },
-        {
-            **NEW_AGENT,
-            "goals": [
-                {"title": f"Ziel {index}", "desired_outcome": "x", "next_step": "y"}
-                for index in range(6)
-            ],
-        },
     ]
     for payload in bad_payloads:
         assert client.post("/api/agents", json=payload).status_code == 422, payload

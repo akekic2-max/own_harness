@@ -15,7 +15,6 @@ from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.conversations import Conversations
-from harness_api.goals import GoalInput
 from harness_api.group_conversations import GroupConversations
 from harness_api.i18n import language_from
 from harness_api.model_routes import ModelChoice
@@ -67,7 +66,6 @@ class NewAgent(BaseModel):
     tagline_en: str | None = Field(default=None, max_length=120)
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
     instructions: str = Field(min_length=1, max_length=50_000)
-    goals: list[GoalInput] = Field(default_factory=list, max_length=5)
     model: ModelChoice | None = None
     figure: Figure | None = None
 
@@ -154,7 +152,6 @@ def agent_router(
             tagline=tagline,
             color=body.color.lower(),
             instructions=body.instructions,
-            goals=body.goals,
             tagline_en=tagline_en,
         )
         people.assign("bot", profile.id, person_of(request))
