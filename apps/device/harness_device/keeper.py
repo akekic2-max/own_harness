@@ -89,12 +89,21 @@ class Keeper:
         while services.working() and time.monotonic() < end and not STOP_REQUEST.exists():
             time.sleep(2)
 
+    def _starts(self, folder: Path) -> bool:
+        """Start a version and tell whether it answers."""
+        self.services = []
+        try:
+            self.services = services.start_all(folder)
+        except OSError:
+            log.exception("Start fehlgeschlagen")
+            return False
+        return services.ready(self._alive)
+
     # Startet die neue Version nicht, läuft sofort wieder die alte.
     def _switch(self, fresh: Path) -> None:
         previous = self.folder
         self.stop()
-        self.services = services.start_all(fresh)
-        if services.ready(self._alive):
+        if self._starts(fresh):
             self.folder = fresh
             versions.activate(fresh)
             versions.remove_old(fresh, previous)

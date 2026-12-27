@@ -94,10 +94,12 @@ def kill_agent() -> None:
 def check_device(api: str, web: str) -> None:
     """Check everything on a person's own device."""
     wait_for("Oberfläche antwortet", lambda: b"<html" in ask(web))
-    first = (HOME / "current").read_text()
-    check_update(api, "", HOME / "update-status.json")
-    if (HOME / "current").read_text() == first:
-        sys.exit("FEHLER: Es läuft noch der alte Ordner")
+    # Dreimal ohne Neustart: Beim dritten Mal fehlte dem Wächter früher sein eigenes Node.js.
+    for _ in range(3):
+        before = (HOME / "current").read_text()
+        check_update(api, "", HOME / "update-status.json")
+        if (HOME / "current").read_text() == before:
+            sys.exit("FEHLER: Es läuft noch der alte Ordner")
     if not list((HOME / "backups").glob("*.tar.gz")):
         sys.exit("FEHLER: keine Sicherung")
     kill_agent()

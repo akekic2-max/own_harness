@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from harness_device import keeper as keeper_module
-from harness_device import places, releases, settings
+from harness_device import places, releases, services, settings, versions
 from harness_device.keeper import Keeper
 
 FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
@@ -47,11 +47,13 @@ def test_settings_keep_own_lines(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 class FakeServices:
     """Stands in for agent and interface; `starts` says whether a version comes up."""
 
-    def __init__(self, broken: Path | None = None) -> None:
-        self.broken = broken
+    def __init__(self, broken: Path | None = None, missing: Path | None = None) -> None:
+        self.broken, self.missing = broken, missing
         self.running: Path | None = None
 
     def start_all(self, folder: Path) -> list:
+        if folder == self.missing:
+            raise FileNotFoundError("node")
         self.running = folder
         return []
 
@@ -113,3 +115,42 @@ def test_failed_download_leaves_the_running_version_alone(
     Keeper(old).update()
     assert services.running == old
     assert "fehlgeschlagen" in status(tmp_path)["error"]
+
+
+def test_version_that_cannot_even_start_brings_the_old_one_back(
+    tmp_path, monkeypatch, two_versions
+) -> None:
+    old, new = two_versions
+    fake = FakeServices(missing=new)
+    monkeypatch.setattr(keeper_module, "services", fake)
+    Keeper(old).update()
+    assert fake.running == old
+    assert "läuft weiter" in status(tmp_path)["error"]
+
+
+def test_agent_ends_when_the_interface_cannot_start(tmp_path, monkeypatch) -> None:
+    ended = []
+
+    class Program:
+        def __init__(self, name: str, *_: object) -> None:
+            if name == "web":
+                raise FileNotFoundError("node")
+            self.name = name
+
+        def stop(self) -> None:
+            ended.append(self.name)
+
+    monkeypatch.setattr(services, "Service", Program)
+    with pytest.raises(FileNotFoundError):
+        services.start_all(tmp_path)
+    assert ended == ["agent"]
+
+
+def test_cleaning_up_keeps_the_folder_the_keeper_runs_from(tmp_path, monkeypatch) -> None:
+    for name in ("keeper", "older", "previous", "fresh"):
+        (tmp_path / name).mkdir()
+    monkeypatch.setattr(versions, "VERSIONS", tmp_path)
+    code = tmp_path / "keeper" / "apps" / "device" / "harness_device" / "versions.py"
+    monkeypatch.setattr(versions, "__file__", str(code))
+    versions.remove_old(tmp_path / "fresh", tmp_path / "previous")
+    assert sorted(folder.name for folder in tmp_path.iterdir()) == ["fresh", "keeper", "previous"]

@@ -69,9 +69,11 @@ def activate(folder: Path) -> None:
 
 
 # Die vorige Version bleibt liegen. Unter Windows lässt sich ein Ordner in Benutzung nicht löschen,
-# er verschwindet dann beim nächsten Update.
+# er verschwindet dann beim nächsten Update. Auch der Ordner des Wächters bleibt: Er läuft nach einem
+# Update von dort weiter und startet die Oberfläche mit dem Node.js von dort.
 def remove_old(*keep: Path) -> None:
-    """Delete all versions but these."""
+    """Delete all versions but these and the one this program runs from."""
+    own = Path(__file__).resolve()
     for folder in VERSIONS.iterdir():
-        if folder not in keep:
+        if folder not in keep and not own.is_relative_to(folder.resolve()):
             shutil.rmtree(folder, ignore_errors=True)

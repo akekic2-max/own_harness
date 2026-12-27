@@ -82,10 +82,13 @@ def start_all(folder: Path) -> list[Service]:
     api, web = folder / "apps" / "api", folder / "apps" / "web"
     port = read()["HARNESS_WEB_PORT"]
     next_start = [str(NODE), "node_modules/next/dist/bin/next", "start"]
-    return [
-        Service("agent", [str(script(api / ".venv", "harness-api"))], api),
-        Service("web", [*next_start, "-H", "127.0.0.1", "-p", port], web),
-    ]
+    agent = Service("agent", [str(script(api / ".venv", "harness-api"))], api)
+    # Sonst liefe der Agent ohne Aufsicht weiter und hielte seinen Port besetzt.
+    try:
+        return [agent, Service("web", [*next_start, "-H", "127.0.0.1", "-p", port], web)]
+    except OSError:
+        agent.stop()
+        raise
 
 
 def ready(alive: Callable[[], bool]) -> bool:
