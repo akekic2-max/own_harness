@@ -109,10 +109,10 @@ def test_link_creates_an_app_named_like_the_bot(client: TestClient) -> None:
 
 
 def test_slack_rejects_a_wrong_key_and_nothing_is_saved(client: TestClient) -> None:
-    for wrong in ({"bot_token": "xoxb-falsch"}, {"app_token": "xapp-falsch"}):
-        answer = client.put(PATH, json={**TOKENS, **wrong})
+    for name, wrong in (("Bot User OAuth Token", "bot_token"), ("App-Level Token", "app_token")):
+        answer = client.put(PATH, json={**TOKENS, wrong: f"{TOKENS[wrong][:5]}falsch"})
         assert answer.status_code == 422
-        assert "invalid_auth" in answer.json()["detail"]
+        assert f"{name} (invalid_auth)" in answer.json()["detail"]
     assert client.get(PATH).json()["member"] is False
 
 
@@ -268,11 +268,16 @@ def test_picture_is_sent_and_a_failed_upload_keeps_the_cards(
         assert len(slack.cards()) == 2
 
 
-def test_swapped_keys_are_explained(client: TestClient) -> None:
-    swapped = {"bot_token": "xapp-gut", "app_token": "xoxb-gut"}
-    answer = client.put(PATH, json=swapped)
-    assert answer.status_code == 422
-    assert "xoxb-" in answer.json()["detail"]
+def test_wrong_key_names_its_field_and_only_its_beginning(client: TestClient) -> None:
+    for field, wrong in (("ersten", "bot_token"), ("zweiten", "app_token")):
+        answer = client.put(PATH, json={**TOKENS, wrong: "xoxp-geheim"})
+        assert answer.status_code == 422
+        assert f"Im {field} Feld" in answer.json()["detail"]
+        assert "„xoxp-“" in answer.json()["detail"]
+        assert "geheim" not in answer.text
+    english = {"X-UI-Language": "en"}
+    answer = client.put(PATH, json={**TOKENS, "bot_token": "xoxp-1"}, headers=english)
+    assert "The first field holds a key that starts with “xoxp-”" in answer.json()["detail"]
 
 
 def test_bot_is_told_about_a_file_it_cannot_read() -> None:
