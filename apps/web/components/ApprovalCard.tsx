@@ -3,8 +3,10 @@
 import { useState } from "react";
 import type { Approval, ApprovalDecision } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { ROUTINE_OFFER_TOOL } from "@/lib/routineOffer";
 import { EditForm, RespondForm } from "./ApprovalForms";
-import { CheckIcon, ChevronIcon } from "./Icons";
+import { DecidedCard } from "./DecidedCard";
+import { RoutineOfferCard } from "./RoutineOfferCard";
 
 /** Was nach der Entscheidung auf der zugeklappten Karte steht. */
 const RESULT: Record<Exclude<Approval["status"], "pending">, MessageKey> = {
@@ -34,26 +36,27 @@ export function ApprovalCard({
   const { t } = useT();
   const [form, setForm] = useState<"edit" | "respond" | null>(null);
   const action = approval.app ? `${approval.app}: ${approval.action}` : approval.action;
+  if (approval.tool === ROUTINE_OFFER_TOOL) {
+    return (
+      <RoutineOfferCard
+        approval={approval}
+        agentName={agentName}
+        disabled={disabled}
+        onDecide={onDecide}
+      />
+    );
+  }
   if (approval.status !== "pending") {
     const allowed = ["approved", "always", "edited"].includes(approval.status);
     return (
-      <details className="group rounded-xl surface px-4 py-2.5 text-sm">
-        <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
-          {allowed && <CheckIcon className="h-4 w-4 shrink-0 text-success" />}
-          <span className="shrink-0 text-fg-muted">{t(RESULT[approval.status])}</span>
-          <span className="min-w-0 truncate font-medium">{action}</span>
-          <ChevronIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform group-open:rotate-180" />
-        </summary>
-        {approval.message && (
-          <p className="mt-3 break-words whitespace-pre-wrap">
-            <span className="block text-xs font-medium text-fg-muted">
-              {t("chat.approval.yourAnswer")}
-            </span>
-            {approval.message}
-          </p>
-        )}
+      <DecidedCard
+        result={t(RESULT[approval.status])}
+        title={action}
+        allowed={allowed}
+        message={approval.message}
+      >
         <Details approval={approval} />
-      </details>
+      </DecidedCard>
     );
   }
   return (

@@ -28,6 +28,7 @@ RESPOND_MESSAGE = (
     "Angaben erneut auf."
 )
 INVALID_EDIT = "Eine geänderte Angabe hat nicht das richtige Format."
+ONLY_FOR_APPS = "Das geht nur bei Aktionen in verbundenen Apps."
 EMPTY_ANSWER = "Die Antwort darf nicht leer sein."
 APPROVAL_PROMPT = (
     "## Freigaben\n\n"
@@ -115,6 +116,9 @@ def card_changes(
     card: Mapping[str, Any], decision: Decision, args: Mapping[str, str], message: str
 ) -> dict[str, Any]:
     """Return what a decision changes on its card; raise ValueError if it is not usable."""
+    # Ein Angebot des Bots braucht jedes Mal ein eigenes Ja, „Immer“ gibt es dafür nicht.
+    if not card["app_key"] and decision in ("always", "edited"):
+        raise ValueError(ONLY_FOR_APPS)
     if decision == "responded":
         if not message.strip():
             raise ValueError(EMPTY_ANSWER)

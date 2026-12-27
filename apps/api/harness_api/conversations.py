@@ -137,7 +137,7 @@ class Conversations:
         self, chat: Chat, message: str, heartbeat: bool = False
     ) -> tuple[str, str | None]:
         """Run one turn to completion in a chat and return its stored answer and error."""
-        async for _ in await self._start(chat, message, [], heartbeat=heartbeat):
+        async for _ in await self._start(chat, message, [], heartbeat=heartbeat, attended=False):
             pass
         messages = self.store.list_messages(chat.id)
         if not messages:
@@ -164,6 +164,7 @@ class Conversations:
         language: str = "de",
         batch: list[dict[str, Any]] | None = None,
         heartbeat: bool = False,
+        attended: bool = True,
     ) -> AsyncIterator[str]:
         """Occupy the chat, prepare the turn and return its events."""
         self._busy.add(chat.id)
@@ -177,6 +178,7 @@ class Conversations:
                 language=language,
                 batch=batch,
                 heartbeat=heartbeat,
+                attended=attended,
             )
         except BaseException:
             self._busy.discard(chat.id)
@@ -193,6 +195,7 @@ class Conversations:
         language: str,
         batch: list[dict[str, Any]] | None,
         heartbeat: bool,
+        attended: bool,
     ) -> Turn:
         """Prepare one chat turn; after a change of provider the bot starts afresh."""
         person = self.people.chat_person(chat.id, chat.agent_id)
@@ -212,6 +215,7 @@ class Conversations:
             heartbeat=heartbeat,
             language=language,
             can_approve=True,
+            attended=attended,
             batch=batch,
         )
 

@@ -458,6 +458,11 @@ class Store:
     # eine Anfrage stammt und was der Bot dazu geschrieben hat.
     def pending_approvals(self) -> list[dict[str, Any]]:
         """Return the open approval cards of all chats with their context, oldest first."""
+        return [item for item in self.approvals() if item["status"] == "pending"]
+
+    # Auch die entschiedenen: Daran sieht der Bot, was er schon angeboten hat.
+    def approvals(self) -> list[dict[str, Any]]:
+        """Return all approval cards, open and decided, with their context, oldest first."""
         with self._connect() as db:
             rows = db.execute(
                 "SELECT chats.agent_id, chats.title AS chat_title, messages.chat_id, "
@@ -476,7 +481,6 @@ class Store:
             }
             for row in rows
             for item in json.loads(row["approvals"])
-            if item["status"] == "pending"
         ]
 
     def allow_tool(self, agent_id: str, tool: str, app_key: str, action: str) -> None:

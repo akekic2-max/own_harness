@@ -185,6 +185,10 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    gekennzeichneten Beispielen aus denselben Bauteilen wie die echten Seiten (`components/tour/`).
    Einmal nach der Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
    - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
+14. ✅ **Tägliches von allein** – der Bot erkennt selbst, was sich jeden Tag lohnt, und bietet es auf
+   einer Karte an (`routine_anbieten`). Das Wort „Routine“ muss dafür niemand kennen.
+   - Die Karte nutzt dieselbe Pause wie die Freigaben. Erst das Ja des Besitzers legt Routinen an.
+   - Was schon läuft oder abgelehnt wurde, steht in jedem Chat im Auftrag des Bots.
 
 ## Prüfung pro Schritt
 

@@ -10,6 +10,7 @@ from langchain_core.tools import BaseTool
 from harness_api.consult import ConsultService
 from harness_api.fal_orders import OrderBook
 from harness_api.profiles import AgentProfile
+from harness_api.routine_offer import RoutineOffers
 
 EventKind = Literal["text", "activity", "thread", "done", "error", "media", "consult", "approval"]
 
@@ -62,7 +63,8 @@ class TurnRequest:
     sending `message`;
     `paused_tools` names the tools that turn is paused on. With `can_approve=False` nobody can
     answer a card, so tools that need one are not offered. `orders` remembers what the bot orders
-    at fal.ai.
+    at fal.ai. `routine_offers` lets the bot offer daily work; it is set only while the bot's owner
+    is chatting.
     """
 
     profile: AgentProfile
@@ -83,6 +85,7 @@ class TurnRequest:
     decisions: Mapping[str, Mapping[str, Any]] | None = None
     paused_tools: frozenset[str] = frozenset()
     orders: OrderBook | None = None
+    routine_offers: RoutineOffers | None = None
 
 
 class AgentEngine(Protocol):

@@ -248,6 +248,22 @@ für einen Bot.
 - **Offene Freigabe:** Wartet im Heartbeat-Chat noch eine Freigabe-Karte, entscheidest du zuerst
   darüber. Deine Antwort bleibt gespeichert.
 
+## Tägliches von allein
+
+Möchte jemand etwas täglich haben, steht eine tägliche Aufgabe in den Anweisungen oder kommt dieselbe
+Bitte immer wieder, bietet der Bot im Chat an, das jeden Tag zu erledigen. Die Karte zeigt, was man wann
+bekommt:
+
+- **Ja, gerne:** Der Bot erledigt es ab jetzt täglich zu den genannten Uhrzeiten, auch mehrmals am Tag.
+  Alle Ergebnisse stehen in einem gemeinsamen Chat „Routine: …“.
+- **Nein, danke:** Es passiert nichts, und der Bot bietet es auch in anderen Chats nicht mehr von sich aus an. Das
+  gilt auch für ein getipptes Nein.
+- **Etwas ändern:** In eigenen Worten antworten, etwa „lieber um neun“. Der Bot fragt dann neu.
+
+Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“. Angebote bekommt nur,
+wem der Bot gehört, und nie in Gruppenchats oder täglichen Läufen. Andere Abstände, etwa wöchentlich, gibt
+es nicht.
+
 ## Tools anbinden
 
 Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.

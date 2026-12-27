@@ -28,6 +28,7 @@ DREAMING_KIND = "dreaming"
 CUSTOM_KIND = "custom"
 HEARTBEAT_NAME = "Heartbeat"
 HEARTBEAT_KIND = "heartbeat"
+ROUTINE_TITLE_PREFIX = "Routine: "
 DREAMING_PROMPT = (
     "Routine Dreaming: Nutze jetzt den Skill dreaming. Verdichte /memories/user/buffer.md in "
     "/memories/user/AGENTS.md, pflege jeden Projekt-Buffer unter /memories/user/projects/ in das "
@@ -442,7 +443,7 @@ class RoutineRunner:
         chat = self.store.get_chat(routine.chat_id) if routine.chat_id else None
         if chat is None or chat.agent_id != routine.agent_id:
             chat = self.store.create_chat(routine.agent_id)
-            self.store.rename_chat(chat.id, f"Routine: {routine.name}")
+            self.store.rename_chat(chat.id, f"{ROUTINE_TITLE_PREFIX}{routine.name}")
             self.store.set_routine_chat(routine.id, chat.id)
         return chat
 

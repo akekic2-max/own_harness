@@ -29,6 +29,7 @@ from harness_api.chat_models import chat_model, default_model
 from harness_api.config import DEFAULT_CURATOR_TIME, Settings
 from harness_api.knowledge import ensure_knowledge, ensure_rules
 from harness_api.model_access import ModelRef
+from harness_api.routines import ROUTINE_TITLE_PREFIX
 from harness_api.store import (
     CuratorRun,
     KnowledgeChange,
@@ -58,7 +59,6 @@ TRANSCRIPT_LIMIT = 200_000
 SUMMARY_LIMIT = 1000
 EMPTY_SUMMARY = "Nichts Neues – kein Lauf nötig."
 NO_REASON = "ohne Angabe"
-ROUTINE_TITLE_PREFIX = "Routine: "
 CHANGED_MESSAGE = "Die Datei wurde seitdem geändert."
 REVERTED_MESSAGE = "Die Änderung wurde bereits rückgängig gemacht."
 NOT_FOUND_MESSAGE = "Änderung nicht gefunden"

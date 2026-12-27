@@ -41,6 +41,7 @@ from harness_api.goals import goal_paths
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
 from harness_api.model_access import OPENCODE, ModelRef
+from harness_api.routine_offer import OFFER_TOOL_NAME
 from harness_api.workspace import SubagentInfo, list_subagents
 
 MEMORY_PATHS = [
@@ -88,6 +89,7 @@ ACTIVITY_LABELS = {
     "task": "Gibt eine Teilaufgabe ab",
     "wissen_melden": "Meldet eine Wissenslücke",
     "ziel_update": "Meldet Fortschritt zu einem Ziel",
+    OFFER_TOOL_NAME: "Macht dir einen Vorschlag",
 }
 ACTIVITY_LABELS_EN = {
     "write_todos": "Plans the next steps",
@@ -100,6 +102,7 @@ ACTIVITY_LABELS_EN = {
     "task": "Assigns a subtask",
     "wissen_melden": "Reports a knowledge gap",
     "ziel_update": "Reports progress on a goal",
+    OFFER_TOOL_NAME: "Makes you a suggestion",
 }
 
 
@@ -240,6 +243,14 @@ class DeepAgentsEngine:
                 system_prompt = f"{system_prompt}\n\n## {server.name}\n\n{server.hint}"
         if request.orders is not None and (ordered := request.orders.prompt()):
             system_prompt = f"{system_prompt}\n\n{ordered}"
+        # Always-allowed tools pause too and are answered in `run`: the set of paused tools
+        # must not change between a pause and its resume.
+        pauses = approvals.interrupt_config({*gated, *request.paused_tools})
+        # Das Angebot, etwas täglich zu erledigen, hält immer an: Ohne Ja der Person läuft nichts.
+        if request.routine_offers is not None:
+            tools.append(request.routine_offers.tool())
+            system_prompt = f"{system_prompt}\n\n{request.routine_offers.prompt()}"
+            pauses[OFFER_TOOL_NAME] = request.routine_offers.pause
         if gated:
             system_prompt = f"{system_prompt}\n\n{approvals.APPROVAL_PROMPT}"
         if blocked:
@@ -269,9 +280,7 @@ class DeepAgentsEngine:
                 )
                 for info in list_subagents(request.workspace)
             ],
-            # Always-allowed tools pause too and are answered in `run`: the set of paused tools
-            # must not change between a pause and its resume.
-            interrupt_on=approvals.interrupt_config({*gated, *request.paused_tools}) or None,
+            interrupt_on=pauses or None,
             checkpointer=self.checkpointer,
             name=request.profile.id,
         )
