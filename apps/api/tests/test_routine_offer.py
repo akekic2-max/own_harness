@@ -89,8 +89,29 @@ def test_no_sets_up_nothing_and_is_remembered_in_other_chats(
     decide(client, chat, card, "rejected")
     assert own_routines(client) == []
     send(client, new_chat(client))
-    assert "Das wollte die Person nicht" in system_prompt(model)
+    assert "schon angeboten" in system_prompt(model)
     assert OFFER["beschreibung"] in system_prompt(model)
+
+
+def test_typed_no_and_deleted_work_are_not_offered_again(
+    client: TestClient, model: ScriptedModel
+) -> None:
+    model.replies = iter(
+        [offers(), AIMessage(content="Gut."), offers(name="Tipp"), *[AIMessage(content="Ja?")] * 3]
+    )
+    chat = new_chat(client)
+    send(client, chat)
+    send(client, chat, "Nein danke")
+    (card,) = cards(send(client, chat))
+    decide(client, chat, card, "approved")
+    send(client, new_chat(client))
+    assert f"- Bericht zu ofinto: {OFFER['beschreibung']}" in system_prompt(model)
+    assert "- Tipp:" not in system_prompt(model)
+
+    for routine in own_routines(client):
+        client.delete(f"/api/agents/kampagnen/routines/{routine['id']}")
+    send(client, new_chat(client))
+    assert "- Tipp:" in system_prompt(model)
 
 
 def test_offer_always_needs_its_own_yes(client: TestClient, model: ScriptedModel) -> None:

@@ -5,6 +5,7 @@ in the chat, and only the person's yes creates the routines. The person never ha
 "Routine".
 """
 
+import json
 from typing import Annotated, Any, Literal
 
 from langchain.agents.middleware import InterruptOnConfig
@@ -40,7 +41,7 @@ OFFER_PROMPT = (
     "schicken.“ Es ist noch nichts beschlossen, schreib also nicht, dass du es ab jetzt machst. "
     "Frage nicht zusätzlich im Text um Erlaubnis, das macht die Karte. Die Wörter „Routine“, "
     "„Karte“, „Tool“ und „einrichten“ kommen darin nicht vor. Stimmt die Person im Text zu, "
-    "statt zu klicken, rufe das Tool noch einmal auf und bitte sie, auf „Ja, gerne“ zu klicken. "
+    "statt zu klicken, rufe das Tool noch einmal auf und bitte sie, auf Ja zu klicken. "
     "Geht sie nicht darauf ein, biete es in diesem Gespräch nicht noch einmal an.\n\n"
     "Wöchentliches, andere Abstände und einmalige Erinnerungen gehen nicht. Möchte jemand so "
     "etwas, sage das ehrlich, hilf mit dem, was du jetzt gleich tun kannst, und biete nichts "
@@ -100,6 +101,12 @@ def _is_usable(request: ToolCallRequest) -> bool:
     return True
 
 
+# Bei mehreren Uhrzeiten steht die Uhrzeit im Namen, damit man die Routinen auseinanderhält.
+def _routine_name(name: str, time: str, times: list[str]) -> str:
+    """Return the name of the routine for one of the offered times."""
+    return name if len(set(times)) == 1 else f"{name} ({time})"
+
+
 class RoutineOffers:
     """What one bot may offer its owner: the tool, its card and what is already settled."""
 
@@ -113,38 +120,46 @@ class RoutineOffers:
         self.store = store
         self.agent_id = agent_id
 
-    # Der Bot sieht in jedem Chat, was schon läuft und was abgelehnt wurde. Sonst fragt er in jedem
-    # neuen Chat dasselbe.
+    # Der Bot sieht in jedem Chat, was schon läuft und was er schon angeboten hat. Sonst fragt er in
+    # jedem neuen Chat dasselbe.
     def prompt(self) -> str:
         """Return when to offer something, and what not to offer again."""
         running = [
-            f"- {routine.name}, täglich {routine.time} Uhr"
-            + ("" if routine.enabled else " (von der Person ausgeschaltet)")
+            routine
             for routine in self.store.list_routines(self.agent_id)
             if routine.kind == CUSTOM_KIND
         ]
-        declined = [f"- {text}" for text in self._declined()]
         parts = [OFFER_PROMPT]
         if running:
-            parts.append("Das ist schon eingerichtet, biete es nicht noch einmal an:\n")
-            parts[-1] += "\n".join(running)
-        if declined:
-            parts.append("Das wollte die Person nicht. Biete es nur an, wenn sie danach fragt:\n")
-            parts[-1] += "\n".join(declined)
+            lines = [
+                f"- {routine.name}, täglich {routine.time} Uhr"
+                + ("" if routine.enabled else " (von der Person ausgeschaltet)")
+                for routine in running
+            ]
+            heading = "Das ist schon eingerichtet, biete es nicht noch einmal an:"
+            parts.append("\n".join([heading, *lines]))
+        if settled := self._settled({routine.name for routine in running}):
+            heading = (
+                "Das hast du schon angeboten, und es läuft nicht: Die Person wollte es nicht oder "
+                "hat es beendet. Biete es nur wieder an, wenn sie selbst danach fragt:"
+            )
+            parts.append("\n".join([heading, *settled]))
         return "\n\n".join(parts)
 
-    def _declined(self) -> list[str]:
-        """Return the offers the person said no to, without repeats."""
-        texts = []
+    # Ein Nein kann auch getippt sein, und eine angenommene Aufgabe kann wieder gelöscht sein.
+    # Beides zählt wie ein Klick auf Nein.
+    def _settled(self, running: set[str]) -> list[str]:
+        """Return the answered offers that are not running, without repeats."""
+        lines = []
         for card in self.store.approvals():
-            if (card["agent_id"], card["tool"], card["status"]) == (
-                self.agent_id,
-                OFFER_TOOL_NAME,
-                "rejected",
-            ):
-                args = {arg["name"]: arg["value"] for arg in card["args"]}
-                texts.append(f"{args['name']}: {args['beschreibung']}")
-        return list(dict.fromkeys(texts))
+            if card["agent_id"] != self.agent_id or card["tool"] != OFFER_TOOL_NAME:
+                continue
+            args = {arg["name"]: arg["value"] for arg in card["args"]}
+            times = json.loads(args["uhrzeiten"])
+            names = {_routine_name(args["name"], time, times) for time in times}
+            if card["status"] != "pending" and not names & running:
+                lines.append(f"- {args['name']}: {args['beschreibung']}")
+        return list(dict.fromkeys(lines))
 
     def tool(self) -> BaseTool:
         """Return the tool; it runs only after the person's yes."""
@@ -174,7 +189,7 @@ class RoutineOffers:
         for time in times:
             self.store.create_routine(
                 self.agent_id,
-                name=name if len(times) == 1 else f"{name} ({time})",
+                name=_routine_name(name, time, times),
                 kind=CUSTOM_KIND,
                 prompt=task,
                 time=time,

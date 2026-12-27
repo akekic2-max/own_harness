@@ -460,6 +460,7 @@ class Store:
         """Return the open approval cards of all chats with their context, oldest first."""
         return [item for item in self.approvals() if item["status"] == "pending"]
 
+    # Auch die entschiedenen: Daran sieht der Bot, was er schon angeboten hat.
     def approvals(self) -> list[dict[str, Any]]:
         """Return all approval cards, open and decided, with their context, oldest first."""
         with self._connect() as db:

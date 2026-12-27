@@ -246,6 +246,7 @@ class DeepAgentsEngine:
         # Always-allowed tools pause too and are answered in `run`: the set of paused tools
         # must not change between a pause and its resume.
         pauses = approvals.interrupt_config({*gated, *request.paused_tools})
+        # Das Angebot, etwas täglich zu erledigen, hält immer an: Ohne Ja der Person läuft nichts.
         if request.routine_offers is not None:
             tools.append(request.routine_offers.tool())
             system_prompt = f"{system_prompt}\n\n{request.routine_offers.prompt()}"

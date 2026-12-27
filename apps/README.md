@@ -256,7 +256,8 @@ bekommt:
 
 - **Ja, gerne:** Der Bot erledigt es ab jetzt täglich zu den genannten Uhrzeiten, auch mehrmals am Tag.
   Alle Ergebnisse stehen in einem gemeinsamen Chat „Routine: …“.
-- **Nein, danke:** Es passiert nichts, und der Bot bietet es auch in anderen Chats nicht mehr von sich aus an.
+- **Nein, danke:** Es passiert nichts, und der Bot bietet es auch in anderen Chats nicht mehr von sich aus an. Das
+  gilt auch für ein getipptes Nein.
 - **Etwas ändern:** In eigenen Worten antworten, etwa „lieber um neun“. Der Bot fragt dann neu.
 
 Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“. Angebote bekommt nur,
