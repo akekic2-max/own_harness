@@ -213,7 +213,7 @@ def create_app(
     app.include_router(chat_router(store, people, bots, permissions, conversations))
     app.include_router(group_router(store, people, bots, groups))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
-    app.include_router(slack_router(bots, people, slack))
+    app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
     app.state.curator = curator_runner
     app.state.store = store

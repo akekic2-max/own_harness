@@ -616,6 +616,13 @@ export const api = {
   saveAppClient: (app: string, client: AppClient) =>
     request<void>(`/api/tools/${app}/client`, json("PUT", client)),
   slack: (agentId: string) => request<SlackMembership>(`/api/agents/${agentId}/slack`),
+  startSlackLogin: (agentId: string) =>
+    request<{ url: string; state: string }>(
+      `/api/agents/${agentId}/slack/login`,
+      json("POST", { ui_origin: window.location.origin }),
+    ),
+  finishSlackLogin: (agentId: string, result: { state: string; code: string }) =>
+    request<void>(`/api/agents/${agentId}/slack/complete`, json("POST", result)),
   joinSlack: (agentId: string, tokens: { bot_token: string; app_token: string }) =>
     request<void>(`/api/agents/${agentId}/slack`, json("PUT", tokens)),
   leaveSlack: (agentId: string) =>

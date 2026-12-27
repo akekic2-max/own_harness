@@ -125,8 +125,12 @@ class SlackBots:
             await self._close(agent_id)
 
     # Slack prüft beide Schlüssel, bevor etwas gespeichert wird.
-    async def add(self, agent_id: str, bot_token: str, app_token: str) -> None:
+    async def add(
+        self, agent_id: str, bot_token: str, app_token: str, user: str | None = None
+    ) -> None:
         """Make a bot a member of the workspace these tokens belong to.
+
+        `user` is the person it answers; without it, they prove themselves with the code.
 
         Raises:
             SlackApiError: Slack rejects one of the tokens.
@@ -136,9 +140,13 @@ class SlackBots:
         bot_user = (await web.auth_test())["user_id"]
         await web.apps_connections_open(app_token=app_token)
         await self._close(agent_id)
-        member = SlackMember(agent_id, bot_token, app_token, secrets.token_hex(4))
+        member = SlackMember(agent_id, bot_token, app_token, secrets.token_hex(4), user)
         self.members.save(member)
         self._open(member, web, bot_user)
+        # Der Gruß öffnet das Gespräch, damit man den Bot in Slack nicht erst suchen muss.
+        if user:
+            with suppress(Exception):
+                await Place(web, user, "").post(LINKED)
 
     async def remove(self, agent_id: str) -> None:
         """Take a bot out of Slack."""

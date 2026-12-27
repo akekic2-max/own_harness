@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type Agent, type AppClient, type CatalogTool, type Connection } from "@/lib/api";
-import { finishAppLogin } from "@/lib/appLogin";
+import { signIn } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
@@ -12,7 +12,8 @@ import { SlackMember } from "./SlackMember";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
- * steht nichts zu einzelnen Apps.
+ * steht nichts zu einzelnen Apps. Nur Slack hat oben einen eigenen Kasten, weil ein Bot dort auch
+ * Mitglied werden kann.
  */
 export function ToolsView({ agent }: { agent: Agent }) {
   const { t, language } = useT();
@@ -42,27 +43,20 @@ export function ToolsView({ agent }: { agent: Agent }) {
     refresh().catch(() => setConnections([]));
   }, [refresh]);
 
-  // Meldet sich bei der App an. Das Anmeldefenster und diese Seite reden nicht direkt miteinander,
-  // deshalb wartet finishAppLogin auf das Ergebnis.
-  // `prepare` läuft davor, aber erst nach dem Öffnen des Fensters, sonst blockiert es der Browser.
+  // Meldet sich bei der App an. `prepare` läuft davor.
   async function connect(target: string, prepare?: () => Promise<void>) {
     setError(null);
     setBusy(target);
-    // Open the login window right away so the browser does not block it as a pop-up.
-    const popup = window.open("", "app-login", "width=520,height=720");
     try {
-      await prepare?.();
-      const result = await api.connectUrl(agent.id, target);
-      if (result.status === "login" && result.url && result.state && popup) {
-        popup.location.href = result.url;
-        if (await finishAppLogin(result.state)) setOwnApp(null);
-      }
-      popup?.close();
+      const signedIn = await signIn(async () => {
+        await prepare?.();
+        return api.connectUrl(agent.id, target);
+      });
+      if (signedIn) setOwnApp(null);
       setBusy(null);
       setUrl("");
       await refresh();
     } catch (err) {
-      popup?.close();
       setBusy(null);
       setError((err as Error).message);
     }
@@ -101,6 +95,7 @@ export function ToolsView({ agent }: { agent: Agent }) {
   }
 
   const connected = new Map(connections.map((c) => [c.key, c]));
+  const slackApp = catalog.find((tool) => tool.key === "slack");
   const catalogKeys = new Set(catalog.map((t) => t.key));
   // Apps, die über ihre Adresse verbunden wurden und nicht im Katalog stehen.
   const custom = connections.filter((c) => !catalogKeys.has(c.key));
@@ -114,7 +109,9 @@ export function ToolsView({ agent }: { agent: Agent }) {
       {!agent.owned && (
         <p className="mt-4 text-sm">{t("onboarding.apps.shared", { name: agent.owner })}</p>
       )}
-      {agent.owned && <SlackMember key={agent.id} agent={agent} />}
+      {agent.owned && slackApp && (
+        <SlackMember key={agent.id} agent={agent} app={slackApp} onAppSaved={loadCatalog} />
+      )}
       {agent.owned && <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

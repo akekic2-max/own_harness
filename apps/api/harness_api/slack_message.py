@@ -22,9 +22,9 @@ FILES_NOTE = "(An der Slack-Nachricht hängt eine Datei. Dateien aus Slack kanns
 # Der Bot wird nur bei Erwähnungen und Direktnachrichten aktiv. Den Verlauf darf er lesen, damit er
 # einen Thread versteht, in dem man ihn erwähnt. „Socket Mode“ heißt, dass sich die Harness bei
 # Slack meldet. So braucht sie keine Adresse im Internet.
-def create_link(name: str) -> str:
-    """Return the link that creates a bot's Slack app, already filled in."""
-    manifest = {
+def app_manifest(name: str) -> dict[str, Any]:
+    """Return name, permissions and settings of a bot's Slack app."""
+    return {
         "display_information": {"name": name[:35]},
         "features": {
             "app_home": {"messages_tab_enabled": True, "messages_tab_read_only_enabled": False},
@@ -49,7 +49,11 @@ def create_link(name: str) -> str:
             "socket_mode_enabled": True,
         },
     }
-    return CREATE_APP + quote(json.dumps(manifest, ensure_ascii=False))
+
+
+def create_link(name: str) -> str:
+    """Return the link that creates a bot's Slack app, already filled in."""
+    return CREATE_APP + quote(json.dumps(app_manifest(name), ensure_ascii=False))
 
 
 @dataclass(frozen=True)

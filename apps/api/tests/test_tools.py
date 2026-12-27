@@ -231,7 +231,13 @@ def test_slack_link_creates_an_app_with_the_scopes_the_login_asks_for(
     started = client.post("/api/agents/kampagnen/tools/slack/connect", json=UI).json()
 
     query = parse_qs(urlsplit(started["url"]).query)
-    assert query["scope"][0].split() == manifest["oauth_config"]["scopes"]["user"]
+    allowed = manifest["oauth_config"]["scopes"]["user"]
+    # Apps anlegen darf die App nur, wenn ein Bot als Mitglied dazukommt, nicht beim Verbinden.
+    assert allowed == [
+        *query["scope"][0].split(),
+        "app_configurations:write",
+        "managed_apps:install",
+    ]
 
 
 def test_slack_logs_in_with_the_teams_own_app(client: TestClient, fake_oauth: list[str]) -> None:

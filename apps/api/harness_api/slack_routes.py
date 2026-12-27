@@ -7,10 +7,14 @@ from pydantic import BaseModel, Field
 from slack_sdk.errors import SlackApiError
 
 from harness_api.access import person_of
+from harness_api.app_routes import ANY_REDIRECT, ConnectApp, LoginResult
 from harness_api.bots import Bots
 from harness_api.people import People
 from harness_api.slack_bots import SlackBots, rejection
 from harness_api.slack_message import create_link
+from harness_api.slack_signup import SignupError, SlackSignup
+from harness_api.store import Store
+from harness_api.tools import CatalogApp
 
 
 class SlackTokens(BaseModel):
@@ -39,9 +43,31 @@ def wrong_key(tokens: SlackTokens) -> str | None:
     return None
 
 
-def slack_router(bots: Bots, people: People, slack: SlackBots) -> APIRouter:
-    """Build the routes."""
+def slack_router(
+    bots: Bots, people: People, store: Store, slack: SlackBots, team_app: CatalogApp
+) -> APIRouter:
+    """Build the routes; `team_app` is the team's own Slack app that creates those of the bots."""
     router = APIRouter()
+    signup = SlackSignup(slack, tuple(team_app.member_scopes))
+
+    # Der einfache Weg: Man meldet sich nur bei Slack an, den Rest erledigt die App des Teams.
+    @router.post("/api/agents/{agent_id}/slack/login")
+    def login(agent_id: str, body: ConnectApp) -> dict[str, str]:
+        bots.get(agent_id)
+        client = store.oauth_client(team_app.url, ANY_REDIRECT)
+        if client is None:
+            raise HTTPException(422, "Der Admin muss Slack zuerst einrichten.")
+        return signup.start(agent_id, bots.name(agent_id), client, body.redirect_uri)
+
+    @router.post("/api/agents/{agent_id}/slack/complete", status_code=204)
+    async def complete(agent_id: str, body: LoginResult) -> None:
+        bots.get(agent_id)
+        try:
+            await signup.finish(agent_id, body.state, body.code)
+        except SignupError as error:
+            raise HTTPException(422, str(error)) from error
+        except Exception as error:  # noqa: BLE001 - any network failure means unreachable
+            raise HTTPException(502, "Slack ist gerade nicht erreichbar.") from error
 
     # Wer den Code kennt, wird die Person, der der Bot in Slack antwortet. Bei einem
     # freigeschalteten Bot sieht ihn deshalb nur der Besitzer.

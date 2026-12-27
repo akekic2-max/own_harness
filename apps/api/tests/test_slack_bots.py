@@ -262,10 +262,54 @@ def test_picture_is_sent_and_a_failed_upload_keeps_the_cards(
         join(client, slack)
         slack.dm("Mach ein Bild")
         slack.wait(lambda: slack.uploads == ["a.png"] and slack.cards())
-        slack.broken = {"files.getUploadURLExternal"}
+        slack.errors = {"files.getUploadURLExternal": "internal_error"}
         slack.mention("Noch eins", ts="70.0")
         slack.wait(lambda: slack_bots.UNDELIVERED in slack.texts())
         assert len(slack.cards()) == 2
+
+
+def sign_in(client: TestClient, code: str = "code-1") -> Any:
+    """Meldet sich bei Slack an, wie es das Fenster im Browser tut."""
+    login = client.post(f"{PATH}/login", json={"ui_origin": "http://localhost:3000"}).json()
+    query = parse_qs(urlsplit(login["url"]).query)
+    assert query["scope"] == ["app_configurations:write managed_apps:install"]
+    assert query["redirect_uri"] == ["http://localhost:3000/api/oauth/callback"]
+    return client.post(f"{PATH}/complete", json={"state": login["state"], "code": code})
+
+
+def test_slack_login_alone_adds_the_bot(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    model.replies = iter([AIMessage(content="Hallo Admir")])
+    refused = client.post(f"{PATH}/login", json={"ui_origin": "http://localhost:3000"})
+    assert refused.status_code == 422
+    client.put("/api/tools/slack/client", json={"client_id": "1.2", "client_secret": "geheim"})
+
+    assert sign_in(client).status_code == 204
+    assert slack.created[0]["display_information"]["name"] == "Kampagnen-Agent"
+    assert client.get(PATH).json()["code"] is None
+    greeting = next(iter(slack.posts.values()))
+    assert (greeting["channel"], greeting["markdown_text"]) == ("UADMIR", slack_bots.LINKED)
+    slack.dm("Hallo")
+    slack.wait(lambda: "Hallo Admir" in slack.texts())
+    slack.dm("Hallo", user="UFREMD")
+    slack.wait(lambda: slack_bots.NOT_FOR_YOU in slack.texts())
+    # Mit dem Token der Person ließen sich weitere Apps anlegen, deshalb bleibt es nirgends liegen.
+    database = client.app.state.store.path
+    assert b"xoxp-gut" not in database.read_bytes()
+
+
+def test_refused_signup_is_explained_and_leaves_no_app_behind(
+    client: TestClient, slack: FakeSlack
+) -> None:
+    client.put("/api/tools/slack/client", json={"client_id": "1.2", "client_secret": "geheim"})
+    assert "invalid_code" in sign_in(client, "falsch").json()["detail"]
+    slack.errors = {"apps.managedInstall": "admin_approval_required"}
+    assert "Admin" in sign_in(client).json()["detail"]
+    slack.errors = {"apps.managedInstall": "manager_app_not_eligible"}
+    assert "manager_app_not_eligible" in sign_in(client).json()["detail"]
+    assert slack.deleted == ["A1", "A1"]
+    assert client.get(PATH).json()["member"] is False
 
 
 def test_wrong_key_names_its_field_and_only_its_beginning(client: TestClient) -> None:

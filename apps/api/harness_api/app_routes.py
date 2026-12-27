@@ -23,6 +23,11 @@ class ConnectApp(BaseModel):
 
     ui_origin: str = Field(pattern=r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
 
+    @property
+    def redirect_uri(self) -> str:
+        """Return the address the app sends the person back to."""
+        return f"{self.ui_origin}/api/oauth/callback"
+
 
 class AppKey(BaseModel):
     """The API key of an app that is connected without a login."""
@@ -133,7 +138,7 @@ def app_router(
         if key not in catalog:
             raise HTTPException(404, "App nicht im Katalog")
         entry = catalog[key]
-        return await start_login(agent_id, key, entry.name, entry.url, body.ui_origin)
+        return await start_login(agent_id, key, entry.name, entry.url, body.redirect_uri)
 
     # Der Schlüssel wird erst bei der App geprüft und nur gespeichert, wenn sie ihn annimmt.
     @router.put("/api/agents/{agent_id}/tools/{key}/key", status_code=204)
@@ -166,20 +171,20 @@ def app_router(
         url = entry.url if entry else body.url
         # Wer eine eigene App braucht, verlangt immer eine Anmeldung.
         if entry and entry.create_app:
-            return await start_login(agent_id, key, name, url, body.ui_origin)
+            return await start_login(agent_id, key, name, url, body.redirect_uri)
         try:
             needs_login = await oauth.needs_login(url)
         except Exception as error:  # noqa: BLE001 - any network failure means unreachable
             raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
         if needs_login:
-            return await start_login(agent_id, key, name, url, body.ui_origin)
+            return await start_login(agent_id, key, name, url, body.redirect_uri)
         store.save_connection(agent_id, key, {"name": name, "url": url})
         return {"status": "connected", "key": key}
 
     # Nach der Anmeldung schickt die App den Browser zur Oberfläche zurück, nicht zum Agent. Der
     # läuft vielleicht auf einem Server, den die App nicht als Rückadresse erlaubt.
     async def start_login(
-        agent_id: str, key: str, name: str, url: str, ui_origin: str
+        agent_id: str, key: str, name: str, url: str, redirect_uri: str
     ) -> dict[str, str]:
         entry = catalog.get(key)
         if entry and entry.key_page:
@@ -189,7 +194,6 @@ def app_router(
         client = own_client(entry) if entry else None
         if entry and entry.create_app and client is None:
             raise HTTPException(422, f"Der Admin muss {name} zuerst einrichten.")
-        redirect_uri = f"{ui_origin}/api/oauth/callback"
         try:
             metadata = await oauth.discover(url)
             client = client or await registered_client(metadata, redirect_uri)

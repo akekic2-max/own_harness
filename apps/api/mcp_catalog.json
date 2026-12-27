@@ -69,6 +69,7 @@
         },
         "settings": { "is_mcp_enabled": true }
       },
+      "member_scopes": ["app_configurations:write", "managed_apps:install"],
       "hint": "Nachrichten in Slack erscheinen im Namen der Person, deren Slack verbunden ist. Suche Kanal oder Empfänger zuerst, statt eine ID zu raten. Gibt es mehrere passende, frage nach. Direktnachrichten kannst du nicht lesen."
     },
     {

@@ -11,7 +11,7 @@ from typing import Any
 from aiohttp import web
 
 BOT_USER = "UBOT"
-GOOD = {"xoxb-gut", "xapp-gut"}
+GOOD = {"xoxb-gut", "xapp-gut", "xoxp-gut"}
 
 
 class FakeSlack:
@@ -22,7 +22,9 @@ class FakeSlack:
         self.thread: list[dict[str, Any]] = []
         self.uploads: list[str] = []
         self.acknowledged: list[str] = []
-        self.broken: set[str] = set()
+        self.errors: dict[str, str] = {}
+        self.created: list[dict[str, Any]] = []
+        self.deleted: list[str] = []
         self.url = ""
         self._ids = itertools.count(1)
         self._socket: web.WebSocketResponse | None = None
@@ -121,12 +123,16 @@ class FakeSlack:
             body = json.loads(await request.text() or "{}")
         else:
             body = dict(await request.post()) or dict(request.query)
+        if request.match_info["method"] == "oauth.v2.user.access":
+            good = body["client_secret"] == "geheim" and body["code"] == "code-1"
+            answer = {"ok": True, "access_token": "xoxp-gut", "user_id": "UADMIR"}
+            return web.json_response(answer if good else {"ok": False, "error": "invalid_code"})
         token = body.get("token") or request.headers.get("Authorization", "")[7:]
         if token not in GOOD:
             return web.json_response({"ok": False, "error": "invalid_auth"})
         method = request.match_info["method"]
-        if method in self.broken:
-            return web.json_response({"ok": False, "error": "internal_error"})
+        if method in self.errors:
+            return web.json_response({"ok": False, "error": self.errors[method]})
         return web.json_response({"ok": True, **self._answer(method, body)})
 
     def _answer(self, method: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -135,6 +141,15 @@ class FakeSlack:
                 return {"user_id": BOT_USER}
             case "apps.connections.open":
                 return {"url": self.url.replace("http", "ws") + "/socket"}
+            case "apps.manifest.create":
+                assert body["generate_app_token"] == "true"
+                self.created.append(json.loads(body["manifest"]))
+                return {"app_id": "A1", "app_token": "xapp-gut"}
+            case "apps.managedInstall":
+                return {"api_access_tokens": {"bot_access_token": "xoxb-gut"}}
+            case "apps.manifest.delete":
+                self.deleted.append(body["app_id"])
+                return {}
             case "chat.postMessage":
                 ts = self._ts()
                 self.posts[ts] = {**body, "ts": ts}

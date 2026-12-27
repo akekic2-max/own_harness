@@ -136,6 +136,11 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "The second field holds a key that starts with “{found}”. It needs the “App-Level Token”, "
         "which starts with “xapp-”. You create it under “Basic Information” in “App-Level Tokens”."
     ),
+    "Der Admin muss Slack zuerst einrichten.": "The admin has to set up Slack first.",
+    "Der Admin deines Slack-Workspaces muss neue Apps erst zulassen.": (
+        "The admin of your Slack workspace has to allow new apps first."
+    ),
+    "Slack hat das Hinzufügen abgelehnt ({reason}).": "Slack refused to add the bot ({reason}).",
     "Slack lehnt diesen Schlüssel ab: {key} ({reason}).": (
         "Slack rejects this key: {key} ({reason})."
     ),

@@ -58,6 +58,9 @@ class CatalogApp:
     programs register themselves."""
     manifest: dict[str, Any] = field(default_factory=dict)
     """Name, return addresses and permissions of the team's own app."""
+    member_scopes: tuple[str, ...] = ()
+    """What the team's own app also needs to add bots to the service as members. The login for an
+    app connection does not ask for it."""
 
     # Die Rechte stehen nur im Manifest. So verlangt die Anmeldung genau das, was die App darf.
     @property
@@ -68,7 +71,12 @@ class CatalogApp:
     @property
     def app_page(self) -> str:
         """Return the link that creates the team's own app, already filled in."""
-        return self.create_app + quote(json.dumps(self.manifest)) if self.create_app else ""
+        if not self.create_app:
+            return ""
+        config = self.manifest["oauth_config"]
+        scopes = {"user": [*self.scopes, *self.member_scopes]}
+        manifest = {**self.manifest, "oauth_config": {**config, "scopes": scopes}}
+        return self.create_app + quote(json.dumps(manifest))
 
     def public(self, language: Language | str = "de") -> dict[str, str]:
         """Return what the frontend shows in the requested UI language."""

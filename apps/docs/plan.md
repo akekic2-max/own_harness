@@ -199,10 +199,13 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
 17. **Bot als Mitglied in Slack** – mit @ ansprechen, Antwort im Thread, eine Slack-App je Bot. Vorbild ist
    LangSmith Fleet von LangChain.
    - Die Verbindung geht von der Harness aus (Socket Mode), darum klappt sie auch auf dem eigenen PC.
-   - Er antwortet nur der Person, die den Code aus der Harness geschickt hat. Weitere Personen sind
-     bewusst noch nicht vorgesehen.
+   - Hinzugefügt wird er mit der Anmeldung bei Slack („Add to Slack“): Die Slack-App des Teams legt für
+     den Bot eine eigene an und installiert sie. Die Slack-Doku nennt keinen nötigen Tarif.
+   - Er antwortet nur der Person, die ihn hinzugefügt hat. Weitere Personen sind bewusst noch nicht
+     vorgesehen.
    - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
    - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+     Klappt die Anmeldung dort, kann der Weg mit zwei Schlüsseln weg.
 
 ## Prüfung pro Schritt
 

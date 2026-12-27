@@ -269,11 +269,18 @@ es nicht.
 Ein Bot kann Mitglied in deinem Slack-Workspace werden. Dort schreibst du ihm direkt oder holst ihn mit
 `/invite` in einen Kanal und erwähnst ihn mit @. Er antwortet im Thread, mit seinem Wissen und seinen Apps.
 
-Unter „Apps verbinden“ klickst du oben auf „In Slack hinzufügen“ und folgst den drei Schritten: die
-Slack-App über den fertig ausgefüllten Link anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen
-Code schicken. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
+Unter „Apps verbinden“ klickst du oben auf „In Slack hinzufügen“ und bestätigst bei Slack. Der Bot schreibt
+dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
 
-- **Wer ihn nutzen darf:** nur die Person, die ihm den Code geschickt hat. Seine Antworten in einem Kanal
+Beim allerersten Mal legt der Admin die Slack-App des Teams an: über den fertig ausgefüllten Link, danach
+trägt er ihre Client ID und ihr Client Secret ein. Es ist dieselbe App wie bei „Slack als App“ weiter
+unten. Sie braucht die Rechte `app_configurations:write` und `managed_apps:install`. Das Slack-Token der
+Person legt nur die App des Bots an und wird nicht gespeichert.
+
+Lehnt Slack das in deinem Workspace ab, bleibt „Mit zwei Schlüsseln hinzufügen“: die App des Bots selbst
+anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
+
+- **Wer ihn nutzen darf:** nur die Person, die ihn hinzugefügt hat. Seine Antworten in einem Kanal
   sehen dort alle.
 - **Was er liest:** nur Nachrichten an ihn und den Thread, in dem du ihn erwähnst.
 - **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
