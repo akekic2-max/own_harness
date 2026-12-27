@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 from pathlib import Path
 
 # Alles liegt in einem Ordner: Programm, Python, Node.js und Protokolle. Wer die Harness entfernen
@@ -40,6 +41,14 @@ def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     draft = path.with_name(f"{path.name}.new")
     draft.write_text(text, encoding="utf-8")
+    # Windows verweigert das, solange jemand die alte Datei liest. Das dauert nur einen Moment.
+    for _ in range(20):
+        try:
+            draft.replace(path)
+            return
+        except PermissionError:
+            time.sleep(0.1)
+    # Klappt es auch jetzt nicht, soll der Aufrufer den Fehler sehen.
     draft.replace(path)
 
 

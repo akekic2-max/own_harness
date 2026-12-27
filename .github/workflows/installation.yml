@@ -37,7 +37,7 @@ jobs:
   device:
     name: Gerät (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +47,14 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.HARNESS_REF }}
+      # Viele Namen haben Umlaute, und Windows liest sie nicht überall gleich.
+      - name: Benutzerordner mit Umlaut (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = "$env:SystemDrive\Users\Jürgen Test"
+          New-Item -ItemType Directory $folder | Out-Null
+          "USERPROFILE=$folder", "HOMEPATH=\Users\Jürgen Test" | Add-Content $env:GITHUB_ENV
       - name: Installieren (Windows)
         if: runner.os == 'Windows'
         shell: cmd
@@ -61,7 +69,7 @@ jobs:
       - name: Protokolle
         if: failure()
         shell: bash
-        run: tail -n 60 ~/.marketing-harness-app/logs/*
+        run: tail -n 60 "${USERPROFILE:-$HOME}"/.marketing-harness-app/logs/*
 
   server:
     name: Server

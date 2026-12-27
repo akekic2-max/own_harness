@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
@@ -19,17 +20,19 @@ export function UpdateTab() {
   );
 }
 
-/** Installed version, whether there is a newer one, and the button. */
+/** Zeigt die installierte Version, ob es eine neuere gibt, und den passenden Knopf. */
 function UpdateCard({ place }: { place: UpdatePlace }) {
   const { t, locale } = useT();
-  const { status, error, finished, start } = useUpdate(place);
-  if (!status) return null;
+  const { status, error, finished, refresh, start } = useUpdate(place);
+  if (status === undefined) return null;
   const day = (iso: string) =>
     new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
     <section className="rounded-xl border border-stroke bg-card p-4">
       <p className="text-sm font-semibold">{t(`common.update.${place}`)}</p>
-      {!status.managed ? (
+      {!status ? (
+        <CheckForUpdates text={t("common.update.unknown")} onSearch={refresh} />
+      ) : !status.managed ? (
         <p className="mt-1 text-sm text-fg-muted">{t("common.update.unmanaged")}</p>
       ) : (
         <>
@@ -44,7 +47,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
           ) : finished ? (
             <Finished />
           ) : (
-            <Idle status={status} day={day} onStart={() => void start()} />
+            <Idle status={status} day={day} onSearch={refresh} onStart={() => void start()} />
           )}
           {(error ?? status.error) && (
             <p role="alert" className="mt-3 text-sm text-danger">{error ?? status.error}</p>
@@ -68,26 +71,43 @@ function Finished() {
   );
 }
 
-/** Der Knopf erscheint nur, wenn es wirklich etwas Neues gibt. */
+/** Gibt es etwas Neues, lässt es sich hier installieren. Sonst lässt sich danach suchen. */
 function Idle(props: {
   status: { available: boolean | null; latest_date: string | null };
   day: (iso: string) => string;
+  onSearch: () => Promise<unknown>;
   onStart: () => void;
 }) {
   const { t } = useT();
   const { available, latest_date } = props.status;
   if (!available || !latest_date) {
-    return (
-      <p className="mt-3 text-sm">
-        {t(available === null ? "common.update.unknown" : "common.update.current")}
-      </p>
-    );
+    const text = t(available === null ? "common.update.unknown" : "common.update.current");
+    return <CheckForUpdates text={text} onSearch={props.onSearch} />;
   }
   return (
     <div className="mt-3 space-y-3">
       <p className="text-sm">{t("common.update.available", { date: props.day(latest_date) })}</p>
       <button className="btn-primary" onClick={props.onStart}>{t("common.update.start")}</button>
       <p className="text-sm text-fg-muted">{t("common.update.hint")}</p>
+    </div>
+  );
+}
+
+/** Der Knopf ist immer da, auch wenn gerade nichts Neues bekannt ist. */
+function CheckForUpdates({ text, onSearch }: { text: string; onSearch: () => Promise<unknown> }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  async function search() {
+    setBusy(true);
+    await onSearch();
+    setBusy(false);
+  }
+  return (
+    <div className="mt-3 space-y-3">
+      <p role="status" className="text-sm">{text}</p>
+      <button className="btn-secondary" disabled={busy} onClick={() => void search()}>
+        {t("common.update.check")}
+      </button>
     </div>
   );
 }

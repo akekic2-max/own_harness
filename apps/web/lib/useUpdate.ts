@@ -5,13 +5,14 @@ import { api, type UpdatePlace, type UpdateStatus } from "@/lib/api";
 
 const POLL_MS = 2000;
 
-/** Follows an update on this device or on the server, also while the app restarts. */
+/** Verfolgt ein Update auf diesem Gerät oder dem Server, auch während die App neu startet. */
 export function useUpdate(place: UpdatePlace) {
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [status, setStatus] = useState<UpdateStatus | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const updating = status?.managed === true && status.phase !== "idle";
 
+  // „undefined“ heißt: noch keine Antwort. „null“ heißt: niemand hat je geantwortet.
   // Während des Neustarts antwortet niemand. Dann bleibt der letzte Stand stehen, und die nächste
   // Abfrage versucht es wieder.
   const refresh = useCallback(async () => {
@@ -20,6 +21,7 @@ export function useUpdate(place: UpdatePlace) {
       setStatus(next);
       return next;
     } catch {
+      setStatus((last) => last ?? null);
       return null;
     }
   }, [place]);
@@ -46,5 +48,5 @@ export function useUpdate(place: UpdatePlace) {
     }
   }
 
-  return { status, error, finished, start };
+  return { status, error, finished, refresh, start };
 }

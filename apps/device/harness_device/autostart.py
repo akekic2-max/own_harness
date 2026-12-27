@@ -66,7 +66,9 @@ def _linux_file() -> Path:
 def _write_control(folder: Path) -> None:
     python = script(folder / "apps" / "device" / ".venv", "python")
     if WINDOWS:
-        write(HOME / "harness.cmd", f'@"{python}" -m harness_device %*\n')
+        # „%~dp0“ ist der Ordner dieser Datei. So steht kein Benutzername darin, dessen Umlaute
+        # Windows hier falsch lesen würde.
+        write(HOME / "harness.cmd", f'@"%~dp0{python.relative_to(HOME)}" -m harness_device %*\n')
         return
     write(HOME / "harness", f'#!/bin/sh\nexec "{python}" -m harness_device "$@"\n')
     (HOME / "harness").chmod(0o755)

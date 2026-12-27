@@ -1,5 +1,6 @@
 """The two programs of the harness: the agent and its interface."""
 
+import json
 import os
 import signal
 import socket
@@ -52,6 +53,8 @@ class Service:
         """Whether the program still runs."""
         return self.process.poll() is None
 
+    # Auch Unterprozesse sollen enden. Windows kann das nur sofort, Mac und Linux lassen dem
+    # Programm erst Zeit, sauber aufzuhören.
     def stop(self) -> None:
         """End the program and everything it started."""
         if WINDOWS:
@@ -82,10 +85,13 @@ def start_all(folder: Path) -> list[Service]:
     api, web = folder / "apps" / "api", folder / "apps" / "web"
     port = read()["HARNESS_WEB_PORT"]
     next_start = [str(NODE), "node_modules/next/dist/bin/next", "start"]
-    return [
-        Service("agent", [str(script(api / ".venv", "harness-api"))], api),
-        Service("web", [*next_start, "-H", "127.0.0.1", "-p", port], web),
-    ]
+    agent = Service("agent", [str(script(api / ".venv", "harness-api"))], api)
+    # Sonst liefe der Agent ohne Aufsicht weiter und hielte seinen Port besetzt.
+    try:
+        return [agent, Service("web", [*next_start, "-H", "127.0.0.1", "-p", port], web)]
+    except OSError:
+        agent.stop()
+        raise
 
 
 def ready(alive: Callable[[], bool]) -> bool:
@@ -106,7 +112,8 @@ def answering() -> bool:
 
 def working() -> bool:
     """Whether a bot is in the middle of something."""
-    return b'"busy":true' in (_get(f"{api_url(read())}/api/health") or b"")
+    answer = _get(f"{api_url(read())}/api/health")
+    return answer is not None and json.loads(answer).get("busy", False)
 
 
 def used_ports() -> list[str]:
