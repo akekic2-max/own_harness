@@ -10,8 +10,6 @@ export type Preferences = {
   panelOpen: boolean;
   panelWidth: number;
   language: "de" | "en";
-  /** Whether the tour was finished or skipped, so it starts by itself only once. */
-  tourSeen: boolean;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -22,7 +20,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   panelOpen: true,
   panelWidth: 320,
   language: "de",
-  tourSeen: false,
 };
 
 const KEY = "preferences";

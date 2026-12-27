@@ -77,7 +77,7 @@ Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd ru
 
 Beim ersten Start fragt die Oberfläche, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
 und Schlüssel, eigener Bot, Apps.
-Danach erklärt eine kurze Tour an Beispielen, wie Ziele, Freigaben und Wissen funktionieren. Unter „Einstellungen“ →
+Am Ende steht der fertige Bot, auf Wunsch mit einer kurzen Tour. Unter „Einstellungen“ →
 „Darstellung“ lässt sie sich noch einmal starten.
 
 ## Auf einem Server installieren
