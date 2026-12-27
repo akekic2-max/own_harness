@@ -80,6 +80,9 @@ Regeln:
   Beschreibung und den Antworten. title ist das langfristige Ziel, desired_outcome das
   gewünschte Endergebnis inklusive klarer, prüfbarer Abschlusskriterien und next_step der erste
   konkrete Schritt.
+- Zahlen, Fristen und Zielwerte in den Zielen: nur solche, die in der Beschreibung oder den
+  Antworten stehen. Erfinde keine, auch nicht bei leeren Antworten. Ohne Vorgabe formulierst du
+  das Kriterium ohne Zahl, zum Beispiel "Jede Übersicht nennt ihre Quellen".
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
 UI_TRANSLATION_SYSTEM = """Du übersetzt die deutsche Kurzbeschreibung eines Bots ins Englische.
