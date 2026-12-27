@@ -21,10 +21,15 @@ def save_from_environment() -> dict[str, str]:
     """Keep ports and source given to the install command; return all settings."""
     given = {key: os.environ[key] for key in DEFAULTS if os.environ.get(key)}
     values = read() | given
+    save(values)
+    return values
+
+
+def save(values: dict[str, str]) -> None:
+    """Write all settings."""
     write(SETTINGS, "\n".join([_HEADER, *(f"{k}={v}" for k, v in values.items())]) + "\n")
     # Hier können auch Schlüssel stehen.
     SETTINGS.chmod(0o600)
-    return values
 
 
 def tool_environment() -> dict[str, str]:

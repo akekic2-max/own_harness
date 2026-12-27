@@ -48,6 +48,7 @@ def write(path: Path, text: str) -> None:
             return
         except PermissionError:
             time.sleep(0.1)
+    # Klappt es auch jetzt nicht, soll der Aufrufer den Fehler sehen.
     draft.replace(path)
 
 

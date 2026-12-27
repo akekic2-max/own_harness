@@ -23,11 +23,13 @@ def running() -> list[psutil.Process]:
     ]
 
 
+# Nur der Wächter wird mit dem Befehl „run“ gestartet.
 def keeper_running() -> bool:
     """Whether the keeper is there to follow a request."""
     return any((process.info["cmdline"] or [])[-1:] == ["run"] for process in running())
 
 
+# Unterprozesse zählen extra: Sie können Programme des Systems sein und nicht im Ordner liegen.
 def end_all() -> None:
     """End what is left right away, with everything it started."""
     found = running()

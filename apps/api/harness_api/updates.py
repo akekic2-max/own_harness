@@ -15,13 +15,13 @@ from fastapi import APIRouter, HTTPException, Request
 from harness_api.i18n import language_from, localize_message
 
 REPO = "akekic2-max/own_harness"
-# So viele Sekunden gilt eine Antwort von GitHub.
-_ASK_AGAIN_AFTER = 120
+# So viele Sekunden gilt eine Antwort von GitHub. Kurz, damit „Nach Updates suchen“ wirklich sucht.
+_ASK_AGAIN_AFTER = 5
 # Ein Update, das so lange nichts mehr meldet, wurde unterbrochen, etwa durch einen Neustart.
 _STALE_AFTER = 45 * 60
 # Der Wächter nimmt einen Wunsch nach wenigen Sekunden an. Bleibt er liegen, läuft kein Wächter.
 _PICKED_UP_AFTER = 2 * 60
-NOT_PICKED_UP = "Das Update beginnt nicht. Starte das Gerät neu und versuche es noch einmal."
+NOT_PICKED_UP = "Das Update beginnt nicht. Starte das Gerät neu, auf dem die Harness läuft."
 
 Latest = Callable[[str], dict[str, str]]
 

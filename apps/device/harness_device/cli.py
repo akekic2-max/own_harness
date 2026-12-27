@@ -27,6 +27,7 @@ def say(text: str) -> None:
 def install() -> None:
     """Install the newest version, start it and open it in the browser."""
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    old_values = settings.read()
     values = settings.save_from_environment()
     previous = current_version()
     if previous is None:
@@ -43,6 +44,7 @@ def install() -> None:
         start()
     except (SystemExit, OSError):
         if previous and previous.is_dir():
+            settings.save(old_values)
             _bring_back(previous)
         raise
     versions.remove_old(*filter(None, (folder, previous)))
@@ -53,7 +55,8 @@ def install() -> None:
     webbrowser.open(url)
 
 
-# Sonst stünde man nach einer kaputten neuen Version ganz ohne Harness da.
+# Sonst stünde man nach einer kaputten neuen Version ganz ohne Harness da. Auch die alten Ports
+# gelten dann wieder: Vielleicht war gerade der neue belegt.
 def _bring_back(previous: Path) -> None:
     say("Die neue Version startet nicht. Die bisherige kommt zurück.")
     stop()

@@ -33,10 +33,14 @@ class Keeper:
         self.services = services.start_all(folder)
         self.report("idle")
 
+    # Eine verpasste Meldung ist kein Grund, die laufende Harness zu beenden.
     def report(self, phase: str, error: str | None = None) -> None:
         """Tell the app which version runs and how far an update is."""
         release = asdict(release_of(self.folder))
-        write_json(UPDATE_STATUS, release | {"phase": phase, "error": error})
+        try:
+            write_json(UPDATE_STATUS, release | {"phase": phase, "error": error})
+        except OSError:
+            log.exception("Stand des Updates ließ sich nicht melden")
 
     def run(self) -> None:
         """Watch until someone asks to stop."""
@@ -120,6 +124,7 @@ class Keeper:
         self.services = services.start_all(previous)
         log.error("Die neue Version startet nicht, die bisherige läuft weiter")
         self.report("idle", "Die neue Version ist nicht gestartet. Die bisherige läuft weiter.")
+        # Vielleicht war die neue Version schon halb eingetragen.
         try:
             versions.activate(previous)
         except OSError:

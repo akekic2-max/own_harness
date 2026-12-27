@@ -36,6 +36,7 @@ install_newest() {
 go_back() {
   git -C "$APP" reset -q --hard "$1"
   UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/api"
+  wait_for_bots
   systemctl restart marketing-harness.service
 }
 

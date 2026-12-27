@@ -31,7 +31,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
     <section className="rounded-xl border border-stroke bg-card p-4">
       <p className="text-sm font-semibold">{t(`common.update.${place}`)}</p>
       {!status ? (
-        <Search text={t("common.update.unknown")} onSearch={refresh} />
+        <CheckForUpdates text={t("common.update.unknown")} onSearch={refresh} />
       ) : !status.managed ? (
         <p className="mt-1 text-sm text-fg-muted">{t("common.update.unmanaged")}</p>
       ) : (
@@ -82,7 +82,7 @@ function Idle(props: {
   const { available, latest_date } = props.status;
   if (!available || !latest_date) {
     const text = t(available === null ? "common.update.unknown" : "common.update.current");
-    return <Search text={text} onSearch={props.onSearch} />;
+    return <CheckForUpdates text={text} onSearch={props.onSearch} />;
   }
   return (
     <div className="mt-3 space-y-3">
@@ -94,7 +94,7 @@ function Idle(props: {
 }
 
 /** Der Knopf ist immer da, auch wenn gerade nichts Neues bekannt ist. */
-function Search({ text, onSearch }: { text: string; onSearch: () => Promise<unknown> }) {
+function CheckForUpdates({ text, onSearch }: { text: string; onSearch: () => Promise<unknown> }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   async function search() {

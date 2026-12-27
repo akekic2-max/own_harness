@@ -189,8 +189,8 @@ def test_writing_waits_until_nobody_reads_the_file(tmp_path, monkeypatch) -> Non
 
 
 @pytest.fixture
-def installation(tmp_path, monkeypatch) -> dict:
-    """An installed old version and a finished download; `events` records what happens."""
+def installation(tmp_path, monkeypatch) -> list[str]:
+    """An installed old version and a finished download; returns what happens."""
     old, new = tmp_path / "old", tmp_path / "new"
     old.mkdir()
     events: list[str] = []
@@ -203,31 +203,32 @@ def installation(tmp_path, monkeypatch) -> dict:
     monkeypatch.setattr(cli.versions, "back_up", lambda _: events.append("back up"))
     monkeypatch.setattr(cli.versions, "activate", lambda f: events.append(f"activate {f.name}"))
     monkeypatch.setattr(cli, "stop", lambda: events.append("stop"))
-    return {"events": events, "patch": monkeypatch}
+    monkeypatch.setattr(cli.settings, "save", lambda _: events.append("old settings"))
+    return events
 
 
-def test_install_command_brings_the_old_version_back(installation) -> None:
-    events = installation["events"]
+def test_install_command_brings_the_old_version_back(installation, monkeypatch) -> None:
+    events = installation
 
     def start() -> None:
         if events[-1] == "activate new":
             sys.exit("antwortet nicht")
         events.append("started")
 
-    installation["patch"].setattr(cli, "start", start)
+    monkeypatch.setattr(cli, "start", start)
     with pytest.raises(SystemExit):
         cli.install()
-    assert events[-3:] == ["stop", "activate old", "started"]
+    assert events[-4:] == ["old settings", "stop", "activate old", "started"]
 
 
-def test_failed_backup_leaves_the_running_version_alone(installation) -> None:
+def test_failed_backup_leaves_the_running_version_alone(installation, monkeypatch) -> None:
     def full(_: Path) -> None:
         raise versions.StepError("disk full")
 
-    installation["patch"].setattr(cli.versions, "back_up", full)
+    monkeypatch.setattr(cli.versions, "back_up", full)
     with pytest.raises(versions.StepError):
         cli.install()
-    assert installation["events"] == []
+    assert installation == []
 
 
 # Ein echtes Programm im Ordner der Harness, das niemand mehr beaufsichtigt.

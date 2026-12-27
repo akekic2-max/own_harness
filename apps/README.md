@@ -31,8 +31,8 @@ curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/i
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
-- **Aktualisieren:** in den Einstellungen unter „Updates“. Der Knopf erscheint, sobald es auf `main`
-  etwas Neues gibt. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
+- **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
+  `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und
   repariert eine kaputte Installation.
 - **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
