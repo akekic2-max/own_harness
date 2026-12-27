@@ -274,7 +274,8 @@ dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
 
 Beim allerersten Mal legt der Admin die Slack-App des Teams an: über den fertig ausgefüllten Link, danach
 trägt er ihre Client ID und ihr Client Secret ein. Es ist dieselbe App wie bei „Slack als App“ weiter
-unten. Sie braucht die Rechte `app_configurations:write` und `managed_apps:install`. Das Slack-Token der
+unten. Eine ältere App ohne die Rechte `app_configurations:read`,
+`app_configurations:write` und `managed_apps:install` legst du neu an. Das Slack-Token der
 Person legt nur die App des Bots an und wird nicht gespeichert.
 
 Lehnt Slack das in deinem Workspace ab, bleibt „Mit zwei Schlüsseln hinzufügen“: die App des Bots selbst
@@ -287,7 +288,8 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
   „Immer“ gehen in der Harness.
 - **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
 - **Dauerbetrieb:** Er antwortet nur, solange die Harness läuft. Eine Adresse im Internet braucht sie nicht.
-- **Entfernen:** „Aus Slack entfernen“ trennt den Bot. Die Slack-App löschst du unter api.slack.com/apps.
+- **Entfernen:** „Aus Slack entfernen“ trennt den Bot. Seine Slack-App bleibt, bis du sie unter
+  api.slack.com/apps löschst.
 - **Noch nicht:** Anhänge aus Slack liest er nicht, und seine festen Sätze dort sind immer deutsch.
   Entscheidest du eine Freigabe in der Harness, steht die Antwort nur dort.
 

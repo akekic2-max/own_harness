@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from slack_sdk.errors import SlackApiError
+from slack_sdk.web.async_slack_response import AsyncSlackResponse
 
 from harness_api import oauth, slack_bots
 from harness_api.slack_bots import SlackBots, rejection
@@ -87,10 +88,34 @@ class SlackSignup:
             raise SignupError(msg)
         try:
             token, user = await _login(signup, code)
-            bot_token, app_token = await _create_app(token, signup.name)
-            await self.slack.add(agent_id, bot_token, app_token, user)
+            await self._add_app(agent_id, signup.name, token, user)
         except SlackApiError as error:
-            raise SignupError(_explain(error)) from error
+            reason = rejection(error)
+            if reason is None:
+                raise
+            logger.warning("Slack refused to add a bot: %s", reason)
+            raise SignupError(_explain(reason)) from error
+
+    # Jeder Bot braucht eine eigene Slack-App, sonst hätten alle denselben Namen. Den Schlüssel für
+    # die Verbindung gibt es beim Anlegen, den des Bots erst beim Installieren.
+    async def _add_app(self, agent_id: str, name: str, token: str, user: str) -> None:
+        """Create and install the bot's Slack app and connect the bot with its keys."""
+        web = slack_bots.web_client(token)
+        created = await web.api_call(
+            "apps.manifest.create",
+            data={"manifest": json.dumps(app_manifest(name)), "generate_app_token": "true"},
+        )
+        app_id = _field(created, "app_id")
+        try:
+            installed = await web.api_call("apps.managedInstall", data={"app_id": app_id})
+            tokens = installed.get("api_access_tokens") or {}
+            bot_token = _field(tokens, "bot_access_token")
+            await self.slack.add(agent_id, bot_token, _field(created, "app_token"), user)
+        except Exception:
+            # Sonst sammelt sich bei jedem Versuch eine unbenutzte App an.
+            with suppress(Exception):
+                await web.api_call("apps.manifest.delete", data={"app_id": app_id})
+            raise
 
 
 async def _login(signup: PendingSignup, code: str) -> tuple[str, str]:
@@ -106,32 +131,24 @@ async def _login(signup: PendingSignup, code: str) -> tuple[str, str]:
             "grant_type": "authorization_code",
         },
     )
-    return answer["access_token"], answer["user_id"]
+    return _field(answer, "access_token"), _field(answer, "user_id")
 
 
-async def _create_app(token: str, name: str) -> tuple[str, str]:
-    """Create and install a bot's Slack app and return its two keys."""
-    web = slack_bots.web_client(token)
-    created = await web.api_call(
-        "apps.manifest.create",
-        data={"manifest": json.dumps(app_manifest(name)), "generate_app_token": "true"},
-    )
-    try:
-        installed = await web.api_call("apps.managedInstall", data={"app_id": created["app_id"]})
-    except Exception:
-        # Sonst sammelt sich bei jedem Versuch eine unbenutzte App an.
-        with suppress(Exception):
-            await web.api_call("apps.manifest.delete", data={"app_id": created["app_id"]})
-        raise
-    return installed["api_access_tokens"]["bot_access_token"], created["app_token"]
+# Ohne diese Prüfung fiele eine fehlende Angabe erst später auf, mit einer irreführenden Meldung.
+def _field(answer: AsyncSlackResponse | dict[str, Any], name: str) -> str:
+    """Return a value Slack must have sent."""
+    value = answer.get(name)
+    if not value:
+        msg = f"Slack hat unvollständig geantwortet ({name} fehlt)."
+        raise SignupError(msg)
+    return value
 
 
-def _explain(error: SlackApiError) -> str:
+def _explain(reason: str) -> str:
     """Return what the person can do about a refusal."""
-    logger.warning("Slack refused to add a bot: %s", error.response.data)
-    reason = rejection(error)
-    if reason is None:
-        return "Slack ist gerade nicht erreichbar."
     if reason in NEEDS_ADMIN:
-        return "Der Admin deines Slack-Workspaces muss neue Apps erst zulassen."
+        return (
+            "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, "
+            "zusammen mit den Bots, die sie anlegt."
+        )
     return f"Slack hat das Hinzufügen abgelehnt ({reason})."

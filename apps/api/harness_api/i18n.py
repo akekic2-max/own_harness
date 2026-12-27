@@ -137,8 +137,13 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "which starts with “xapp-”. You create it under “Basic Information” in “App-Level Tokens”."
     ),
     "Der Admin muss Slack zuerst einrichten.": "The admin has to set up Slack first.",
-    "Der Admin deines Slack-Workspaces muss neue Apps erst zulassen.": (
-        "The admin of your Slack workspace has to allow new apps first."
+    "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, zusammen mit "
+    "den Bots, die sie anlegt.": (
+        "The admin of your Slack workspace has to allow the team's Slack app first, together with "
+        "the bots it creates."
+    ),
+    "Slack hat unvollständig geantwortet ({name} fehlt).": (
+        "Slack sent an incomplete answer ({name} is missing)."
     ),
     "Slack hat das Hinzufügen abgelehnt ({reason}).": "Slack refused to add the bot ({reason}).",
     "Slack lehnt diesen Schlüssel ab: {key} ({reason}).": (

@@ -62,7 +62,7 @@ class CatalogApp:
     """What the team's own app also needs to add bots to the service as members. The login for an
     app connection does not ask for it."""
 
-    # Die Rechte stehen nur im Manifest. So verlangt die Anmeldung genau das, was die App darf.
+    # Die Rechte stehen nur im Manifest. So verlangt die Anmeldung nichts, was der App fehlt.
     @property
     def scopes(self) -> list[str]:
         """Return the permissions the login asks for."""

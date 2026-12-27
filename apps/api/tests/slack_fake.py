@@ -25,6 +25,7 @@ class FakeSlack:
         self.errors: dict[str, str] = {}
         self.created: list[dict[str, Any]] = []
         self.deleted: list[str] = []
+        self.install_tokens = {"bot_access_token": "xoxb-gut"}
         self.url = ""
         self._ids = itertools.count(1)
         self._socket: web.WebSocketResponse | None = None
@@ -146,7 +147,7 @@ class FakeSlack:
                 self.created.append(json.loads(body["manifest"]))
                 return {"app_id": "A1", "app_token": "xapp-gut"}
             case "apps.managedInstall":
-                return {"api_access_tokens": {"bot_access_token": "xoxb-gut"}}
+                return {"api_access_tokens": self.install_tokens}
             case "apps.manifest.delete":
                 self.deleted.append(body["app_id"])
                 return {}

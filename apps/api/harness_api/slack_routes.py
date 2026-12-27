@@ -1,5 +1,6 @@
 """Routes that make a bot a member of a Slack workspace."""
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -16,6 +17,10 @@ from harness_api.slack_signup import SignupError, SlackSignup
 from harness_api.store import Store
 from harness_api.tools import CatalogApp
 
+logger = logging.getLogger(__name__)
+
+KEY_BEGINNINGS = ("xoxb-", "xoxp-", "xapp-", "xoxe")
+
 
 class SlackTokens(BaseModel):
     """The two keys of the bot's Slack app."""
@@ -24,21 +29,28 @@ class SlackTokens(BaseModel):
     app_token: str = Field(max_length=400)
 
 
-# Slack zeigt viele ähnliche Schlüssel. Die ersten Zeichen verraten, welcher es ist, und sind nicht
-# geheim. So sieht die Person, was sie eingetragen hat, obwohl die Felder nur Punkte zeigen.
+# Slack zeigt viele ähnliche Schlüssel. Der Anfang verrät, welcher es ist. So sieht die Person, was
+# sie eingetragen hat, obwohl die Felder nur Punkte zeigen. Andere Werte, etwa das Client Secret,
+# haben keinen solchen Anfang, und von ihnen wird nichts gezeigt.
+def _beginning(key: str) -> str:
+    """Return the public beginning of a Slack key, or `…` if it is something else."""
+    return next((start for start in KEY_BEGINNINGS if key.startswith(start)), "…")
+
+
 def wrong_key(tokens: SlackTokens) -> str | None:
     """Return which field holds the wrong key, or None if both look right."""
     if not tokens.bot_token.startswith("xoxb-"):
         return (
-            f"Im ersten Feld steht ein Schlüssel, der mit „{tokens.bot_token[:5]}“ beginnt. Dort "
-            "gehört der „Bot User OAuth Token“ hin, er beginnt mit „xoxb-“. Du findest ihn unter "
-            "„Install App“ in der Slack-App, die du in Schritt 1 angelegt hast."
+            f"Im ersten Feld steht ein Schlüssel, der mit „{_beginning(tokens.bot_token)}“ "
+            "beginnt. Dort gehört der „Bot User OAuth Token“ hin, er beginnt mit „xoxb-“. "
+            "Du findest ihn unter „Install App“ in der Slack-App, die du in "
+            "Schritt 1 angelegt hast."
         )
     if not tokens.app_token.startswith("xapp-"):
         return (
-            f"Im zweiten Feld steht ein Schlüssel, der mit „{tokens.app_token[:5]}“ beginnt. Dort "
-            "gehört der „App-Level Token“ hin, er beginnt mit „xapp-“. Du erzeugst ihn unter "
-            "„Basic Information“ bei „App-Level Tokens“."
+            f"Im zweiten Feld steht ein Schlüssel, der mit „{_beginning(tokens.app_token)}“ "
+            "beginnt. Dort gehört der „App-Level Token“ hin, er beginnt mit „xapp-“. Du erzeugst "
+            "ihn unter „Basic Information“ bei „App-Level Tokens“."
         )
     return None
 
@@ -66,7 +78,8 @@ def slack_router(
             await signup.finish(agent_id, body.state, body.code)
         except SignupError as error:
             raise HTTPException(422, str(error)) from error
-        except Exception as error:  # noqa: BLE001 - any network failure means unreachable
+        except Exception as error:
+            logger.exception("Could not add %s to Slack", agent_id)
             raise HTTPException(502, "Slack ist gerade nicht erreichbar.") from error
 
     # Wer den Code kennt, wird die Person, der der Bot in Slack antwortet. Bei einem

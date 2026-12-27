@@ -213,6 +213,7 @@ def test_declared_icons_prefers_largest_and_resolves_urls() -> None:
     ]
 
 
+MEMBER_SCOPES = ["app_configurations:read", "app_configurations:write", "managed_apps:install"]
 SLACK_CLIENT = {"client_id": "111.222", "client_secret": "geheim"}
 
 
@@ -233,11 +234,7 @@ def test_slack_link_creates_an_app_with_the_scopes_the_login_asks_for(
     query = parse_qs(urlsplit(started["url"]).query)
     allowed = manifest["oauth_config"]["scopes"]["user"]
     # Apps anlegen darf die App nur, wenn ein Bot als Mitglied dazukommt, nicht beim Verbinden.
-    assert allowed == [
-        *query["scope"][0].split(),
-        "app_configurations:write",
-        "managed_apps:install",
-    ]
+    assert allowed == [*query["scope"][0].split(), *MEMBER_SCOPES]
 
 
 def test_slack_logs_in_with_the_teams_own_app(client: TestClient, fake_oauth: list[str]) -> None:

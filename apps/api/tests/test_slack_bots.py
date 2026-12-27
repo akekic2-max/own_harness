@@ -272,7 +272,9 @@ def sign_in(client: TestClient, code: str = "code-1") -> Any:
     """Meldet sich bei Slack an, wie es das Fenster im Browser tut."""
     login = client.post(f"{PATH}/login", json={"ui_origin": "http://localhost:3000"}).json()
     query = parse_qs(urlsplit(login["url"]).query)
-    assert query["scope"] == ["app_configurations:write managed_apps:install"]
+    assert query["scope"] == [
+        "app_configurations:read app_configurations:write managed_apps:install"
+    ]
     assert query["redirect_uri"] == ["http://localhost:3000/api/oauth/callback"]
     return client.post(f"{PATH}/complete", json={"state": login["state"], "code": code})
 
@@ -308,7 +310,14 @@ def test_refused_signup_is_explained_and_leaves_no_app_behind(
     assert "Admin" in sign_in(client).json()["detail"]
     slack.errors = {"apps.managedInstall": "manager_app_not_eligible"}
     assert "manager_app_not_eligible" in sign_in(client).json()["detail"]
-    assert slack.deleted == ["A1", "A1"]
+    slack.errors = {}
+    slack.install_tokens = {}
+    assert "bot_access_token fehlt" in sign_in(client).json()["detail"]
+    slack.install_tokens = {"bot_access_token": "xoxb-falsch"}
+    assert "invalid_auth" in sign_in(client).json()["detail"]
+    slack.errors = {"apps.managedInstall": "internal_error"}
+    assert sign_in(client).status_code == 502
+    assert slack.deleted == ["A1"] * 5
     assert client.get(PATH).json()["member"] is False
 
 
@@ -319,6 +328,8 @@ def test_wrong_key_names_its_field_and_only_its_beginning(client: TestClient) ->
         assert f"Im {field} Feld" in answer.json()["detail"]
         assert "„xoxp-“" in answer.json()["detail"]
         assert "geheim" not in answer.text
+    secret = client.put(PATH, json={**TOKENS, "bot_token": "0123456789abcdef"})
+    assert "0123" not in secret.text
     english = {"X-UI-Language": "en"}
     answer = client.put(PATH, json={**TOKENS, "bot_token": "xoxp-1"}, headers=english)
     assert "The first field holds a key that starts with “xoxp-”" in answer.json()["detail"]
