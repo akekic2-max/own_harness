@@ -28,8 +28,6 @@ import { formatGoalTimestamp } from "./goals/format";
 
 type Props = {
   agent: Agent;
-  /** Reiter, der zuerst offen ist. */
-  initialTab?: AgentTab;
   providers: Provider[];
   onClose: () => void;
   onRename: (name: string) => Promise<unknown>;
@@ -42,12 +40,12 @@ type Props = {
   onDelete: () => Promise<unknown>;
 };
 
-export type AgentTab = "general" | "instructions" | "memory" | "goals" | "routines" | "skills";
+type Tab = "general" | "instructions" | "memory" | "goals" | "routines" | "skills";
 type HintState = { text: string; error: boolean } | null;
 type TFn = ReturnType<typeof useT>["t"];
 
 /** Reihenfolge der Reiter. Wem der Bot nicht gehört, der sieht nur die Ziele. */
-const TABS: { key: AgentTab; labelKey: MessageKey }[] = [
+const TABS: { key: Tab; labelKey: MessageKey }[] = [
   { key: "general", labelKey: "agent.tabs.general" },
   { key: "instructions", labelKey: "agent.tabs.instructions" },
   { key: "memory", labelKey: "agent.tabs.memory" },
@@ -76,7 +74,7 @@ export function AgentWindow(props: Props) {
   const { t, language } = useT();
   // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
   const tabs = agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals");
-  const [tab, setTab] = useState<AgentTab>(props.initialTab ?? tabs[0].key);
+  const [tab, setTab] = useState<Tab>(tabs[0].key);
 
   const [nameInput, setNameInput] = useState(agent.name);
   const [nameHint, setNameHint] = useState<HintState>(null);

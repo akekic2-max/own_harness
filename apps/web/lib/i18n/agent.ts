@@ -157,11 +157,6 @@ const de = {
   "new.required": "Bitte Name, Kurzbeschreibung und Anweisungen ausfüllen.",
   "new.creating": "Erstellt …",
   "new.create": "Bot erstellen",
-  "new.autonomy": "Soll {name} auch von allein arbeiten?",
-  "new.autonomyText":
-    "Eine Routine erledigt eine Aufgabe täglich zur festen Uhrzeit. Ein Ziel sagt, was sich dadurch verbessern soll.",
-  "new.addRoutine": "Routine einrichten",
-  "new.addGoal": "Ziel anlegen",
 
   "image.unreadable": "Das Bild konnte nicht gelesen werden.",
   "image.unsupported": "Der Browser kann das Bild nicht bearbeiten.",
@@ -326,11 +321,6 @@ const en: Record<keyof typeof de, string> = {
   "new.required": "Please fill in name, tagline and instructions.",
   "new.creating": "Creating …",
   "new.create": "Create bot",
-  "new.autonomy": "Should {name} also work on its own?",
-  "new.autonomyText":
-    "A routine does a task every day at a set time. A goal says what should improve as a result.",
-  "new.addRoutine": "Set up a routine",
-  "new.addGoal": "Create a goal",
 
   "image.unreadable": "The image could not be read.",
   "image.unsupported": "The browser cannot process this image.",

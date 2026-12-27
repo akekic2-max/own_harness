@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
-import { AgentWindow, type AgentTab } from "@/components/AgentWindow";
+import { AgentWindow } from "@/components/AgentWindow";
 import { ApprovalsWindow } from "@/components/ApprovalsWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
@@ -14,7 +14,6 @@ import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
-import { AutonomyHint } from "@/components/new-bot/AutonomyHint";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
@@ -36,7 +35,7 @@ type Area = "new" | "agent" | "goals" | "knowledge" | "approvals";
  * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
  * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
  */
-export function Workspace({ newBot }: { newBot: string | null }) {
+export function Workspace() {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,9 +45,6 @@ export function Workspace({ newBot }: { newBot: string | null }) {
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
   // Ein angefangener Bot bleibt erhalten, wenn man zwischendurch woanders nachsieht.
   const [newBotStarted, setNewBotStarted] = useState(false);
-  // Der zuletzt angelegte Bot, solange sein Hinweis auf Routine und Ziel noch zu sehen ist.
-  const [createdBot, setCreatedBot] = useState(newBot);
-  const [agentTab, setAgentTab] = useState<AgentTab>();
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -101,17 +97,9 @@ export function Workspace({ newBot }: { newBot: string | null }) {
       approvals.clearFinished();
     }
     setMenuOpen(false);
-    setAgentTab(undefined);
     setArea(next);
   };
   const closeArea = () => showArea(null);
-
-  // Öffnet vom Hinweis nach dem Anlegen aus gleich den passenden Reiter des Bots.
-  const followHint = (tab: AgentTab) => {
-    showArea("agent");
-    setAgentTab(tab);
-    setCreatedBot(null);
-  };
 
   // Nach der Tour soll der Chat zu sehen sein, egal was vorher offen war.
   const startTour = () => {
@@ -285,15 +273,6 @@ export function Workspace({ newBot }: { newBot: string | null }) {
                     messages={ws.messages}
                     activity={ws.activity}
                     streaming={ws.streaming}
-                    hint={
-                      agent.id === createdBot && (
-                        <AutonomyHint
-                          name={agent.name}
-                          onRoutine={() => followHint("routines")}
-                          onGoal={() => followHint("goals")}
-                        />
-                      )
-                    }
                     onRegenerate={() => void ws.regenerate()}
                     onDecide={(id, decision) => void ws.decide(id, decision)}
                   />
@@ -348,7 +327,6 @@ export function Workspace({ newBot }: { newBot: string | null }) {
         {area === "agent" && (
           <AgentWindow
             agent={agent}
-            initialTab={agentTab}
             providers={providers}
             onClose={closeArea}
             onRename={(name) => ws.updateAgent(agent.id, { name })}
@@ -395,8 +373,7 @@ export function Workspace({ newBot }: { newBot: string | null }) {
               setArea((open) => (open === "new" ? null : open));
             }}
             onCreated={async (payload) => {
-              const created = await ws.addAgent(payload);
-              setCreatedBot(created.id);
+              await ws.addAgent(payload);
               setToolsOpen(false);
             }}
           />

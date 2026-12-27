@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
   type Agent,
@@ -23,8 +23,6 @@ type Props = {
   messages: Message[];
   activity: string | null;
   streaming: boolean;
-  /** Steht im leeren Chat unter dem Bot, etwa ein Hinweis nach dem Anlegen. */
-  hint?: ReactNode;
   onRegenerate: () => void;
   onDecide: (approvalId: string, decision: ApprovalDecision) => void;
 };
@@ -41,7 +39,7 @@ export function ChatView(props: Props) {
   }, [messages, activity]);
 
   if (messages.length === 0) {
-    return <EmptyState agent={agent} hint={props.hint} />;
+    return <EmptyState agent={agent} />;
   }
   return (
     <div className="mx-auto w-full max-w-(--chat-width) space-y-9 px-5 py-8">
@@ -309,15 +307,14 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 }
 
 /** Startbild eines neuen Chats: Figur, Name und Kurzbeschreibung des Bots. */
-function EmptyState({ agent, hint }: Pick<Props, "agent" | "hint">) {
+function EmptyState({ agent }: Pick<Props, "agent">) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 py-6 text-center">
+    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
       <Avatar agent={agent} size="2xl" />
       <div>
         <h1 className="text-3xl font-semibold">{agent.name}</h1>
         <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
       </div>
-      {hint}
     </div>
   );
 }

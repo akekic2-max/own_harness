@@ -80,7 +80,7 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Ziele: `/memories/user/goals/<slug>.md` mit Status (active, paused, completed, abandoned),
      Abschlusskriterium, aktuellem Stand, nächstem Schritt; immer im Prompt, Agent aktualisiert sie.
    - „Neuer Bot“: höchstens zwei Rückfragen, die erste zum gewünschten Ergebnis. Ziele
-     legt man danach selbst an; ein Hinweis im leeren Chat führt dorthin. Agent-Fenster zeigt Ziele.
+     und Routinen kommen dabei nicht vor. Agent-Fenster zeigt Ziele.
    - Umgesetzt: Zielformat nach Spezifikation (Frontmatter status/created/updated, Desired outcome,
      Current state, Next step), Reiter „Ziele“ mit Hinzufügen/Bearbeiten, Standardabschnitte
      „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill

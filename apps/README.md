@@ -182,9 +182,6 @@ Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Form, Gesicht, Farbe, Anweisungen,
    Modell), dann „Bot erstellen“. Was er tun soll, steht in den Anweisungen unter „Aufgaben“.
 
-Von allein arbeitet ein neuer Bot noch nicht. Ein Hinweis im leeren Chat führt zu beiden Wegen: Eine
-Routine erledigt eine Aufgabe täglich zur festen Uhrzeit, ein Ziel sagt, was sich verbessern soll.
-
 Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
 `apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in

@@ -19,7 +19,7 @@ type Step = "checking" | "connect" | "provider" | "wait" | "bot" | "apps";
  * Leads from the first start to a working bot and shows only what is still missing:
  * where the agent runs, the model provider (admin), the own bot, its apps.
  */
-export function Onboarding({ onReady }: { onReady: (me: Me, newBot?: string) => void }) {
+export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
   const { t } = useT();
   const [step, setStep] = useState<Step>("checking");
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +60,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, newBot?: string) => 
     });
   }, [check]);
 
-  const finish = () => me && onReady(me, bot?.id);
+  const finish = () => me && onReady(me);
 
   if (step === "checking") return <LoadingScreen />;
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
