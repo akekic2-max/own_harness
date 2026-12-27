@@ -55,9 +55,11 @@ class RoutineOffer(BaseModel):
     )
     auftrag: Annotated[Text, Field(max_length=4000)] = Field(
         description=(
-            "Der vollständige Auftrag an dich selbst für jeden Lauf. Du siehst dann diesen Chat "
-            "nicht, nenne deshalb alles Nötige: Thema, Namen, Quellen, Umfang und Form. Niemand "
-            "liest mit, also ohne Rückfragen."
+            "Der vollständige Auftrag an dich selbst für jeden Lauf. Du siehst dann weder diesen "
+            "Chat noch frühere Ergebnisse, nenne deshalb alles Nötige: Thema, Namen, Quellen, "
+            "Umfang und Form. Soll sich nichts wiederholen oder nur Neues vorkommen, gehört dazu, "
+            "frühere Ergebnisse in einer Datei unter /entwuerfe/ zu lesen und das neue dort zu "
+            "ergänzen. Niemand liest mit, also ohne Rückfragen."
         )
     )
     uhrzeiten: Annotated[list[Time], Field(min_length=1, max_length=6)] = Field(
