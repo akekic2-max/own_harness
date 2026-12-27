@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Onboarding } from "@/components/onboarding/Onboarding";
 import { Workspace } from "@/components/Workspace";
 import { MeContext, type Me } from "@/lib/me";
@@ -11,10 +11,16 @@ import { MeContext, type Me } from "@/lib/me";
  */
 export default function Page() {
   const [me, setMe] = useState<Me | null>(null);
-  if (!me) return <Onboarding onReady={setMe} />;
+  // Der bei der Einrichtung angelegte Bot, damit auch er den Hinweis auf Routine und Ziel zeigt.
+  const [newBot, setNewBot] = useState<string | null>(null);
+  const start = useCallback((person: Me, botId?: string) => {
+    setMe(person);
+    setNewBot(botId ?? null);
+  }, []);
+  if (!me) return <Onboarding onReady={start} />;
   return (
     <MeContext.Provider value={me}>
-      <Workspace />
+      <Workspace newBot={newBot} />
     </MeContext.Provider>
   );
 }

@@ -311,7 +311,7 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 /** Startbild eines neuen Chats: Figur, Name und Kurzbeschreibung des Bots. */
 function EmptyState({ agent, hint }: Pick<Props, "agent" | "hint">) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
+    <div className="mx-auto flex min-h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 py-6 text-center">
       <Avatar agent={agent} size="2xl" />
       <div>
         <h1 className="text-3xl font-semibold">{agent.name}</h1>

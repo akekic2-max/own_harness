@@ -36,7 +36,7 @@ type Area = "new" | "agent" | "goals" | "knowledge" | "approvals";
  * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
  * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
  */
-export function Workspace() {
+export function Workspace({ newBot }: { newBot: string | null }) {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -47,7 +47,7 @@ export function Workspace() {
   // Ein angefangener Bot bleibt erhalten, wenn man zwischendurch woanders nachsieht.
   const [newBotStarted, setNewBotStarted] = useState(false);
   // Der zuletzt angelegte Bot, solange sein Hinweis auf Routine und Ziel noch zu sehen ist.
-  const [createdBot, setCreatedBot] = useState<string | null>(null);
+  const [createdBot, setCreatedBot] = useState(newBot);
   const [agentTab, setAgentTab] = useState<AgentTab>();
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
