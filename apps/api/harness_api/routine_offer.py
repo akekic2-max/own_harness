@@ -150,7 +150,8 @@ class RoutineOffers:
         return "\n\n".join(parts)
 
     # Hier steht nur, was die Person geantwortet hat. Ob es noch läuft, zeigt die Liste der
-    # Routinen: Die Person kann sie umbenennen oder löschen, am Namen ließe sich das nicht sicher ablesen.
+    # Routinen: Die Person kann sie umbenennen oder löschen, am Namen ließe sich das nicht sicher
+    # ablesen.
     def _offered(self) -> list[str]:
         """Return the answered offers with the person's answer, without repeats."""
         lines = []
