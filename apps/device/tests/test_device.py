@@ -2,13 +2,16 @@
 
 import io
 import json
+import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from harness_device import cli, places, processes, releases, services, settings, versions
 from harness_device import keeper as keeper_module
-from harness_device import places, releases, services, settings, versions
 from harness_device.keeper import Keeper
 
 FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
@@ -154,3 +157,93 @@ def test_cleaning_up_keeps_the_folder_the_keeper_runs_from(tmp_path, monkeypatch
     monkeypatch.setattr(versions, "__file__", str(code))
     versions.remove_old(tmp_path / "fresh", tmp_path / "previous")
     assert sorted(folder.name for folder in tmp_path.iterdir()) == ["fresh", "keeper", "previous"]
+
+
+def test_failed_switch_brings_the_old_one_back(tmp_path, monkeypatch, two_versions) -> None:
+    old, new = two_versions
+    fake = FakeServices()
+    monkeypatch.setattr(keeper_module, "services", fake)
+
+    def locked(folder: Path) -> None:
+        if folder == new:
+            raise PermissionError("locked")
+
+    monkeypatch.setattr(keeper_module.versions, "activate", locked)
+    Keeper(old).update()
+    assert fake.running == old
+    assert "läuft weiter" in status(tmp_path)["error"]
+
+
+def test_writing_waits_until_nobody_reads_the_file(tmp_path, monkeypatch) -> None:
+    replace, tries = Path.replace, []
+
+    def busy_once(self: Path, target: Path) -> Path:
+        tries.append(target)
+        if len(tries) == 1:
+            raise PermissionError("in use")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", busy_once)
+    places.write(tmp_path / "file", "neu")
+    assert (tmp_path / "file").read_text() == "neu"
+
+
+@pytest.fixture
+def installation(tmp_path, monkeypatch) -> dict:
+    """An installed old version and a finished download; `events` records what happens."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    events: list[str] = []
+    monkeypatch.setattr(cli, "HOME", tmp_path)
+    monkeypatch.setattr(cli.settings, "save_from_environment", lambda: settings.DEFAULTS)
+    monkeypatch.setattr(cli, "current_version", lambda: old)
+    monkeypatch.setattr(cli, "latest", lambda _: None)
+    monkeypatch.setattr(cli, "_require_free_ports", lambda: None)
+    monkeypatch.setattr(cli.versions, "fetch", lambda _: new)
+    monkeypatch.setattr(cli.versions, "back_up", lambda _: events.append("back up"))
+    monkeypatch.setattr(cli.versions, "activate", lambda f: events.append(f"activate {f.name}"))
+    monkeypatch.setattr(cli, "stop", lambda: events.append("stop"))
+    return {"events": events, "patch": monkeypatch}
+
+
+def test_install_command_brings_the_old_version_back(installation) -> None:
+    events = installation["events"]
+
+    def start() -> None:
+        if events[-1] == "activate new":
+            sys.exit("antwortet nicht")
+        events.append("started")
+
+    installation["patch"].setattr(cli, "start", start)
+    with pytest.raises(SystemExit):
+        cli.install()
+    assert events[-3:] == ["stop", "activate old", "started"]
+
+
+def test_failed_backup_leaves_the_running_version_alone(installation) -> None:
+    def full(_: Path) -> None:
+        raise versions.StepError("disk full")
+
+    installation["patch"].setattr(cli.versions, "back_up", full)
+    with pytest.raises(versions.StepError):
+        cli.install()
+    assert installation["events"] == []
+
+
+# Ein echtes Programm im Ordner der Harness, das niemand mehr beaufsichtigt.
+@pytest.mark.skipif(places.WINDOWS, reason="needs a program that can be copied on its own")
+def test_stop_ends_programs_without_a_keeper(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(processes, "HOME", tmp_path)
+    monkeypatch.setattr(cli, "STOP_REQUEST", tmp_path / "stop-request")
+    monkeypatch.setattr(cli, "UPDATE_STATUS", tmp_path / "status.json")
+    shutil.copy(shutil.which("sleep"), tmp_path / "agent")
+    left_over = subprocess.Popen([tmp_path / "agent", "60"])
+    outside = subprocess.Popen(["sleep", "60"])
+    try:
+        cli.stop()
+        left_over.wait(5)
+        assert outside.poll() is None
+        assert not cli.STOP_REQUEST.exists()
+    finally:
+        left_over.kill()
+        outside.kill()

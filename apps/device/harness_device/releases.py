@@ -36,6 +36,7 @@ def _open(url: str):  # noqa: ANN202 - the type of urlopen has no public name
 
 # Der Feed statt der GitHub-API: Die erlaubt nur 60 Anfragen pro Stunde für alle Geräte hinter
 # demselben Internetanschluss zusammen, in einem Büro wäre das schnell aufgebraucht.
+# Der Agent liest denselben Feed in apps/api/harness_api/updates.py. Er ist ein eigenes Programm.
 def latest(ref: str) -> Release:
     """Return the newest version of a branch."""
     with _open(f"https://github.com/{REPO}/commits/{ref}.atom") as response:

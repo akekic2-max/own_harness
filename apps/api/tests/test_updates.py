@@ -10,7 +10,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from harness_api.main import create_app
-from harness_api.updates import UpdateFiles, Updates, newest_in
+from harness_api.updates import NOT_PICKED_UP, UpdateFiles, Updates, newest_in
 from tests.conftest import make_settings
 
 FEED = f"""<feed><updated>2026-01-01T00:00:00Z</updated>
@@ -70,6 +70,17 @@ def test_interrupted_update_can_be_started_again(tmp_path: Path) -> None:
     assert updates.status()["error"] == "Das Update wurde unterbrochen."
     updates.request()
     assert files.request.exists()
+
+
+def test_request_nobody_picks_up_says_so_and_can_be_repeated(tmp_path: Path) -> None:
+    files = make_files(tmp_path)
+    updates = Updates(files, newer)
+    updates.request()
+    os.utime(files.request, (0, 0))
+    assert updates.status()["phase"] == "idle"
+    assert updates.status()["error"] == NOT_PICKED_UP
+    updates.request()
+    assert updates.status()["phase"] == "preparing"
 
 
 def test_started_from_the_project_folder_there_is_no_update(tmp_path: Path) -> None:

@@ -190,6 +190,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Diese Harness lässt sich hier nicht aktualisieren.": "This harness cannot be updated here.",
     "Das Update läuft schon.": "The update is already running.",
     "Das Update wurde unterbrochen.": "The update was interrupted.",
+    "Das Update beginnt nicht. Starte das Gerät neu und versuche es noch einmal.": (
+        "The update does not begin. Restart the device and try again."
+    ),
     "Das Update ist fehlgeschlagen. Die bisherige Version läuft weiter.": (
         "The update failed. The previous version keeps running."
     ),

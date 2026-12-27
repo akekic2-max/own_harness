@@ -91,6 +91,18 @@ def kill_agent() -> None:
         subprocess.run(["pkill", "-9", "-f", "bin/harness-api"], check=True)
 
 
+# Der Wächter ist das einzige Programm, dessen Befehl mit „harness_device run“ endet.
+def kill_keeper() -> None:
+    """End only the keeper; agent and interface go on without it."""
+    if os.name == "nt":
+        find = "CommandLine like '%harness_device run%' and Name like 'python%'"
+        end = "| % { Stop-Process $_.ProcessId -Force }"
+        script = f'Get-CimInstance Win32_Process -Filter "{find}" {end}'
+        subprocess.run(["powershell", "-Command", script], check=False)
+    else:
+        subprocess.run(["pkill", "-9", "-f", "harness_device run$"], check=True)
+
+
 def check_device(api: str, web: str) -> None:
     """Check everything on a person's own device."""
     wait_for("Oberfläche antwortet", lambda: b"<html" in ask(web))
@@ -110,6 +122,15 @@ def check_device(api: str, web: str) -> None:
         sys.exit("FEHLER: läuft nach dem Beenden weiter")
     control("start")
     wait_for("Start nach dem Beenden", lambda: b"<html" in ask(web))
+    kill_keeper()
+    time.sleep(2)
+    if not answers(web):
+        sys.exit("FEHLER: Die Oberfläche läuft ohne Wächter nicht weiter")
+    before = (HOME / "current").read_text()
+    control("install")
+    if (HOME / "current").read_text() == before or not answers(web):
+        sys.exit("FEHLER: Der Installationsbefehl repariert nicht")
+    print("ok: Reparieren ohne Wächter", flush=True)
     control("uninstall")
 
 

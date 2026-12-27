@@ -1,12 +1,13 @@
 """The commands: install, start, stop, uninstall."""
 
+import json
 import subprocess
 import sys
 import time
 import webbrowser
 from pathlib import Path
 
-from harness_device import autostart, services, settings, versions
+from harness_device import autostart, processes, services, settings, versions
 from harness_device.keeper import keep_running
 from harness_device.places import HOME, LOGS, STOP_REQUEST, UPDATE_STATUS, WINDOWS, current_version
 from harness_device.releases import latest
@@ -32,19 +33,32 @@ def install() -> None:
         _require_free_ports()
     say("Lädt und baut die Harness. Das dauert ein paar Minuten …")
     folder = versions.fetch(latest(values["HARNESS_REF"]))
-    if previous:
-        stop()
-    _require_free_ports()
     say("Sichert vorhandene Daten …")
     versions.back_up(folder)
-    versions.activate(folder)
-    start()
+    if previous:
+        stop()
+    try:
+        _require_free_ports()
+        versions.activate(folder)
+        start()
+    except (SystemExit, OSError):
+        if previous and previous.is_dir():
+            _bring_back(previous)
+        raise
     versions.remove_old(*filter(None, (folder, previous)))
     url = settings.web_url(values)
     say(f"\nFertig. Die Harness läuft unter {url}")
     say("Sie startet ab jetzt von selbst, wenn du dich an diesem Gerät anmeldest.")
     say(f"Beenden: {_control()} stop    Starten: {_control()} start")
     webbrowser.open(url)
+
+
+# Sonst stünde man nach einer kaputten neuen Version ganz ohne Harness da.
+def _bring_back(previous: Path) -> None:
+    say("Die neue Version startet nicht. Die bisherige kommt zurück.")
+    stop()
+    versions.activate(previous)
+    start()
 
 
 def _control() -> Path:
@@ -66,7 +80,7 @@ def start() -> None:
     folder = current_version()
     if folder is None:
         sys.exit("Die Harness ist nicht installiert.")
-    if services.used_ports():
+    if processes.keeper_running() or services.used_ports():
         sys.exit("Die Harness läuft schon, oder ihr Port ist belegt.")
     how = (
         {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -84,29 +98,32 @@ def start() -> None:
         sys.exit(f"Abgebrochen: Die Harness antwortet nicht. Details: {LOGS}")
 
 
+# Der Wächter beendet alles sauber. Fehlt er oder reagiert er nicht, endet der Rest sofort. Sonst
+# ließe sich die Harness ohne Neustart des Geräts weder beenden noch reparieren.
 def stop() -> None:
     """Stop the running harness."""
-    if not services.used_ports():
+    if not processes.running():
         say("Die Harness läuft nicht.")
         return
-    STOP_REQUEST.touch()
     say("Beendet die Harness …")
-    updating = UPDATE_STATUS.is_file() and '"phase": "idle"' not in UPDATE_STATUS.read_text("utf-8")
-    end = time.monotonic() + (_STOP_LIMIT_UPDATE if updating else _STOP_LIMIT)
-    while STOP_REQUEST.exists() and time.monotonic() < end:
+    STOP_REQUEST.touch()
+    end = time.monotonic() + (_STOP_LIMIT_UPDATE if _updating() else _STOP_LIMIT)
+    while processes.keeper_running() and time.monotonic() < end:
         time.sleep(0.5)
-    if STOP_REQUEST.exists():
-        STOP_REQUEST.unlink()
-        sys.exit(
-            "Abgebrochen: Die Harness lässt sich nicht beenden.\n"
-            "Läuft sie aus einem Projektordner, beende sie dort. Sonst starte das Gerät neu."
-        )
+    processes.end_all()
+    STOP_REQUEST.unlink(missing_ok=True)
+
+
+def _updating() -> bool:
+    if not UPDATE_STATUS.is_file():
+        return False
+    return json.loads(UPDATE_STATUS.read_text(encoding="utf-8"))["phase"] != "idle"
 
 
 def uninstall() -> None:
     """Stop and never start again. The person deletes the folder, their data stays."""
-    stop()
     autostart.disable()
+    stop()
     say(f"Die Harness ist beendet und startet nicht mehr. Lösch jetzt den Ordner {HOME}.")
     say(f"Deine Bots und Chats bleiben in {Path.home() / '.marketing-harness'}.")
 

@@ -195,6 +195,8 @@ main() {
   find_address
   install_app
   write_config
+  # Ab hier fehlt nur noch der Neustart. Inzwischen kann ein Bot wieder angefangen haben.
+  HARNESS_HOST="$ADDRESS" HARNESS_PORT="$PORT" bash "$APP/apps/update.sh" wait_for_bots
   HARNESS_UPDATE_STATUS="$UPDATE_STATUS" bash "$APP/apps/update.sh" report "${HARNESS_PHASE:-idle}"
   write_services
   wait_until_ready

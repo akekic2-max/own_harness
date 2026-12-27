@@ -1,5 +1,6 @@
 """The two programs of the harness: the agent and its interface."""
 
+import json
 import os
 import signal
 import socket
@@ -52,6 +53,8 @@ class Service:
         """Whether the program still runs."""
         return self.process.poll() is None
 
+    # Auch Unterprozesse sollen enden. Windows kann das nur sofort, Mac und Linux lassen dem
+    # Programm erst Zeit, sauber aufzuhören.
     def stop(self) -> None:
         """End the program and everything it started."""
         if WINDOWS:
@@ -109,7 +112,8 @@ def answering() -> bool:
 
 def working() -> bool:
     """Whether a bot is in the middle of something."""
-    return b'"busy":true' in (_get(f"{api_url(read())}/api/health") or b"")
+    answer = _get(f"{api_url(read())}/api/health")
+    return answer is not None and json.loads(answer).get("busy", False)
 
 
 def used_ports() -> list[str]:
