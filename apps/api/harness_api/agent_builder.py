@@ -44,6 +44,7 @@ QUESTION_STYLE = """So sieht jede Rückfrage aus:
 - Ein einziger kurzer Satz mit höchstens 10 Wörtern, in einfacher Sprache.
 - Sie fragt genau eine Sache. Verbinde nie zwei Fragen mit "und".
 - Keine Beispiele, keine Klammern, keine Erklärungen.
+- Sprich die Person mit "du" an, nie mit "Sie".
 Gut: "Welche Themen sollen vorkommen?" oder "Wie oft soll der Bericht kommen?"
 Schlecht: "Wer ist die Zielgruppe (z. B. Kunden, Partner), und welcher Ton passt zu ihr?"
 """
