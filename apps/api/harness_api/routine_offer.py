@@ -198,5 +198,6 @@ class RoutineOffers:
         return (
             f"Die Person hat Ja gesagt. Du erledigst das ab jetzt täglich um {', '.join(times)} "
             f"Uhr. Die Ergebnisse stehen im Chat „{title}“. Bestätige das "
-            "in einem kurzen Satz."
+            "in einem kurzen Satz. Hat die Person vorher um ein Ergebnis gebeten und du hast es noch "
+            "nicht geliefert, liefere es jetzt."
         )
