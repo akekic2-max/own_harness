@@ -318,7 +318,7 @@ def test_update_goal_rejects_invalid_status_and_unknown_slug(
     assert path.read_text(encoding="utf-8") == before
 
 
-def test_create_agent_with_goals_creates_files_and_lists_them(
+def test_goals_of_a_new_agent_get_files_and_are_listed(
     client: TestClient, tmp_path: Path, fixed_today: str
 ) -> None:
     payload = {
@@ -326,24 +326,24 @@ def test_create_agent_with_goals_creates_files_and_lists_them(
         "tagline": "Schreibt monatliche Newsletter",
         "color": "#2563eb",
         "instructions": "# Newsletter-Agent\n\nDu schreibst Newsletter.\n",
-        "goals": [
-            {
-                "title": "Monatsnewsletter",
-                "desired_outcome": "Jeden Monat erscheint ein Newsletter.",
-                "next_step": "Rhythmus klären.",
-            },
-            {
-                "title": "Monatsnewsletter",
-                "desired_outcome": "Zweites Ziel.",
-                "next_step": "Zweiter Schritt.",
-            },
-        ],
     }
+    goals = [
+        {
+            "title": "Monatsnewsletter",
+            "desired_outcome": "Jeden Monat erscheint ein Newsletter.",
+            "next_step": "Rhythmus klären.",
+        },
+        {
+            "title": "Monatsnewsletter",
+            "desired_outcome": "Zweites Ziel.",
+            "next_step": "Zweiter Schritt.",
+        },
+    ]
 
-    response = client.post("/api/agents", json=payload)
+    agent_id = client.post("/api/agents", json=payload).json()["id"]
+    for goal in goals:
+        assert client.post(f"/api/agents/{agent_id}/goals", json=goal).status_code == 201
 
-    assert response.status_code == 201
-    agent_id = response.json()["id"]
     workspace = tmp_path / "agents" / agent_id
     first = workspace / "memories" / "user" / "goals" / "monatsnewsletter.md"
     second = workspace / "memories" / "user" / "goals" / "monatsnewsletter-2.md"
@@ -561,7 +561,6 @@ def test_new_agent_does_not_inherit_legacy_owner_memory(
         "tagline": "Neu",
         "color": "#2563eb",
         "instructions": "# Frischer Agent\n",
-        "goals": [],
     }
 
     agent_id = client.post("/api/agents", json=payload).json()["id"]

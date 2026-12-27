@@ -7,7 +7,6 @@ import { useT } from "@/lib/i18n";
 import { BackButton } from "./BackButton";
 import { Creature } from "./Creature";
 import { DescribeStep } from "./new-bot/DescribeStep";
-import { MAX_GOALS } from "./new-bot/GoalDrafts";
 import { QuestionsStep } from "./new-bot/QuestionsStep";
 import { ReviewStep, type BotDraft } from "./new-bot/ReviewStep";
 import { OverlayWindow } from "./OverlayWindow";
@@ -38,7 +37,6 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
     color: randomColor(),
     figure: randomFigure(),
     instructions: "",
-    goals: [],
     model: { provider: providers[0]?.key ?? "opencode", model: "", effort: null },
   }));
   const [busy, setBusy] = useState<"questions" | "draft" | "create" | null>(null);
@@ -71,16 +69,14 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
   // Schritt 2 zu 3: Aus den Antworten wird ein Entwurf, den man noch ändern kann.
   const loadDraft = () =>
     run("draft", async () => {
-      const { name, tagline, instructions, goals } = await api.draftAgent(
+      const { name, tagline, instructions } = await api.draftAgent(
         description.trim(),
         questions.map((question, index) => ({ question, answer: answers[index].trim() })),
       );
-      setBot((old) => ({ ...old, name, tagline, instructions, goals: goals.slice(0, MAX_GOALS) }));
+      setBot((old) => ({ ...old, name, tagline, instructions }));
       setStep(3);
     });
 
-  // Ganz leere Ziele werden weggelassen. Halb ausgefüllte sind ein Fehler, damit nichts verloren
-  // geht.
   function createAgent() {
     const name = bot.name.trim();
     const tagline = bot.tagline.trim();
@@ -88,19 +84,8 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
       setError(t("agent.new.required"));
       return;
     }
-    const goals = bot.goals
-      .map((goal) => ({
-        title: goal.title.trim(),
-        desired_outcome: goal.desired_outcome.trim(),
-        next_step: goal.next_step.trim(),
-      }))
-      .filter((goal) => goal.title || goal.desired_outcome || goal.next_step);
-    if (goals.some((goal) => !goal.title || !goal.desired_outcome || !goal.next_step)) {
-      setError(t("agent.new.goalsRequired"));
-      return;
-    }
     void run("create", async () => {
-      await onCreated({ ...bot, name, tagline, goals, figure: figureText(bot.figure) });
+      await onCreated({ ...bot, name, tagline, figure: figureText(bot.figure) });
       onClose();
     });
   }

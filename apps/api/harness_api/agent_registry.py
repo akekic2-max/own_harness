@@ -10,12 +10,11 @@ import re
 import secrets
 import shutil
 import unicodedata
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from harness_api.goals import GoalInput, write_goal
 from harness_api.knowledge import ensure_bot_memory
 from harness_api.profiles import AgentProfile, Template, load_profiles
 from harness_api.standard_instructions import with_standard_sections
@@ -136,7 +135,6 @@ def add_custom_agent(
     tagline: str,
     color: str,
     instructions: str,
-    goals: Sequence[GoalInput] = (),
     tagline_en: str = "",
 ) -> AgentProfile:
     """Create a custom agent workspace and record, returning its profile."""
@@ -174,8 +172,6 @@ def add_custom_agent(
     ensure_bot_memory(workspace, name)
     save_custom_agents(data_dir, [*custom, record])
     prepare_workspace(data_dir, profile)
-    for goal in goals:
-        write_goal(workspace, goal.title, goal.desired_outcome, goal.next_step)
     return profile
 
 

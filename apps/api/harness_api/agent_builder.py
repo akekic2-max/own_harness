@@ -1,4 +1,4 @@
-"""Draft new custom agents with a chat model: follow-up questions, instructions and goals.
+"""Draft with a chat model: new custom agents, their follow-up questions, goals and skills.
 
 The builder uses the same OpenCode chat-model construction as the agent engine, with
 model id `settings.builder_model` (`HARNESS_BUILDER_MODEL`, default `deepseek-v4.1-flash`).
@@ -19,7 +19,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings, load_settings
-from harness_api.goals import GoalInput
 from harness_api.model_access import ModelRef
 from harness_api.own_skills import SkillDraft
 from harness_api.standard_instructions import with_standard_sections
@@ -64,9 +63,7 @@ in der Beschreibung schon steht.
 
 DRAFT_SYSTEM = """Du entwirfst einen neuen Bot für ein Marketing-Team und antwortest auf Deutsch.
 Erstelle genau diese Felder und antworte ausschließlich mit gültigem JSON in diesem Format:
-{"name": "...", "tagline": "...", "tagline_en": "...",
- "instructions": "# ...",
- "goals": [{"title": "...", "desired_outcome": "...", "next_step": "..."}]}
+{"name": "...", "tagline": "...", "tagline_en": "...", "instructions": "# ..."}
 
 Regeln:
 - name: kurzer Name wie "Newsletter-Agent", höchstens 60 Zeichen.
@@ -78,14 +75,11 @@ Regeln:
   knappen Aufzählungen. Schreibe auf keinen Fall einen Abschnitt "Gedächtnis" oder
   "Memory" und keine Hinweise zum Merken oder Speichern von Gelerntem; das Gedächtnis
   liegt woanders und die Unternehmensregeln werden separat geladen.
-- goals: 1 bis 3 Objekte mit "title" (höchstens 120 Zeichen), "desired_outcome" (höchstens
-  1000 Zeichen) und "next_step" (höchstens 500 Zeichen), alle nicht leer, abgeleitet aus der
-  Beschreibung und den Antworten. title ist das langfristige Ziel, desired_outcome das
-  gewünschte Endergebnis inklusive klarer, prüfbarer Abschlusskriterien und next_step der erste
-  konkrete Schritt.
-- Zahlen, Fristen und Zielwerte in den Zielen: nur solche, die in der Beschreibung oder den
-  Antworten stehen. Erfinde keine, auch nicht bei leeren Antworten. Ohne Vorgabe formulierst du
-  das Kriterium ohne Zahl, zum Beispiel "Jede Übersicht nennt ihre Quellen".
+- "## Aufgaben" nennt alles, was der Bot tun und liefern soll, so konkret wie in der Beschreibung
+  und den Antworten, samt gewünschtem Ergebnis und Rhythmus.
+- Zahlen, Fristen und Termine: nur solche, die in der Beschreibung oder den Antworten stehen.
+  Erfinde keine, auch nicht bei leeren Antworten.
+- Schreibe keinen Abschnitt "Ziele". Ziele legt die Person später selbst an.
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
 UI_TRANSLATION_SYSTEM = """Du übersetzt die deutsche Kurzbeschreibung eines Bots ins Englische.
@@ -95,6 +89,11 @@ UI_TRANSLATION_SYSTEM = """Du übersetzt die deutsche Kurzbeschreibung eines Bot
 GOAL_ASSIST_SYSTEM = (
     "Hilf dem Nutzer, ein langfristiges Ziel für den Bot {name} sauber zu formulieren, und "
     "antworte auf Deutsch.\n"
+    "Ein Ziel beschreibt, was sich für das Team oder seine Kunden verbessern soll, nicht was der "
+    'Bot dafür tut. Aufgabe: "Jeden Montag einen Wettbewerbsbericht liefern". Ziel: "Wir '
+    'reagieren schneller auf neue Kampagnen der Wettbewerber". Nennt der Nutzer nur eine Aufgabe, '
+    "frage, was er damit erreichen will. Ist das nach den Antworten noch offen, leite den Zweck "
+    "aus der Rolle ab. Die Aufgabe selbst gehört höchstens in next_step.\n"
     "Ein Ziel besteht aus:\n"
     "- title: kurzer Zielname, 1 bis 120 Zeichen.\n"
     "- desired_outcome (Desired outcome): das gewünschte Endergebnis mit klaren, prüfbaren "
@@ -206,7 +205,6 @@ class AgentDraft(BaseModel):
     tagline: str = Field(min_length=1, max_length=60)
     tagline_en: str = Field(min_length=1, max_length=120)
     instructions: str = Field(min_length=1, max_length=50_000)
-    goals: list[GoalInput] = Field(min_length=1, max_length=3)
 
     # Name und Kurzbeschreibung stehen in der Seitenleiste auf einer Zeile.
     @field_validator("name", "tagline", "tagline_en")
@@ -262,7 +260,7 @@ class _QuestionList(BaseModel):
 
 
 class AgentBuilder:
-    """Ask the builder model for follow-up questions and a draft instructions.md with goals."""
+    """Ask the builder model for follow-up questions and drafts."""
 
     def __init__(self, settings: Settings, model_factory: Models | None = None) -> None:
         """Create the builder.
@@ -332,7 +330,7 @@ class AgentBuilder:
         return result.questions[:MAX_QUESTIONS]
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
-        """Return a draft name, tagline, instructions.md text and goals."""
+        """Return a draft name, tagline and instructions.md text."""
         text = _clean_description(description)
         rendered = _render_answers(answers)
         prompt = (

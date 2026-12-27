@@ -76,7 +76,7 @@ und lege `apps/web/.env.local` mit `NEXT_PUBLIC_API_URL=http://localhost:8010` a
 Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd run dev`.
 
 Beim ersten Start fragt die Oberfläche, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
-und Schlüssel, eigener Bot mit Zielen, Apps.
+und Schlüssel, eigener Bot, Apps.
 Danach erklärt eine kurze Tour an Beispielen, wie Ziele, Freigaben und Wissen funktionieren. Unter „Einstellungen“ →
 „Darstellung“ lässt sie sich noch einmal starten.
 
@@ -179,8 +179,11 @@ Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Höchstens zwei kurze Rückfragen beantworten; was du überspringst, ergänzt die KI sinnvoll.
-3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Form, Gesicht, Farbe, Ziele, Anweisungen,
-   Modell), dann „Bot erstellen“.
+3. Entwurf prüfen und bearbeiten (Name, Kurzbeschreibung, Form, Gesicht, Farbe, Anweisungen,
+   Modell), dann „Bot erstellen“. Was er tun soll, steht in den Anweisungen unter „Aufgaben“.
+
+Von allein arbeitet ein neuer Bot noch nicht. Ein Hinweis im leeren Chat führt zu beiden Wegen: Eine
+Routine erledigt eine Aufgabe täglich zur festen Uhrzeit, ein Ziel sagt, was sich verbessern soll.
 
 Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
 `apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
@@ -232,7 +235,8 @@ Einstellungen unter „Daten“ zurück.
 darunter was läuft und was abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe
 für einen Bot.
 
-- **Neues Ziel:** In einem Satz beschreiben. Die KI fragt bei Bedarf nach und macht einen Vorschlag,
+- **Neues Ziel:** In einem Satz beschreiben, was besser werden soll. Nennst du nur eine Aufgabe, fragt
+  die KI nach dem Zweck. Sie fragt auch sonst bei Bedarf nach und macht einen Vorschlag,
   den du prüfst und speicherst.
 - **Antworten:** Hat der Bot eine Frage, antwortest du direkt am Ziel. Er macht danach sofort weiter.
 - **Jetzt daran arbeiten:** startet den Bot sofort für dieses eine Ziel. Der tägliche Lauf um 08:00

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
-import { AgentWindow } from "@/components/AgentWindow";
+import { AgentWindow, type AgentTab } from "@/components/AgentWindow";
 import { ApprovalsWindow } from "@/components/ApprovalsWindow";
 import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
@@ -14,6 +14,7 @@ import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
+import { AutonomyHint } from "@/components/new-bot/AutonomyHint";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
@@ -45,6 +46,9 @@ export function Workspace() {
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
   // Ein angefangener Bot bleibt erhalten, wenn man zwischendurch woanders nachsieht.
   const [newBotStarted, setNewBotStarted] = useState(false);
+  // Der zuletzt angelegte Bot, solange sein Hinweis auf Routine und Ziel noch zu sehen ist.
+  const [createdBot, setCreatedBot] = useState<string | null>(null);
+  const [agentTab, setAgentTab] = useState<AgentTab>();
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [groupPanelOpen, setGroupPanelOpen] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -97,9 +101,17 @@ export function Workspace() {
       approvals.clearFinished();
     }
     setMenuOpen(false);
+    setAgentTab(undefined);
     setArea(next);
   };
   const closeArea = () => showArea(null);
+
+  // Öffnet vom Hinweis nach dem Anlegen aus gleich den passenden Reiter des Bots.
+  const followHint = (tab: AgentTab) => {
+    showArea("agent");
+    setAgentTab(tab);
+    setCreatedBot(null);
+  };
 
   // Nach der Tour soll der Chat zu sehen sein, egal was vorher offen war.
   const startTour = () => {
@@ -273,6 +285,15 @@ export function Workspace() {
                     messages={ws.messages}
                     activity={ws.activity}
                     streaming={ws.streaming}
+                    hint={
+                      agent.id === createdBot && (
+                        <AutonomyHint
+                          name={agent.name}
+                          onRoutine={() => followHint("routines")}
+                          onGoal={() => followHint("goals")}
+                        />
+                      )
+                    }
                     onRegenerate={() => void ws.regenerate()}
                     onDecide={(id, decision) => void ws.decide(id, decision)}
                   />
@@ -327,6 +348,7 @@ export function Workspace() {
         {area === "agent" && (
           <AgentWindow
             agent={agent}
+            initialTab={agentTab}
             providers={providers}
             onClose={closeArea}
             onRename={(name) => ws.updateAgent(agent.id, { name })}
@@ -373,7 +395,8 @@ export function Workspace() {
               setArea((open) => (open === "new" ? null : open));
             }}
             onCreated={async (payload) => {
-              await ws.addAgent(payload);
+              const created = await ws.addAgent(payload);
+              setCreatedBot(created.id);
               setToolsOpen(false);
             }}
           />
