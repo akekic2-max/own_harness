@@ -104,7 +104,7 @@ def test_questions_endpoint_returns_questions(
     prompt = str(builder_model.prompts[0][-1].content)
     assert DESCRIPTION in prompt
     system_prompt = str(builder_model.prompts[0][0].content)
-    assert "langfristig" in system_prompt
+    assert "welches Ergebnis der Bot liefern soll" in system_prompt
     assert "höchstens 10 Wörtern" in system_prompt
 
 

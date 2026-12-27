@@ -51,7 +51,7 @@ Schlecht: "Wer ist die Zielgruppe (z. B. Kunden, Partner), und welcher Ton passt
 QUESTIONS_SYSTEM = (
     """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
 Stelle 2 bis 4 Rückfragen auf Deutsch, zum Beispiel zu Zielgruppe, Ton, gewünschten Ergebnissen
-oder Grenzen. Eine davon fragt immer, was der Bot langfristig erreichen soll. Frage nur, was die
+oder Grenzen. Eine davon fragt immer, welches Ergebnis der Bot liefern soll. Frage nur, was die
 Beschreibung noch offen lässt, und wiederhole nicht, was dort schon steht.
 """
     + QUESTION_STYLE
