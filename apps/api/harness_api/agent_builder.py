@@ -79,6 +79,8 @@ Regeln:
   und den Antworten, samt gewünschtem Ergebnis und Rhythmus.
 - Zahlen, Fristen und Termine: nur solche, die in der Beschreibung oder den Antworten stehen.
   Erfinde keine, auch nicht bei leeren Antworten.
+- "## Grenzen" sagt immer auch: Der Bot erfindet nichts. Findet er etwas nicht heraus, sagt er das,
+  statt eine Annahme zu treffen.
 - Schreibe keinen Abschnitt "Ziele". Ziele legt die Person später selbst an.
 Leere Antworten auf Rückfragen bedeuten: triff sinnvolle Annahmen."""
 
