@@ -146,10 +146,8 @@ def test_draft_retries_after_invalid_json_then_returns_valid_draft(
         },
     )
     assert response.status_code == 200
-    assert response.json() == {
-        **DRAFT,
-        "instructions": with_standard_sections(INSTRUCTIONS),
-    }
+    # Die festen Abschnitte kommen erst beim Speichern dazu.
+    assert response.json() == {**DRAFT, "instructions": INSTRUCTIONS.strip()}
     # Ziele legt die Person später selbst an, der Entwurf enthält keine.
     system_prompt = str(builder_model.prompts[0][0].content)
     assert '"goals"' not in system_prompt
