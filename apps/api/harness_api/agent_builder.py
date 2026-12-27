@@ -247,7 +247,7 @@ class AgentUiTranslation(BaseModel):
 class _QuestionList(BaseModel):
     """Follow-up questions returned by the builder model."""
 
-    questions: list[str] = Field(min_length=1, max_length=MAX_QUESTIONS)
+    questions: list[str] = Field(min_length=1)
 
     # Wie bei den Rückfragen zu einem Ziel: kurz und nicht leer.
     @field_validator("questions")
@@ -327,7 +327,8 @@ class AgentBuilder:
             _QuestionList,
             QUESTIONS_ERROR,
         )
-        return result.questions
+        # Stellt die KI doch mehr Fragen, zählen die ersten. Die wichtigste steht immer vorne.
+        return result.questions[:MAX_QUESTIONS]
 
     def draft_agent(self, description: str, answers: list[dict[str, str]]) -> AgentDraft:
         """Return a draft name, tagline, instructions.md text and goals."""
