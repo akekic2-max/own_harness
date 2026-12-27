@@ -183,12 +183,13 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Neu ist, was auf `main` liegt. Eigene Versionsnummern gibt es bewusst nicht.
 13. ✅ **Kurze Tour** – erklärt Ziele, Freigaben und Wissen in je einem Schritt, mit
    gekennzeichneten Beispielen aus denselben Bauteilen wie die echten Seiten (`components/tour/`).
-   Einmal nach der Einrichtung, danach unter „Einstellungen“ → „Darstellung“.
-   - Ob sie schon lief, merkt sich der Browser. Auf einem anderen Gerät erscheint sie noch einmal.
+   Startet nur auf Wunsch: am Ende der Einrichtung oder unter „Einstellungen“ → „Darstellung“.
 14. ✅ **Tägliches von allein** – der Bot erkennt selbst, was sich jeden Tag lohnt, und bietet es auf
    einer Karte an (`routine_anbieten`). Das Wort „Routine“ muss dafür niemand kennen.
    - Die Karte nutzt dieselbe Pause wie die Freigaben. Erst das Ja des Besitzers legt Routinen an.
    - Was schon läuft oder abgelehnt wurde, steht in jedem Chat im Auftrag des Bots.
+15. ✅ **Einstieg für neue Nutzer** – die Einrichtung beginnt mit einer Begrüßung, die sagt, wofür die App
+   da ist, und endet mit dem fertigen Bot. Von dort geht es direkt zur ersten Aufgabe oder in die Tour.
 
 ## Prüfung pro Schritt
 

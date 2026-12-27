@@ -24,7 +24,7 @@ import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
-import { loadPreferences, usePreferences } from "@/lib/preferences";
+import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
 import { useWorkspace } from "@/lib/useWorkspace";
 
@@ -35,7 +35,7 @@ type Area = "new" | "agent" | "goals" | "knowledge" | "approvals";
  * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
  * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
  */
-export function Workspace() {
+export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -79,10 +79,11 @@ export function Workspace() {
     if (window.matchMedia("(min-width: 768px)").matches) setGroupPanelOpen(true);
   }, []);
 
-  // Beim ersten Start folgt die Tour direkt auf die Einrichtung.
+  // Erst wenn der Chat da ist: So kann der Fokus nach der Tour ins Eingabefeld zurück.
+  const chatReady = Boolean(ws.agent);
   useEffect(() => {
-    if (!loadPreferences().tourSeen) setTourOpen(true);
-  }, []);
+    if (startWithTour && chatReady) setTourOpen(true);
+  }, [startWithTour, chatReady]);
 
   useEffect(() => {
     refreshWaitingGoals();
@@ -410,7 +411,6 @@ export function Workspace() {
             onClose={() => {
               setArea(null);
               setTourOpen(false);
-              update({ tourSeen: true });
             }}
           />
         )}

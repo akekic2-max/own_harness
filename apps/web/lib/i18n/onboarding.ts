@@ -1,5 +1,13 @@
 /** First start, connection to the agent, model provider and team. */
 const de = {
+  "welcome.title": "Die meisten KIs erledigen Aufgaben.\nDeine Bots verfolgen Ziele.",
+  "welcome.text": "Sag ihnen, was du erreichen willst. Sie arbeiten jeden Tag daran weiter und fragen dich, bevor sie etwas verschicken.",
+  "welcome.go": "Los geht’s",
+  "ready.title": "{name} ist bereit.",
+  "ready.text": "Am besten lernst du den Bot kennen, indem du ihm gleich etwas zu tun gibst.",
+  "ready.start": "Erste Aufgabe geben",
+  "ready.tour": "Erst kurz umsehen",
+
   "connect.title": "Wo läuft dein Agent?",
   "connect.device": "Auf diesem Gerät",
   "connect.device.text": "Alles bleibt hier. Der Agent arbeitet, solange dieses Gerät an ist.",
@@ -29,8 +37,8 @@ const de = {
   "wait.text": "Der Admin muss zuerst festlegen, welche KI die Bots nutzen.",
   "wait.retry": "Erneut prüfen",
 
-  "bot.title": "Willkommen, {name}",
-  "bot.text": "Leg jetzt deinen eigenen Bot an. Du beschreibst, was er tun soll, und bekommst einen Vorschlag, den du noch ändern kannst.",
+  "bot.title": "Dein erster Bot, {name}",
+  "bot.text": "Du beschreibst, was er tun soll, und bekommst einen Vorschlag, den du noch ändern kannst.",
   "bot.create": "Bot anlegen",
   "bot.skip": "Später",
   "apps.text": "Verbinde die Apps, mit denen dein Bot arbeiten soll. Das geht auch später.",
@@ -62,6 +70,14 @@ const de = {
 };
 
 const en: Record<keyof typeof de, string> = {
+  "welcome.title": "Most AIs do tasks.\nYour bots pursue goals.",
+  "welcome.text": "Tell them what you want to achieve. They keep working on it every day and ask you before they send anything.",
+  "welcome.go": "Let’s go",
+  "ready.title": "{name} is ready.",
+  "ready.text": "The best way to get to know the bot is to give it something to do right away.",
+  "ready.start": "Give the first task",
+  "ready.tour": "Take a quick look first",
+
   "connect.title": "Where does your agent run?",
   "connect.device": "On this device",
   "connect.device.text": "Everything stays here. The agent works while this device is on.",
@@ -91,7 +107,7 @@ const en: Record<keyof typeof de, string> = {
   "wait.text": "The admin has to choose first which AI the bots use.",
   "wait.retry": "Check again",
 
-  "bot.title": "Welcome, {name}",
+  "bot.title": "Your first bot, {name}",
   "bot.text": "Create your own bot now. Describe what it should do and get a draft you can still change.",
   "bot.create": "Create bot",
   "bot.skip": "Later",

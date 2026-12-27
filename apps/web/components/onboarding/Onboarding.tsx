@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
@@ -11,31 +11,42 @@ import type { Me } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
 import { ProviderStep } from "./ProviderStep";
+import { ReadyStep } from "./ReadyStep";
 import { StepCard } from "./StepCard";
+import { WelcomeStep } from "./WelcomeStep";
 
-type Step = "checking" | "connect" | "provider" | "wait" | "bot" | "apps";
+type Step = "checking" | "welcome" | "connect" | "provider" | "wait" | "bot" | "apps" | "ready";
 
 /**
- * Leads from the first start to a working bot and shows only what is still missing:
- * where the agent runs, the model provider (admin), the own bot, its apps.
+ * Führt vom ersten Start zum fertigen Bot: erst die Begrüßung, dann nur, was noch fehlt (Verbindung,
+ * Anbieter, eigener Bot, Apps), am Ende der Bot selbst.
  */
-export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
+export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) => void }) {
   const { t } = useT();
   const [step, setStep] = useState<Step>("checking");
   const [error, setError] = useState<string | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [canSkipBot, setCanSkipBot] = useState(false);
+  const [existingBots, setExistingBots] = useState<Agent[]>([]);
   const [creating, setCreating] = useState(false);
   const [bot, setBot] = useState<Agent | null>(null);
+  const welcomed = useRef(false);
 
   const showBotStep = useCallback(async (agents: Agent[]) => {
     setProviders(await api.providers());
-    setCanSkipBot(agents.length > 0);
+    setExistingBots(agents);
     setStep("bot");
   }, []);
 
-  // Der Server sagt, was noch fehlt. So kann man jederzeit abbrechen und später weitermachen.
+  // Merkt sich den gezeigten Bot, damit die App danach mit genau ihm öffnet.
+  const showReady = useCallback((agent: Agent) => {
+    localStorage.setItem(LAST_AGENT, agent.id);
+    setBot(agent);
+    setStep("ready");
+  }, []);
+
+  // Der Server sagt, was noch fehlt. So kann man jederzeit abbrechen und später weitermachen. Wer
+  // gerade begrüßt wurde, landet auch mit vorhandenen Bots erst beim Abschluss statt mitten in der App.
   const check = useCallback(async () => {
     const setup = await api.setup();
     const person = { ...setup.person, team: setup.team };
@@ -45,13 +56,17 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
       return;
     }
     const agents = await api.agents();
-    if (agents.some((agent) => agent.owned)) onReady(person);
-    else await showBotStep(agents);
-  }, [onReady, showBotStep]);
+    const ownBots = agents.filter((agent) => agent.owned);
+    const lastUsed = localStorage.getItem(LAST_AGENT);
+    const own = ownBots.find((agent) => agent.id === lastUsed) ?? ownBots[0];
+    if (!own) await showBotStep(agents);
+    else if (welcomed.current) showReady(own);
+    else onReady(person);
+  }, [onReady, showBotStep, showReady]);
 
   useEffect(() => {
     if (!savedConnection()) {
-      setStep("connect");
+      setStep("welcome");
       return;
     }
     check().catch((failure: unknown) => {
@@ -60,9 +75,17 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
     });
   }, [check]);
 
-  const finish = () => me && onReady(me);
+  const finish = (withTour = false) => me && onReady(me, withTour);
 
   if (step === "checking") return <LoadingScreen />;
+  if (step === "welcome") return (
+    <WelcomeStep
+      onNext={() => {
+        welcomed.current = true;
+        setStep("connect");
+      }}
+    />
+  );
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;
@@ -84,12 +107,15 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
         </div>
         <div className="flex items-center justify-between gap-4 border-t border-stroke bg-raised px-6 py-3">
           <p className="text-sm text-fg-muted">{t("onboarding.apps.text")}</p>
-          <button className="btn-primary" onClick={finish}>
+          <button className="btn-primary" onClick={() => showReady(bot)}>
             {t("onboarding.apps.done")}
           </button>
         </div>
       </div>
     );
+  }
+  if (step === "ready" && bot) {
+    return <ReadyStep bot={bot} onStart={() => finish()} onTour={() => finish(true)} />;
   }
   if (creating) {
     return (
@@ -100,7 +126,6 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
           onClose={() => setCreating(false)}
           onCreated={async (payload) => {
             const created = await api.createAgent(payload);
-            localStorage.setItem(LAST_AGENT, created.id);
             setBot(created);
             setStep("apps");
           }}
@@ -116,8 +141,8 @@ export function Onboarding({ onReady }: { onReady: (me: Me) => void }) {
       <button className="btn-primary" onClick={() => setCreating(true)}>
         {t("onboarding.bot.create")}
       </button>
-      {canSkipBot && (
-        <button className="btn-secondary" onClick={finish}>
+      {existingBots.length > 0 && (
+        <button className="btn-secondary" onClick={() => showReady(existingBots[0])}>
           {t("onboarding.bot.skip")}
         </button>
       )}
