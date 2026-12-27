@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     # Bringt Node.js und npm mit, damit niemand sie selbst installieren muss.
     "nodejs-wheel==24.19.0",
+    # Findet auf jedem System die laufenden Programme der Harness.
+    "psutil>=7.0.0",
     # Prüft Verbindungen mit den Zertifikaten des Betriebssystems, auch in Firmennetzen.
     "truststore>=0.10.4",
 ]

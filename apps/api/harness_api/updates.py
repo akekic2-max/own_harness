@@ -12,13 +12,16 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from harness_api.i18n import language_from, tr
+from harness_api.i18n import language_from, localize_message
 
 REPO = "akekic2-max/own_harness"
-# So viele Sekunden gilt eine Antwort von GitHub.
-_ASK_AGAIN_AFTER = 120
+# So viele Sekunden gilt eine Antwort von GitHub. Kurz, damit „Nach Updates suchen“ wirklich sucht.
+_ASK_AGAIN_AFTER = 5
 # Ein Update, das so lange nichts mehr meldet, wurde unterbrochen, etwa durch einen Neustart.
 _STALE_AFTER = 45 * 60
+# Der Wächter nimmt einen Wunsch nach wenigen Sekunden an. Bleibt er liegen, läuft kein Wächter.
+_PICKED_UP_AFTER = 2 * 60
+NOT_PICKED_UP = "Das Update beginnt nicht. Starte das Gerät neu, auf dem die Harness läuft."
 
 Latest = Callable[[str], dict[str, str]]
 
@@ -45,7 +48,8 @@ def update_files() -> UpdateFiles | None:
 
 
 # Der Feed statt der GitHub-API: Die erlaubt nur 60 Anfragen pro Stunde für alle Geräte hinter
-# demselben Internetanschluss zusammen.
+# demselben Internetanschluss zusammen. Der Wächter liest denselben Feed in
+# apps/device/harness_device/releases.py. Er ist ein eigenes Programm.
 def latest_on_github(ref: str) -> dict[str, str]:
     """Return version and date of the newest state."""
     response = httpx.get(f"https://github.com/{REPO}/commits/{ref}.atom", timeout=10)
@@ -60,6 +64,11 @@ def newest_in(feed: str) -> dict[str, str]:
         msg = "GitHub feed without a commit"
         raise ValueError(msg)
     return {"version": commit[1], "date": commit[2]}
+
+
+def _age(file: Path) -> float:
+    """Return how many seconds ago a file was written."""
+    return time() - file.stat().st_mtime
 
 
 class Updates:
@@ -89,8 +98,10 @@ class Updates:
     def _current(self) -> dict[str, Any]:
         status = json.loads(self.files.status.read_text(encoding="utf-8"))
         if self.files.request.exists():
+            if _age(self.files.request) > _PICKED_UP_AFTER:
+                return status | {"phase": "idle", "error": NOT_PICKED_UP}
             return status | {"phase": "preparing", "error": None}
-        stale = time() - self.files.status.stat().st_mtime > _STALE_AFTER
+        stale = _age(self.files.status) > _STALE_AFTER
         if status["phase"] != "idle" and stale:
             return status | {"phase": "idle", "error": "Das Update wurde unterbrochen."}
         return status
@@ -119,10 +130,7 @@ def update_router(updates: Updates) -> APIRouter:
 
     @router.get("/api/update")
     def status(request: Request) -> dict[str, Any]:
-        answer = updates.status()
-        if answer.get("error"):
-            answer["error"] = tr(answer["error"], language_from(request))
-        return answer
+        return localize_message(updates.status(), language_from(request))
 
     @router.put("/api/update", status_code=202)
     def start() -> dict[str, str]:
