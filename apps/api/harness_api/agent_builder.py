@@ -21,7 +21,6 @@ from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings, load_settings
 from harness_api.model_access import ModelRef
 from harness_api.own_skills import SkillDraft
-from harness_api.standard_instructions import with_standard_sections
 
 logger = logging.getLogger(__name__)
 
@@ -340,12 +339,13 @@ class AgentBuilder:
             f"<Beschreibung>\n{text}\n</Beschreibung>\n\n"
             f"Antworten auf Rückfragen:\n{rendered}"
         )
-        draft = self._complete(
+        # Die festen Abschnitte wie „Ziele“ fehlen hier mit Absicht. Sie kommen beim Speichern
+        # dazu und würden beim Prüfen des Entwurfs nur verwirren.
+        return self._complete(
             [SystemMessage(content=DRAFT_SYSTEM), HumanMessage(content=prompt)],
             AgentDraft,
             DRAFT_ERROR,
         )
-        return draft.model_copy(update={"instructions": with_standard_sections(draft.instructions)})
 
     def translate_ui(self, tagline: str) -> AgentUiTranslation | None:
         """Translate an existing bot's German tagline into English, or return None on failure."""
