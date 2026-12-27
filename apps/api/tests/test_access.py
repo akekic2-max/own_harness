@@ -246,6 +246,8 @@ def test_shared_bot_knows_who_it_talks_to_and_hides_other_bots(
         prompt = str(model.prompts[-1][0].content)
         assert name in prompt
         assert ("Visuals-Agent" in prompt) is sees_team
+        # Täglich laufen lassen darf den Bot nur sein Besitzer.
+        assert ("Wiederkehrendes anbieten" in prompt) is sees_team
 
 
 # --- Was nur der Admin darf ---

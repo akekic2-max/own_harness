@@ -58,11 +58,14 @@ export function EditForm({
 /** Tell the bot something instead of running its action. */
 export function RespondForm({
   agentName,
+  hint,
   disabled,
   onSubmit,
   onCancel,
 }: {
   agentName: string;
+  /** What happens with the answer; without it, the text for app actions. */
+  hint?: string;
   disabled: boolean;
   onSubmit: (message: string) => void;
   onCancel: () => void;
@@ -72,7 +75,7 @@ export function RespondForm({
   return (
     <AnswerForm
       submitLabel={t("chat.approval.respondSubmit")}
-      hint={t("chat.approval.respondHint", { name: agentName })}
+      hint={hint ?? t("chat.approval.respondHint", { name: agentName })}
       disabled={disabled || !message.trim()}
       onSubmit={() => onSubmit(message.trim())}
       onCancel={onCancel}

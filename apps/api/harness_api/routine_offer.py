@@ -1,0 +1,163 @@
+"""Offering to do something every day: the `routine_anbieten` tool.
+
+The bot notices recurring work on its own and offers to take it over. The offer is shown as a card
+in the chat, and only the person's yes creates the routines. The person never has to know the word
+"Routine".
+"""
+
+from typing import Annotated, Any
+
+from langchain.agents.middleware import InterruptOnConfig
+from langchain.tools.tool_node import ToolCallRequest
+from langchain_core.tools import BaseTool, StructuredTool
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
+
+from harness_api.routines import CUSTOM_KIND, ROUTINE_TITLE_PREFIX, TIME_PATTERN
+from harness_api.store import Store
+
+OFFER_TOOL_NAME = "routine_anbieten"
+OFFER_DESCRIPTION = (
+    "Bietet der Person an, eine Aufgabe ab jetzt jeden Tag von allein zu erledigen. Die Person "
+    "sieht eine Karte mit Ja und Nein. Erst nach ihrem Ja wird es eingerichtet. Mehrmals täglich "
+    "geht mit mehreren Uhrzeiten in einem Aufruf."
+)
+OFFER_PROMPT = (
+    "## Wiederkehrendes anbieten\n\n"
+    "Du kannst Aufgaben jeden Tag zu festen Uhrzeiten von allein erledigen. Viele wissen das "
+    "nicht, deshalb erkennst du selbst, wo es hilft, und bietest es mit `routine_anbieten` an:\n"
+    "- Die Person möchte etwas täglich oder mehrmals täglich haben.\n"
+    "- In deinen Anweisungen steht eine tägliche Aufgabe, die noch nicht eingerichtet ist.\n"
+    "- Die Person bittet zum wiederholten Mal um dasselbe, und jeden Tag wäre es nützlich.\n\n"
+    "Erledige zuerst, worum die Person gerade bittet, und biete es danach an, höchstens eine "
+    "Sache pro Antwort. Geht es nur um die Einrichtung selbst, biete es sofort an. Bei einmaligen "
+    "Aufgaben bietest du nichts an. Nennt niemand eine Uhrzeit, schlage eine passende vor, statt "
+    "zu fragen. Schreib vor dem Aufruf höchstens einen einfachen Satz und frage nicht zusätzlich "
+    "im Text um Erlaubnis, das macht die Karte. Sprich dabei nicht von „Routine“, „Tool“ oder "
+    "„einrichten“, sondern davon, was du jeden Tag erledigst. Behaupte nie, etwas laufe schon "
+    "täglich, bevor die Person Ja gesagt hat. Geht sie nicht darauf ein, biete es in diesem "
+    "Gespräch nicht noch einmal an.\n\n"
+    "Andere Abstände, etwa wöchentlich, gehen nicht. Sage das ehrlich, wenn jemand danach fragt. "
+    "Ändern, ausschalten und löschen kann die Person es selbst: beim Bot unter „Routinen“."
+)
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Time = Annotated[str, StringConstraints(strip_whitespace=True, pattern=TIME_PATTERN)]
+
+
+class RoutineOffer(BaseModel):
+    """Arguments of the routine_anbieten tool."""
+
+    name: Annotated[Text, Field(max_length=50)] = Field(
+        description="Kurzer Name in einfachen Worten, z. B. „Bericht zu den Wettbewerbern“."
+    )
+    beschreibung: Annotated[Text, Field(max_length=300)] = Field(
+        description="Ein einfacher Satz für die Person in Du-Form: was sie jedes Mal bekommt."
+    )
+    auftrag: Annotated[Text, Field(max_length=4000)] = Field(
+        description=(
+            "Der vollständige Auftrag an dich selbst für jeden Lauf. Du siehst dann diesen Chat "
+            "nicht, nenne deshalb alles Nötige: Thema, Namen, Quellen, Umfang und Form. Niemand "
+            "liest mit, also ohne Rückfragen."
+        )
+    )
+    uhrzeiten: Annotated[list[Time], Field(min_length=1, max_length=6)] = Field(
+        description='Uhrzeiten als HH:MM in deutscher Zeit, z. B. ["08:00", "16:00"].'
+    )
+
+
+# Unbrauchbare Angaben sollen nicht erst nach dem Ja der Person auffallen. Dann hält nichts an, das
+# Tool lehnt sie ab, und der Bot verbessert sie.
+def _is_usable(request: ToolCallRequest) -> bool:
+    """Return whether an offer can be shown to the person."""
+    try:
+        RoutineOffer.model_validate(request.tool_call["args"])
+    except ValidationError:
+        return False
+    return True
+
+
+class RoutineOffers:
+    """What one bot may offer its owner: the tool, its card and what is already settled."""
+
+    pause = InterruptOnConfig(
+        allowed_decisions=["approve", "reject", "respond"],
+        when=_is_usable,
+    )
+
+    def __init__(self, store: Store, agent_id: str) -> None:
+        """Offer routines of this bot."""
+        self.store = store
+        self.agent_id = agent_id
+
+    # Der Bot sieht in jedem Chat, was schon läuft und was abgelehnt wurde. Sonst fragt er in jedem
+    # neuen Chat dasselbe.
+    def prompt(self) -> str:
+        """Return when to offer something, and what not to offer again."""
+        running = [
+            f"- {routine.name}, täglich {routine.time} Uhr"
+            + ("" if routine.enabled else " (von der Person ausgeschaltet)")
+            for routine in self.store.list_routines(self.agent_id)
+            if routine.kind == CUSTOM_KIND
+        ]
+        declined = [f"- {text}" for text in self._declined()]
+        parts = [OFFER_PROMPT]
+        if running:
+            parts.append("Das ist schon eingerichtet, biete es nicht noch einmal an:\n")
+            parts[-1] += "\n".join(running)
+        if declined:
+            parts.append("Das wollte die Person nicht. Biete es nur an, wenn sie danach fragt:\n")
+            parts[-1] += "\n".join(declined)
+        return "\n\n".join(parts)
+
+    def _declined(self) -> list[str]:
+        """Return the offers the person said no to, without repeats."""
+        texts = []
+        for card in self.store.approvals():
+            if (card["agent_id"], card["tool"], card["status"]) == (
+                self.agent_id,
+                OFFER_TOOL_NAME,
+                "rejected",
+            ):
+                args = {arg["name"]: arg["value"] for arg in card["args"]}
+                texts.append(f"{args['name']}: {args['beschreibung']}")
+        return list(dict.fromkeys(texts))
+
+    def tool(self) -> BaseTool:
+        """Return the tool; it runs only after the person's yes."""
+
+        def routine_anbieten(
+            name: str, beschreibung: str, auftrag: str, uhrzeiten: list[str]
+        ) -> str:
+            """Create one routine per time after the person agreed."""
+            del beschreibung  # Steht nur auf der Karte.
+            return self._create(name, auftrag, sorted(set(uhrzeiten)))
+
+        args_schema: Any = RoutineOffer
+        return StructuredTool.from_function(
+            func=routine_anbieten,
+            name=OFFER_TOOL_NAME,
+            description=OFFER_DESCRIPTION,
+            args_schema=args_schema,
+        )
+
+    # Eine Routine läuft einmal am Tag, für jede Uhrzeit entsteht deshalb eine eigene. Alle
+    # schreiben in denselben Chat, damit die Person nur an einer Stelle nachsieht.
+    def _create(self, name: str, task: str, times: list[str]) -> str:
+        """Create the routines with one shared chat and tell the bot what happens now."""
+        chat = self.store.create_chat(self.agent_id)
+        title = f"{ROUTINE_TITLE_PREFIX}{name}"
+        self.store.rename_chat(chat.id, title)
+        for time in times:
+            self.store.create_routine(
+                self.agent_id,
+                name=name if len(times) == 1 else f"{name} ({time})",
+                kind=CUSTOM_KIND,
+                prompt=task,
+                time=time,
+                chat_id=chat.id,
+            )
+        return (
+            f"Die Person hat Ja gesagt. Du erledigst das ab jetzt täglich um {', '.join(times)} "
+            f"Uhr. Die Ergebnisse stehen im Chat „{title}“. Bestätige das "
+            "in einem kurzen Satz."
+        )

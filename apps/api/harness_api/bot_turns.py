@@ -23,6 +23,7 @@ from harness_api.group_chat import profile_tagline
 from harness_api.model_access import OPENCODE
 from harness_api.people import People, Person
 from harness_api.profiles import AgentProfile
+from harness_api.routine_offer import RoutineOffers
 from harness_api.store import Store
 from harness_api.tools import CatalogApp, server_config
 
@@ -106,11 +107,13 @@ class BotTurns:
         heartbeat: bool = False,
         language: str = "de",
         can_approve: bool = False,
+        attended: bool = False,
         batch: list[dict[str, Any]] | None = None,
     ) -> Turn:
         """Prepare one turn; without `thread_id` it starts a conversation of its own.
 
-        `person` is who chats; only then the bot may ask other bots. `batch` holds the decided
+        `person` is who chats; only then the bot may ask other bots. `attended` means they are
+        reading along, unlike in a daily run. `batch` holds the decided
         approvals of a paused turn, which then continues.
         """
         choice = self.model_choice(profile.id)
@@ -119,6 +122,8 @@ class BotTurns:
         if engine is None:
             msg = f"Kein Agent für Anbieter {provider}."
             raise RuntimeError(msg)
+        # Täglich laufen darf nur, was der Besitzer will. Er kann es auch wieder ausschalten.
+        can_offer = attended and person == self.people.bot_owner(profile.id)
         can_consult = person is not None and consulted_by is None
         workspace = self.bots.workspace(profile.id)
         servers = await self.apps(profile.id)
@@ -149,6 +154,7 @@ class BotTurns:
             decisions={item["id"]: item for item in batch} if batch else None,
             paused_tools=frozenset(item["tool"] for item in batch or ()),
             orders=orders,
+            routine_offers=RoutineOffers(self.store, profile.id) if can_offer else None,
         )
         return Turn(engine, request)
 

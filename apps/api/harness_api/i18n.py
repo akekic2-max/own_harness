@@ -61,6 +61,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Eine geänderte Angabe hat nicht das richtige Format.": (
         "One of the changed details does not have the right format."
     ),
+    "Das geht nur bei Aktionen in verbundenen Apps.": (
+        "This only works for actions in connected apps."
+    ),
     "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
     # Files and uploads

@@ -3,8 +3,10 @@
 import { useState } from "react";
 import type { Approval, ApprovalDecision } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { ROUTINE_OFFER_TOOL } from "@/lib/routineOffer";
 import { EditForm, RespondForm } from "./ApprovalForms";
 import { CheckIcon, ChevronIcon } from "./Icons";
+import { RoutineOfferCard } from "./RoutineOfferCard";
 
 /** Was nach der Entscheidung auf der zugeklappten Karte steht. */
 const RESULT: Record<Exclude<Approval["status"], "pending">, MessageKey> = {
@@ -34,6 +36,16 @@ export function ApprovalCard({
   const { t } = useT();
   const [form, setForm] = useState<"edit" | "respond" | null>(null);
   const action = approval.app ? `${approval.app}: ${approval.action}` : approval.action;
+  if (approval.tool === ROUTINE_OFFER_TOOL) {
+    return (
+      <RoutineOfferCard
+        approval={approval}
+        agentName={agentName}
+        disabled={disabled}
+        onDecide={onDecide}
+      />
+    );
+  }
   if (approval.status !== "pending") {
     const allowed = ["approved", "always", "edited"].includes(approval.status);
     return (
