@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 
 MAX_DESCRIPTION_CHARS = 2000
 MAX_ANSWER_CHARS = 1000
-MAX_QUESTIONS = 4
-MIN_QUESTIONS = 2
+# Wer einen Bot anlegt, soll schnell fertig sein. Details lassen sich im Entwurf ändern.
+MAX_QUESTIONS = 2
 DRAFT_ERROR = "Der Entwurf konnte nicht erstellt werden. Bitte erneut versuchen."
 QUESTIONS_ERROR = "Die Rückfragen konnten nicht erstellt werden. Bitte erneut versuchen."
 SKILL_DRAFT_ERROR = "Der Skill konnte nicht entworfen werden. Bitte erneut versuchen."
@@ -44,15 +44,17 @@ QUESTION_STYLE = """So sieht jede Rückfrage aus:
 - Ein einziger kurzer Satz mit höchstens 10 Wörtern, in einfacher Sprache.
 - Sie fragt genau eine Sache. Verbinde nie zwei Fragen mit "und".
 - Keine Beispiele, keine Klammern, keine Erklärungen.
-Gut: "Für wen schreibt der Bot?" oder "Wie oft soll der Bericht kommen?"
+Gut: "Welche Themen sollen vorkommen?" oder "Wie oft soll der Bericht kommen?"
 Schlecht: "Wer ist die Zielgruppe (z. B. Kunden, Partner), und welcher Ton passt zu ihr?"
 """
 
 QUESTIONS_SYSTEM = (
     """Du hilfst beim Einrichten eines neuen Bots in einem Marketing-Team.
-Stelle 2 bis 4 Rückfragen auf Deutsch, zum Beispiel zu Zielgruppe, Ton, gewünschten Ergebnissen
-oder Grenzen. Eine davon fragt immer, welches Ergebnis der Bot liefern soll. Frage nur, was die
-Beschreibung noch offen lässt, und wiederhole nicht, was dort schon steht.
+Stelle höchstens zwei Rückfragen auf Deutsch. Die erste fragt immer, welches Ergebnis der Bot
+liefern soll. Die zweite stellst du nur, wenn eine Angabe fehlt, ohne die der Bot nicht arbeiten
+kann, zum Beispiel welche Wettbewerber er beobachten soll. Frage nicht nach Details wie Ton, Stil,
+Zielgruppe oder Grenzen; dafür triffst du später selbst sinnvolle Annahmen. Wiederhole nicht, was
+in der Beschreibung schon steht.
 """
     + QUESTION_STYLE
     + """Antworte ausschließlich mit gültigem JSON:
@@ -245,7 +247,7 @@ class AgentUiTranslation(BaseModel):
 class _QuestionList(BaseModel):
     """Follow-up questions returned by the builder model."""
 
-    questions: list[str] = Field(min_length=MIN_QUESTIONS, max_length=MAX_QUESTIONS)
+    questions: list[str] = Field(min_length=1, max_length=MAX_QUESTIONS)
 
     # Wie bei den Rückfragen zu einem Ziel: kurz und nicht leer.
     @field_validator("questions")
@@ -318,7 +320,7 @@ class AgentBuilder:
         raise HTTPException(502, error)
 
     def follow_up_questions(self, description: str) -> list[str]:
-        """Return 2 to 4 short German questions that clarify the described agent."""
+        """Return one or two short German questions that clarify the described agent."""
         text = _clean_description(description)
         result = self._complete(
             [SystemMessage(content=QUESTIONS_SYSTEM), HumanMessage(content=text)],
@@ -404,7 +406,7 @@ class AgentBuilder:
 
 
 def follow_up_questions(description: str, *, builder: AgentBuilder | None = None) -> list[str]:
-    """Ask the builder model for 2 to 4 German follow-up questions about a description."""
+    """Ask the builder model for one or two German follow-up questions about a description."""
     return (builder or AgentBuilder(load_settings())).follow_up_questions(description)
 
 

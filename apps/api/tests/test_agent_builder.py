@@ -104,8 +104,21 @@ def test_questions_endpoint_returns_questions(
     prompt = str(builder_model.prompts[0][-1].content)
     assert DESCRIPTION in prompt
     system_prompt = str(builder_model.prompts[0][0].content)
-    assert "welches Ergebnis der Bot liefern soll" in system_prompt
+    assert "welches Ergebnis" in system_prompt
     assert "höchstens 10 Wörtern" in system_prompt
+
+
+# Hält sich die KI nicht an höchstens zwei Fragen, wird sie noch einmal gefragt.
+def test_questions_are_asked_again_when_there_are_too_many(
+    client: TestClient, builder_model: ScriptedModel
+) -> None:
+    builder_model.replies = replies(
+        questions_reply(["Welches Ergebnis?", "Für wen?", "Welcher Ton?"]),
+        questions_reply(["Welches Ergebnis soll der Bot liefern?"]),
+    )
+    response = client.post("/api/agents/builder/questions", json={"description": DESCRIPTION})
+    assert response.json() == {"questions": ["Welches Ergebnis soll der Bot liefern?"]}
+    assert len(builder_model.prompts) == 2
 
 
 def test_questions_accepts_fenced_json_and_validates_description(
