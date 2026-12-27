@@ -38,13 +38,6 @@ DRAFT = {
     "tagline_en": "Writes monthly newsletters",
     "color": "#2563eb",
     "instructions": "# Newsletter-Agent\n\nDu bist der Newsletter-Agent.\n",
-    "goals": [
-        {
-            "title": "Monatlicher Newsletter erscheint pünktlich",
-            "desired_outcome": "Jeden Monat liegt ein fertiger Newsletter vor.",
-            "next_step": "Zielgruppe und Rhythmus klären.",
-        }
-    ],
 }
 
 TRANSLATION = {
@@ -194,7 +187,6 @@ def test_builder_draft_delivers_english_fields_and_create_stores_them(
             "tagline_en": draft["tagline_en"],
             "color": "#2563eb",
             "instructions": draft["instructions"],
-            "goals": DRAFT["goals"],
         },
     )
     assert created["template"]["tagline"] == DRAFT["tagline"]

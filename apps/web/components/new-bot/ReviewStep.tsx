@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import type { GoalDraft, ModelChoice, Provider } from "@/lib/api";
+import type { ModelChoice, Provider } from "@/lib/api";
 import { BOT_COLORS, type Figure } from "@/lib/creature";
 import { useT } from "@/lib/i18n";
 import { EffortSelect } from "../EffortSelect";
 import { FigurePicker } from "../FigurePicker";
 import { ModelSelect } from "../ModelSelect";
 import { tint } from "../ui";
-import { GoalDrafts } from "./GoalDrafts";
 import { InstructionsDraft } from "./InstructionsDraft";
 import { StepHead } from "./StepHead";
 
@@ -17,7 +16,6 @@ export type BotDraft = {
   color: string;
   figure: Figure;
   instructions: string;
-  goals: GoalDraft[];
   model: ModelChoice;
 };
 
@@ -87,7 +85,6 @@ export function ReviewStep({
             />
             <ColorPicker color={bot.color} onChange={(color) => onChange({ color })} />
           </section>
-          <GoalDrafts goals={bot.goals} onChange={(goals) => onChange({ goals })} />
           <InstructionsDraft
             value={bot.instructions}
             onChange={(instructions) => onChange({ instructions })}

@@ -71,7 +71,6 @@ NEW_AGENT = {
     "tagline": "Testet Ziele",
     "color": "#2563eb",
     "instructions": "# Ziel-Bot\n\nDu arbeitest an Zielen.\n",
-    "goals": [],
 }
 
 

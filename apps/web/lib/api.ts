@@ -169,7 +169,6 @@ export type AgentDraft = {
   name: string;
   tagline: string;
   instructions: string;
-  goals: GoalDraft[];
 };
 
 export type NewAgentPayload = {
@@ -177,7 +176,6 @@ export type NewAgentPayload = {
   tagline: string;
   color: string;
   instructions: string;
-  goals: GoalDraft[];
   model?: ModelChoice;
   figure: string;
 };
