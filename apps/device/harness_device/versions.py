@@ -71,8 +71,8 @@ def activate(folder: Path) -> None:
     autostart.enable(folder)
 
 
-# Eine „Junction“ ist ein Verweis auf einen anderen Ordner. Unter Windows darf sie jeder anlegen, für
-# andere Verweise braucht man oft Adminrechte. Gelöscht wird hier nur der Verweis, nie der Inhalt.
+# Eine „Junction“ ist ein Verweis auf einen anderen Ordner. Unter Windows darf sie jeder anlegen,
+# andere Verweise brauchen oft Adminrechte. Gelöscht wird hier nur der Verweis, nie der Inhalt.
 def _point_app_to(folder: Path) -> None:
     import _winapi
 
