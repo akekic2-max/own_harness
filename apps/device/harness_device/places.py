@@ -10,6 +10,11 @@ from pathlib import Path
 HOME = Path.home() / ".marketing-harness-app"
 VERSIONS = HOME / "versions"
 CURRENT = HOME / "current"
+# Unter Windows führt dieser Ordner immer zur installierten Version. Autostart und Symbole zeigen
+# hierher und bleiben deshalb nach jedem Update richtig.
+APP = HOME / "app"
+# Diese Datei hält der laufende Wächter gesperrt, damit nie ein zweiter dazukommt.
+KEEPER_LOCK = HOME / "keeper.lock"
 SETTINGS = HOME / "settings.env"
 LOGS = HOME / "logs"
 BACKUPS = HOME / "backups"

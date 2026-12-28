@@ -4,7 +4,7 @@ import plistlib
 import sys
 from pathlib import Path
 
-from harness_device.places import HOME, WINDOWS, script, write
+from harness_device.places import APP, HOME, WINDOWS, script, write
 
 _NAME = "marketing-harness"
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -17,11 +17,15 @@ def start_command(folder: Path) -> list[str]:
     return [str(python), "-m", "harness_device", "run"]
 
 
-# Jedes System hat dafür seinen eigenen Ort. Keiner davon braucht Adminrechte. Der Pfad enthält die
-# Version, deshalb wird der Eintrag bei jedem Update neu geschrieben.
+# Jedes System hat dafür seinen eigenen Ort. Keiner davon braucht Adminrechte. Auf Mac und Linux
+# enthält der Pfad die Version, deshalb wird der Eintrag bei jedem Update neu geschrieben. Windows
+# startet über den festen Ordner, der immer zur installierten Version führt.
 def enable(folder: Path) -> None:
     """Start this version at every sign-in."""
     command = start_command(folder)
+    if WINDOWS:
+        pythonw = script(APP / "apps" / "device" / ".venv", "pythonw")
+        command = [str(pythonw), "-m", "harness_device", "start"]
     quoted = " ".join(f'"{part}"' for part in command)
     if WINDOWS:
         import winreg

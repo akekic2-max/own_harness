@@ -14,7 +14,8 @@ ersten Start in der Oberfläche ein.
 ## Auf dem eigenen Gerät installieren
 
 Ein Befehl installiert Agent und Oberfläche samt Python und Node.js, startet beides und öffnet die
-Oberfläche im Browser. Das dauert ein paar Minuten und braucht keine Adminrechte.
+Oberfläche, unter Windows als eigene App, sonst im Browser. Das dauert ein paar Minuten und braucht
+keine Adminrechte.
 
 **Windows** (PowerShell oder Eingabeaufforderung):
 
@@ -31,6 +32,9 @@ curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/i
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
+- **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
+  gehört technisch zu Edge oder, wenn das dein Standardbrowser ist, zu Chrome. Schließt du es, arbeitet
+  der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und

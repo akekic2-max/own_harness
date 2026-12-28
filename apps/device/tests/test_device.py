@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from harness_device import cli, places, processes, releases, services, settings, versions
+from harness_device import cli, places, processes, releases, services, settings, versions, window
 from harness_device import keeper as keeper_module
 from harness_device.keeper import Keeper
 
@@ -248,3 +248,29 @@ def test_stop_ends_programs_without_a_keeper(tmp_path, monkeypatch) -> None:
     finally:
         left_over.kill()
         outside.kill()
+
+
+def test_opening_the_app_starts_a_stopped_harness_first(monkeypatch) -> None:
+    events: list[str] = []
+    monkeypatch.setattr(services, "answering", lambda: "start" in events)
+    monkeypatch.setattr(processes, "keeper_running", lambda: "start" in events)
+    monkeypatch.setattr(cli, "start", lambda: events.append("start"))
+    monkeypatch.setattr(window, "show", events.append)
+    monkeypatch.setattr(settings, "read", lambda: settings.DEFAULTS)
+    cli.open_app()
+    cli.open_app()
+    assert events == ["start", "http://localhost:3000", "http://localhost:3000"]
+
+
+def test_only_one_keeper_at_a_time(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(processes, "KEEPER_LOCK", tmp_path / "keeper.lock")
+    assert processes.become_only_keeper()
+    second = (
+        "import sys, pathlib; from harness_device import processes; "
+        "processes.KEEPER_LOCK = pathlib.Path(sys.argv[1]); "
+        "sys.exit(0 if processes.become_only_keeper() else 7)"
+    )
+    command = [sys.executable, "-c", second, str(tmp_path / "keeper.lock")]
+    assert subprocess.run(command, check=False).returncode == 7
+    processes._lock.close()
+    assert subprocess.run(command, check=False).returncode == 0

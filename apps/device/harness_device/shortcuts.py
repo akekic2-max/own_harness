@@ -1,0 +1,83 @@
+"""The icon of the app in the Start menu and on the desktop (Windows only)."""
+
+import logging
+import os
+import subprocess
+from pathlib import Path
+
+from harness_device.places import APP, WINDOWS, script
+from harness_device.registry import read_text
+
+_NAME = "Marketing Harness"
+# Hier merkt sich Windows, wo Startmenü und Desktop liegen. Mit OneDrive ist das oft ein anderer
+# Ordner als sonst.
+_FOLDERS = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+START_MENU, DESKTOP = "Programs", "Desktop"
+
+# Verknüpfungen kann nur Windows selbst schreiben. Die Pfade kommen über die Umgebung, so stören
+# Leerzeichen und Umlaute nicht.
+_WRITE = """
+$ErrorActionPreference = 'Stop'
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK)
+$link.TargetPath = $env:TARGET
+$link.Arguments = '-m harness_device open'
+$link.IconLocation = $env:ICON
+$link.Save()
+"""
+log = logging.getLogger("harness")
+
+
+# Ohne Symbol läuft die Harness trotzdem. Ein Fehler wird deshalb nur gemeldet und hält nichts auf.
+def add(*places: str) -> None:
+    """Put the icon in these places."""
+    for place in places if WINDOWS else ():
+        try:
+            _write(_link(place))
+        except (OSError, subprocess.SubprocessError) as error:
+            log.warning("Symbol ließ sich nicht anlegen (%s): %s", place, error)
+
+
+# Wer von einer Version ohne eigenes Fenster kommt, hat noch keinen Eintrag im Startmenü.
+def add_missing() -> None:
+    """Put the icon in the Start menu if it is not there yet."""
+    if WINDOWS and not _link(START_MENU).exists():
+        add(START_MENU)
+
+
+def remove() -> None:
+    """Remove the icon everywhere."""
+    for place in (START_MENU, DESKTOP) if WINDOWS else ():
+        try:
+            _link(place).unlink(missing_ok=True)
+        except OSError as error:
+            log.warning("Symbol ließ sich nicht löschen (%s): %s", place, error)
+
+
+def _link(place: str) -> Path:
+    import winreg
+
+    folder = read_text(winreg.HKEY_CURRENT_USER, _FOLDERS, place)
+    if folder is None:
+        raise FileNotFoundError(place)
+    return Path(folder) / f"{_NAME}.lnk"
+
+
+# Das Ziel ist immer derselbe Ordner, egal welche Version läuft. So funktioniert auch eine Kopie des
+# Symbols noch nach einem Update, etwa in der Taskleiste.
+def _write(link: Path) -> None:
+    # Bei einem neuen Windows-Konto kann der Ordner noch fehlen.
+    link.parent.mkdir(parents=True, exist_ok=True)
+    device = APP / "apps" / "device"
+    paths = {
+        "LINK": str(link),
+        "TARGET": str(script(device / ".venv", "pythonw")),
+        "ICON": str(device / "harness_device" / "icon.ico"),
+    }
+    subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", _WRITE],
+        env=os.environ | paths,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        capture_output=True,
+        check=True,
+        timeout=60,
+    )

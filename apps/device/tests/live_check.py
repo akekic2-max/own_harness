@@ -103,6 +103,50 @@ def kill_keeper() -> None:
         subprocess.run(["pkill", "-9", "-f", "harness_device run$"], check=True)
 
 
+def icons() -> list[Path]:
+    """Return where the app's icons belong: Start menu and desktop."""
+    start_menu = Path.home() / "AppData/Roaming/Microsoft/Windows/Start Menu/Programs"
+    return [folder / "Marketing Harness.lnk" for folder in (start_menu, Path.home() / "Desktop")]
+
+
+# Ein Klick auf das Symbol im Startmenü. Die Harness ist dabei beendet und muss von selbst starten.
+# Das Symbol stammt von der Installation und muss die Updates seitdem überstanden haben.
+def check_window(web: str) -> None:
+    """Open the app like a person and look for its own window."""
+    links = icons()
+    if missing := [str(link) for link in links if not link.is_file()]:
+        sys.exit(f"FEHLER: Symbol fehlt: {missing}")
+    subprocess.run(["taskkill", "/F", "/IM", "msedge.exe"], capture_output=True, check=False)
+    os.startfile(links[0])
+    script = (
+        "Get-Process msedge,chrome -ErrorAction SilentlyContinue | "
+        "Where-Object MainWindowTitle | ForEach-Object MainWindowTitle; "
+        "Get-CimInstance Win32_Process | Where-Object CommandLine -like '*--app=http*' | "
+        "ForEach-Object CommandLine"
+    )
+
+    def shown() -> bool:
+        found = subprocess.run(
+            ["powershell", "-Command", script], capture_output=True, text=True, errors="replace"
+        ).stdout
+        return f"--app={web}" in found and "Marketing Harness" in found
+
+    wait_for("Eigenes Fenster über das Startmenü", shown)
+
+
+# Windows führt beim Anmelden genau diesen Eintrag aus.
+def check_autostart(web: str) -> None:
+    """Start the harness the way Windows does at sign-in."""
+    import winreg
+
+    run = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run) as key:
+        command = winreg.QueryValueEx(key, "marketing-harness")[0]
+    control("stop")
+    subprocess.Popen(command)
+    wait_for("Autostart nach mehreren Updates", lambda: b"<html" in ask(web))
+
+
 def check_device(api: str, web: str) -> None:
     """Check everything on a person's own device."""
     wait_for("Oberfläche antwortet", lambda: b"<html" in ask(web))
@@ -120,7 +164,11 @@ def check_device(api: str, web: str) -> None:
     control("stop")
     if answers(web) or answers(f"{api}/api/health"):
         sys.exit("FEHLER: läuft nach dem Beenden weiter")
-    control("start")
+    if os.name == "nt":
+        check_window(web)
+        check_autostart(web)
+    else:
+        control("start")
     wait_for("Start nach dem Beenden", lambda: b"<html" in ask(web))
     kill_keeper()
     time.sleep(2)
@@ -132,6 +180,8 @@ def check_device(api: str, web: str) -> None:
         sys.exit("FEHLER: Der Installationsbefehl repariert nicht")
     print("ok: Reparieren ohne Wächter", flush=True)
     control("uninstall")
+    if os.name == "nt" and any(link.exists() for link in icons()):
+        sys.exit("FEHLER: Ein Symbol bleibt nach dem Entfernen liegen")
 
 
 def main() -> None:
