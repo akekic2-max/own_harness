@@ -65,6 +65,8 @@ def _link(place: str) -> Path:
 # Das Ziel ist immer derselbe Ordner, egal welche Version läuft. So funktioniert auch eine Kopie des
 # Symbols noch nach einem Update, etwa in der Taskleiste.
 def _write(link: Path) -> None:
+    # Bei einem neuen Windows-Konto kann der Ordner noch fehlen.
+    link.parent.mkdir(parents=True, exist_ok=True)
     device = APP / "apps" / "device"
     paths = {
         "LINK": str(link),
