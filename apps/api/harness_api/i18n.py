@@ -120,8 +120,39 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Anmeldung bei der App fehlgeschlagen ({status_code}).": (
         "Sign-in with the app failed ({status_code})."
     ),
+    "Der Admin muss {name} zuerst einrichten.": "The admin has to set up {name} first.",
     "Anmeldung abgebrochen.": "Sign-in cancelled.",
     "{name} ist verbunden.": "{name} is connected.",
+    "Im ersten Feld steht ein Schlüssel, der mit „{found}“ beginnt. Dort gehört der „Bot User "
+    "OAuth Token“ hin, er beginnt mit „xoxb-“. Du findest ihn unter „Install App“ in der "
+    "Slack-App, die du in Schritt 1 angelegt hast.": (
+        "The first field holds a key that starts with “{found}”. It needs the “Bot User OAuth "
+        "Token”, which starts with “xoxb-”. You find it under “Install App” in the Slack app you "
+        "created in step 1."
+    ),
+    "Im zweiten Feld steht ein Schlüssel, der mit „{found}“ beginnt. Dort gehört der „App-Level "
+    "Token“ hin, er beginnt mit „xapp-“. Du erzeugst ihn unter „Basic Information“ bei „App-Level "
+    "Tokens“.": (
+        "The second field holds a key that starts with “{found}”. It needs the “App-Level Token”, "
+        "which starts with “xapp-”. You create it under “Basic Information” in “App-Level Tokens”."
+    ),
+    "Der Admin muss Slack zuerst einrichten.": "The admin has to set up Slack first.",
+    "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, zusammen mit "
+    "den Bots, die sie anlegt.": (
+        "The admin of your Slack workspace has to allow the team's Slack app first, together with "
+        "the bots it creates."
+    ),
+    "Slack hat unvollständig geantwortet ({name} fehlt).": (
+        "Slack sent an incomplete answer ({name} is missing)."
+    ),
+    "Slack hat das Hinzufügen abgelehnt ({reason}). Klappt es wiederholt nicht, nimm „Mit zwei "
+    "Schlüsseln hinzufügen“.": (
+        "Slack refused to add the bot ({reason}). If it keeps failing, use “Add with two keys”."
+    ),
+    "Slack lehnt diesen Schlüssel ab: {key} ({reason}).": (
+        "Slack rejects this key: {key} ({reason})."
+    ),
+    "Slack ist gerade nicht erreichbar.": "Slack cannot be reached right now.",
     # Knowledge documents
     "Die Datei ist kein gültiges PDF.": "The file is not a valid PDF.",
     "Die PDF-Datei konnte nicht gelesen werden.": "The PDF file could not be read.",

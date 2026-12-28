@@ -190,6 +190,24 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Was schon läuft oder abgelehnt wurde, steht in jedem Chat im Auftrag des Bots.
 15. ✅ **Einstieg für neue Nutzer** – die Einrichtung beginnt mit einer Begrüßung, die sagt, wofür die App
    da ist, und endet mit dem fertigen Bot. Von dort geht es direkt zur ersten Aufgabe oder in die Tour.
+16. **Slack verbinden** – über den offiziellen MCP-Server von Slack.
+   - Slack registriert Programme nicht automatisch. Der Admin legt die App über einen fertig
+     ausgefüllten Link an und trägt Client ID und Secret ein, danach meldet sich jede Person an.
+   - Getestet: Anmeldung, Suche und Senden mit Freigabe gegen ein nachgestelltes Slack.
+   - Mit echtem Slack klappt die Anmeldung. Offen sind dort Suche und Senden durch einen Bot. Bis
+     dahin gilt die App nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+   - Dabei prüfen: Slack zählt Rechte je Person zusammen. Das gespeicherte Token dieser App könnte
+     nach Schritt 17 auch Apps anlegen dürfen.
+17. **Bot als Mitglied in Slack** – mit @ ansprechen, Antwort im Thread, eine Slack-App je Bot. Vorbild ist
+   LangSmith Fleet von LangChain.
+   - Die Verbindung geht von der Harness aus (Socket Mode), darum klappt sie auch auf dem eigenen PC.
+   - Hinzugefügt wird er mit der Anmeldung bei Slack („Add to Slack“): Die Slack-App des Teams legt für
+     den Bot eine eigene an und installiert sie. Die Slack-Doku nennt keinen nötigen Tarif.
+   - Er antwortet nur der Person, die ihn hinzugefügt hat. Weitere Personen sind bewusst noch nicht
+     vorgesehen.
+   - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
+   - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+     Klappt die Anmeldung dort, kann der Weg mit zwei Schlüsseln weg.
 
 ## Prüfung pro Schritt
 

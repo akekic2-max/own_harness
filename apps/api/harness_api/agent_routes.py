@@ -20,6 +20,7 @@ from harness_api.i18n import language_from
 from harness_api.model_routes import ModelChoice
 from harness_api.people import People
 from harness_api.routines import ensure_default_routines
+from harness_api.slack_bots import SlackBots
 from harness_api.store import Store
 from harness_api.uploads import decode_upload
 
@@ -99,6 +100,7 @@ def agent_router(
     turns: BotTurns,
     conversations: Conversations,
     groups: GroupConversations,
+    slack: SlackBots,
     builder: AgentBuilder,
     working: Mapping[str, int],
 ) -> APIRouter:
@@ -165,15 +167,21 @@ def agent_router(
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
         return view.show(profile, person_of(request), language)
 
+    def _refuse_while_working(agent_id: str) -> None:
+        if conversations.bot_is_answering(agent_id) or groups.bot_is_answering(agent_id):
+            raise HTTPException(409, "Der Agent arbeitet gerade")
+
     # Löscht einen selbst angelegten Bot mit allem, was zu ihm gehört. Nicht während er arbeitet,
     # sonst schriebe er in einen Ordner, den es nicht mehr gibt.
     @router.delete("/api/agents/{agent_id}", status_code=204)
-    def delete_agent(agent_id: str) -> None:
+    async def delete_agent(agent_id: str) -> None:
         profile = bots.get(agent_id)
         if not profile.custom:
             raise HTTPException(403, "Dieser Agent gehört zum Team und kann nicht gelöscht werden.")
-        if conversations.bot_is_answering(agent_id) or groups.bot_is_answering(agent_id):
-            raise HTTPException(409, "Der Agent arbeitet gerade")
+        _refuse_while_working(agent_id)
+        await slack.remove(agent_id)
+        # Bis die Verbindung zu Slack zu ist, kann von dort noch eine Frage gekommen sein.
+        _refuse_while_working(agent_id)
         if not delete_custom_agent(settings.data_dir, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
         store.delete_agent(agent_id)

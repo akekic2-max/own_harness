@@ -7,7 +7,7 @@ import { ToolsView } from "@/components/ToolsView";
 import { api, type Agent, type Provider } from "@/lib/api";
 import { savedConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import type { Me } from "@/lib/me";
+import { MeContext, type Me } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
 import { ProviderStep } from "./ProviderStep";
@@ -99,11 +99,13 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
       </StepCard>
     );
   }
-  if (step === "apps" && bot) {
+  if (step === "apps" && bot && me) {
     return (
       <div className="flex h-dvh flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ToolsView agent={bot} />
+          <MeContext.Provider value={me}>
+            <ToolsView agent={bot} />
+          </MeContext.Provider>
         </div>
         <div className="flex items-center justify-between gap-4 border-t border-stroke bg-raised px-6 py-3">
           <p className="text-sm text-fg-muted">{t("onboarding.apps.text")}</p>

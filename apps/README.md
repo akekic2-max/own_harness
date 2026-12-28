@@ -264,6 +264,35 @@ Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „R
 wem der Bot gehört, und nie in Gruppenchats oder täglichen Läufen. Andere Abstände, etwa wöchentlich, gibt
 es nicht.
 
+## Bot in Slack
+
+Ein Bot kann Mitglied in deinem Slack-Workspace werden. Dort schreibst du ihm direkt oder holst ihn mit
+`/invite` in einen Kanal und erwähnst ihn mit @. Er antwortet im Thread, mit seinem Wissen und seinen Apps.
+
+Unter „Apps verbinden“ klickst du oben auf „In Slack hinzufügen“ und bestätigst bei Slack. Der Bot schreibt
+dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
+
+Beim allerersten Mal legt der Admin die Slack-App des Teams an: über den fertig ausgefüllten Link, danach
+trägt er ihre Client ID und ihr Client Secret ein. Es ist dieselbe App wie bei „Slack als App“ weiter
+unten. Eine ältere App ohne die Rechte `app_configurations:read`,
+`app_configurations:write` und `managed_apps:install` legst du neu an. Das Slack-Token der
+Person legt nur die App des Bots an und wird nicht gespeichert.
+
+Lehnt Slack das in deinem Workspace ab, bleibt „Mit zwei Schlüsseln hinzufügen“: die App des Bots selbst
+anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
+
+- **Wer ihn nutzen darf:** nur die Person, die ihn hinzugefügt hat. Seine Antworten in einem Kanal
+  sehen dort alle.
+- **Was er liest:** nur Nachrichten an ihn und den Thread, in dem du ihn erwähnst.
+- **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
+  „Immer“ gehen in der Harness.
+- **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
+- **Dauerbetrieb:** Er antwortet nur, solange die Harness läuft. Eine Adresse im Internet braucht sie nicht.
+- **Entfernen:** „Aus Slack entfernen“ trennt den Bot. Seine Slack-App bleibt, bis du sie unter
+  api.slack.com/apps löschst.
+- **Noch nicht:** Anhänge aus Slack liest er nicht, und seine festen Sätze dort sind immer deutsch.
+  Entscheidest du eine Freigabe in der Harness, steht die Antwort nur dort.
+
 ## Tools anbinden
 
 Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.
@@ -272,6 +301,20 @@ Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für dies
 Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die gibt die Anmeldung an den Agent
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
 `apps/api/mcp_catalog.json`.
+
+**Slack** als App ist etwas anderes als ein Bot in Slack: Der Bot sucht und schreibt dann in deinem Namen.
+Slack lässt dafür nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
+
+1. Auf der Kachel „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
+   dort nur noch den Workspace wählen und bestätigen.
+2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Kachel eintragen und
+   „Verbinden“ klicken.
+
+Danach meldet sich jede Person für ihren Bot nur noch bei Slack an. Der Bot durchsucht und liest Kanäle,
+die diese Person sieht, auch private, aber keine Direktnachrichten. Nachrichten sendet er in ihrem Namen,
+nach einer Freigabe. Ist ein Bot für andere freigeschaltet, nutzen sie dieselbe Slack-Anmeldung. Die
+Rechte stehen in `apps/api/mcp_catalog.json` unter `manifest`. Je nach Einstellung muss ein
+Slack-Admin die App erst zulassen.
 
 **fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick auf der
 Kachel auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und

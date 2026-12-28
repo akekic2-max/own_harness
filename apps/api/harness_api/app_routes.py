@@ -23,11 +23,23 @@ class ConnectApp(BaseModel):
 
     ui_origin: str = Field(pattern=r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
 
+    @property
+    def redirect_uri(self) -> str:
+        """Return the address the app sends the person back to."""
+        return f"{self.ui_origin}/api/oauth/callback"
+
 
 class AppKey(BaseModel):
     """The API key of an app that is connected without a login."""
 
     key: str = Field(min_length=1, max_length=400, pattern=r"^[\x21-\x7e]+$")
+
+
+class AppClient(BaseModel):
+    """The team's own app at a service that does not let programs register themselves."""
+
+    client_id: str = Field(min_length=1, max_length=200, pattern=r"^[\x21-\x7e]+$")
+    client_secret: str = Field(min_length=1, max_length=200, pattern=r"^[\x21-\x7e]+$")
 
 
 class LoginResult(BaseModel):
@@ -42,6 +54,11 @@ class ConnectByUrl(ConnectApp):
 
     url: str = Field(pattern=r"^https://", max_length=500)
     name: str = Field(default="", max_length=60)
+
+
+# Die eigene App eines Teams gilt für jede Rückadresse auf dem Gerät. Als Aussteller steht bei ihr
+# die MCP-Adresse, weil sie schon gespeichert wird, bevor die Anmeldung der App bekannt ist.
+ANY_REDIRECT = ""
 
 
 def app_router(
@@ -59,9 +76,25 @@ def app_router(
 
     # Alle Apps aus mcp_catalog.json. Für eine neue App reicht dort ein Eintrag.
     @router.get("/api/tools")
-    def list_catalog(request: Request) -> list[dict[str, str]]:
+    def list_catalog(request: Request) -> list[dict[str, Any]]:
         language = language_from(request)
-        return [entry.public(language) for entry in catalog.values()]
+        return [
+            {**entry.public(language), "app_saved": own_client(entry) is not None}
+            for entry in catalog.values()
+        ]
+
+    # Slack kennt nur Programme, die jemand dort angelegt hat. Das macht der Admin einmal, danach
+    # melden sich alle Bots des Teams damit an.
+    @router.put("/api/tools/{key}/client", status_code=204)
+    def save_own_client(key: str, body: AppClient) -> None:
+        """Save the ID and secret of the team's own app."""
+        entry = catalog.get(key)
+        if entry is None or not entry.create_app:
+            raise HTTPException(404, "App nicht im Katalog")
+        store.save_oauth_client(entry.url, ANY_REDIRECT, body.model_dump())
+
+    def own_client(entry: CatalogApp) -> dict[str, Any] | None:
+        return store.oauth_client(entry.url, ANY_REDIRECT) if entry.create_app else None
 
     # Das Logo wird einmal von der Seite der App geholt und danach aus dem Datenordner geliefert.
     @router.get("/api/tools/{key}/icon", response_model=None)
@@ -105,7 +138,7 @@ def app_router(
         if key not in catalog:
             raise HTTPException(404, "App nicht im Katalog")
         entry = catalog[key]
-        return await start_login(agent_id, key, entry.name, entry.url, body.ui_origin)
+        return await start_login(agent_id, key, entry.name, entry.url, body.redirect_uri)
 
     # Der Schlüssel wird erst bei der App geprüft und nur gespeichert, wenn sie ihn annimmt.
     @router.put("/api/agents/{agent_id}/tools/{key}/key", status_code=204)
@@ -135,28 +168,35 @@ def app_router(
         entry = find_by_url(catalog, body.url)
         key = entry.key if entry else custom_key(body.name or urlsplit(body.url).hostname or "")
         name = body.name or (entry.name if entry else app_name_from_url(body.url))
+        url = entry.url if entry else body.url
+        # Wer eine eigene App braucht, verlangt immer eine Anmeldung.
+        if entry and entry.create_app:
+            return await start_login(agent_id, key, name, url, body.redirect_uri)
         try:
-            needs_login = await oauth.needs_login(body.url)
+            needs_login = await oauth.needs_login(url)
         except Exception as error:  # noqa: BLE001 - any network failure means unreachable
             raise HTTPException(422, "Unter dieser Adresse antwortet kein MCP-Server.") from error
         if needs_login:
-            return await start_login(agent_id, key, name, body.url, body.ui_origin)
-        store.save_connection(agent_id, key, {"name": name, "url": body.url})
+            return await start_login(agent_id, key, name, url, body.redirect_uri)
+        store.save_connection(agent_id, key, {"name": name, "url": url})
         return {"status": "connected", "key": key}
 
     # Nach der Anmeldung schickt die App den Browser zur Oberfläche zurück, nicht zum Agent. Der
     # läuft vielleicht auf einem Server, den die App nicht als Rückadresse erlaubt.
     async def start_login(
-        agent_id: str, key: str, name: str, url: str, ui_origin: str
+        agent_id: str, key: str, name: str, url: str, redirect_uri: str
     ) -> dict[str, str]:
-        if key in catalog and catalog[key].key_page:
+        entry = catalog.get(key)
+        if entry and entry.key_page:
             raise HTTPException(
                 422, f"{name} verbindest du unten in der Liste mit einem Schlüssel."
             )
-        redirect_uri = f"{ui_origin}/api/oauth/callback"
+        client = own_client(entry) if entry else None
+        if entry and entry.create_app and client is None:
+            raise HTTPException(422, f"Der Admin muss {name} zuerst einrichten.")
         try:
             metadata = await oauth.discover(url)
-            client = await registered_client(metadata, redirect_uri)
+            client = client or await registered_client(metadata, redirect_uri)
         except oauth.OAuthError as error:
             raise HTTPException(422, str(error)) from error
         except Exception as error:  # noqa: BLE001 - network errors are shown, not raised
@@ -170,7 +210,9 @@ def app_router(
         return {
             "status": "login",
             "state": state,
-            "url": oauth.authorization_url(login, state, challenge, redirect_uri),
+            "url": oauth.authorization_url(
+                login, state, challenge, redirect_uri, entry.scopes if entry else ()
+            ),
         }
 
     # Jede App kennt uns nur nach einer einmaligen Registrierung. Sie wird gespeichert und danach

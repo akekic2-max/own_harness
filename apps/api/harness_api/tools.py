@@ -8,10 +8,10 @@ token.
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
@@ -53,6 +53,30 @@ class CatalogApp:
     """The only tools whose media goes into the library; empty means every tool that creates."""
     hint: str = ""
     """What an agent needs to know before it uses the app, e.g. what costs money."""
+    create_app: str = ""
+    """Page that creates the team's own app; the manifest is appended. Set for apps that do not let
+    programs register themselves."""
+    manifest: dict[str, Any] = field(default_factory=dict)
+    """Name, return addresses and permissions of the team's own app."""
+    member_scopes: tuple[str, ...] = ()
+    """What the team's own app also needs to add bots to the service as members. The login for an
+    app connection does not ask for it."""
+
+    # Die Rechte stehen nur im Manifest. So verlangt die Anmeldung nichts, was der App fehlt.
+    @property
+    def scopes(self) -> list[str]:
+        """Return the permissions the login asks for."""
+        return self.manifest["oauth_config"]["scopes"]["user"] if self.manifest else []
+
+    @property
+    def app_page(self) -> str:
+        """Return the link that creates the team's own app, already filled in."""
+        if not self.create_app:
+            return ""
+        config = self.manifest["oauth_config"]
+        scopes = {"user": [*self.scopes, *self.member_scopes]}
+        manifest = {**self.manifest, "oauth_config": {**config, "scopes": scopes}}
+        return self.create_app + quote(json.dumps(manifest))
 
     def public(self, language: Language | str = "de") -> dict[str, str]:
         """Return what the frontend shows in the requested UI language."""
@@ -66,6 +90,7 @@ class CatalogApp:
             "domain": self.domain,
             "url": self.url,
             "key_page": self.key_page,
+            "app_page": self.app_page,
         }
 
 

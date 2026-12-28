@@ -331,7 +331,24 @@ export type CatalogTool = {
   url: string;
   /** Where to create an API key; empty for apps with a login. */
   key_page: string;
+  /** Where the admin creates the team's own app first; empty if the app needs none. */
+  app_page: string;
+  /** Whether the team's own app is already saved. */
+  app_saved: boolean;
 };
+
+/** Whether a bot is a member of a Slack workspace. */
+export type SlackMembership = {
+  /** Creates the bot's Slack app, already filled in. */
+  create_link: string;
+  member: boolean;
+  /** What the owner sends the bot in Slack, so it knows them; null if no code is needed. */
+  code: string | null;
+  online: boolean;
+};
+
+/** The team's own app at a service like Slack. */
+export type AppClient = { client_id: string; client_secret: string };
 
 export type Connection = {
   key: string;
@@ -596,6 +613,20 @@ export const api = {
     ),
   connectWithKey: (agentId: string, app: string, key: string) =>
     request<void>(`/api/agents/${agentId}/tools/${app}/key`, json("PUT", { key })),
+  saveAppClient: (app: string, client: AppClient) =>
+    request<void>(`/api/tools/${app}/client`, json("PUT", client)),
+  slack: (agentId: string) => request<SlackMembership>(`/api/agents/${agentId}/slack`),
+  startSlackLogin: (agentId: string) =>
+    request<{ url: string; state: string }>(
+      `/api/agents/${agentId}/slack/login`,
+      json("POST", { ui_origin: window.location.origin }),
+    ),
+  finishSlackLogin: (agentId: string, result: { state: string; code: string }) =>
+    request<void>(`/api/agents/${agentId}/slack/complete`, json("POST", result)),
+  joinSlack: (agentId: string, tokens: { bot_token: string; app_token: string }) =>
+    request<void>(`/api/agents/${agentId}/slack`, json("PUT", tokens)),
+  leaveSlack: (agentId: string) =>
+    request<void>(`/api/agents/${agentId}/slack`, { method: "DELETE" }),
   completeLogin: (result: { state: string; code: string }) =>
     request<void>("/api/oauth/complete", json("POST", result)),
   disconnect: (agentId: string, key: string) =>

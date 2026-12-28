@@ -49,6 +49,9 @@ from harness_api.routine_routes import routine_router
 from harness_api.routines import RoutineRunner, ensure_default_routines, run_scheduler
 from harness_api.setup_routes import ModelBuilder, setup_router
 from harness_api.skill_routes import skill_router
+from harness_api.slack_bots import SlackBots
+from harness_api.slack_routes import slack_router
+from harness_api.slack_store import SlackStore
 from harness_api.store import Store
 from harness_api.tools import load_catalog
 from harness_api.updates import Updates, update_files, update_router
@@ -93,6 +96,7 @@ def create_app(
     turns = BotTurns(settings, store, people, bots, catalog, holder)
     conversations = Conversations(store, people, bots, turns)
     groups = GroupConversations(store, people, bots, turns)
+    slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     working: Counter[str] = Counter()
 
@@ -141,6 +145,7 @@ def create_app(
         if injected:
             holder.update(tracked(injected))
             yield
+            await slack.stop()
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
         async with AsyncSqliteSaver.from_conn_string(path) as checkpointer:
@@ -153,9 +158,11 @@ def create_app(
                         run_scheduler(runner, settings.routine_interval, curator=curator_runner)
                     )
                 )
+            slack.start()
             try:
                 yield
             finally:
+                await slack.stop()
                 for task in tasks:
                     task.cancel()
                     with suppress(asyncio.CancelledError):
@@ -192,6 +199,7 @@ def create_app(
             turns,
             conversations,
             groups,
+            slack,
             builder_source,
             working,
         )
@@ -205,6 +213,8 @@ def create_app(
     app.include_router(chat_router(store, people, bots, permissions, conversations))
     app.include_router(group_router(store, people, bots, groups))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
+    if "slack" in catalog:
+        app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
     app.state.curator = curator_runner
     app.state.store = store

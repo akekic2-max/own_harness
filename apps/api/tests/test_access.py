@@ -314,3 +314,9 @@ def test_bots_of_a_locked_person_rest_but_stay_usable_for_others(
 
     admin("POST", f"/people/{mia.id}/code")
     assert bots_that_ran() == {bot}
+
+
+def test_only_the_admin_sets_up_the_teams_slack_app(admin: Caller, mia: Caller) -> None:
+    client = {"client_id": "111.222", "client_secret": "geheim"}
+    assert mia("PUT", "/tools/slack/client", json=client).status_code == 403
+    assert admin("PUT", "/tools/slack/client", json=client).status_code == 204

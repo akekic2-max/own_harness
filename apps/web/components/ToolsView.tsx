@@ -1,18 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type Agent, type CatalogTool, type Connection } from "@/lib/api";
-import { finishAppLogin } from "@/lib/appLogin";
+import { api, type Agent, type AppClient, type CatalogTool, type Connection } from "@/lib/api";
+import { signIn } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { KeyForm } from "./onboarding/KeyForm";
+import { OwnAppForm } from "./OwnAppForm";
+import { SlackMember } from "./SlackMember";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
- * steht nichts zu einzelnen Apps.
+ * steht nichts zu einzelnen Apps. Nur Slack hat oben einen eigenen Kasten, weil ein Bot dort auch
+ * Mitglied werden kann.
  */
 export function ToolsView({ agent }: { agent: Agent }) {
   const { t, language } = useT();
+  const { is_admin: isAdmin } = useMe();
   const [catalog, setCatalog] = useState<CatalogTool[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [url, setUrl] = useState("");
@@ -20,37 +25,38 @@ export function ToolsView({ agent }: { agent: Agent }) {
   const [error, setError] = useState<string | null>(null);
   /** The app whose key is being entered. */
   const [keyApp, setKeyApp] = useState<string | null>(null);
+  /** The app whose own client at the service is being entered. */
+  const [ownApp, setOwnApp] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setConnections(await api.connections(agent.id));
   }, [agent.id, language]);
 
+  const loadCatalog = useCallback(
+    () => api.catalog().then(setCatalog).catch(() => setCatalog([])),
+    [language],
+  );
   useEffect(() => {
-    api.catalog().then(setCatalog).catch(() => setCatalog([]));
-  }, [language]);
+    void loadCatalog();
+  }, [loadCatalog]);
   useEffect(() => {
     refresh().catch(() => setConnections([]));
   }, [refresh]);
 
-  // Meldet sich bei der App an. Das Anmeldefenster und diese Seite reden nicht direkt miteinander,
-  // deshalb wartet finishAppLogin auf das Ergebnis.
-  async function connect(target: string) {
+  // Meldet sich bei der App an. `prepare` läuft davor.
+  async function connect(target: string, prepare?: () => Promise<void>) {
     setError(null);
     setBusy(target);
-    // Open the login window right away so the browser does not block it as a pop-up.
-    const popup = window.open("", "app-login", "width=520,height=720");
     try {
-      const result = await api.connectUrl(agent.id, target);
-      if (result.status === "login" && result.url && result.state && popup) {
-        popup.location.href = result.url;
-        await finishAppLogin(result.state);
-      }
-      popup?.close();
+      const signedIn = await signIn(async () => {
+        await prepare?.();
+        return api.connectUrl(agent.id, target);
+      });
+      if (signedIn) setOwnApp(null);
       setBusy(null);
       setUrl("");
       await refresh();
     } catch (err) {
-      popup?.close();
       setBusy(null);
       setError((err as Error).message);
     }
@@ -60,6 +66,14 @@ export function ToolsView({ agent }: { agent: Agent }) {
     await api.connectWithKey(agent.id, app, key);
     setKeyApp(null);
     await refresh();
+  }
+
+  // Speichert die eigene App des Teams und meldet sich gleich damit an.
+  async function connectOwnApp(tool: CatalogTool, client: AppClient) {
+    await connect(tool.url, async () => {
+      await api.saveAppClient(tool.key, client);
+      await loadCatalog();
+    });
   }
 
   async function disconnect(key: string) {
@@ -73,7 +87,15 @@ export function ToolsView({ agent }: { agent: Agent }) {
     await refresh();
   }
 
+  // Je nach App kommt zuerst ein Formular oder gleich die Anmeldung.
+  function start(tool: CatalogTool) {
+    if (tool.key_page) setKeyApp(tool.key);
+    else if (tool.app_page && !tool.app_saved && isAdmin) setOwnApp(tool.key);
+    else void connect(tool.url);
+  }
+
   const connected = new Map(connections.map((c) => [c.key, c]));
+  const slackApp = catalog.find((tool) => tool.key === "slack");
   const catalogKeys = new Set(catalog.map((t) => t.key));
   // Apps, die über ihre Adresse verbunden wurden und nicht im Katalog stehen.
   const custom = connections.filter((c) => !catalogKeys.has(c.key));
@@ -86,6 +108,9 @@ export function ToolsView({ agent }: { agent: Agent }) {
       <p className="mt-1 text-fg-muted">{t("common.tools.description")}</p>
       {!agent.owned && (
         <p className="mt-4 text-sm">{t("onboarding.apps.shared", { name: agent.owner })}</p>
+      )}
+      {agent.owned && slackApp && (
+        <SlackMember key={agent.id} agent={agent} app={slackApp} onAppSaved={loadCatalog} />
       )}
       {agent.owned && <UrlForm url={url} onChange={setUrl} busy={busy === url} onSubmit={() => connect(url.trim())} />}
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
@@ -126,10 +151,23 @@ export function ToolsView({ agent }: { agent: Agent }) {
                 keyPage={tool.key_page}
                 onSave={(key) => connectWithKey(tool.key, key)}
               />
+            ) : ownApp === tool.key ? (
+              <OwnAppForm
+                tool={tool}
+                busy={busy === tool.url}
+                onSubmit={(client) => void connectOwnApp(tool, client)}
+              />
             ) : (
-              <Button onClick={() => (tool.key_page ? setKeyApp(tool.key) : connect(tool.url))}>
-                {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
-              </Button>
+              <>
+                <Button onClick={() => start(tool)}>
+                  {busy === tool.url ? t("common.tools.connecting") : t("common.tools.connect")}
+                </Button>
+                {tool.app_saved && isAdmin && (
+                  <Button variant="ghost" onClick={() => setOwnApp(tool.key)}>
+                    {t("common.tools.ownApp.change")}
+                  </Button>
+                )}
+              </>
             )}
           </AppCard>
         ))}
