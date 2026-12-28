@@ -6,7 +6,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from harness_device import services, versions, window
+from harness_device import processes, services, shortcuts, versions
 from harness_device.places import (
     LOGS,
     STOP_REQUEST,
@@ -131,6 +131,16 @@ class Keeper:
             log.exception("Die bisherige Version ließ sich nicht wieder eintragen")
 
 
+# Autostart und Symbol können fehlen oder veraltet sein, etwa nach dem Update von einer älteren
+# Version. Klappt das Reparieren nicht, läuft die Harness trotzdem.
+def _repair_entries(folder: Path) -> None:
+    try:
+        versions.activate(folder)
+        shortcuts.add_missing()
+    except OSError:
+        log.exception("Autostart oder Symbol ließ sich nicht einrichten")
+
+
 def keep_running() -> None:
     """Run the installed version until it is stopped."""
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -140,6 +150,9 @@ def keep_running() -> None:
         format="%(asctime)s %(message)s",
         encoding="utf-8",
     )
+    if not processes.become_only_keeper():
+        log.error("Nicht gestartet: Es läuft schon ein Wächter")
+        return
     folder = current_version()
     # Belegte Ports heißen meist: Die Harness läuft schon. Zweimal darf sie nicht laufen, sonst
     # arbeiten die täglichen Routinen doppelt.
@@ -150,10 +163,10 @@ def keep_running() -> None:
     UPDATE_REQUEST.unlink(missing_ok=True)
     # Beim Abmelden oder Herunterfahren sollen auch Agent und Oberfläche sauber enden.
     signal.signal(signal.SIGTERM, lambda *_: STOP_REQUEST.touch())
-    # Wer von einer Version ohne eigenes Fenster kommt, hat noch keinen Eintrag im Startmenü.
-    window.add_shortcuts(folder)
     try:
-        Keeper(folder).run()
+        keeper = Keeper(folder)
+        _repair_entries(folder)
+        keeper.run()
     except Exception:
         log.exception("Unerwartet beendet")
         raise

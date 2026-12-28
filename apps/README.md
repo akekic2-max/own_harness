@@ -14,7 +14,8 @@ ersten Start in der Oberfläche ein.
 ## Auf dem eigenen Gerät installieren
 
 Ein Befehl installiert Agent und Oberfläche samt Python und Node.js, startet beides und öffnet die
-Oberfläche, unter Windows als eigene App, sonst im Browser. Das dauert ein paar Minuten und braucht keine Adminrechte.
+Oberfläche, unter Windows als eigene App, sonst im Browser. Das dauert ein paar Minuten und braucht
+keine Adminrechte.
 
 **Windows** (PowerShell oder Eingabeaufforderung):
 

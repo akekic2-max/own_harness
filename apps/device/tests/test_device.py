@@ -260,3 +260,17 @@ def test_opening_the_app_starts_a_stopped_harness_first(monkeypatch) -> None:
     cli.open_app()
     cli.open_app()
     assert events == ["start", "http://localhost:3000", "http://localhost:3000"]
+
+
+def test_only_one_keeper_at_a_time(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(processes, "KEEPER_LOCK", tmp_path / "keeper.lock")
+    assert processes.become_only_keeper()
+    second = (
+        "import sys, pathlib; from harness_device import processes; "
+        "processes.KEEPER_LOCK = pathlib.Path(sys.argv[1]); "
+        "sys.exit(0 if processes.become_only_keeper() else 7)"
+    )
+    command = [sys.executable, "-c", second, str(tmp_path / "keeper.lock")]
+    assert subprocess.run(command, check=False).returncode == 7
+    processes._lock.close()
+    assert subprocess.run(command, check=False).returncode == 0

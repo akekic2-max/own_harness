@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from harness_device import autostart, processes, services, settings, versions, window
+from harness_device import autostart, processes, services, settings, shortcuts, versions, window
 from harness_device.keeper import keep_running
 from harness_device.places import HOME, LOGS, STOP_REQUEST, UPDATE_STATUS, WINDOWS, current_version
 from harness_device.releases import latest
@@ -52,7 +52,7 @@ def install() -> None:
     say(f"\nFertig. Die Harness läuft unter {url}")
     say("Sie startet ab jetzt von selbst, wenn du dich an diesem Gerät anmeldest.")
     say(f"Beenden: {_control()} stop    Starten: {_control()} start")
-    window.add_shortcuts(folder, desktop=True)
+    shortcuts.add(shortcuts.START_MENU, shortcuts.DESKTOP)
     window.show(url)
 
 
@@ -139,8 +139,8 @@ def _updating() -> bool:
 def uninstall() -> None:
     """Stop and never start again. The person deletes the folder, their data stays."""
     autostart.disable()
-    window.remove_shortcuts()
     stop()
+    shortcuts.remove()
     say(f"Die Harness ist beendet und startet nicht mehr. Lösch jetzt den Ordner {HOME}.")
     say(f"Deine Bots und Chats bleiben in {Path.home() / '.marketing-harness'}.")
 

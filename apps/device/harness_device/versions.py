@@ -1,12 +1,13 @@
 """Make a version ready to run, switch to it and clean up old ones."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
-from harness_device import autostart, places, window
+from harness_device import autostart, places
 from harness_device.node import NODE, NPM, with_node
-from harness_device.places import CURRENT, HOME, LOGS, VERSIONS, WINDOWS, write
+from harness_device.places import APP, CURRENT, HOME, LOGS, VERSIONS, WINDOWS, write
 from harness_device.releases import Release, download
 from harness_device.settings import app_environment, tool_environment
 
@@ -65,8 +66,19 @@ def back_up(folder: Path) -> None:
 def activate(folder: Path) -> None:
     """Make a version the one that starts from now on."""
     write(CURRENT, folder.name)
+    if WINDOWS:
+        _point_app_to(folder)
     autostart.enable(folder)
-    window.add_shortcuts(folder)
+
+
+# Eine „Junction“ ist ein Verweis auf einen anderen Ordner. Unter Windows darf sie jeder anlegen, für
+# andere Verweise braucht man oft Adminrechte. Gelöscht wird hier nur der Verweis, nie der Inhalt.
+def _point_app_to(folder: Path) -> None:
+    import _winapi
+
+    if os.path.lexists(APP):
+        APP.rmdir()
+    _winapi.CreateJunction(str(folder), str(APP))
 
 
 # Die vorige Version bleibt liegen. Unter Windows lässt sich ein Ordner in Benutzung nicht löschen,

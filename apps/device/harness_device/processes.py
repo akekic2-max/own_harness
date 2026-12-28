@@ -5,7 +5,9 @@ from pathlib import Path
 
 import psutil
 
-from harness_device.places import HOME
+from harness_device.places import HOME, KEEPER_LOCK, WINDOWS
+
+_lock = None
 
 
 # Alles, was die Harness startet, liegt in ihrem Ordner. Daran ist es sicherer zu erkennen als an
@@ -27,6 +29,27 @@ def running() -> list[psutil.Process]:
 def keeper_running() -> bool:
     """Whether the keeper is there to follow a request."""
     return any((process.info["cmdline"] or [])[-1:] == ["run"] for process in running())
+
+
+# Klickt jemand zweimal schnell auf das Symbol, starten zwei Wächter fast gleichzeitig. Dann liefen
+# die täglichen Routinen doppelt. Die Sperre endet von selbst mit dem Programm, auch bei Absturz.
+def become_only_keeper() -> bool:
+    """Lock the keeper's place; False when another keeper already has it."""
+    global _lock
+    _lock = KEEPER_LOCK.open("a")
+    try:
+        if WINDOWS:
+            import msvcrt
+
+            _lock.seek(0)
+            msvcrt.locking(_lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
 
 
 # Unterprozesse zählen extra: Sie können Programme des Systems sein und nicht im Ordner liegen.
