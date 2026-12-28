@@ -6,7 +6,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from harness_device import services, versions
+from harness_device import services, versions, window
 from harness_device.places import (
     LOGS,
     STOP_REQUEST,
@@ -150,6 +150,8 @@ def keep_running() -> None:
     UPDATE_REQUEST.unlink(missing_ok=True)
     # Beim Abmelden oder Herunterfahren sollen auch Agent und Oberfläche sauber enden.
     signal.signal(signal.SIGTERM, lambda *_: STOP_REQUEST.touch())
+    # Wer von einer Version ohne eigenes Fenster kommt, hat noch keinen Eintrag im Startmenü.
+    window.add_shortcuts(folder)
     try:
         Keeper(folder).run()
     except Exception:

@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from harness_device import autostart, places
+from harness_device import autostart, places, window
 from harness_device.node import NODE, NPM, with_node
 from harness_device.places import CURRENT, HOME, LOGS, VERSIONS, WINDOWS, write
 from harness_device.releases import Release, download
@@ -66,6 +66,7 @@ def activate(folder: Path) -> None:
     """Make a version the one that starts from now on."""
     write(CURRENT, folder.name)
     autostart.enable(folder)
+    window.add_shortcuts(folder)
 
 
 # Die vorige Version bleibt liegen. Unter Windows lässt sich ein Ordner in Benutzung nicht löschen,

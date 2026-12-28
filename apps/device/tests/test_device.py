@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from harness_device import cli, places, processes, releases, services, settings, versions
+from harness_device import cli, places, processes, releases, services, settings, versions, window
 from harness_device import keeper as keeper_module
 from harness_device.keeper import Keeper
 
@@ -248,3 +248,15 @@ def test_stop_ends_programs_without_a_keeper(tmp_path, monkeypatch) -> None:
     finally:
         left_over.kill()
         outside.kill()
+
+
+def test_opening_the_app_starts_a_stopped_harness_first(monkeypatch) -> None:
+    events: list[str] = []
+    monkeypatch.setattr(services, "answering", lambda: "start" in events)
+    monkeypatch.setattr(processes, "keeper_running", lambda: "start" in events)
+    monkeypatch.setattr(cli, "start", lambda: events.append("start"))
+    monkeypatch.setattr(window, "show", events.append)
+    monkeypatch.setattr(settings, "read", lambda: settings.DEFAULTS)
+    cli.open_app()
+    cli.open_app()
+    assert events == ["start", "http://localhost:3000", "http://localhost:3000"]

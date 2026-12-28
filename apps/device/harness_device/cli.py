@@ -1,13 +1,13 @@
-"""The commands: install, start, stop, uninstall."""
+"""The commands: install, open, start, stop, uninstall."""
 
+import contextlib
 import json
 import subprocess
 import sys
 import time
-import webbrowser
 from pathlib import Path
 
-from harness_device import autostart, processes, services, settings, versions
+from harness_device import autostart, processes, services, settings, versions, window
 from harness_device.keeper import keep_running
 from harness_device.places import HOME, LOGS, STOP_REQUEST, UPDATE_STATUS, WINDOWS, current_version
 from harness_device.releases import latest
@@ -25,7 +25,7 @@ def say(text: str) -> None:
 # Derselbe Befehl installiert und repariert. Läuft die Harness schon, arbeitet sie weiter, bis die
 # neue Version fertig ist.
 def install() -> None:
-    """Install the newest version, start it and open it in the browser."""
+    """Install the newest version, start it and open it."""
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     old_values = settings.read()
     values = settings.save_from_environment()
@@ -52,7 +52,20 @@ def install() -> None:
     say(f"\nFertig. Die Harness läuft unter {url}")
     say("Sie startet ab jetzt von selbst, wenn du dich an diesem Gerät anmeldest.")
     say(f"Beenden: {_control()} stop    Starten: {_control()} start")
-    webbrowser.open(url)
+    window.add_shortcuts(folder, desktop=True)
+    window.show(url)
+
+
+# Das macht das Symbol im Startmenü. Nach dem Einschalten des Geräts startet die Harness vielleicht
+# gerade erst, dann wartet das Fenster auf sie. Kommt sie nicht, zeigt es das auch.
+def open_app() -> None:
+    """Open the interface in its own window; start the harness first if it is stopped."""
+    if not services.answering():
+        if not processes.keeper_running():
+            with contextlib.suppress(SystemExit):
+                start()
+        services.ready(processes.keeper_running)
+    window.show(settings.web_url(settings.read()))
 
 
 # Sonst stünde man nach einer kaputten neuen Version ganz ohne Harness da. Auch die alten Ports
@@ -126,6 +139,7 @@ def _updating() -> bool:
 def uninstall() -> None:
     """Stop and never start again. The person deletes the folder, their data stays."""
     autostart.disable()
+    window.remove_shortcuts()
     stop()
     say(f"Die Harness ist beendet und startet nicht mehr. Lösch jetzt den Ordner {HOME}.")
     say(f"Deine Bots und Chats bleiben in {Path.home() / '.marketing-harness'}.")
@@ -138,6 +152,7 @@ def prepare() -> None:
 
 COMMANDS = {
     "install": install,
+    "open": open_app,
     "start": start,
     "stop": stop,
     "uninstall": uninstall,
@@ -150,7 +165,7 @@ def main() -> None:
     """Run the command given on the command line."""
     name = sys.argv[1] if len(sys.argv) == 2 else ""
     if name not in COMMANDS:
-        sys.exit("Befehle: start, stop, uninstall")
+        sys.exit("Befehle: open, start, stop, uninstall")
     try:
         COMMANDS[name]()
     except (versions.StepError, OSError) as error:
