@@ -342,7 +342,7 @@ export type SlackMembership = {
   /** Creates the bot's Slack app, already filled in. */
   create_link: string;
   member: boolean;
-  /** What the owner sends the bot in Slack, so it knows them; null once that is done. */
+  /** What the owner sends the bot in Slack, so it knows them; null if no code is needed. */
   code: string | null;
   online: boolean;
 };

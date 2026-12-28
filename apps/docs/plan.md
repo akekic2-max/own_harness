@@ -194,8 +194,10 @@ Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Slack registriert Programme nicht automatisch. Der Admin legt die App über einen fertig
      ausgefüllten Link an und trägt Client ID und Secret ein, danach meldet sich jede Person an.
    - Getestet: Anmeldung, Suche und Senden mit Freigabe gegen ein nachgestelltes Slack.
-   - Offen: Test mit echtem Slack (braucht einen Workspace und die angelegte App). Bis dahin gilt
-     die App nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+   - Mit echtem Slack klappt die Anmeldung. Offen sind dort Suche und Senden durch einen Bot. Bis
+     dahin gilt die App nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+   - Dabei prüfen: Slack zählt Rechte je Person zusammen. Das gespeicherte Token dieser App könnte
+     nach Schritt 17 auch Apps anlegen dürfen.
 17. **Bot als Mitglied in Slack** – mit @ ansprechen, Antwort im Thread, eine Slack-App je Bot. Vorbild ist
    LangSmith Fleet von LangChain.
    - Die Verbindung geht von der Harness aus (Socket Mode), darum klappt sie auch auf dem eigenen PC.

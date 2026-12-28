@@ -1,3 +1,4 @@
+import sqlite3
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -342,6 +343,40 @@ def test_bot_is_told_about_a_file_it_cannot_read() -> None:
     assert message.text == FILES_NOTE
 
 
+def test_repeated_event_is_answered_once(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    model.replies = iter([AIMessage(content="Eins."), AIMessage(content="Zwei.")])
+    join(client, slack)
+    slack.dm("Frage", ts="80.0")
+    slack.dm("Frage", ts="80.0")
+    slack.dm("Nächste Frage", ts="81.0")
+    slack.wait(lambda: "Zwei." in slack.texts())
+    assert len(model.prompts) == 2
+
+
+def test_failed_bookkeeping_does_not_block_the_chat(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: object) -> None:
+        raise sqlite3.OperationalError
+
+    model.replies = iter([AIMessage(content="Eins."), AIMessage(content="Zwei.")])
+    join(client, slack)
+    monkeypatch.setattr(SlackStore, "set_seen", fail)
+    slack.dm("Frage")
+    slack.dm("Nächste Frage")
+    slack.wait(lambda: "Eins." in slack.texts() and "Zwei." in slack.texts())
+
+
+def test_app_starts_with_a_catalog_without_slack(tmp_path: Any) -> None:
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text('{"apps": []}', encoding="utf-8")
+    settings = make_settings(tmp_path, catalog_file=catalog)
+    with TestClient(create_app(settings, engines={})) as client:
+        assert client.get("/api/tools").json() == []
+
+
 def test_removed_bot_leaves_slack_and_keeps_its_chats(client: TestClient, slack: FakeSlack) -> None:
     join(client, slack)
     slack.dm("Hallo")
@@ -393,3 +428,4 @@ def test_long_answers_are_cut_between_paragraphs() -> None:
     pieces = split_text(text)
     assert all(len(piece) <= MESSAGE_LIMIT for piece in pieces)
     assert "\n\n".join(pieces) == text
+    assert split_text("a" * MESSAGE_LIMIT + "\n\n\n") == ["a" * MESSAGE_LIMIT]

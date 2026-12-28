@@ -151,4 +151,7 @@ def _explain(reason: str) -> str:
             "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, "
             "zusammen mit den Bots, die sie anlegt."
         )
-    return f"Slack hat das Hinzufügen abgelehnt ({reason})."
+    return (
+        f"Slack hat das Hinzufügen abgelehnt ({reason}). Klappt es wiederholt nicht, nimm "
+        "„Mit zwei Schlüsseln hinzufügen“."
+    )

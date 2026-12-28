@@ -12,6 +12,8 @@ CREATE_APP = "https://api.slack.com/apps?new_app=1&manifest_json="
 # Slack erlaubt 12.000 Zeichen je Nachricht und 3.000 je Abschnitt einer Karte.
 MESSAGE_LIMIT = 11_000
 SECTION_LIMIT = 2_900
+# Gewöhnliche Nachrichten, solche mit Datei und Antworten, die auch im Gespräch erscheinen.
+READABLE = {None, "file_share", "thread_broadcast"}
 ALLOW = "allow"
 REJECT = "reject"
 # So viel aus einem Thread liest der Bot höchstens mit, und zwar das Neueste.
@@ -90,11 +92,7 @@ def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
     """Return the message in a Slack event, or None if it is not meant for the bot."""
     direct = event.get("type") == "message" and event.get("channel_type") == "im"
     mention = event.get("type") == "app_mention"
-    if (
-        not (direct or mention)
-        or event.get("bot_id")
-        or event.get("subtype", "file_share") != "file_share"
-    ):
+    if not (direct or mention) or event.get("bot_id") or event.get("subtype") not in READABLE:
         return None
     text = html.unescape(event.get("text", "").replace(f"<@{bot_user}>", "")).strip()
     # Dateien liest der Bot nicht. Weiß er davon, sagt er es, statt darüber hinwegzugehen.
@@ -218,4 +216,4 @@ def split_text(text: str, limit: int = MESSAGE_LIMIT) -> list[str]:
         cut = cut if cut > 0 else limit
         pieces.append(text[:cut])
         text = re.sub(r"^\n+", "", text[cut:])
-    return [*pieces, text]
+    return [*pieces, text] if text or not pieces else pieces

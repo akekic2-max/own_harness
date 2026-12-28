@@ -145,7 +145,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Slack hat unvollständig geantwortet ({name} fehlt).": (
         "Slack sent an incomplete answer ({name} is missing)."
     ),
-    "Slack hat das Hinzufügen abgelehnt ({reason}).": "Slack refused to add the bot ({reason}).",
+    "Slack hat das Hinzufügen abgelehnt ({reason}). Klappt es wiederholt nicht, nimm „Mit zwei "
+    "Schlüsseln hinzufügen“.": (
+        "Slack refused to add the bot ({reason}). If it keeps failing, use “Add with two keys”."
+    ),
     "Slack lehnt diesen Schlüssel ab: {key} ({reason}).": (
         "Slack rejects this key: {key} ({reason})."
     ),

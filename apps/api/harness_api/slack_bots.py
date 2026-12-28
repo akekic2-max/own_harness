@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import secrets
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import suppress
 from dataclasses import dataclass
@@ -104,6 +104,8 @@ class SlackBots:
         self._answers: set[asyncio.Task[None]] = set()
         # In einem Chat läuft immer nur eine Antwort. Wer inzwischen schreibt oder klickt, wartet.
         self._turns: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # Geht eine Bestätigung verloren, schickt Slack dieselbe Nachricht noch einmal.
+        self._accepted: deque[tuple[str, str, str]] = deque(maxlen=1000)
 
     # Jeder Bot startet für sich. Ist Slack gerade nicht erreichbar, hält das die App nicht auf.
     def start(self) -> None:
@@ -188,7 +190,7 @@ class SlackBots:
                 return
             if request.type == "events_api":
                 message = read_message(request.payload["event"], bot_user)
-                if message:
+                if message and self._is_new(member.agent_id, message):
                     self._run(self._handle(member.agent_id, line, message))
             elif request.type == "interactive":
                 decision = read_decision(request.payload)
@@ -214,6 +216,14 @@ class SlackBots:
         self._answers.add(task)
         task.add_done_callback(self._answers.discard)
 
+    def _is_new(self, agent_id: str, message: SlackMessage) -> bool:
+        """Accept a message once; a repeated one must not be answered again."""
+        key = (agent_id, message.channel, message.ts)
+        if key in self._accepted:
+            return False
+        self._accepted.append(key)
+        return True
+
     async def _handle(self, agent_id: str, line: Line, message: SlackMessage) -> None:
         """Answer one message; a failure must not end the connection."""
         place = Place(line.web, message.channel, message.thread)
@@ -233,7 +243,10 @@ class SlackBots:
                 async def begin() -> AsyncIterator[str]:
                     # Angebote für Routinen brauchen eine Karte, die es in Slack nicht gibt.
                     answer = await self.chats.send(chat_id, text, [], "de", attended=False)
-                    self.members.set_seen(agent_id, message.channel, message.thread, message.ts)
+                    # Ein Fehler hier darf die Antwort nicht aufhalten, sonst bliebe der Chat
+                    # gesperrt. Schlimmstenfalls liest der Bot im Thread etwas doppelt.
+                    with suppress(Exception):
+                        self.members.set_seen(agent_id, message.channel, message.thread, message.ts)
                     return answer
 
                 await self._answer(agent_id, place, chat_id, begin)
@@ -290,8 +303,8 @@ class SlackBots:
             and secrets.compare_digest(message.text.encode(), member.code.encode())
         )
 
-    # Der Bot kennt Firmenwissen und verbundene Apps. Deshalb antwortet er nur der Person, die den
-    # Code aus der Harness kennt, und nicht jedem im Workspace.
+    # Der Bot kennt Firmenwissen und verbundene Apps. Deshalb antwortet er nur der Person, die ihn
+    # hinzugefügt hat, und nicht jedem im Workspace.
     def _refusal(self, agent_id: str, message: SlackMessage) -> str | None:
         """Return what to say instead of an answer, or None if the person may ask."""
         member = self.members.get(agent_id)
@@ -347,10 +360,8 @@ class SlackBots:
         """Let the bot work and write its answer in place of a note."""
         note = await place.post(WORKING)
         try:
-            answer = await begin()
-            # Nach einem Klick kann dieselbe Antwort noch auf andere Karten warten.
-            still_waiting = bool(pending(self.store.list_messages(chat_id)[-1]))
-            async for _ in answer:
+            before = self.store.list_messages(chat_id)
+            async for _ in await begin():
                 pass
         except HTTPException as error:
             await place.change(note, error.detail)
@@ -364,7 +375,8 @@ class SlackBots:
             await place.change(note, FAILED)
             return
         try:
-            if still_waiting:
+            # Kam nichts dazu, wartet dieselbe Antwort noch auf Klicks bei anderen Karten.
+            if len(self.store.list_messages(chat_id)) == len(before):
                 await place.change(note, MORE_CARDS)
             else:
                 await self._deliver(agent_id, place, chat_id, note)
