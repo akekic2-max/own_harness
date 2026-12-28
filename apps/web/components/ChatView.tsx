@@ -12,7 +12,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { ApprovalCard } from "./ApprovalCard";
 import { Avatar } from "./Avatar";
-import { CheckIcon, ChevronIcon, CopyIcon, RefreshIcon, SkillIcon } from "./Icons";
+import { CheckIcon, CopyIcon, RefreshIcon, SkillIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 import { SaveSkillDialog } from "./SaveSkillDialog";
 
@@ -109,6 +109,7 @@ function MessageBubble(props: BubbleProps) {
     );
   }
   const consults = message.consults ?? [];
+  const askingBot = consults.some((consult) => consult.status === "running");
   return (
     <div className="flex pr-4 md:pr-12">
       <div className="min-w-0 flex-1 leading-relaxed">
@@ -139,7 +140,8 @@ function MessageBubble(props: BubbleProps) {
             ))}
           </div>
         )}
-        {status && <Status text={status} />}
+        {/* Schreibt er gerade mit einem anderen Bot, sagt das schon der Hinweis oben. */}
+        {status && !askingBot && <Status text={status} />}
         {message.error && (
           <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
             {message.error}
@@ -319,50 +321,17 @@ function EmptyState({ agent }: Pick<Props, "agent">) {
   );
 }
 
-/** Zeigt, dass der Bot einen anderen Bot gefragt hat. Aufgeklappt stehen Frage und Antwort da. */
+/** Kleiner Hinweis, dass der Bot mit einem anderen Bot schreibt oder geschrieben hat. */
 function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
   const { t } = useT();
-  const running = consult.status === "running";
-  const failed = consult.status === "error";
   return (
-    <details className="group text-sm text-fg-muted">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 text-sm text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
-        <ConsultAvatar agent={agent} name={consult.name} />
-        {running ? (
-          <>
-            <span>{t("chat.consult.asking", { name: consult.name })}</span>
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
-          </>
-        ) : (
-          <>
-            <span className={failed ? "text-danger" : undefined}>
-              {t("chat.consult.asked", { name: consult.name })}
-            </span>
-            <ChevronIcon className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
-          </>
-        )}
-      </summary>
-      <div className="mt-1.5 ml-2 space-y-2 border-l border-stroke-strong pb-0.5 pl-3.5">
-        <div>
-          <p className="text-xs font-medium text-fg-muted">{t("chat.consult.question")}</p>
-          <p className="mt-0.5 whitespace-pre-wrap text-fg">{consult.question}</p>
-        </div>
-        {consult.answer !== undefined && (
-          <div>
-            <p className="text-xs font-medium text-fg-muted">{t("chat.consult.answer")}</p>
-            {failed ? (
-              <p className="mt-0.5 whitespace-pre-wrap text-danger">
-                {consult.answer}
-              </p>
-            ) : (
-              <div className="mt-0.5">
-                <Markdown text={consult.answer} />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </details>
+    <p className="flex items-center gap-1.5 py-0.5 text-sm text-fg-muted">
+      <ConsultAvatar agent={agent} name={consult.name} />
+      <span>{t(`chat.consult.${consult.status}`, { name: consult.name })}</span>
+      {consult.status === "running" && (
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden />
+      )}
+    </p>
   );
 }
 
