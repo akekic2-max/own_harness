@@ -108,7 +108,8 @@ function MessageBubble(props: BubbleProps) {
       </div>
     );
   }
-  const consults = message.consults ?? [];
+  // Bricht die Antwort mittendrin ab, schreibt er auch mit dem anderen Bot nicht mehr.
+  const consults = (message.consults ?? []).filter((c) => status || c.status !== "running");
   const askingBot = consults.some((consult) => consult.status === "running");
   return (
     <div className="flex pr-4 md:pr-12">
@@ -325,7 +326,7 @@ function EmptyState({ agent }: Pick<Props, "agent">) {
 function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
   const { t } = useT();
   return (
-    <p className="flex items-center gap-1.5 py-0.5 text-sm text-fg-muted">
+    <p className="flex items-center gap-1.5 py-0.5 text-sm text-fg-muted" aria-live="polite">
       <ConsultAvatar agent={agent} name={consult.name} />
       <span>{t(`chat.consult.${consult.status}`, { name: consult.name })}</span>
       {consult.status === "running" && (
