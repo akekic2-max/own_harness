@@ -55,7 +55,6 @@
 /* Expose the design tokens below as Tailwind colours (bg-chrome, text-fg, border-stroke, ...). */
 @theme inline {
   --color-chrome: var(--chrome);
-  --color-rail: var(--rail);
   --color-picked: var(--picked);
   --color-count: var(--count);
   --color-profile: var(--profile);
@@ -99,9 +98,8 @@
   --raised: #ffffff;
   --field: #ffffff;
 
-  /* Die Leiste ganz links ist etwas dunkler als der Hintergrund. Der gewählte Eintrag in Leiste, Menü und
-     Tabs hebt sich hell ab, damit man ihn sofort findet. */
-  --rail: #e3e3e6;
+  /* Leiste, Menü und Tabs liegen direkt auf dem Hintergrund. So gibt es nur zwei Töne: diesen und den der
+     Chatfläche. Der gewählte Eintrag hebt sich hell ab, damit man ihn sofort findet. */
   --picked: #ffffff;
   --elev-picked: 0 1px 3px rgb(24 24 26 / 0.1);
 
@@ -171,7 +169,6 @@
   color-scheme: dark;
 
   --chrome: #18181a;
-  --rail: #131315;
   --picked: #313136;
   --elev-picked: none;
   --pane: #242427;
