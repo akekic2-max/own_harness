@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Agent, ModelChoice, Provider } from "@/lib/api";
-import { connection, forgetConnection } from "@/lib/connection";
+import { connection, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { usePreferences, type Preferences } from "@/lib/preferences";
@@ -159,10 +159,7 @@ function ConnectionTab() {
       </p>
       <button
         className="btn-secondary"
-        onClick={() => {
-          forgetConnection();
-          window.location.reload();
-        }}
+        onClick={switchAgent}
       >
         {t("onboarding.connection.change")}
       </button>

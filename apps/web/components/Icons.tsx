@@ -26,6 +26,11 @@ export const PlusIcon = (p: IconProps) => (
     <path d="M12 5v14M5 12h14" />
   </Svg>
 );
+export const ChatIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z" />
+  </Svg>
+);
 export const SendIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 19V5M5 12l7-7 7 7" />

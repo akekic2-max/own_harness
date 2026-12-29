@@ -78,6 +78,9 @@ const de = {
   "settings.done": "Erledigt",
   "settings.failed": "Fehlgeschlagen",
 
+  "sidebar.areas": "Bereiche",
+  "sidebar.chats": "Chats",
+  "sidebar.apps": "Apps",
   "sidebar.newBot": "Neuer Bot",
   "sidebar.knowledge": "Wissen",
   "sidebar.goals": "Ziele",
@@ -85,8 +88,7 @@ const de = {
   "sidebar.approvals.count": "Offene Freigaben: {count}",
   "sidebar.waiting.one": "{count} Ziel wartet auf dich",
   "sidebar.waiting.other": "{count} Ziele warten auf dich",
-  "sidebar.yourAgents": "Deine Agents",
-  "sidebar.connectApps": "Apps verbinden",
+  "sidebar.yourAgents": "Deine Bots",
   "sidebar.openSettingsAria": "{owner}: Einstellungen öffnen",
 
   "group.title": "Gruppenchats",
@@ -237,6 +239,9 @@ const en: Record<keyof typeof de, string> = {
   "settings.done": "Done",
   "settings.failed": "Failed",
 
+  "sidebar.areas": "Areas",
+  "sidebar.chats": "Chats",
+  "sidebar.apps": "Apps",
   "sidebar.newBot": "New bot",
   "sidebar.knowledge": "Knowledge",
   "sidebar.goals": "Goals",
@@ -244,8 +249,7 @@ const en: Record<keyof typeof de, string> = {
   "sidebar.approvals.count": "Open approvals: {count}",
   "sidebar.waiting.one": "{count} goal is waiting for you",
   "sidebar.waiting.other": "{count} goals are waiting for you",
-  "sidebar.yourAgents": "Your agents",
-  "sidebar.connectApps": "Connect apps",
+  "sidebar.yourAgents": "Your bots",
   "sidebar.openSettingsAria": "{owner}: open settings",
 
   "group.title": "Group chats",

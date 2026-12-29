@@ -320,3 +320,9 @@ def test_only_the_admin_sets_up_the_teams_slack_app(admin: Caller, mia: Caller) 
     client = {"client_id": "111.222", "client_secret": "geheim"}
     assert mia("PUT", "/tools/slack/client", json=client).status_code == 403
     assert admin("PUT", "/tools/slack/client", json=client).status_code == 204
+
+
+def test_everyone_finishes_only_their_own_setup(admin: Caller, mia: Caller) -> None:
+    assert mia("PUT", "/setup/finished").status_code == 204
+    assert mia("GET", "/setup").json()["finished"] is True
+    assert admin("GET", "/setup").json()["finished"] is False
