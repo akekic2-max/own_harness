@@ -1,5 +1,7 @@
 /** Das Tempo, in dem die Spracherkennung den Ton erwartet. */
 const SAMPLE_RATE = 16_000;
+/** Darunter enthält eine Aufnahme noch keinen Ton. */
+const HEADER_ONLY_BYTES = 500;
 
 export type Recording = {
   /** Beendet die Aufnahme und liefert den Ton. */
@@ -38,8 +40,9 @@ async function toSamples(audio: Blob): Promise<Float32Array> {
   try {
     const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
     return decoded.getChannelData(0);
-  } catch {
-    // Nach einem Doppelklick ist die Aufnahme so kurz, dass noch kein Ton darin ist.
-    return new Float32Array();
+  } catch (error) {
+    // Nach einem Doppelklick steht nur der Kopf der Datei da, noch ohne Ton.
+    if (audio.size < HEADER_ONLY_BYTES) return new Float32Array();
+    throw error;
   }
 }
