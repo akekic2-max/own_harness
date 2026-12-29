@@ -17,6 +17,8 @@ type Props = {
   draftKey: string;
   agentName: string;
   streaming: boolean;
+  /** Solange der Verlauf lädt, wird nicht gesendet. Sonst fehlte er danach auf dem Bildschirm. */
+  loading: boolean;
   onSend: (text: string, files: Upload[]) => void;
   onStop: () => void;
   onAttach: (file: File) => Promise<Upload>;
@@ -59,7 +61,7 @@ export function Composer(props: Props) {
 
   function submit() {
     const trimmed = text.trim();
-    if (!trimmed || streaming || uploading) return;
+    if (!trimmed || streaming || uploading || props.loading) return;
     onSend(trimmed, files);
     change(() => ({ text: "", files: [] }));
   }

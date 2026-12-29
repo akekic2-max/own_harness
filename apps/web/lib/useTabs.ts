@@ -5,6 +5,13 @@ import { useEffect, useRef, useState } from "react";
 /** Was gerade zu sehen ist: ein Gruppenchat oder ein Bot mit einem Chat. Ohne Chat ist er noch leer. */
 export type Place = { agentId: string | null; chatId: string | null; groupId: string | null };
 
+/** Ein Chat mit einem Bot, ohne Angabe ein leerer. */
+export const chatPlace = (agentId: string | null, chatId: string | null = null): Place => ({
+  agentId,
+  chatId,
+  groupId: null,
+});
+
 /** Ein offener Tab. Den Titel merkt er sich, denn geladen sind nur die Chats des gewählten Bots. */
 export type Tab = Place & { key: string; title: string | null };
 
@@ -14,7 +21,7 @@ const KEY = "tabs";
 
 /**
  * Die offenen Tabs. Der aktive Tab folgt dem, was zu sehen ist, egal ob man es über die Liste, die
- * Freigaben oder einen neuen Bot erreicht hat. Darum muss keine andere Stelle die Tabs kennen.
+ * Freigaben oder einen neuen Bot erreicht hat. Wer etwas öffnet, muss die Tabs darum nicht kennen.
  *
  * `ready` ist wahr, sobald Bots und Gruppen geladen sind. Dann kommen die Tabs vom letzten Mal zurück.
  */
@@ -37,6 +44,7 @@ export function useTabs(options: {
     localStorage.setItem(KEY, JSON.stringify(next));
   }
 
+  // Holt beim ersten Mal die gespeicherten Tabs zurück. Danach zieht der aktive Tab bei jedem Wechsel nach.
   useEffect(() => {
     if (!ready) return;
     if (!restored.current) {
@@ -55,6 +63,7 @@ export function useTabs(options: {
     save(follow(latest.current, place));
   }, [ready, place.agentId, place.chatId, place.groupId]);
 
+  // Übernimmt neue Titel, etwa nach der ersten Nachricht oder dem Umbenennen eines Chats.
   useEffect(() => {
     const { tabs, active } = latest.current;
     const titles = new Map(chatTitles.map((chat) => [chat.id, chat.title]));
@@ -75,14 +84,16 @@ export function useTabs(options: {
     onOpen(tab);
   }
 
-  /** Schließt Tabs. War der aktive dabei, rückt sein Nachbar nach. Der letzte Tab bleibt immer offen. */
+  /** Schließt Tabs. War der aktive dabei, rückt sein Nachbar nach. Einer bleibt immer offen. */
   function close(which: (tab: Tab) => boolean) {
     const { tabs, active } = latest.current;
     const left = tabs.filter((tab) => !which(tab));
-    if (left.length === 0 || left.length === tabs.length) return;
+    if (left.length === tabs.length) return;
+    // Wurden alle geschlossen, etwa mit ihrem Bot, zeigt der aktive gleich, was stattdessen zu sehen ist.
+    if (left.length === 0) return save({ tabs: tabs.filter((tab) => tab.key === active), active });
     if (left.some((tab) => tab.key === active)) return save({ tabs: left, active });
-    const position = tabs.filter((tab) => !which(tab) || tab.key === active);
-    const index = position.findIndex((tab) => tab.key === active);
+    const leftWithActive = tabs.filter((tab) => !which(tab) || tab.key === active);
+    const index = leftWithActive.findIndex((tab) => tab.key === active);
     const next = left[Math.min(index, left.length - 1)];
     save({ tabs: left, active: next.key });
     onOpen(next);

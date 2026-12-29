@@ -39,6 +39,8 @@ export function useWorkspace() {
   // Was zu sehen ist, auch für Antworten, die erst nach einem Wechsel eintreffen.
   const selectedAgent = useRef<string | null>(null);
   const shownChat = useRef<string | null>(null);
+  // Zählt jeden Wechsel. Zwei leere Chats desselben Bots ließen sich sonst nicht unterscheiden.
+  const visit = useRef(0);
 
   // Läuft im Chat eine Antwort, zählt ihr Verlauf. Der geladene kennt sie noch nicht.
   const run = chatId ? answers.runs[chatId] : undefined;
@@ -59,6 +61,7 @@ export function useWorkspace() {
   // damit nie der Chat des einen Bots beim anderen steht.
   const show = useCallback(
     (agent: string | null, id: string | null = null) => {
+      visit.current += 1;
       selectedAgent.current = agent;
       setAgentId(agent);
       showChat(id);
@@ -123,9 +126,10 @@ export function useWorkspace() {
   const ensureChat = useCallback(async () => {
     if (chatId) return chatId;
     if (!agentId) throw new Error(t("common.error.noAgent"));
+    const started = visit.current;
     const id = (await api.createChat(agentId)).id;
     // Wer inzwischen in einen anderen Tab gewechselt hat, bleibt dort.
-    if (selectedAgent.current === agentId && shownChat.current === null) {
+    if (visit.current === started) {
       setLoaded({ id, messages: [] });
       showChat(id);
     }

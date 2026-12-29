@@ -29,7 +29,7 @@ import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
-import { useTabs, type Place } from "@/lib/useTabs";
+import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 /** Bereiche, die über dem Chat liegen. Es ist immer höchstens einer offen. */
@@ -63,7 +63,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const tabs = useTabs({
     place: groups.group
       ? { agentId: null, chatId: null, groupId: groups.group.id }
-      : { agentId: ws.agentId, chatId: ws.chatId, groupId: null },
+      : chatPlace(ws.agentId, ws.chatId),
     ready: Boolean(ws.agent) && groups.ready,
     exists: (tab) =>
       tab.groupId
@@ -125,7 +125,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     const open = tabs.tabs.find((tab) => tab.agentId === id);
     if (id === ws.agentId) groups.close();
     else if (open) tabs.activate(open);
-    else openPlace({ agentId: id, chatId: null, groupId: null });
+    else openPlace(chatPlace(id));
   }
 
   // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter dem Menü liegt.
@@ -146,6 +146,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const agent = ws.agent;
   const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;
+  // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
+  const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
 
   // „Chats“ und „Apps“ sind keine Fenster über dem Chat, sondern das, was darunter liegt. Darum
   // schließen sie nur das offene Fenster. Die Apps gehören zu einem Bot, nicht zu einer Gruppe.
@@ -190,11 +192,11 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             }}
             onSelectChat={(id) => {
               showChatArea();
-              openPlace({ agentId: ws.agentId, chatId: id, groupId: null });
+              openPlace(chatPlace(ws.agentId, id));
             }}
             onNewChat={() => {
               showChatArea();
-              openPlace({ agentId: ws.agentId, chatId: null, groupId: null });
+              openPlace(chatPlace(ws.agentId));
             }}
             onDeleteChat={(id) => {
               if (!window.confirm(t("common.chat.deleteConfirm"))) return;
@@ -255,7 +257,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onClose={(tab) => tabs.close((item) => item.key === tab.key)}
             onNew={() => {
               showChatArea();
-              tabs.add({ agentId: agent.id, chatId: null, groupId: null });
+              tabs.add(chatPlace(agent.id));
             }}
           />
           <div className="flex min-h-0 flex-1">
@@ -263,7 +265,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               {activeGroup ? (
                 <GroupChatView
                   group={activeGroup}
-                  draftKey={`${tabs.active}/${activeGroup.id}`}
+                  draftKey={draftKey}
                   agents={ws.agents}
                   messages={groups.messages}
                   loading={groups.loading}
@@ -334,8 +336,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   </div>
                   {!toolsOpen && (
                     <Composer
-                      key={`${tabs.active}/${agent.id}`}
-                      draftKey={`${tabs.active}/${agent.id}`}
+                      key={draftKey}
+                      draftKey={draftKey}
+                      loading={ws.loading}
                       agentName={agent.name}
                       streaming={ws.streaming}
                       onSend={(text, files) => void ws.send(text, files)}
@@ -416,7 +419,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onDecide={(item, decision) => void approvals.decide(item, decision)}
             onOpenChat={(agentId, chatId) => {
               showChatArea();
-              openPlace({ agentId, chatId, groupId: null });
+              openPlace(chatPlace(agentId, chatId));
             }}
             onClose={closeArea}
           />
