@@ -124,6 +124,7 @@ export function AgentPanel(props: Props) {
       className="relative hidden h-full flex-col border-l border-stroke bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
+      {/* Steht über dem scrollenden Teil, damit der Knopf neben den Fensterknöpfen stehen bleibt. */}
       <div className="flex justify-end pt-(--round-button-top) pr-(--round-button-right)">
         <button
           type="button"

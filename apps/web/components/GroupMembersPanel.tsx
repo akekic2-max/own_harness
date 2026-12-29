@@ -93,7 +93,7 @@ export function GroupMembersPanel({
       <ResizeHandle width={clamped} onResize={onResize} />
       <div className="flex min-h-0 flex-1 flex-col p-4 pt-(--round-button-top)">
         <div className="flex h-9 shrink-0 items-center justify-between gap-2 pr-(--window-buttons)">
-          <h2 className="min-w-0 truncate px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
+          <h2 title={t("chat.members.title")} className="min-w-0 truncate px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
           <button
             type="button"
             onClick={onClose}
