@@ -5,14 +5,21 @@ import type { CSSProperties } from "react";
 /** Sets the colour that `.tinted` in globals.css mixes all its tones from. */
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
-// Runder Knopf oben rechts, zum Beispiel zum Schließen. Im App-Fenster steht er überall an derselben
-// Stelle: links neben den Fensterknöpfen und auf ihrer Höhe. An `round-button` erkennt globals.css, dass
-// dazwischen eine Trennlinie gehört.
-export const roundButton =
-  "round-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:text-fg";
+// Runder Knopf oben rechts. Im App-Fenster hängt an ihm eine feine Linie, die ihn von den
+// Fensterknöpfen trennt. So ist die Linie nur da, wenn auch der Knopf zu sehen ist.
+const roundButton =
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:text-fg app-window:after:pointer-events-none app-window:after:absolute app-window:after:inset-y-1.5 app-window:after:-right-[14px] app-window:after:w-px app-window:after:bg-stroke-strong app-window:after:content-['']";
 
-export const windowCloseButton =
-  `absolute top-4 right-5 z-20 app-window:top-3 app-window:right-[calc(1rem+var(--window-buttons))] ${roundButton}`;
+const roundButtonPlace = "absolute top-(--round-button-top) right-(--round-button-right)";
+
+// Schließt ein Fenster, das über dem Chat liegt.
+export const windowCloseButton = `${roundButtonPlace} z-20 ${roundButton}`;
+
+// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle.
+export const panelOpenButton = `${roundButtonPlace} pointer-events-auto ${roundButton}`;
+
+// Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.
+export const panelCloseButton = `relative ${roundButton}`;
 
 // Dunkle Fläche hinter einem Dialog. Im App-Fenster bleibt der obere Streifen frei, sonst läge der
 // Schließen-Knopf in kleinen Fenstern unter den Fensterknöpfen.
@@ -32,7 +39,3 @@ export const chatHeader = (panelOpen: boolean) =>
 // Der Name in der Mitte. Im App-Fenster begrenzt ihn schon der Rand der Kopfzeile.
 export const chatHeaderPill =
   "pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong app-window:max-w-full";
-
-// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle.
-export const panelOpenButton =
-  `pointer-events-auto absolute top-3 right-[calc(1rem+var(--window-buttons))] ${roundButton}`;

@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
 import { CloseIcon, FileIcon, PencilIcon } from "./Icons";
-import { roundButton } from "./ui";
+import { panelCloseButton } from "./ui";
 
 type TFn = ReturnType<typeof useT>["t"];
 
@@ -124,13 +124,13 @@ export function AgentPanel(props: Props) {
       className="relative hidden h-full flex-col border-l border-stroke bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
-      <div className="flex justify-end pt-3 pr-[calc(1rem+var(--window-buttons))]">
+      <div className="flex justify-end pt-(--round-button-top) pr-(--round-button-right)">
         <button
           type="button"
           onClick={onClose}
           aria-label={t("agent.panel.close")}
           title={t("agent.panel.close")}
-          className={roundButton}
+          className={panelCloseButton}
         >
           <CloseIcon />
         </button>

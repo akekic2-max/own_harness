@@ -132,6 +132,16 @@
      Oberfläche. So hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
+
+  /* Platz des runden Knopfs oben rechts. */
+  --round-button-top: 0.75rem;
+  --round-button-right: calc(1rem + var(--window-buttons));
+}
+
+/* Im App-Fenster sitzt der runde Knopf mittig auf der Höhe der Fensterknöpfe. Er ist 2.25rem hoch und
+   wächst mit der eingestellten Schriftgröße, die Fensterknöpfe nicht. */
+[data-app-window] {
+  --round-button-top: calc((var(--titlebar-height) - 2.25rem) / 2);
 }
 
 .dark {
@@ -193,20 +203,6 @@ html[data-font="large"] {
 body {
   @apply bg-chrome text-fg antialiased;
   letter-spacing: -0.011em;
-}
-
-/* Feine Linie im App-Fenster: Sie trennt den runden Knopf oben rechts von den Fensterknöpfen. Ohne
-   einen solchen Knopf, etwa auf dem Startbildschirm, gibt es nichts zu trennen. */
-[data-app-window] body:has(.round-button)::after {
-  content: "";
-  position: fixed;
-  top: calc(var(--titlebar-height) / 2 - 10px);
-  right: calc(var(--window-buttons) + 3px);
-  z-index: 30;
-  width: 1px;
-  height: 20px;
-  background: var(--stroke-strong);
-  pointer-events: none;
 }
 
 /* Am oberen Streifen lässt sich das App-Fenster verschieben. Alles Anklickbare bleibt anklickbar. */
