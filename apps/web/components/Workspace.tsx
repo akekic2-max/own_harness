@@ -149,6 +149,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             }}
           />
           <Sidebar
+            menuOpen={menuOpen}
             agents={ws.agents}
             agentId={ws.agentId}
             chats={ws.chats}

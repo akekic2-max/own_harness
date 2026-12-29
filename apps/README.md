@@ -181,7 +181,7 @@ nur, wem der Bot gehört.
 
 ## Neuer Bot
 
-Das Plus neben der Liste der Bots legt einen eigenen Agenten an:
+„Neuer Bot“ über der Liste der Bots legt einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Höchstens zwei kurze Rückfragen beantworten; was du überspringst, ergänzt die KI sinnvoll.

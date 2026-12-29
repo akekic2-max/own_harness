@@ -8,6 +8,8 @@ import { Avatar, AvatarStack } from "./Avatar";
 import { PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./Icons";
 
 type Props = {
+  /** Ob das Menü auf dem Handy offen ist. */
+  menuOpen: boolean;
   agents: Agent[];
   agentId: string | null;
   chats: Chat[];
@@ -35,14 +37,15 @@ type Translate = (key: MessageKey, vars?: Vars) => string;
 
 /**
  * Liste neben der Symbolleiste: Bots, Gruppenchats und Chats. Sie zeigt nur an und meldet Klicks.
- * Die Daten kommen aus Workspace.
+ * Die Daten kommen aus Workspace. In niedrigen Fenstern scrollt sie als Ganzes, damit der
+ * Verlauf nicht zusammenschrumpft.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
   return (
     <nav
       aria-label={t("common.sidebar.chats")}
-      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 bg-chrome px-2.5 pt-3 pb-2.5"
+      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto bg-chrome px-2.5 pt-3 pb-2.5"
     >
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
@@ -51,22 +54,27 @@ export function Sidebar(props: Props) {
   );
 }
 
-/** Überschrift einer Liste mit einem Plus, das einen neuen Eintrag anlegt. */
-function ListHeading(props: { title: string; addLabel: string; adding?: boolean; onAdd: () => void }) {
+// Alle drei Listen haben dieselbe kleine Überschrift, damit sie als gleichrangig zu erkennen sind.
+const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
+
+// Liste, die für sich scrollt. Der kleine Rand innen lässt Platz für den Rahmen, der bei der Bedienung
+// mit der Tastatur erscheint, sonst wäre er abgeschnitten.
+const scrollList = "-m-1 space-y-px overflow-y-auto p-1";
+
+/**
+ * Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. Sie
+ * steht über der Liste, damit sie bei vielen Einträgen nicht nach unten rutscht.
+ */
+function AddRow(props: { label: string; current?: boolean; onClick: () => void }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
-      <h2 className="text-xs font-medium text-fg-subtle">{props.title}</h2>
-      <button
-        type="button"
-        onClick={props.onAdd}
-        aria-label={props.addLabel}
-        title={props.addLabel}
-        aria-current={props.adding ? "page" : undefined}
-        className="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-      >
-        <PlusIcon className="h-3.5 w-3.5" />
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={props.onClick}
+      aria-current={props.current ? "page" : undefined}
+      className="mb-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+    >
+      <PlusIcon /> {props.label}
+    </button>
   );
 }
 
@@ -76,15 +84,12 @@ function GroupList(props: Props) {
   const { agents, groups, groupId, onNewGroup } = props;
   return (
     <section>
-      <ListHeading
-        title={t("common.group.title")}
-        addLabel={t("common.group.new")}
-        onAdd={onNewGroup}
-      />
+      <h2 className={listHeading}>{t("common.group.title")}</h2>
+      <AddRow label={t("common.group.new")} onClick={onNewGroup} />
       {groups.length === 0 ? (
         <p className="px-2.5 text-xs text-fg-subtle">{t("common.group.empty")}</p>
       ) : (
-        <ul className="max-h-60 space-y-px overflow-y-auto">
+        <ul className={`max-h-60 ${scrollList}`}>
           {groups.map((group) => (
             <GroupItem
               key={group.id}
@@ -226,22 +231,38 @@ function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boole
   );
 }
 
-/** Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. */
+/**
+ * Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. Ab dem
+ * sechsten Bot scrollt sie für sich, damit Gruppenchats und Verlauf im Bild bleiben. Ein halb
+ * sichtbarer Bot am Rand zeigt, dass es weitergeht.
+ */
 function AgentList(props: Props) {
   const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
   const { t } = useT();
   const working = useContext(WorkingAgents);
+  const list = useRef<HTMLUListElement>(null);
+
+  // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein. Auf
+  // dem Handy geht das erst, wenn das Menü offen ist.
+  useEffect(() => {
+    list.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [agentId, props.menuOpen]);
+
   return (
     <section>
-      <ListHeading
-        title={t("common.sidebar.yourAgents")}
-        addLabel={t("common.sidebar.newBot")}
-        adding={props.newAgentOpen}
-        onAdd={props.onNewAgent}
+      <h2 className={listHeading}>{t("common.sidebar.yourAgents")}</h2>
+      <AddRow
+        label={t("common.sidebar.newBot")}
+        current={props.newAgentOpen}
+        onClick={props.onNewAgent}
       />
-      <ul className="space-y-px">
+      <ul ref={list} className={`max-h-[17.5rem] ${scrollList}`}>
         {agents.map((agent) => (
-          <li key={agent.id} className="group relative flex items-center">
+          <li
+            key={agent.id}
+            data-selected={agent.id === agentId || undefined}
+            className="group relative flex items-center"
+          >
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
@@ -275,9 +296,6 @@ function AgentList(props: Props) {
   );
 }
 
-const actionButton =
-  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg";
-
 /** Chats des gewählten Bots mit Suche. Strg+K springt in das Suchfeld. */
 function ChatList(props: Props) {
   const { t } = useT();
@@ -300,10 +318,8 @@ function ChatList(props: Props) {
   const needle = query.trim().toLowerCase();
   const visible = needle ? chats.filter((c) => c.title.toLowerCase().includes(needle)) : chats;
   return (
-    <section className="flex min-h-0 flex-1 flex-col">
-      <button onClick={onNewChat} className={`${actionButton} mb-px`}>
-        <PlusIcon /> {t("common.chat.new")}
-      </button>
+    <section className="flex min-h-64 flex-1 flex-col">
+      <AddRow label={t("common.chat.new")} onClick={onNewChat} />
       <label className="mb-4 flex h-9 cursor-text items-center gap-2.5 rounded-lg px-2.5 text-sm text-fg-muted transition-colors focus-within:bg-hover focus-within:text-fg hover:bg-hover">
         <SearchIcon />
         <input
@@ -319,7 +335,7 @@ function ChatList(props: Props) {
           {t("common.chat.searchShortcut")}
         </kbd>
       </label>
-      <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.chat.history")}</h2>
+      <h2 className={listHeading}>{t("common.chat.history")}</h2>
       <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto pr-1.5">
         {visible.length === 0 && (
           <p className="px-2.5 text-xs text-fg-subtle">
