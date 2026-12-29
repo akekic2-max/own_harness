@@ -208,7 +208,10 @@ export type Provider = {
 
 /** What the agent says about itself and the person when the interface starts. */
 export type Setup = {
+  /** Whether a model provider is connected. */
   ready: boolean;
+  /** Whether this person has been through the onboarding, in any window. */
+  finished: boolean;
   file_token: string;
   person: { name: string; is_admin: boolean };
   team: boolean;
@@ -549,6 +552,7 @@ const updateAddress = (place: UpdatePlace) =>
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
   setup: () => request<Setup>("/api/setup"),
+  finishSetup: () => request<void>("/api/setup/finished", { method: "PUT" }),
   saveProviderKey: (provider: string, key: string) =>
     request<Provider>(`/api/providers/${provider}/key`, json("PUT", { key })),
   saveDefaultModel: (choice: { provider: string; model: string }) =>

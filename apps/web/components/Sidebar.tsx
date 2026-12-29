@@ -3,22 +3,13 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
-import { useMe } from "@/lib/me";
 import { WorkingAgents } from "@/lib/useActivity";
 import { Avatar, AvatarStack } from "./Avatar";
-import {
-  AppsIcon,
-  BookIcon,
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchIcon,
-  SettingsIcon,
-  TargetIcon,
-  TrashIcon,
-} from "./Icons";
+import { PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./Icons";
 
 type Props = {
+  /** Ob das Menü auf dem Handy offen ist. */
+  menuOpen: boolean;
   agents: Agent[];
   agentId: string | null;
   chats: Chat[];
@@ -36,17 +27,7 @@ type Props = {
   onRenameGroup: (id: string, title: string) => void;
   onDeleteGroup: (id: string) => void;
   toolsOpen: boolean;
-  onOpenTools: () => void;
-  knowledgeOpen: boolean;
-  onOpenKnowledge: () => void;
-  goalsOpen: boolean;
-  waitingGoals: number;
   waitingAgents: string[];
-  onOpenGoals: () => void;
-  pendingApprovals: number;
-  approvalsOpen: boolean;
-  onOpenApprovals: () => void;
-  onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
   newAgentOpen: boolean;
   onNewAgent: () => void;
@@ -55,77 +36,45 @@ type Props = {
 type Translate = (key: MessageKey, vars?: Vars) => string;
 
 /**
- * Leiste links: neuer Bot und die gemeinsamen Bereiche, darunter Bots, Gruppenchats und Chats,
- * unten das Profil. Sie zeigt nur an und meldet Klicks. Die Daten kommen aus Workspace.
+ * Liste neben der Symbolleiste: Bots, Gruppenchats und Chats. Sie zeigt nur an und meldet Klicks.
+ * Die Daten kommen aus Workspace. In niedrigen Fenstern scrollt sie als Ganzes, damit der
+ * Verlauf nicht zusammenschrumpft.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
   return (
-    <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-5 bg-chrome px-2.5 pt-3 pb-2.5">
-      <div className="space-y-px">
-        <button
-          type="button"
-          onClick={props.onNewAgent}
-          aria-current={props.newAgentOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <PlusIcon />
-          {t("common.sidebar.newBot")}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenKnowledge}
-          aria-current={props.knowledgeOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <BookIcon />
-          {t("common.sidebar.knowledge")}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenGoals}
-          aria-current={props.goalsOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <TargetIcon />
-          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.goals")}</span>
-          {props.waitingGoals > 0 && (
-            <span
-              aria-label={t(
-                props.waitingGoals === 1
-                  ? "common.sidebar.waiting.one"
-                  : "common.sidebar.waiting.other",
-                { count: props.waitingGoals },
-              )}
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
-            >
-              {props.waitingGoals > 99 ? "99+" : props.waitingGoals}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenApprovals}
-          aria-current={props.approvalsOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <CheckIcon />
-          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.approvals")}</span>
-          {props.pendingApprovals > 0 && (
-            <span
-              aria-label={t("common.sidebar.approvals.count", { count: props.pendingApprovals })}
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
-            >
-              {props.pendingApprovals > 99 ? "99+" : props.pendingApprovals}
-            </span>
-          )}
-        </button>
-      </div>
+    <nav
+      aria-label={t("common.sidebar.chats")}
+      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto bg-chrome px-2.5 pt-3 pb-2.5"
+    >
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
       <ChatList {...props} />
-      <ProfileBar {...props} />
     </nav>
+  );
+}
+
+// Alle drei Listen haben dieselbe kleine Überschrift, damit sie als gleichrangig zu erkennen sind.
+const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
+
+// Liste, die für sich scrollt. Der kleine Rand innen lässt Platz für den Rahmen, der bei der Bedienung
+// mit der Tastatur erscheint, sonst wäre er abgeschnitten.
+const scrollList = "-m-1 space-y-px overflow-y-auto p-1";
+
+/**
+ * Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. Sie
+ * steht über der Liste, damit sie bei vielen Einträgen nicht nach unten rutscht.
+ */
+function AddRow(props: { label: string; current?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      aria-current={props.current ? "page" : undefined}
+      className="mb-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+    >
+      <PlusIcon /> {props.label}
+    </button>
   );
 }
 
@@ -135,22 +84,12 @@ function GroupList(props: Props) {
   const { agents, groups, groupId, onNewGroup } = props;
   return (
     <section>
-      <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
-        <h2 className="text-xs font-medium text-fg-subtle">{t("common.group.title")}</h2>
-        <button
-          type="button"
-          onClick={onNewGroup}
-          aria-label={t("common.group.new")}
-          title={t("common.group.new")}
-          className="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg"
-        >
-          <PlusIcon className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <h2 className={listHeading}>{t("common.group.title")}</h2>
+      <AddRow label={t("common.group.new")} onClick={onNewGroup} />
       {groups.length === 0 ? (
         <p className="px-2.5 text-xs text-fg-subtle">{t("common.group.empty")}</p>
       ) : (
-        <ul className="max-h-60 space-y-px overflow-y-auto">
+        <ul className={`max-h-60 ${scrollList}`}>
           {groups.map((group) => (
             <GroupItem
               key={group.id}
@@ -292,16 +231,38 @@ function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boole
   );
 }
 
-/** Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. */
-function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent }: Props) {
+/**
+ * Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. Ab dem
+ * sechsten Bot scrollt sie für sich, damit Gruppenchats und Verlauf im Bild bleiben. Ein halb
+ * sichtbarer Bot am Rand zeigt, dass es weitergeht.
+ */
+function AgentList(props: Props) {
+  const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
   const { t } = useT();
   const working = useContext(WorkingAgents);
+  const list = useRef<HTMLUListElement>(null);
+
+  // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein. Auf
+  // dem Handy geht das erst, wenn das Menü offen ist.
+  useEffect(() => {
+    list.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [agentId, props.menuOpen]);
+
   return (
     <section>
-      <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
-      <ul className="space-y-px">
+      <h2 className={listHeading}>{t("common.sidebar.yourAgents")}</h2>
+      <AddRow
+        label={t("common.sidebar.newBot")}
+        current={props.newAgentOpen}
+        onClick={props.onNewAgent}
+      />
+      <ul ref={list} className={`max-h-[17.5rem] ${scrollList}`}>
         {agents.map((agent) => (
-          <li key={agent.id} className="group relative flex items-center">
+          <li
+            key={agent.id}
+            data-selected={agent.id === agentId || undefined}
+            className="group relative flex items-center"
+          >
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
@@ -335,9 +296,6 @@ function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, o
   );
 }
 
-const actionButton =
-  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg";
-
 /** Chats des gewählten Bots mit Suche. Strg+K springt in das Suchfeld. */
 function ChatList(props: Props) {
   const { t } = useT();
@@ -360,10 +318,8 @@ function ChatList(props: Props) {
   const needle = query.trim().toLowerCase();
   const visible = needle ? chats.filter((c) => c.title.toLowerCase().includes(needle)) : chats;
   return (
-    <section className="flex min-h-0 flex-1 flex-col">
-      <button onClick={onNewChat} className={`${actionButton} mb-px`}>
-        <PlusIcon /> {t("common.chat.new")}
-      </button>
+    <section className="flex min-h-64 flex-1 flex-col">
+      <AddRow label={t("common.chat.new")} onClick={onNewChat} />
       <label className="mb-4 flex h-9 cursor-text items-center gap-2.5 rounded-lg px-2.5 text-sm text-fg-muted transition-colors focus-within:bg-hover focus-within:text-fg hover:bg-hover">
         <SearchIcon />
         <input
@@ -379,7 +335,7 @@ function ChatList(props: Props) {
           {t("common.chat.searchShortcut")}
         </kbd>
       </label>
-      <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.chat.history")}</h2>
+      <h2 className={listHeading}>{t("common.chat.history")}</h2>
       <div className="-mr-1.5 min-h-0 flex-1 overflow-y-auto pr-1.5">
         {visible.length === 0 && (
           <p className="px-2.5 text-xs text-fg-subtle">
@@ -472,61 +428,5 @@ function ChatItem(props: {
         </button>
       </span>
     </li>
-  );
-}
-
-/** Unten: eigener Name mit Einstellungen und daneben „Apps verbinden“. */
-function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
-  const { t } = useT();
-  const { name: owner } = useMe();
-  return (
-    <div className="mt-auto flex items-center gap-1 border-t border-stroke pt-2.5">
-      <button
-        onClick={onOpenSettings}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 pr-2 pl-1.5 text-left hover:bg-hover"
-        aria-label={t("common.sidebar.openSettingsAria", { owner })}
-      >
-        <span
-          aria-hidden
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-fg"
-        >
-          {owner.charAt(0).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{owner}</span>
-      </button>
-      <IconButton label={t("common.settings.title")} onClick={onOpenSettings}>
-        <SettingsIcon />
-      </IconButton>
-      <IconButton label={t("common.sidebar.connectApps")} onClick={onOpenTools} active={toolsOpen}>
-        <AppsIcon />
-      </IconButton>
-    </div>
-  );
-}
-
-/** Knopf mit Symbol. Seine Beschriftung erscheint beim Darüberfahren. */
-function IconButton(props: {
-  label: string;
-  onClick: () => void;
-  active?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <span className="group relative">
-      <button
-        onClick={props.onClick}
-        aria-label={props.label}
-        aria-pressed={props.active}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:bg-active aria-pressed:text-fg"
-      >
-        {props.children}
-      </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-fg opacity-0 shadow-pop transition-opacity delay-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
-      >
-        {props.label}
-      </span>
-    </span>
   );
 }

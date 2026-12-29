@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS owners (
     person_id TEXT NOT NULL,
     PRIMARY KEY (kind, item_id)
 );
+CREATE TABLE IF NOT EXISTS finished_setups (
+    person_id TEXT PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS shared_bots (
     agent_id TEXT NOT NULL,
     person_id TEXT NOT NULL,
@@ -129,6 +132,19 @@ class People:
         code = secrets.token_urlsafe(24)
         self._set_hash(person_id, hash_code(code))
         return code
+
+    # Das merkt sich der Server und nicht der Browser. So kommt die Einrichtung auch in einem neuen
+    # Fenster, einem anderen Browser oder nach einem Update nicht noch einmal.
+    def finish_setup(self, person: Person) -> None:
+        """Remember that this person has been through the onboarding."""
+        with self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO finished_setups VALUES (?)", (person.id,))
+
+    def finished_setup(self, person: Person) -> bool:
+        """Whether this person has been through the onboarding."""
+        with self._connect() as db:
+            row = db.execute("SELECT 1 FROM finished_setups WHERE person_id = ?", (person.id,))
+            return row.fetchone() is not None
 
     # Sperren statt löschen: Bots und Chats der Person bleiben liegen und niemand anderes sieht
     # sie. Mit einem neuen Code kann sie weitermachen.
