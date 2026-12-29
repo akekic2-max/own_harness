@@ -69,7 +69,7 @@ _ADMIN_READS = (
     "/api/knowledge/changes",
     "/api/knowledge/curator",
 )
-_MEMBER_WRITES = {("POST", "/api/knowledge/documents")}
+_MEMBER_WRITES = {("POST", "/api/knowledge/documents"), ("PUT", "/api/setup/finished")}
 # Was jemand an einem freigeschalteten Bot darf: chatten und an Zielen arbeiten. Rolle, Gedächtnis,
 # Apps, Modell und Löschen bleiben beim Besitzer.
 _SHARED_WRITES = re.compile(r"^/api/agents/[^/]+/(chats|goals(/.*)?)$")

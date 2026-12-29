@@ -83,6 +83,8 @@ Beim ersten Start begrüßt die Oberfläche, fragt, wo der Agent läuft, und fü
 und Schlüssel, eigener Bot, Apps.
 Am Ende steht der fertige Bot, auf Wunsch mit einer kurzen Tour. Unter „Einstellungen“ →
 „Darstellung“ lässt sie sich jederzeit starten.
+Danach kommt die Einrichtung nicht wieder, auch nicht in einem neuen Fenster. Für einen Agent auf einem
+Server gibt man dort nur noch einmal Adresse und Zugangscode ein.
 
 ## Auf einem Server installieren
 

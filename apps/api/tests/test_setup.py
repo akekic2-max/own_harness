@@ -118,3 +118,12 @@ def test_each_provider_builds_its_own_model(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     assert isinstance(chat_model(settings, ModelRef("anthropic", "x"), "s"), ChatAnthropic)
     assert isinstance(chat_model(settings, ModelRef("gemini", "x"), "s"), ChatGoogleGenerativeAI)
+
+
+def test_finished_setup_is_remembered_after_a_restart(tmp_path: Path) -> None:
+    with make_client(tmp_path) as client:
+        assert client.get("/api/setup").json()["finished"] is False
+        assert client.put("/api/setup/finished").status_code == 204
+        client.put("/api/setup/finished")
+    with make_client(tmp_path) as client:
+        assert client.get("/api/setup").json()["finished"] is True

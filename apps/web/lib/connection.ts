@@ -8,6 +8,7 @@ export type AgentConnection = {
 };
 
 const KEY = "connection";
+const SWITCHING = "switchingAgent";
 
 export const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -30,12 +31,24 @@ export function connection(): AgentConnection {
 
 export function saveConnection(next: AgentConnection) {
   localStorage.setItem(KEY, JSON.stringify(next));
+  sessionStorage.removeItem(SWITCHING);
 }
 
-/** Danach beginnt die App wieder mit der Frage, wo der Agent läuft. */
+/** Vergisst eine Verbindung, die nicht geklappt hat. */
 export function forgetConnection() {
   localStorage.removeItem(KEY);
 }
+
+// Ohne diesen Vermerk würde sich die App nach dem Neuladen gleich wieder mit dem Agent auf diesem
+// Gerät verbinden, und man käme nie zur Auswahl.
+/** Trennt die Verbindung und fragt neu, wo der Agent läuft. */
+export function switchAgent() {
+  forgetConnection();
+  sessionStorage.setItem(SWITCHING, "1");
+  window.location.reload();
+}
+
+export const isSwitchingAgent = () => sessionStorage.getItem(SWITCHING) !== null;
 
 // Eine Tailscale-Adresse wird oft ohne „http://“ und Port kopiert.
 export function agentUrl(input: string): string | null {

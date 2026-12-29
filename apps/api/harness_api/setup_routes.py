@@ -50,10 +50,15 @@ def setup_router(
         chosen = default_model(settings, settings.agent_model)
         return {
             "ready": access.key(chosen.provider) is not None,
+            "finished": people.finished_setup(person),
             "file_token": people.file_token(person),
             "person": {"name": person.name, "is_admin": person.is_admin},
             "team": people.admin_hash is not None,
         }
+
+    @router.put("/api/setup/finished", status_code=204)
+    def finish(request: Request) -> None:
+        people.finish_setup(person_of(request))
 
     # Gespeichert wird erst, wenn der Anbieter den Schlüssel angenommen hat.
     @router.put("/api/providers/{provider}/key")
