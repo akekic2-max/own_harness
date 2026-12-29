@@ -28,7 +28,8 @@ def show(url: str) -> None:
         str(electron(version)),
         f"--user-data-dir={HOME / 'window'}",
         str(version / "apps" / "desktop"),
-        url,
         f'"{PROGRAM}" {ARGUMENTS}',
+        # Die Adresse muss am Ende stehen: Folgt noch etwas, startet Electron unter Windows nicht.
+        url,
     ]
     subprocess.Popen(command, creationflags=subprocess.DETACHED_PROCESS)

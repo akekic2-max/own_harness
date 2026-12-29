@@ -19,7 +19,7 @@ jobs:
         run: |
           (dir node_modules/electron/dist | measure).Count
           $env:ELECTRON_ENABLE_LOGGING=1
-          $p = Start-Process node_modules/electron/dist/electron.exe -ArgumentList "--enable-logging=file","--log-file=$pwd\log.txt","--user-data-dir=$pwd\ud0",".","http://localhost:3000","befehl" -PassThru -RedirectStandardOutput o.txt -RedirectStandardError e.txt
+          $p = Start-Process node_modules/electron/dist/electron.exe -ArgumentList "--enable-logging=file","--log-file=$pwd\log.txt","--user-data-dir=$pwd\ud0",".","befehl","http://localhost:3000" -PassThru -RedirectStandardOutput o.txt -RedirectStandardError e.txt
           Start-Sleep 6
           "DIAG beendet: $($p.HasExited) Code: $($p.ExitCode)"
           "DIAG Titel: $((Get-Process electron -ErrorAction SilentlyContinue).MainWindowTitle)"

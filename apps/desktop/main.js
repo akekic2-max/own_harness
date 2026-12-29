@@ -6,9 +6,9 @@ import { app, BrowserWindow, Menu, shell } from "electron";
 const LOGIN_WINDOW = "app-login"; // So heißt das Anmeldefenster in apps/web/lib/appLogin.ts.
 const RETRY_MS = 2000;
 
-// apps/device/harness_device/window.py startet das Fenster und gibt beides mit: die Adresse der
-// Oberfläche und den Befehl hinter dem Symbol im Startmenü.
-const [address, openCommand] = process.argv.slice(-2);
+// apps/device/harness_device/window.py startet das Fenster und gibt beides mit: den Befehl
+// hinter dem Symbol im Startmenü und die Adresse der Oberfläche.
+const [openCommand, address] = process.argv.slice(-2);
 const { origin } = new URL(address);
 const icon = join(import.meta.dirname, "../device/harness_device/icon.ico");
 

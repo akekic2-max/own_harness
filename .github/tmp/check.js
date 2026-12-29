@@ -4,7 +4,7 @@ const ps=(f,...a)=>execFileSync('powershell',['-ExecutionPolicy','Bypass','-File
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{spawn(A+'/api/.venv/Scripts/harness-api.exe',[],{cwd:A+'/api',env,stdio:'inherit'});
 let bad=0;const ok=(n,v,i)=>{console.log((v?'ok: ':'FEHLER: ')+n,i??'');if(!v)bad++};
-const a=await _electron.launch({executablePath:path.join(D,'node_modules/electron/dist/electron.exe'),args:['--user-data-dir='+path.resolve('ud'),D,'http://localhost:3000','befehl']});
+const a=await _electron.launch({executablePath:path.join(D,'node_modules/electron/dist/electron.exe'),args:['--user-data-dir='+path.resolve('ud'),D,'befehl','http://localhost:3000']});
 const w=await a.firstWindow();await wait(3000);ps('shot.ps1','0-offline');console.log('offline:',w.url());
 spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p','3000'],{cwd:A+'/web',env,stdio:'inherit'});
 await w.waitForURL('http://localhost:3000/',{timeout:60000});ok('Oberfläche erscheint nach dem Warten von selbst',true);
