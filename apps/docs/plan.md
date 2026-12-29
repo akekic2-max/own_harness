@@ -138,7 +138,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).
 5. ✅ **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
    - Umgesetzt: `interrupt_on` für alle App-Tools ohne `readOnlyHint`, auch in Subagents und
-     Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps verbinden“ widerrufbar;
+     Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps“ widerrufbar;
      Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
    - „Freigaben“ in der Sidebar öffnet ein Fenster mit allen offenen Anfragen aller Bots, nach Chat
      gruppiert, mit denselben Karten wie im Chat. Kein Verlauf.
@@ -168,6 +168,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
 11. ✅ **Neue Optik** – die Oberfläche ist bei jedem Bot gleich neutral, Farbe bringen nur die Figuren.
    - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
      tragen die Farbe ihres Bots.
+   - Ganz links wechselt eine schmale Leiste (`NavRail.tsx`) zwischen Chats, Wissen, Ziele, Freigaben
+     und Apps, darunter Einstellungen und Profil. Daneben stehen Bots und Chats.
    - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
    - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.

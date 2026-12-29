@@ -181,7 +181,7 @@ nur, wem der Bot gehört.
 
 ## Neuer Bot
 
-Oben in der Sidebar legt „Neuer Bot“ einen eigenen Agenten an:
+Das Plus neben der Liste der Bots legt einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Höchstens zwei kurze Rückfragen beantworten; was du überspringst, ergänzt die KI sinnvoll.
@@ -207,7 +207,7 @@ ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 
 ## Wissen
 
-Oben in der Sidebar öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
+In der schmalen Leiste ganz links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
 Bereiche:
 
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
@@ -234,7 +234,7 @@ Einstellungen unter „Daten“ zurück.
 
 ## Ziele
 
-„Ziele“ in der Sidebar zeigt, woran die Bots arbeiten. Oben steht, was deine Antwort braucht,
+„Ziele“ in der Leiste ganz links zeigt, woran die Bots arbeiten. Oben steht, was deine Antwort braucht,
 darunter was läuft und was abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe
 für einen Bot.
 
@@ -292,7 +292,7 @@ es nicht.
 Ein Bot kann Mitglied in deinem Slack-Workspace werden. Dort schreibst du ihm direkt oder holst ihn mit
 `/invite` in einen Kanal und erwähnst ihn mit @. Er antwortet im Thread, mit seinem Wissen und seinen Apps.
 
-Unter „Apps verbinden“ klickst du oben auf „In Slack hinzufügen“ und bestätigst bei Slack. Der Bot schreibt
+Unter „Apps“ klickst du oben auf „In Slack hinzufügen“ und bestätigst bei Slack. Der Bot schreibt
 dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
 
 Beim allerersten Mal legt der Admin die Slack-App des Teams an: über den fertig ausgefüllten Link, danach
@@ -318,7 +318,7 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
 
 ## Tools anbinden
 
-Unten links neben deinem Namen öffnet „Apps verbinden" den Katalog für den gewählten Agent.
+Unten in der Leiste ganz links öffnet „Apps" den Katalog für den gewählten Agent.
 Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick auf eine Kachel.
 Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für diesen Agent verbunden.
 Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die gibt die Anmeldung an den Agent
@@ -364,7 +364,7 @@ ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vie
 - **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
   Beispiel mit einem neuen Vorschlag.
 
-„Freigaben“ in der Sidebar zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
+„Freigaben“ in der Leiste ganz links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
 in den Chat springen. Nach einer Entscheidung arbeitet der Bot weiter, auch wenn du das Fenster
 schließt. Die App selbst muss offen bleiben, bis er fertig ist.
@@ -381,7 +381,7 @@ schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 
 ## Modelle und Einstellungen
 
-Ein Klick auf deinen Namen unten links öffnet die Einstellungen. Unter „Modelle" trägt der Admin die
+Das Zahnrad unten links öffnet die Einstellungen. Unter „Modelle" trägt der Admin die
 Schlüssel für OpenCode, Anthropic und Gemini ein, und du wählst je Agent ein Modell. Wechseln geht auch
 direkt im Eingabefeld. Bietet OpenCode für ein Modell mehrere Stufen an, stellst du daneben den
 Denkaufwand ein.

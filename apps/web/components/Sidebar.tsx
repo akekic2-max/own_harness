@@ -3,20 +3,9 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { Agent, Chat, Group } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
-import { useMe } from "@/lib/me";
 import { WorkingAgents } from "@/lib/useActivity";
 import { Avatar, AvatarStack } from "./Avatar";
-import {
-  AppsIcon,
-  BookIcon,
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchIcon,
-  SettingsIcon,
-  TargetIcon,
-  TrashIcon,
-} from "./Icons";
+import { PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./Icons";
 
 type Props = {
   agents: Agent[];
@@ -36,17 +25,7 @@ type Props = {
   onRenameGroup: (id: string, title: string) => void;
   onDeleteGroup: (id: string) => void;
   toolsOpen: boolean;
-  onOpenTools: () => void;
-  knowledgeOpen: boolean;
-  onOpenKnowledge: () => void;
-  goalsOpen: boolean;
-  waitingGoals: number;
   waitingAgents: string[];
-  onOpenGoals: () => void;
-  pendingApprovals: number;
-  approvalsOpen: boolean;
-  onOpenApprovals: () => void;
-  onOpenSettings: () => void;
   onEditAgent: (id: string) => void;
   newAgentOpen: boolean;
   onNewAgent: () => void;
@@ -55,77 +34,39 @@ type Props = {
 type Translate = (key: MessageKey, vars?: Vars) => string;
 
 /**
- * Leiste links: neuer Bot und die gemeinsamen Bereiche, darunter Bots, Gruppenchats und Chats,
- * unten das Profil. Sie zeigt nur an und meldet Klicks. Die Daten kommen aus Workspace.
+ * Liste neben der Symbolleiste: Bots, Gruppenchats und Chats. Sie zeigt nur an und meldet Klicks.
+ * Die Daten kommen aus Workspace.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
   return (
-    <nav className="flex h-full w-(--sidebar-width) shrink-0 flex-col gap-5 bg-chrome px-2.5 pt-3 pb-2.5">
-      <div className="space-y-px">
-        <button
-          type="button"
-          onClick={props.onNewAgent}
-          aria-current={props.newAgentOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <PlusIcon />
-          {t("common.sidebar.newBot")}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenKnowledge}
-          aria-current={props.knowledgeOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <BookIcon />
-          {t("common.sidebar.knowledge")}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenGoals}
-          aria-current={props.goalsOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <TargetIcon />
-          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.goals")}</span>
-          {props.waitingGoals > 0 && (
-            <span
-              aria-label={t(
-                props.waitingGoals === 1
-                  ? "common.sidebar.waiting.one"
-                  : "common.sidebar.waiting.other",
-                { count: props.waitingGoals },
-              )}
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
-            >
-              {props.waitingGoals > 99 ? "99+" : props.waitingGoals}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenApprovals}
-          aria-current={props.approvalsOpen ? "page" : undefined}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
-        >
-          <CheckIcon />
-          <span className="min-w-0 flex-1 truncate">{t("common.sidebar.approvals")}</span>
-          {props.pendingApprovals > 0 && (
-            <span
-              aria-label={t("common.sidebar.approvals.count", { count: props.pendingApprovals })}
-              className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
-            >
-              {props.pendingApprovals > 99 ? "99+" : props.pendingApprovals}
-            </span>
-          )}
-        </button>
-      </div>
+    <nav
+      aria-label={t("common.sidebar.chats")}
+      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 bg-chrome px-2.5 pt-3 pb-2.5"
+    >
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
       <ChatList {...props} />
-      <ProfileBar {...props} />
     </nav>
+  );
+}
+
+/** Überschrift einer Liste mit einem Plus, das einen neuen Eintrag anlegt. */
+function ListHeading(props: { title: string; addLabel: string; adding?: boolean; onAdd: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
+      <h2 className="text-xs font-medium text-fg-subtle">{props.title}</h2>
+      <button
+        type="button"
+        onClick={props.onAdd}
+        aria-label={props.addLabel}
+        title={props.addLabel}
+        aria-current={props.adding ? "page" : undefined}
+        className="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+      >
+        <PlusIcon className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }
 
@@ -135,18 +76,11 @@ function GroupList(props: Props) {
   const { agents, groups, groupId, onNewGroup } = props;
   return (
     <section>
-      <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
-        <h2 className="text-xs font-medium text-fg-subtle">{t("common.group.title")}</h2>
-        <button
-          type="button"
-          onClick={onNewGroup}
-          aria-label={t("common.group.new")}
-          title={t("common.group.new")}
-          className="-mr-1 flex h-6 w-6 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg"
-        >
-          <PlusIcon className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      <ListHeading
+        title={t("common.group.title")}
+        addLabel={t("common.group.new")}
+        onAdd={onNewGroup}
+      />
       {groups.length === 0 ? (
         <p className="px-2.5 text-xs text-fg-subtle">{t("common.group.empty")}</p>
       ) : (
@@ -293,12 +227,18 @@ function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boole
 }
 
 /** Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. */
-function AgentList({ agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent }: Props) {
+function AgentList(props: Props) {
+  const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
   const { t } = useT();
   const working = useContext(WorkingAgents);
   return (
     <section>
-      <h2 className="px-2.5 pb-1.5 text-xs font-medium text-fg-subtle">{t("common.sidebar.yourAgents")}</h2>
+      <ListHeading
+        title={t("common.sidebar.yourAgents")}
+        addLabel={t("common.sidebar.newBot")}
+        adding={props.newAgentOpen}
+        onAdd={props.onNewAgent}
+      />
       <ul className="space-y-px">
         {agents.map((agent) => (
           <li key={agent.id} className="group relative flex items-center">
@@ -472,61 +412,5 @@ function ChatItem(props: {
         </button>
       </span>
     </li>
-  );
-}
-
-/** Unten: eigener Name mit Einstellungen und daneben „Apps verbinden“. */
-function ProfileBar({ toolsOpen, onOpenTools, onOpenSettings }: Props) {
-  const { t } = useT();
-  const { name: owner } = useMe();
-  return (
-    <div className="mt-auto flex items-center gap-1 border-t border-stroke pt-2.5">
-      <button
-        onClick={onOpenSettings}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 pr-2 pl-1.5 text-left hover:bg-hover"
-        aria-label={t("common.sidebar.openSettingsAria", { owner })}
-      >
-        <span
-          aria-hidden
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-fg"
-        >
-          {owner.charAt(0).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{owner}</span>
-      </button>
-      <IconButton label={t("common.settings.title")} onClick={onOpenSettings}>
-        <SettingsIcon />
-      </IconButton>
-      <IconButton label={t("common.sidebar.connectApps")} onClick={onOpenTools} active={toolsOpen}>
-        <AppsIcon />
-      </IconButton>
-    </div>
-  );
-}
-
-/** Knopf mit Symbol. Seine Beschriftung erscheint beim Darüberfahren. */
-function IconButton(props: {
-  label: string;
-  onClick: () => void;
-  active?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <span className="group relative">
-      <button
-        onClick={props.onClick}
-        aria-label={props.label}
-        aria-pressed={props.active}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:bg-active aria-pressed:text-fg"
-      >
-        {props.children}
-      </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-fg opacity-0 shadow-pop transition-opacity delay-150 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
-      >
-        {props.label}
-      </span>
-    </span>
   );
 }
