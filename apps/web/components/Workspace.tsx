@@ -167,6 +167,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         className="tinted flex h-dvh"
       >
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
+          {/* Eigener Hintergrund, sonst schiene auf dem Handy der Chat durch das offene Menü. */}
           <div className="flex min-w-0 bg-chrome">
             <NavRail
               current={currentNavArea(area, toolsOpen)}

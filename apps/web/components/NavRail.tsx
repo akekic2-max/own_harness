@@ -6,6 +6,7 @@ import appLogo from "@/app/icon.png";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { AppsIcon, BookIcon, ChatIcon, CheckIcon, SettingsIcon, TargetIcon } from "./Icons";
+import { pickedEntry } from "./ui";
 
 /** Bereiche, zwischen denen die Leiste wechselt. */
 export type NavArea = "chats" | "knowledge" | "goals" | "approvals" | "apps";
@@ -30,13 +31,13 @@ export function NavRail(props: {
       aria-label={t("common.sidebar.areas")}
       className="my-(--frame-gap) ml-(--frame-gap) flex w-(--rail-width) shrink-0 flex-col items-center gap-1.5 overflow-y-auto rounded-2xl bg-rail py-3 [scrollbar-width:none]"
     >
-      {/* Das Logo ist klein, darum braucht es keine verkleinerte Fassung vom Server. */}
+      {/* Das Logo kommt direkt als Datei. So braucht der Server auf dem Gerät keine Bilder umzurechnen. */}
       <Image src={appLogo} alt="" unoptimized className="mb-4 h-10 w-10 shrink-0" />
-      <RailItem {...item("chats")} icon={<ChatIcon className={railIcon} />} label={t("common.sidebar.chats")} />
-      <RailItem {...item("knowledge")} icon={<BookIcon className={railIcon} />} label={t("common.sidebar.knowledge")} />
+      <RailItem {...item("chats")} icon={<ChatIcon />} label={t("common.sidebar.chats")} />
+      <RailItem {...item("knowledge")} icon={<BookIcon />} label={t("common.sidebar.knowledge")} />
       <RailItem
         {...item("goals")}
-        icon={<TargetIcon className={railIcon} />}
+        icon={<TargetIcon />}
         label={t("common.sidebar.goals")}
         count={waitingGoals}
         countLabel={t(
@@ -46,17 +47,17 @@ export function NavRail(props: {
       />
       <RailItem
         {...item("approvals")}
-        icon={<CheckIcon className={railIcon} />}
+        icon={<CheckIcon />}
         label={t("common.sidebar.approvals")}
         count={pendingApprovals}
         countLabel={t("common.sidebar.approvals.count", { count: pendingApprovals })}
       />
       <span className="flex-1" />
-      <RailItem {...item("apps")} icon={<AppsIcon className={railIcon} />} label={t("common.sidebar.apps")} />
+      <RailItem {...item("apps")} icon={<AppsIcon />} label={t("common.sidebar.apps")} />
       <RailItem
         current={false}
         onClick={onOpenSettings}
-        icon={<SettingsIcon className={railIcon} />}
+        icon={<SettingsIcon />}
         label={t("common.settings.title")}
       />
       <button
@@ -72,12 +73,9 @@ export function NavRail(props: {
   );
 }
 
-// Ohne Namen darunter dürfen die Symbole etwas größer sein als sonst.
-const railIcon = "h-5 w-5";
-
 /**
  * Ein Symbol der Leiste. Sein Name erscheint beim Drüberfahren und wird Vorleseprogrammen genannt. Die
- * Zahl zeigt, wie viel auf die Person wartet.
+ * Zahl zeigt, wie viel auf die Person wartet. Ohne Namen darunter ist das Symbol größer als sonst.
  */
 function RailItem(props: {
   icon: ReactNode;
@@ -95,7 +93,7 @@ function RailItem(props: {
       aria-current={props.current ? "page" : undefined}
       aria-label={count > 0 ? `${props.label}, ${props.countLabel}` : props.label}
       title={props.label}
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-picked aria-[current=page]:text-fg aria-[current=page]:shadow-picked"
+      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg-muted [&>svg]:size-5 hover:bg-hover hover:text-fg aria-[current=page]:text-fg ${pickedEntry}`}
     >
       {props.icon}
       {count > 0 && (

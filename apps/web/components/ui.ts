@@ -10,6 +10,9 @@ export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 export const chatSurface =
   "overflow-hidden border-t border-stroke bg-pane md:rounded-2xl md:border md:border-stroke-strong";
 
+// Gewählter Eintrag in Leiste, Menü und Tabs. Er soll überall gleich hervorstehen.
+export const pickedEntry = "aria-[current=page]:bg-picked aria-[current=page]:shadow-picked";
+
 // Runder Knopf oben rechts. Beim Drüberfahren bleibt er liegen.
 const roundButton =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:transform-none! hover:text-fg";

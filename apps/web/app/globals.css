@@ -148,8 +148,8 @@
   --sidebar-width: calc(var(--frame-gap) + var(--rail-width) + var(--list-width));
   --panel-width: 320px;
   --radius-bubble: 18px;
-  /* So passen Leiste, Liste, Chat und Seitenleiste in ein Fenster mit 1024 Pixeln. */
-  --chat-min-width: 380px;
+  /* So passen Leiste, Liste, Chat und Seitenleiste auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
+  --chat-min-width: 370px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
      hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
@@ -170,13 +170,13 @@
 .dark {
   color-scheme: dark;
 
-  --chrome: #0e0e0f;
+  --chrome: #18181a;
   --rail: #131315;
   --picked: #313136;
   --elev-picked: none;
-  --pane: #161617;
-  --raised: #1d1d1f;
-  --field: #0f0f10;
+  --pane: #242427;
+  --raised: #303034;
+  --field: #1d1d1f;
 
   --fg: #ededee;
   --fg-muted: color-mix(in srgb, #ededee 62%, transparent);
