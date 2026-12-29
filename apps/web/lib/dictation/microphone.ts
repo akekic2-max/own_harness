@@ -34,8 +34,12 @@ export async function startRecording(): Promise<Recording> {
 
 // Der Browser entpackt die Aufnahme und rechnet sie dabei auf das richtige Tempo um.
 async function toSamples(audio: Blob): Promise<Float32Array> {
-  if (audio.size === 0) return new Float32Array();
   const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
-  const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
-  return decoded.getChannelData(0);
+  try {
+    const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
+    return decoded.getChannelData(0);
+  } catch {
+    // Nach einem Doppelklick ist die Aufnahme so kurz, dass noch kein Ton darin ist.
+    return new Float32Array();
+  }
 }

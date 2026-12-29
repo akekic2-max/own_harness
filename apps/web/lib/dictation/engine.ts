@@ -36,34 +36,26 @@ const ERROR_SIZE = 256;
 // 0 heißt: die Genauigkeit, die der Hersteller empfiehlt.
 const DEFAULT_BEAM = 0;
 
-/** Startet TinyASR für eine Sprache. Das Ergebnis macht aus Ton (16 kHz, eine Spur) Text. */
-export async function startEngine(language: Language): Promise<Engine> {
-  const [program, detector, model] = await Promise.all(
-    [PROGRAM, SPEECH_DETECTOR, MODELS[language]].map(loadFile),
-  );
-  const { instance } = await WebAssembly.instantiate(program as BufferSource, {
-    env: { now: () => performance.now() / 1000 },
-  });
-  const asr = instance.exports as unknown as TinyAsr;
-
+/** Tauscht Daten mit TinyASR aus. Das Programm kennt nur Adressen in seinem eigenen Speicher. */
+function memoryOf(asr: TinyAsr) {
   // Der Speicher kann bei jedem Aufruf wachsen, darum wird er immer frisch gelesen.
   const memory = () => new Uint8Array(asr.memory.buffer);
 
-  // Legt Daten nur für die Dauer eines Aufrufs in den Speicher von TinyASR.
-  function withBytes<T>(bytes: Uint8Array, use: (pointer: number) => T): T {
-    const pointer = asr.tinyasr_alloc(bytes.length);
-    memory().set(bytes, pointer);
+  // Legt Daten nur für die Dauer eines Aufrufs in den Speicher.
+  function withBytes<T>(bytes: Uint8Array, use: (address: number) => T): T {
+    const address = asr.tinyasr_alloc(bytes.length);
+    memory().set(bytes, address);
     try {
-      return use(pointer);
+      return use(address);
     } finally {
-      asr.tinyasr_dealloc(pointer, bytes.length);
+      asr.tinyasr_dealloc(address, bytes.length);
     }
   }
 
   // Texte enden in TinyASR mit einer Null.
-  function readText(pointer: number): string {
+  function readText(address: number): string {
     const bytes = memory();
-    return new TextDecoder().decode(bytes.slice(pointer, bytes.indexOf(0, pointer)));
+    return new TextDecoder().decode(bytes.slice(address, bytes.indexOf(0, address)));
   }
 
   // Ruft etwas auf, das bei einem Fehler 0 liefert und den Grund in einen Puffer schreibt.
@@ -75,6 +67,20 @@ export async function startEngine(language: Language): Promise<Engine> {
     });
   }
 
+  return { withBytes, readText, orThrow };
+}
+
+/** Startet TinyASR für eine Sprache. Das Ergebnis macht aus Ton (16 kHz, eine Spur) Text. */
+export async function startEngine(language: Language): Promise<Engine> {
+  const [program, detector, model] = await Promise.all(
+    [PROGRAM, SPEECH_DETECTOR, MODELS[language]].map(loadFile),
+  );
+  const { instance } = await WebAssembly.instantiate(program as BufferSource, {
+    env: { now: () => performance.now() / 1000 },
+  });
+  const asr = instance.exports as unknown as TinyAsr;
+  const { withBytes, orThrow } = memoryOf(asr);
+
   const models = withBytes(model, (modelAt) =>
     withBytes(detector, (detectorAt) =>
       orThrow((error) =>
@@ -82,26 +88,29 @@ export async function startEngine(language: Language): Promise<Engine> {
       ),
     ),
   );
+  return (samples) => transcribe(asr, models, language, samples);
+}
 
-  return (samples) => {
-    const file = withBytes(new TextEncoder().encode(`${language}\0`), (languageAt) =>
-      orThrow((error) =>
-        asr.tinyasr_file_new(models, languageAt, DEFAULT_BEAM, error, ERROR_SIZE),
-      ),
-    );
-    withBytes(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), (at) =>
-      asr.tinyasr_file_push(file, at, samples.length),
-    );
-    asr.tinyasr_file_finish(file);
+/** Gibt eine ganze Aufnahme hinein und sammelt den Text ein. */
+function transcribe(asr: TinyAsr, models: number, language: Language, samples: Float32Array) {
+  const { withBytes, readText, orThrow } = memoryOf(asr);
+  const file = withBytes(new TextEncoder().encode(`${language}\0`), (languageAt) =>
+    orThrow((error) => asr.tinyasr_file_new(models, languageAt, DEFAULT_BEAM, error, ERROR_SIZE)),
+  );
+  withBytes(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), (samplesAt) =>
+    asr.tinyasr_file_push(file, samplesAt, samples.length),
+  );
+  asr.tinyasr_file_finish(file);
 
-    // Das Ergebnis kommt in Stücken, bis keines mehr übrig ist.
-    let text = "";
-    for (let piece; (piece = asr.tinyasr_file_next(file)); ) {
-      for (const word of JSON.parse(readText(piece)) as Word[]) {
-        text += word.join ? word.text : ` ${word.text}`;
-      }
+  // Das Ergebnis kommt in Stücken, bis keines mehr übrig ist.
+  let text = "";
+  let piece = asr.tinyasr_file_next(file);
+  while (piece) {
+    for (const word of JSON.parse(readText(piece)) as Word[]) {
+      text += word.join ? word.text : ` ${word.text}`;
     }
-    asr.tinyasr_file_free(file);
-    return text.trim();
-  };
+    piece = asr.tinyasr_file_next(file);
+  }
+  asr.tinyasr_file_free(file);
+  return text.trim();
 }

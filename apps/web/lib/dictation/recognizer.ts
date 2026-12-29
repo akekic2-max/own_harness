@@ -12,6 +12,7 @@ const waiting = new Map<number, Waiting>();
 let worker: Worker | null = null;
 let lastId = 0;
 
+// Ein einziger Worker für die ganze App, damit das Modell nur einmal im Speicher liegt.
 function startWorker(): Worker {
   const started = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   started.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
@@ -30,6 +31,7 @@ function startWorker(): Worker {
   return started;
 }
 
+// Die Nummer ordnet jede Antwort ihrer Anfrage zu.
 function ask(request: Omit<WorkerRequest, "id">): Promise<string> {
   worker ??= startWorker();
   const id = ++lastId;

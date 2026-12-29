@@ -31,6 +31,7 @@ export function useDictation(
     };
   }, []);
 
+  // Bei den häufigen Gründen hilft ein genauer Satz, der Rest steht in der Konsole.
   function explain(error: Error): string {
     if (error.name === "NotAllowedError") return t("chat.dictate.blocked");
     if (error.name === "NotFoundError") return t("chat.dictate.noMicrophone");
@@ -38,16 +39,25 @@ export function useDictation(
     return t("chat.dictate.failed");
   }
 
-  // Geladen wird schon während des Sprechens. Ein Fehler dabei zeigt sich beim Beenden.
+  // Geladen wird schon während des Sprechens. Klappt das nicht, endet die Aufnahme sofort, damit
+  // niemand umsonst weiterspricht.
   async function start() {
     setStatus("asking");
     const started = await startRecording();
     if (!shown.current) return started.cancel();
     recording.current = started;
     setStatus("recording");
-    prepareRecognizer(language).catch(() => {});
+    try {
+      await prepareRecognizer(language);
+    } catch (error) {
+      if (recording.current !== started) return;
+      recording.current = null;
+      started.cancel();
+      throw error;
+    }
   }
 
+  // Wartet zuerst aufs Laden, damit der Hinweis sagt, was gerade dauert.
   async function finish(running: Recording) {
     recording.current = null;
     setStatus("loading");

@@ -64,6 +64,12 @@ export function Composer(props: Props) {
     setFiles([]);
   }
 
+  // Ein alter Upload-Fehler würde sonst die Hinweise zum Diktat verdecken.
+  function dictate() {
+    setUploadError(null);
+    void dictation.toggle();
+  }
+
   // Je nach Einstellung sendet Enter oder Strg+Enter. Escape stoppt die Antwort.
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (isSendKey(event, prefs.sendKey)) {
@@ -179,7 +185,7 @@ export function Composer(props: Props) {
               )}
             </div>
           </div>
-          <DictateButton status={dictation.status} onClick={() => void dictation.toggle()} />
+          <DictateButton status={dictation.status} onClick={dictate} />
           {streaming ? (
             <RoundButton label={t("chat.stop")} onClick={onStop}>
               <StopIcon />
