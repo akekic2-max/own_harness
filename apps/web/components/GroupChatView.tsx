@@ -9,6 +9,7 @@ import { MessageMedia } from "./ChatView";
 import { GroupComposer } from "./GroupComposer";
 import { ChevronIcon, MenuIcon, PanelIcon } from "./Icons";
 import { Markdown, MentionText } from "./Markdown";
+import { chatHeader, chatHeaderPill, mobileHeader, panelToggle } from "./ui";
 
 type Props = {
   group: Group;
@@ -44,7 +45,7 @@ export function GroupChatView(props: Props) {
 
   return (
     <>
-      <header className="flex items-center gap-2 px-4 py-3 md:hidden">
+      <header className={mobileHeader}>
         <button type="button" aria-label={t("chat.group.menu")} onClick={props.onOpenMenu}>
           <MenuIcon className="h-5 w-5" />
         </button>
@@ -60,13 +61,13 @@ export function GroupChatView(props: Props) {
         </button>
       </header>
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
+      <header className={chatHeader(panelOpen)}>
         <button
           type="button"
           aria-label={t("chat.group.toggleBots")}
           aria-pressed={panelOpen}
           onClick={props.onTogglePanel}
-          className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong"
+          className={chatHeaderPill}
         >
           <AvatarStack agents={members} size="xs" max={4} />
           <span className="truncate">{group.title}</span>
@@ -81,7 +82,7 @@ export function GroupChatView(props: Props) {
           aria-label={t("chat.group.toggleBots")}
           aria-pressed={panelOpen}
           onClick={props.onTogglePanel}
-          className="pointer-events-auto absolute right-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg"
+          className={panelToggle(panelOpen)}
         >
           <PanelIcon />
         </button>

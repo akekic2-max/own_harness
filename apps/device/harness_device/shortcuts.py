@@ -5,8 +5,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from harness_device.places import APP, WINDOWS, script
+from harness_device.places import APP, WINDOWS
 from harness_device.registry import read_text
+from harness_device.window import OPEN_ARGUMENTS, OPEN_PROGRAM
 
 _NAME = "Marketing Harness"
 # Hier merkt sich Windows, wo Startmenü und Desktop liegen. Mit OneDrive ist das oft ein anderer
@@ -20,7 +21,7 @@ _WRITE = """
 $ErrorActionPreference = 'Stop'
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK)
 $link.TargetPath = $env:TARGET
-$link.Arguments = '-m harness_device open'
+$link.Arguments = $env:ARGUMENTS
 $link.IconLocation = $env:ICON
 $link.Save()
 """
@@ -67,11 +68,11 @@ def _link(place: str) -> Path:
 def _write(link: Path) -> None:
     # Bei einem neuen Windows-Konto kann der Ordner noch fehlen.
     link.parent.mkdir(parents=True, exist_ok=True)
-    device = APP / "apps" / "device"
     paths = {
         "LINK": str(link),
-        "TARGET": str(script(device / ".venv", "pythonw")),
-        "ICON": str(device / "harness_device" / "icon.ico"),
+        "TARGET": str(OPEN_PROGRAM),
+        "ARGUMENTS": OPEN_ARGUMENTS,
+        "ICON": str(APP / "apps" / "device" / "harness_device" / "icon.ico"),
     }
     subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", _WRITE],

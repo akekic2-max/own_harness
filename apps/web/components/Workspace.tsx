@@ -19,6 +19,7 @@ import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
+import { chatHeader, chatHeaderPill, mobileHeader, panelToggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -209,7 +210,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onClick={() => setMenuOpen(false)}
           />
         </div>
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl md:shadow-pane">
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:border-l lg:min-w-(--chat-min-width) md:border-stroke">
           {activeGroup ? (
             <GroupChatView
               group={activeGroup}
@@ -227,7 +228,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             />
           ) : (
             <>
-              <header className="flex items-center gap-2 px-4 py-3 md:hidden">
+              <header className={mobileHeader}>
                 <button aria-label={t("common.menu.open")} onClick={() => setMenuOpen(true)}>
                   <MenuIcon className="h-5 w-5" />
                 </button>
@@ -235,18 +236,18 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   type="button"
                   aria-label={t("common.agent.edit")}
                   onClick={() => showArea("agent")}
-                  className="text-sm font-medium"
+                  className="min-w-0 truncate text-sm font-medium"
                 >
                   {agent.name}
                 </button>
               </header>
-              <header className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex">
+              <header className={chatHeader(panelOpen)}>
                 <button
                   type="button"
                   aria-label={t("common.agent.toggleDetails")}
                   aria-pressed={panelOpen}
                   onClick={() => update({ panelOpen: !panelOpen })}
-                  className="pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong"
+                  className={chatHeaderPill}
                 >
                   <Avatar agent={agent} size="sm" />
                   <span className="truncate">{agent.name}</span>
@@ -258,7 +259,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   aria-label={t("common.agent.toggleDetails")}
                   aria-pressed={panelOpen}
                   onClick={() => update({ panelOpen: !panelOpen })}
-                  className="pointer-events-auto absolute right-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg"
+                  className={panelToggle(panelOpen)}
                 >
                   <PanelIcon />
                 </button>

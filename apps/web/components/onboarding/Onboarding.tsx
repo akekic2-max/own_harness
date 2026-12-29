@@ -122,7 +122,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   if (creating) {
     return (
       // Hier gibt es noch keine Seitenleiste, neben der das Fenster Platz lassen müsste.
-      <div style={{ "--sidebar-width": "0.5rem" } as CSSProperties} className="tinted min-h-dvh">
+      <div style={{ "--sidebar-width": "0px" } as CSSProperties} className="tinted min-h-dvh">
         <NewAgentDialog
           providers={providers}
           onClose={() => setCreating(false)}

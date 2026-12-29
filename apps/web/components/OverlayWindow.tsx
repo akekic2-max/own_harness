@@ -56,7 +56,7 @@ export function OverlayWindow({
       ref={dialog}
       role="dialog"
       aria-label={label}
-      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-pane text-fg shadow-pane md:inset-y-2 md:right-2 md:left-(--sidebar-width) md:z-10 md:rounded-2xl"
+      className="fixed inset-0 z-40 flex animate-fade flex-col overflow-hidden bg-pane text-fg md:left-(--sidebar-width) md:z-10 md:border-l md:border-stroke"
     >
       <button
         ref={closeButton}
@@ -69,7 +69,7 @@ export function OverlayWindow({
         <CloseIcon />
       </button>
       <div ref={scroller} className="flex-1 overflow-y-auto">
-        <div className={`mx-auto w-full ${width} px-5 pt-14 pb-16 sm:px-10 sm:pt-12`}>{children}</div>
+        <div className={`mx-auto w-full ${width} px-5 pt-14 pb-16 sm:px-10 sm:pt-12 app-window:sm:pt-16`}>{children}</div>
       </div>
     </div>
   );
