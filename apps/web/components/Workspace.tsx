@@ -209,7 +209,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onClick={() => setMenuOpen(false)}
           />
         </div>
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:min-w-(--chat-min-width) md:border-l md:border-stroke">
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:border-l lg:min-w-(--chat-min-width) md:border-stroke">
           {activeGroup ? (
             <GroupChatView
               group={activeGroup}

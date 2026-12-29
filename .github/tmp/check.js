@@ -13,7 +13,7 @@ const pref=p=>w.evaluate(p=>{localStorage.setItem('connection',JSON.stringify({u
 await pref({theme:'dark',language:'en',panelOpen:false});await w.reload();await wait(3000);
 const B=()=>a.evaluate(({BrowserWindow})=>{const x=BrowserWindow.getAllWindows()[0];return {...x.getBounds(),max:x.isMaximized(),min:x.isMinimized()}});
 await a.evaluate(({BrowserWindow})=>{const x=BrowserWindow.getAllWindows()[0];x.setBounds({x:20,y:20,width:900,height:640});x.focus()});await wait(800);ps('shot.ps1','1-dunkel');
-let b=await B();ps('mouse.ps1',b.x+330,b.y+30,b.x+380,b.y+70);let c=await B();ok('Verschieben am oberen Streifen',c.x-b.x==50&&c.y-b.y==40,JSON.stringify([b,c]));
+let b=await B();ps('hit.ps1',b.x+330,b.y+30);ps('hit.ps1',b.x+100,b.y+30);ps('mouse.ps1',b.x+330,b.y+30,b.x+380,b.y+70);let c=await B();ok('Verschieben am oberen Streifen',c.x-b.x==50&&c.y-b.y==40,JSON.stringify([b,c]));
 const btn=w.locator('button:has(svg)[aria-label="Toggle details"]').last();
 const pos=await w.evaluate(()=>[...document.querySelectorAll('main header button')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect();return [e.ariaLabel,r.x+r.width/2,r.y+r.height/2]}));console.log(pos);
 const p=pos.at(-1);b=await B();ps('mouse.ps1',b.x+Math.round(p[1]),b.y+Math.round(p[2]),b.x+Math.round(p[1]),b.y+Math.round(p[2]));await wait(800);
