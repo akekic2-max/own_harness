@@ -190,6 +190,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Was schon läuft oder abgelehnt wurde, steht in jedem Chat im Auftrag des Bots.
 15. ✅ **Einstieg für neue Nutzer** – die Einrichtung beginnt mit einer Begrüßung, die sagt, wofür die App
    da ist, und endet mit dem fertigen Bot. Von dort geht es direkt zur ersten Aufgabe oder in die Tour.
+   - Kommt nur einmal je Person. Das merkt sich der Server, nicht der Browser. Ein neues Fenster verbindet
+     sich von selbst mit dem Agent auf demselben Gerät, für einen Server braucht es den Zugangscode.
 16. **Slack verbinden** – über den offiziellen MCP-Server von Slack.
    - Slack registriert Programme nicht automatisch. Der Admin legt die App über einen fertig
      ausgefüllten Link an und trägt Client ID und Secret ein, danach meldet sich jede Person an.

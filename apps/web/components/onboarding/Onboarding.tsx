@@ -1,25 +1,59 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
 import { api, type Agent, type Provider } from "@/lib/api";
-import { savedConnection } from "@/lib/connection";
+import {
+  isSwitchingAgent,
+  isUnreachable,
+  LOCAL_URL,
+  savedConnection,
+  saveConnection,
+} from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { MeContext, type Me } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
+import { OfflineStep } from "./OfflineStep";
 import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
 import { StepCard } from "./StepCard";
 import { WelcomeStep } from "./WelcomeStep";
 
-type Step = "checking" | "welcome" | "connect" | "provider" | "wait" | "bot" | "apps" | "ready";
+type Step =
+  | "checking"
+  | "welcome"
+  | "offline"
+  | "connect"
+  | "provider"
+  | "wait"
+  | "bot"
+  | "apps"
+  | "ready";
+
+// Scheitert das Merken, etwa bei einem älteren Server, ist das kein Grund, die App nicht zu öffnen.
+const rememberFinished = () => void api.finishSetup().catch(() => {});
+
+/**
+ * Ein neues Fenster kennt noch keine Verbindung. Ist der Agent auf diesem Gerät schon eingerichtet,
+ * verbindet es sich von selbst mit ihm. Ein Agent mit Zugangscode lehnt das ab, dann wird gefragt.
+ */
+async function connectToThisDevice(): Promise<boolean> {
+  const setup = await api.setup().catch((failure: unknown) => {
+    if (isUnreachable(failure)) throw failure;
+    return null;
+  });
+  if (!setup?.ready && !setup?.finished) return false;
+  saveConnection({ url: LOCAL_URL, code: "", fileToken: setup.file_token });
+  return true;
+}
 
 /**
  * Führt vom ersten Start zum fertigen Bot: erst die Begrüßung, dann nur, was noch fehlt (Verbindung,
- * Anbieter, eigener Bot, Apps), am Ende der Bot selbst.
+ * Anbieter, eigener Bot, Apps), am Ende der Bot selbst. Wer das schon hinter sich hat, kommt ohne eine
+ * Frage in die App.
  */
 export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) => void }) {
   const { t } = useT();
@@ -30,7 +64,6 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   const [existingBots, setExistingBots] = useState<Agent[]>([]);
   const [creating, setCreating] = useState(false);
   const [bot, setBot] = useState<Agent | null>(null);
-  const welcomed = useRef(false);
 
   const showBotStep = useCallback(async (agents: Agent[]) => {
     setProviders(await api.providers());
@@ -46,7 +79,8 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   }, []);
 
   // Der Server sagt, was noch fehlt. So kann man jederzeit abbrechen und später weitermachen. Wer
-  // gerade begrüßt wurde, landet auch mit vorhandenen Bots erst beim Abschluss statt mitten in der App.
+  // einen eigenen Bot hat, ist auch ohne Vermerk fertig, denn den Vermerk gab es früher nicht. Ganz
+  // ohne Bots hätte die App nichts zu zeigen, dann geht es immer beim ersten Bot weiter.
   const check = useCallback(async () => {
     const setup = await api.setup();
     const person = { ...setup.person, team: setup.team };
@@ -56,36 +90,39 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
       return;
     }
     const agents = await api.agents();
-    const ownBots = agents.filter((agent) => agent.owned);
-    const lastUsed = localStorage.getItem(LAST_AGENT);
-    const own = ownBots.find((agent) => agent.id === lastUsed) ?? ownBots[0];
-    if (!own) await showBotStep(agents);
-    else if (welcomed.current) showReady(own);
-    else onReady(person);
-  }, [onReady, showBotStep, showReady]);
-
-  useEffect(() => {
-    if (!savedConnection()) {
-      setStep("welcome");
+    const finished = setup.finished || agents.some((agent) => agent.owned);
+    if (!finished || agents.length === 0) {
+      await showBotStep(agents);
       return;
     }
-    check().catch((failure: unknown) => {
-      setError((failure as Error).message);
-      setStep("connect");
-    });
+    if (!setup.finished) rememberFinished();
+    onReady(person);
+  }, [onReady, showBotStep]);
+
+  // Hat man auf „Anderen Agent verbinden“ getippt, geht es ohne Begrüßung zur Auswahl.
+  const start = useCallback(async () => {
+    try {
+      if (savedConnection() || (!isSwitchingAgent() && (await connectToThisDevice()))) await check();
+      else setStep(isSwitchingAgent() ? "connect" : "welcome");
+    } catch (failure) {
+      // Die Verbindung selbst stimmt, wenn nur niemand antwortet. Dann wird gewartet statt gefragt.
+      const unreachable = isUnreachable(failure);
+      setError(unreachable ? null : (failure as Error).message);
+      setStep(unreachable ? "offline" : "connect");
+    }
   }, [check]);
 
-  const finish = (withTour = false) => me && onReady(me, withTour);
+  useEffect(() => void start(), [start]);
+
+  const finish = (withTour = false) => {
+    if (!me) return;
+    rememberFinished();
+    onReady(me, withTour);
+  };
 
   if (step === "checking") return <LoadingScreen />;
-  if (step === "welcome") return (
-    <WelcomeStep
-      onNext={() => {
-        welcomed.current = true;
-        setStep("connect");
-      }}
-    />
-  );
+  if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
+  if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;

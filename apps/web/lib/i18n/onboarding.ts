@@ -21,6 +21,9 @@ const de = {
   "connect.unreachable.device": "Auf diesem Gerät antwortet kein Agent. Ist er gestartet?",
   "connect.unreachable.server": "Unter dieser Adresse antwortet kein Agent. Ist Tailscale auf diesem Gerät verbunden?",
 
+  "offline.title": "Dein Agent antwortet gerade nicht",
+  "offline.text": "Sobald er wieder da ist, geht es von selbst weiter.",
+
   "provider.title": "Welche KI sollen die Bots nutzen?",
   "provider.text": "Du brauchst einen API-Schlüssel des Anbieters. Er bleibt auf dem Gerät, auf dem der Agent läuft.",
   "provider.model": "Standardmodell",
@@ -90,6 +93,9 @@ const en: Record<keyof typeof de, string> = {
   "connect.badAddress": "This address is not valid.",
   "connect.unreachable.device": "No agent answers on this device. Is it running?",
   "connect.unreachable.server": "No agent answers at this address. Is Tailscale connected on this device?",
+
+  "offline.title": "Your agent isn’t answering right now",
+  "offline.text": "As soon as it is back, this continues by itself.",
 
   "provider.title": "Which AI should the bots use?",
   "provider.text": "You need an API key from the provider. It stays on the device the agent runs on.",

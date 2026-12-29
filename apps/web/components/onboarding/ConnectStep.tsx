@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
-import { agentUrl, forgetConnection, LOCAL_URL, saveConnection } from "@/lib/connection";
+import { agentUrl, forgetConnection, isUnreachable, LOCAL_URL, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { Field, StepCard } from "./StepCard";
 
@@ -41,9 +41,7 @@ export function ConnectStep(props: {
       await props.onConnected();
     } catch (failure) {
       forgetConnection();
-      // Der Browser meldet eine nicht erreichbare Adresse nur als TypeError ohne Grund.
-      const unreachable = failure instanceof TypeError;
-      setError(unreachable ? t(`onboarding.connect.unreachable.${place}`) : (failure as Error).message);
+      setError(isUnreachable(failure) ? t(`onboarding.connect.unreachable.${place}`) : (failure as Error).message);
       setBusy(false);
     }
   }
