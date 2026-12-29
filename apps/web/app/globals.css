@@ -2,6 +2,8 @@
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Im eigenen Fenster der App rücken die oberen Knöpfe auf die Höhe der Fensterknöpfe. */
+@custom-variant app-window (&:where([data-app-window], [data-app-window] *));
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -125,6 +127,11 @@
   --panel-width: 320px;
   --radius-bubble: 18px;
   --chat-min-width: 424px;
+
+  /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts über der
+     Oberfläche. So hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
+  --titlebar-height: env(titlebar-area-height, 0px);
+  --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 }
 
 .dark {
@@ -186,6 +193,26 @@ html[data-font="large"] {
 body {
   @apply bg-chrome text-fg antialiased;
   letter-spacing: -0.011em;
+}
+
+/* Am oberen Streifen lässt sich das App-Fenster verschieben. Alles Anklickbare bleibt anklickbar. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--titlebar-height);
+  pointer-events: none;
+  app-region: drag;
+}
+button,
+a,
+input,
+textarea,
+select,
+summary,
+[role="option"],
+[role="separator"] {
+  app-region: no-drag;
 }
 
 @layer base {

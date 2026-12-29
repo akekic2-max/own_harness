@@ -81,7 +81,7 @@ export function GroupChatView(props: Props) {
           aria-label={t("chat.group.toggleBots")}
           aria-pressed={panelOpen}
           onClick={props.onTogglePanel}
-          className="pointer-events-auto absolute right-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg"
+          className={`pointer-events-auto absolute ${panelOpen ? "right-3" : "right-[calc(0.75rem+var(--window-buttons))]"} flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg`}
         >
           <PanelIcon />
         </button>

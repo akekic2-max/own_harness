@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import { WindowTitle } from "@/components/WindowTitle";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./brand-fonts.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  title: "Marketing Harness",
   description: "Gemeinsam mit KI-Agents im Marketingteam arbeiten",
 };
 
 // Applies the saved display preferences before the first paint to avoid a flash.
+// „data-app-window“ steht nur im eigenen Fenster der App, siehe „app-window“ in globals.css.
 const preferencesScript = `
 try {
   const p = JSON.parse(localStorage.getItem("preferences") || "{}");
@@ -19,6 +20,7 @@ try {
   root.classList.toggle("dark", dark);
   root.dataset.font = p.fontSize || "normal";
   root.dataset.width = p.width || "normal";
+  root.toggleAttribute("data-app-window", Boolean(navigator.windowControlsOverlay?.visible));
   root.lang = p.language === "en" ? "en" : "de";
 } catch {}
 `;
@@ -30,7 +32,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
-        <WindowTitle />
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
       </head>
       <body>{children}</body>

@@ -209,7 +209,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onClick={() => setMenuOpen(false)}
           />
         </div>
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:m-2 md:ml-0 md:min-w-(--chat-min-width) md:rounded-2xl md:shadow-pane">
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:min-w-(--chat-min-width) md:border-l md:border-stroke">
           {activeGroup ? (
             <GroupChatView
               group={activeGroup}
@@ -258,7 +258,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   aria-label={t("common.agent.toggleDetails")}
                   aria-pressed={panelOpen}
                   onClick={() => update({ panelOpen: !panelOpen })}
-                  className="pointer-events-auto absolute right-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg"
+                  className={`pointer-events-auto absolute ${panelOpen ? "right-3" : "right-[calc(0.75rem+var(--window-buttons))]"} flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg aria-pressed:text-fg`}
                 >
                   <PanelIcon />
                 </button>

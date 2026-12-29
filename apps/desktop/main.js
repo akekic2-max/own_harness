@@ -1,0 +1,107 @@
+// Das Fenster der App. Es zeigt nur die Oberfläche, die im Hintergrund schon läuft. Der Browser kann
+// seinen Balken oben nicht weglassen, deshalb hat die App ein eigenes Fenster ohne Balken.
+import { join } from "node:path";
+import { app, BrowserWindow, Menu, shell } from "electron";
+
+const LOGIN_WINDOW = "app-login"; // So heißt das Anmeldefenster in apps/web/lib/appLogin.ts.
+const RETRY_MS = 2000;
+
+// apps/device/harness_device/window.py startet das Fenster und gibt beides mit: die Adresse der
+// Oberfläche und den Befehl hinter dem Symbol im Startmenü.
+const [address, openCommand] = process.argv.slice(-2);
+const { origin } = new URL(address);
+const icon = join(import.meta.dirname, "../device/harness_device/icon.ico");
+
+let window = null;
+
+function createWindow() {
+  window = new BrowserWindow({
+    // Unter diesem Namen merkt sich Electron Größe und Platz des Fensters.
+    name: "main",
+    windowStatePersistence: true,
+    width: 1280,
+    height: 860,
+    minWidth: 480,
+    minHeight: 480,
+    icon,
+    backgroundColor: "#161617",
+    // Der Balken fällt weg, die drei Fensterknöpfe liegen durchsichtig über der Oberfläche. Ihr Grau
+    // ist auf hellem und dunklem Grund lesbar. Platz und Griff zum Verschieben: globals.css.
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8e", height: 60 },
+  });
+  // Heftet man das offene Fenster an die Taskleiste, startet es später die Harness und nicht nur
+  // ein leeres Fenster.
+  if (process.platform === "win32") {
+    window.setAppDetails({
+      appId: "marketing-harness",
+      appIconPath: icon,
+      relaunchCommand: openCommand,
+      relaunchDisplayName: app.getName(),
+    });
+  }
+  window.on("closed", () => (window = null));
+  keepLinksOutside(window.webContents);
+  addContextMenu(window.webContents);
+  retryUntilLoaded(window.webContents);
+  void window.loadURL(address).catch(() => {});
+}
+
+function openOutside(url) {
+  if (/^(https?|mailto):/.test(url)) void shell.openExternal(url);
+}
+
+// Links und Anmeldungen gehören in den normalen Browser: Dort ist man oft schon angemeldet, und
+// Google erlaubt die Anmeldung nur dort.
+function keepLinksOutside(contents) {
+  contents.setWindowOpenHandler(({ url, frameName }) => {
+    // Das Anmeldefenster geht leer auf und bekommt seine Adresse erst danach. Es bleibt unsichtbar.
+    if (frameName === LOGIN_WINDOW) {
+      return { action: "allow", overrideBrowserWindowOptions: { show: false } };
+    }
+    openOutside(url);
+    return { action: "deny" };
+  });
+  contents.on("did-create-window", (login) => {
+    login.webContents.on("will-navigate", (event) => {
+      event.preventDefault();
+      openOutside(event.url);
+    });
+  });
+  contents.on("will-navigate", (event) => {
+    if (new URL(event.url).origin === origin) return;
+    event.preventDefault();
+    openOutside(event.url);
+  });
+}
+
+// Electron bringt kein Menü für die rechte Maustaste mit.
+function addContextMenu(contents) {
+  contents.on("context-menu", (_event, { isEditable, selectionText }) => {
+    const roles = isEditable ? ["cut", "copy", "paste"] : selectionText ? ["copy"] : [];
+    if (roles.length) Menu.buildFromTemplate(roles.map((role) => ({ role }))).popup();
+  });
+}
+
+// Antwortet die Oberfläche nicht, steht das im Fenster. Sobald sie da ist, erscheint sie von selbst.
+function retryUntilLoaded(contents) {
+  contents.on("did-fail-load", (_event, code, _text, _url, isMainFrame) => {
+    const cancelled = code === -3;
+    if (!isMainFrame || cancelled) return;
+    void contents.loadFile(join(import.meta.dirname, "offline.html"));
+    setTimeout(() => {
+      if (!contents.isDestroyed()) void contents.loadURL(address).catch(() => {});
+    }, RETRY_MS);
+  });
+}
+
+// Ein zweiter Klick auf das Symbol holt das offene Fenster nach vorn.
+function showWindow() {
+  if (window?.isMinimized()) window.restore();
+  window?.focus();
+}
+
+app.on("second-instance", showWindow);
+app.on("window-all-closed", () => app.quit());
+if (app.requestSingleInstanceLock()) void app.whenReady().then(createWindow);
+else app.quit();

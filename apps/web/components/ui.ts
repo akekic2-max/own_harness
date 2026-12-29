@@ -6,4 +6,4 @@ import type { CSSProperties } from "react";
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
 export const windowCloseButton =
-  "top-4 right-5 z-20 flex h-9 w-9 items-center justify-center rounded-full surface text-fg-muted hover:text-fg";
+  "top-4 app-window:top-3 right-[calc(1.25rem+var(--window-buttons))] z-20 flex h-9 w-9 items-center justify-center rounded-full surface text-fg-muted hover:text-fg";

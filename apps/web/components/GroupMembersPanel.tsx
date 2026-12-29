@@ -87,11 +87,11 @@ export function GroupMembersPanel({
     <aside
       aria-label={t("chat.members.title")}
       style={{ width: clamped }}
-      className={`relative flex h-full shrink-0 flex-col bg-chrome shadow-dialog md:shadow-none ${className}`}
+      className={`relative flex h-full shrink-0 flex-col border-l border-stroke bg-chrome shadow-dialog md:shadow-none ${className}`}
     >
       <ResizeHandle width={clamped} onResize={onResize} />
       <div className="flex min-h-0 flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 pr-(--window-buttons)">
           <h2 className="px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
           <button
             type="button"
