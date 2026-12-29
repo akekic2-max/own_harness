@@ -21,7 +21,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "@/components/ui";
+import { chatHeader, chatHeaderPill, chatSurface, mobileHeader, panelOpenButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -167,77 +167,79 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         className="tinted flex h-dvh"
       >
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
-          <NavRail
-            current={currentNavArea(area, toolsOpen)}
-            waitingGoals={waitingGoals.length}
-            pendingApprovals={approvals.open.length}
-            onOpen={openNavArea}
-            onOpenSettings={() => {
-              setMenuOpen(false);
-              setSettings("models");
-            }}
-          />
-          <Sidebar
-            menuOpen={menuOpen}
-            agents={ws.agents}
-            agentId={ws.agentId}
-            chats={ws.chats}
-            chatId={area ? null : ws.chatId}
-            groups={groups.groups}
-            groupId={groups.groupId}
-            groupOpen={Boolean(activeGroup) || sharedAreaOpen}
-            onSelectAgent={(id) => {
-              closeArea();
-              selectAgent(id);
-            }}
-            onSelectChat={(id) => {
-              showChatArea();
-              openPlace(chatPlace(ws.agentId, id));
-            }}
-            onNewChat={() => {
-              showChatArea();
-              openPlace(chatPlace(ws.agentId));
-            }}
-            onDeleteChat={(id) => {
-              if (!window.confirm(t("common.chat.deleteConfirm"))) return;
-              void ws.deleteChat(id).then(() => tabs.close((tab) => tab.chatId === id));
-            }}
-            onRenameChat={(id, title) => void ws.renameChat(id, title)}
-            onSelectGroup={(id) => {
-              showChatArea();
-              void groups.open(id);
-            }}
-            onNewGroup={() => {
-              setMenuOpen(false);
-              setNewGroupOpen(true);
-            }}
-            onRenameGroup={(id, title) => {
-              void groups.rename(id, title).catch((error: unknown) => {
-                window.alert((error as Error).message);
-              });
-            }}
-            onDeleteGroup={(id) => {
-              if (window.confirm(t("common.group.deleteConfirm"))) {
-                void groups
-                  .remove(id)
-                  .then(() => tabs.close((tab) => tab.groupId === id))
-                  .catch((error: unknown) => {
-                    window.alert((error as Error).message);
-                  });
-              }
-            }}
-            toolsOpen={toolsOpen}
-            newAgentOpen={area === "new"}
-            onNewAgent={() => {
-              setNewBotStarted(true);
-              showArea("new");
-            }}
-            waitingAgents={[...waitingGoals, ...approvals.open.map((item) => item.agent_id)]}
-            onEditAgent={(id) => {
-              selectAgent(id);
-              showArea("agent");
-            }}
-          />
+          <div className="flex min-w-0 bg-chrome">
+            <NavRail
+              current={currentNavArea(area, toolsOpen)}
+              waitingGoals={waitingGoals.length}
+              pendingApprovals={approvals.open.length}
+              onOpen={openNavArea}
+              onOpenSettings={() => {
+                setMenuOpen(false);
+                setSettings("models");
+              }}
+            />
+            <Sidebar
+              menuOpen={menuOpen}
+              agents={ws.agents}
+              agentId={ws.agentId}
+              chats={ws.chats}
+              chatId={area ? null : ws.chatId}
+              groups={groups.groups}
+              groupId={groups.groupId}
+              groupOpen={Boolean(activeGroup) || sharedAreaOpen}
+              onSelectAgent={(id) => {
+                closeArea();
+                selectAgent(id);
+              }}
+              onSelectChat={(id) => {
+                showChatArea();
+                openPlace(chatPlace(ws.agentId, id));
+              }}
+              onNewChat={() => {
+                showChatArea();
+                openPlace(chatPlace(ws.agentId));
+              }}
+              onDeleteChat={(id) => {
+                if (!window.confirm(t("common.chat.deleteConfirm"))) return;
+                void ws.deleteChat(id).then(() => tabs.close((tab) => tab.chatId === id));
+              }}
+              onRenameChat={(id, title) => void ws.renameChat(id, title)}
+              onSelectGroup={(id) => {
+                showChatArea();
+                void groups.open(id);
+              }}
+              onNewGroup={() => {
+                setMenuOpen(false);
+                setNewGroupOpen(true);
+              }}
+              onRenameGroup={(id, title) => {
+                void groups.rename(id, title).catch((error: unknown) => {
+                  window.alert((error as Error).message);
+                });
+              }}
+              onDeleteGroup={(id) => {
+                if (window.confirm(t("common.group.deleteConfirm"))) {
+                  void groups
+                    .remove(id)
+                    .then(() => tabs.close((tab) => tab.groupId === id))
+                    .catch((error: unknown) => {
+                      window.alert((error as Error).message);
+                    });
+                }
+              }}
+              toolsOpen={toolsOpen}
+              newAgentOpen={area === "new"}
+              onNewAgent={() => {
+                setNewBotStarted(true);
+                showArea("new");
+              }}
+              waitingAgents={[...waitingGoals, ...approvals.open.map((item) => item.agent_id)]}
+              onEditAgent={(id) => {
+                selectAgent(id);
+                showArea("agent");
+              }}
+            />
+          </div>
           <button
             aria-label={t("common.menu.close")}
             className="min-w-10 flex-1 scrim md:hidden"
@@ -260,8 +262,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               tabs.add(chatPlace(agent.id));
             }}
           />
-          <div className="flex min-h-0 flex-1">
-            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden border-t border-stroke bg-pane md:rounded-tl-xl md:border-l lg:min-w-(--chat-min-width)">
+          <div className={`flex min-h-0 flex-1 md:mr-(--frame-gap) md:mb-(--frame-gap) ${chatSurface}`}>
+            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden lg:min-w-(--chat-min-width)">
               {activeGroup ? (
                 <GroupChatView
                   group={activeGroup}

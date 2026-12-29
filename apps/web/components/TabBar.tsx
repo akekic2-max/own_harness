@@ -102,7 +102,7 @@ function TabItem(props: {
         onClick={props.onSelect}
         aria-current={props.current ? "page" : undefined}
         title={props.hint}
-        className="flex h-8 w-full items-center gap-2 rounded-lg pr-7 pl-2 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+        className="flex h-8 w-full items-center gap-2 rounded-lg pr-7 pl-2 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-picked aria-[current=page]:shadow-picked aria-[current=page]:text-fg"
       >
         {props.figure}
         <span className="truncate">{props.label}</span>

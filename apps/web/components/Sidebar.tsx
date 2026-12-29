@@ -45,7 +45,7 @@ export function Sidebar(props: Props) {
   return (
     <nav
       aria-label={t("common.sidebar.chats")}
-      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto bg-chrome px-2.5 pt-3 pb-2.5"
+      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto px-3 pt-5 pb-2.5"
     >
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />
@@ -71,7 +71,7 @@ function AddRow(props: { label: string; current?: boolean; onClick: () => void }
       type="button"
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
-      className="mb-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+      className="mb-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-picked aria-[current=page]:shadow-picked aria-[current=page]:text-fg"
     >
       <PlusIcon /> {props.label}
     </button>
@@ -166,7 +166,7 @@ function GroupItem(props: {
         onClick={props.onSelect}
         onDoubleClick={() => setEditing(true)}
         aria-current={props.current ? "page" : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover aria-[current=page]:bg-active"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover aria-[current=page]:bg-picked aria-[current=page]:shadow-picked"
       >
         <AvatarStack agents={members} size="xs" max={3} />
         <span className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ function AgentList(props: Props) {
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover aria-[current=page]:bg-active"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover aria-[current=page]:bg-picked aria-[current=page]:shadow-picked"
             >
               <Avatar agent={agent} />
               <span className="min-w-0">
@@ -402,7 +402,7 @@ function ChatItem(props: {
         onClick={props.onSelect}
         onDoubleClick={() => setEditing(true)}
         aria-current={props.current ? "page" : undefined}
-        className="h-8 min-w-0 flex-1 truncate rounded-lg px-2.5 text-left text-sm text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+        className="h-8 min-w-0 flex-1 truncate rounded-lg px-2.5 text-left text-sm text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-picked aria-[current=page]:shadow-picked aria-[current=page]:text-fg"
       >
         {props.chat.title}
       </button>

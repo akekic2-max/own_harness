@@ -55,6 +55,11 @@
 /* Expose the design tokens below as Tailwind colours (bg-chrome, text-fg, border-stroke, ...). */
 @theme inline {
   --color-chrome: var(--chrome);
+  --color-rail: var(--rail);
+  --color-picked: var(--picked);
+  --color-count: var(--count);
+  --color-profile: var(--profile);
+  --color-on-badge: var(--on-badge);
   --color-pane: var(--pane);
   --color-raised: var(--raised);
   --color-field: var(--field);
@@ -77,6 +82,7 @@
   --color-tint: var(--tint);
 
   --shadow-pane: var(--elev-pane);
+  --shadow-picked: var(--elev-picked);
   --shadow-pop: var(--elev-pop);
   --shadow-dialog: var(--elev-dialog);
   --shadow-control: var(--elev-control);
@@ -92,6 +98,17 @@
   --pane: #ffffff;
   --raised: #ffffff;
   --field: #ffffff;
+
+  /* Die Leiste ganz links ist etwas dunkler als der Hintergrund. Der gewählte Eintrag in Leiste, Menü und
+     Tabs hebt sich hell ab, damit man ihn sofort findet. */
+  --rail: #e3e3e6;
+  --picked: #ffffff;
+  --elev-picked: 0 1px 3px rgb(24 24 26 / 0.1);
+
+  /* Zahl und Profil in der Leiste sehen hell und dunkel gleich aus. Beide tragen dunkle Schrift. */
+  --count: #efb458;
+  --profile: #8b90a0;
+  --on-badge: #111112;
 
   /* Text. */
   --fg: #18181a;
@@ -123,10 +140,12 @@
   --elev-composer: 0 1px 2px rgb(24 24 26 / 0.04), 0 10px 28px -14px rgb(24 24 26 / 0.14);
   --scrim: rgb(24 24 26 / 0.32);
 
-  /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. */
-  --rail-width: 4.5rem;
+  /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. Leiste
+     und Chatfläche halten ringsum denselben Abstand zum Rand des Fensters. */
+  --frame-gap: 0.5rem;
+  --rail-width: 4rem;
   --list-width: 280px;
-  --sidebar-width: calc(var(--rail-width) + var(--list-width));
+  --sidebar-width: calc(var(--frame-gap) + var(--rail-width) + var(--list-width));
   --panel-width: 320px;
   --radius-bubble: 18px;
   /* So passen Leiste, Liste, Chat und Seitenleiste in ein Fenster mit 1024 Pixeln. */
@@ -152,6 +171,9 @@
   color-scheme: dark;
 
   --chrome: #0e0e0f;
+  --rail: #0e0e10;
+  --picked: #313136;
+  --elev-picked: none;
   --pane: #161617;
   --raised: #1d1d1f;
   --field: #0f0f10;
@@ -570,7 +592,7 @@ video,
    Alle Töne werden aus `--tint` gemischt. Nur Karten zu einem Ziel setzen dort die Farbe ihres Bots. */
 .tinted {
   --ink: color-mix(in oklab, var(--tint) 84%, #000);
-  --chrome: color-mix(in oklab, var(--tint) 5%, #f7f7f6);
+  --chrome: color-mix(in oklab, var(--tint) 5%, #fafafa);
   --hover: color-mix(in oklab, var(--tint) 8%, transparent);
   --active: color-mix(in oklab, var(--tint) 14%, transparent);
   --primary: var(--ink);
@@ -584,9 +606,9 @@ video,
 }
 .dark .tinted {
   --ink: color-mix(in oklab, var(--tint) 62%, #fff);
-  --chrome: color-mix(in oklab, var(--tint) 9%, #0e0e0f);
-  --pane: color-mix(in oklab, var(--tint) 5%, #161617);
-  --raised: color-mix(in oklab, var(--tint) 7%, #202022);
+  --chrome: color-mix(in oklab, var(--tint) 9%, #141414);
+  --pane: color-mix(in oklab, var(--tint) 5%, #222224);
+  --raised: color-mix(in oklab, var(--tint) 7%, #2e2e31);
   --hover: color-mix(in oklab, var(--tint) 14%, transparent);
   --active: color-mix(in oklab, var(--tint) 26%, transparent);
   --primary-fg: #0d0f14;

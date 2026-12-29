@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
-import { windowCloseButton } from "./ui";
+import { chatSurface, windowCloseButton } from "./ui";
 
 /**
  * An area such as goals or knowledge. It lies beside the sidebar like the chat, so switching areas
@@ -56,7 +56,7 @@ export function OverlayWindow({
       ref={dialog}
       role="dialog"
       aria-label={label}
-      className="fixed inset-x-0 top-(--tabs-height) bottom-0 z-40 flex animate-fade flex-col overflow-hidden border-t border-stroke bg-pane text-fg md:left-(--sidebar-width) md:z-10 md:rounded-tl-xl md:border-l"
+      className={`fixed inset-x-0 top-(--tabs-height) bottom-0 z-40 flex animate-fade flex-col text-fg md:right-(--frame-gap) md:bottom-(--frame-gap) md:left-(--sidebar-width) md:z-10 ${chatSurface}`}
     >
       <button
         ref={closeButton}
