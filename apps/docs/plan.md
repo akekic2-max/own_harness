@@ -171,7 +171,9 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
      tragen die Farbe ihres Bots.
    - Ganz links wechselt eine schmale Leiste (`NavRail.tsx`) zwischen Chats, Wissen, Ziele, Freigaben
-     und Apps, darunter Einstellungen und Profil. Daneben stehen Bots und Chats.
+     und Apps, darunter Einstellungen und Profil. Sie zeigt nur Symbole, der Name kommt beim Drüberfahren.
+     Daneben stehen Bots und Chats.
+   - Chat und Fenster liegen auf einer hellen Fläche mit runden Ecken (`chatSurface` in `ui.ts`).
    - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
    - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.

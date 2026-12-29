@@ -158,8 +158,17 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   }
   if (creating) {
     return (
-      // Hier gibt es noch keine Seitenleiste, neben der das Fenster Platz lassen müsste.
-      <div style={{ "--sidebar-width": "0px" } as CSSProperties} className="tinted min-h-dvh">
+      // Hier gibt es noch keine Seitenleiste und keine Tabs. Darum hält das Fenster nur den kleinen
+      // Abstand zum Rand und lässt oben die Fensterknöpfe der App frei.
+      <div
+        style={
+          {
+            "--sidebar-width": "var(--frame-gap)",
+            "--tabs-height": "max(var(--frame-gap), var(--titlebar-height))",
+          } as CSSProperties
+        }
+        className="tinted min-h-dvh"
+      >
         <NewAgentDialog
           providers={providers}
           onClose={() => setCreating(false)}

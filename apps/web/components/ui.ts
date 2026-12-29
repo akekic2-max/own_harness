@@ -5,6 +5,14 @@ import type { CSSProperties } from "react";
 /** Sets the colour that `.tinted` in globals.css mixes all its tones from. */
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
+// Helle Fläche mit runden Ecken, auf der der Chat und die Fenster darüber liegen. Auf dem Handy reicht
+// sie bis an den Rand, dort trennt sie nur eine Linie von den Tabs.
+export const chatSurface =
+  "overflow-hidden border-t border-stroke bg-pane md:rounded-2xl md:border md:border-stroke-strong";
+
+// Gewählter Eintrag in Leiste, Menü und Tabs. Er soll überall gleich hervorstehen.
+export const pickedEntry = "aria-[current=page]:bg-picked aria-[current=page]:shadow-picked";
+
 // Runder Knopf oben rechts. Beim Drüberfahren bleibt er liegen.
 const roundButton =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:transform-none! hover:text-fg";

@@ -1,16 +1,19 @@
 "use client";
 
+import Image from "next/image";
 import type { ReactNode } from "react";
+import appLogo from "@/app/icon.png";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { AppsIcon, BookIcon, ChatIcon, CheckIcon, SettingsIcon, TargetIcon } from "./Icons";
+import { pickedEntry } from "./ui";
 
 /** Bereiche, zwischen denen die Leiste wechselt. */
 export type NavArea = "chats" | "knowledge" | "goals" | "approvals" | "apps";
 
 /**
- * Schmale Leiste ganz links: oben die Bereiche, unten Apps, Einstellungen und das Profil. Sie steht
- * getrennt von den Bots, damit deren Liste ruhig bleibt.
+ * Schmale Leiste ganz links: oben das Logo und die Bereiche, unten Apps, Einstellungen und das Profil.
+ * Sie ist ein eigener Block mit runden Ecken, damit die Liste der Bots daneben ruhig bleibt.
  */
 export function NavRail(props: {
   current: NavArea;
@@ -26,8 +29,10 @@ export function NavRail(props: {
   return (
     <nav
       aria-label={t("common.sidebar.areas")}
-      className="flex h-full w-(--rail-width) shrink-0 flex-col gap-1 overflow-y-auto border-r border-stroke bg-chrome px-1.5 py-3 [scrollbar-width:none]"
+      className="my-(--frame-gap) ml-(--frame-gap) flex w-(--rail-width) shrink-0 flex-col items-center gap-1.5 overflow-y-auto rounded-2xl bg-rail py-3 [scrollbar-width:none]"
     >
+      {/* Das Logo kommt direkt als Datei. So braucht der Server auf dem Gerät keine Bilder umzurechnen. */}
+      <Image src={appLogo} alt="" unoptimized className="mb-4 h-10 w-10 shrink-0" />
       <RailItem {...item("chats")} icon={<ChatIcon />} label={t("common.sidebar.chats")} />
       <RailItem {...item("knowledge")} icon={<BookIcon />} label={t("common.sidebar.knowledge")} />
       <RailItem
@@ -49,21 +54,18 @@ export function NavRail(props: {
       />
       <span className="flex-1" />
       <RailItem {...item("apps")} icon={<AppsIcon />} label={t("common.sidebar.apps")} />
-      <button
-        type="button"
+      <RailItem
+        current={false}
         onClick={onOpenSettings}
-        aria-label={t("common.settings.title")}
-        title={t("common.settings.title")}
-        className="flex h-10 w-full shrink-0 items-center justify-center rounded-xl text-fg-muted hover:bg-hover hover:text-fg"
-      >
-        <SettingsIcon />
-      </button>
+        icon={<SettingsIcon />}
+        label={t("common.settings.title")}
+      />
       <button
         type="button"
         onClick={onOpenSettings}
         aria-label={t("common.sidebar.openSettingsAria", { owner })}
         title={owner}
-        className="mx-auto mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-fg"
+        className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-profile text-xs font-semibold text-on-badge"
       >
         {owner.charAt(0).toUpperCase()}
       </button>
@@ -72,8 +74,8 @@ export function NavRail(props: {
 }
 
 /**
- * Ein Bereich: Symbol mit Namen darunter. Die Zahl zeigt, wie viel auf die Person wartet, darum hat
- * sie dieselbe Farbe wie „wartet auf dich“ beim Bot.
+ * Ein Symbol der Leiste. Sein Name erscheint beim Drüberfahren und wird Vorleseprogrammen genannt. Die
+ * Zahl zeigt, wie viel auf die Person wartet. Ohne Namen darunter ist das Symbol größer als sonst.
  */
 function RailItem(props: {
   icon: ReactNode;
@@ -89,14 +91,14 @@ function RailItem(props: {
       type="button"
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
-      className="relative flex w-full shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-2xs font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+      aria-label={count > 0 ? `${props.label}, ${props.countLabel}` : props.label}
+      title={props.label}
+      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg-muted [&>svg]:size-5 hover:bg-hover hover:text-fg aria-[current=page]:text-fg ${pickedEntry}`}
     >
       {props.icon}
-      {props.label}
       {count > 0 && (
         <span
-          aria-label={props.countLabel}
-          className="absolute top-0 left-[calc(50%+4px)] inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning px-1 leading-none font-semibold text-chrome tabular-nums"
+          className="absolute top-0.5 right-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-count px-1 text-2xs leading-none font-semibold text-on-badge tabular-nums"
         >
           {count > 99 ? "99+" : count}
         </span>
