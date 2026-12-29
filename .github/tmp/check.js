@@ -7,7 +7,7 @@ let bad=0;const ok=(n,v,i)=>{console.log((v?'ok: ':'FEHLER: ')+n,i??'');if(!v)ba
 const a=await _electron.launch({executablePath:path.join(D,'node_modules/electron/dist/electron.exe'),args:['--user-data-dir='+path.resolve('ud'),D,'befehl','http://localhost:3000']});
 const w=await a.firstWindow();await wait(3000);ps('shot.ps1','0-offline');console.log('offline:',w.url());
 spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p','3000'],{cwd:A+'/web',env,stdio:'inherit'});
-await w.waitForURL('http://localhost:3000/',{timeout:60000});ok('Oberfläche erscheint nach dem Warten von selbst',true);
+for(let i=0;i<60&&w.url()!=='http://localhost:3000/';i++)await wait(500);await wait(1500);ok('Oberfläche erscheint nach dem Warten von selbst',w.url()==='http://localhost:3000/');
 for(let i=0;i<60;i++){try{if((await fetch('http://localhost:8000/api/health')).ok)break}catch{}await wait(1000)}
 const pref=p=>w.evaluate(p=>{localStorage.setItem('connection',JSON.stringify({url:'http://localhost:8000',code:'',fileToken:''}));localStorage.setItem('preferences',JSON.stringify(p))},p);
 await pref({theme:'dark',language:'en',panelOpen:false});await w.reload();await wait(3000);
