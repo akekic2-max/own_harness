@@ -108,21 +108,17 @@ function MessageBubble(props: BubbleProps) {
       </div>
     );
   }
+  const answering = status !== null;
+  const consults = message.consults ?? [];
+  const finished = consults.filter((consult) => consult.status !== "running");
   // Bricht die Antwort mittendrin ab, schreibt er auch mit dem anderen Bot nicht mehr.
-  const consults = (message.consults ?? []).filter((c) => status || c.status !== "running");
-  const askingBot = consults.some((consult) => consult.status === "running");
+  const running = answering ? consults.filter((consult) => consult.status === "running") : [];
   return (
     <div className="flex pr-4 md:pr-12">
       <div className="min-w-0 flex-1 leading-relaxed">
-        {consults.length > 0 && (
-          <div className={`space-y-0.5 ${message.content ? "mb-1.5" : ""}`}>
-            {consults.map((consult) => (
-              <ConsultRow
-                key={consult.id}
-                consult={consult}
-                agent={agents.find((item) => item.id === consult.agent_id)}
-              />
-            ))}
+        {finished.length > 0 && (
+          <div className={message.content ? "mb-1.5" : ""}>
+            <ConsultRows consults={finished} agents={agents} />
           </div>
         )}
         {message.content && <Markdown text={message.content} />}
@@ -141,8 +137,9 @@ function MessageBubble(props: BubbleProps) {
             ))}
           </div>
         )}
-        {/* Schreibt er gerade mit einem anderen Bot, sagt das schon der Hinweis oben. */}
-        {status && !askingBot && <Status text={status} />}
+        {/* Der laufende Hinweis steht unten statt „Denkt nach“, denn dorthin rollt der Chat. */}
+        <ConsultRows consults={running} agents={agents} />
+        {answering && running.length === 0 && <Status text={status} />}
         {message.error && (
           <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
             {message.error}
@@ -320,6 +317,17 @@ function EmptyState({ agent }: Pick<Props, "agent">) {
       </div>
     </div>
   );
+}
+
+/** Die Hinweise auf andere Bots, einer pro Zeile. */
+function ConsultRows({ consults, agents }: { consults: Consult[]; agents: Agent[] }) {
+  return consults.map((consult) => (
+    <ConsultRow
+      key={consult.id}
+      consult={consult}
+      agent={agents.find((item) => item.id === consult.agent_id)}
+    />
+  ));
 }
 
 /** Kleiner Hinweis, dass der Bot mit einem anderen Bot schreibt oder geschrieben hat. */
