@@ -31,10 +31,9 @@ export function connection(): AgentConnection {
 
 export function saveConnection(next: AgentConnection) {
   localStorage.setItem(KEY, JSON.stringify(next));
-  sessionStorage.removeItem(SWITCHING);
 }
 
-/** Vergisst eine Verbindung, die nicht geklappt hat. */
+/** Löscht die gespeicherte Verbindung. */
 export function forgetConnection() {
   localStorage.removeItem(KEY);
 }
@@ -49,6 +48,9 @@ export function switchAgent() {
 }
 
 export const isSwitchingAgent = () => sessionStorage.getItem(SWITCHING) !== null;
+
+/** Der Browser meldet einen Agent, der nicht antwortet, nur als TypeError ohne Grund. */
+export const isUnreachable = (failure: unknown) => failure instanceof TypeError;
 
 // Eine Tailscale-Adresse wird oft ohne „http://“ und Port kopiert.
 export function agentUrl(input: string): string | null {

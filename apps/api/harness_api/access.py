@@ -69,6 +69,7 @@ _ADMIN_READS = (
     "/api/knowledge/changes",
     "/api/knowledge/curator",
 )
+# Ausnahmen davon: Dokumente beitragen und die eigene Einrichtung abschließen.
 _MEMBER_WRITES = {("POST", "/api/knowledge/documents"), ("PUT", "/api/setup/finished")}
 # Was jemand an einem freigeschalteten Bot darf: chatten und an Zielen arbeiten. Rolle, Gedächtnis,
 # Apps, Modell und Löschen bleiben beim Besitzer.

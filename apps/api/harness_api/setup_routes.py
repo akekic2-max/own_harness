@@ -43,7 +43,7 @@ def setup_router(
     access = ModelAccess(settings)
 
     # Die Oberfläche fragt das beim Start. Daran erkennt sie, ob der Zugangscode stimmt und ob
-    # noch ein Modell-Anbieter fehlt.
+    # noch ein Modell-Anbieter fehlt und ob diese Person die Einrichtung schon hinter sich hat.
     @router.get("/api/setup")
     def status(request: Request) -> dict[str, object]:
         person = person_of(request)
@@ -56,6 +56,7 @@ def setup_router(
             "team": people.admin_hash is not None,
         }
 
+    # Meldet die Oberfläche am Ende der Einrichtung, damit sie in keinem Fenster noch einmal kommt.
     @router.put("/api/setup/finished", status_code=204)
     def finish(request: Request) -> None:
         people.finish_setup(person_of(request))

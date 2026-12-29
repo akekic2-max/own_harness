@@ -5,7 +5,13 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
 import { api, type Agent, type Provider } from "@/lib/api";
-import { isSwitchingAgent, LOCAL_URL, savedConnection, saveConnection } from "@/lib/connection";
+import {
+  isSwitchingAgent,
+  isUnreachable,
+  LOCAL_URL,
+  savedConnection,
+  saveConnection,
+} from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { MeContext, type Me } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
@@ -26,6 +32,23 @@ type Step =
   | "bot"
   | "apps"
   | "ready";
+
+// Scheitert das Merken, etwa bei einem älteren Server, ist das kein Grund, die App nicht zu öffnen.
+const rememberFinished = () => void api.finishSetup().catch(() => {});
+
+/**
+ * Ein neues Fenster kennt noch keine Verbindung. Ist der Agent auf diesem Gerät schon eingerichtet,
+ * verbindet es sich von selbst mit ihm. Ein Agent mit Zugangscode lehnt das ab, dann wird gefragt.
+ */
+async function connectToThisDevice(): Promise<boolean> {
+  const setup = await api.setup().catch((failure: unknown) => {
+    if (isUnreachable(failure)) throw failure;
+    return null;
+  });
+  if (!setup?.ready && !setup?.finished) return false;
+  saveConnection({ url: LOCAL_URL, code: "", fileToken: setup.file_token });
+  return true;
+}
 
 /**
  * Führt vom ersten Start zum fertigen Bot: erst die Begrüßung, dann nur, was noch fehlt (Verbindung,
@@ -55,12 +78,6 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
     setStep("ready");
   }, []);
 
-  // Scheitert das Merken, etwa bei einem älteren Server, ist das kein Grund, die App nicht zu öffnen.
-  const open = useCallback((person: Me, withTour = false) => {
-    void api.finishSetup().catch(() => {});
-    onReady(person, withTour);
-  }, [onReady]);
-
   // Der Server sagt, was noch fehlt. So kann man jederzeit abbrechen und später weitermachen. Wer
   // einen eigenen Bot hat, ist auch ohne Vermerk fertig, denn den Vermerk gab es früher nicht. Ganz
   // ohne Bots hätte die App nichts zu zeigen, dann geht es immer beim ersten Bot weiter.
@@ -74,31 +91,22 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
     }
     const agents = await api.agents();
     const finished = setup.finished || agents.some((agent) => agent.owned);
-    if (finished && agents.length > 0) open(person);
-    else await showBotStep(agents);
-  }, [open, showBotStep]);
-
-  // Ein neues Fenster kennt noch keine Verbindung. Ist der Agent auf diesem Gerät schon
-  // eingerichtet, verbindet es sich von selbst mit ihm.
-  const start = useCallback(async () => {
-    if (isSwitchingAgent()) {
-      setStep("connect");
+    if (!finished || agents.length === 0) {
+      await showBotStep(agents);
       return;
     }
-    if (!savedConnection()) {
-      const local = await api.setup().catch(() => null);
-      if (!local?.ready) {
-        setStep("welcome");
-        return;
-      }
-      saveConnection({ url: LOCAL_URL, code: "", fileToken: local.file_token });
-    }
+    if (!setup.finished) rememberFinished();
+    onReady(person);
+  }, [onReady, showBotStep]);
+
+  // Hat man auf „Anderen Agent verbinden“ getippt, geht es ohne Begrüßung zur Auswahl.
+  const start = useCallback(async () => {
     try {
-      await check();
+      if (savedConnection() || (!isSwitchingAgent() && (await connectToThisDevice()))) await check();
+      else setStep(isSwitchingAgent() ? "connect" : "welcome");
     } catch (failure) {
-      // Der Browser meldet einen nicht erreichbaren Agent nur als TypeError. Die Verbindung selbst
-      // stimmt dann, also wird gewartet statt neu gefragt.
-      const unreachable = failure instanceof TypeError;
+      // Die Verbindung selbst stimmt, wenn nur niemand antwortet. Dann wird gewartet statt gefragt.
+      const unreachable = isUnreachable(failure);
       setError(unreachable ? null : (failure as Error).message);
       setStep(unreachable ? "offline" : "connect");
     }
@@ -106,7 +114,11 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
 
   useEffect(() => void start(), [start]);
 
-  const finish = (withTour = false) => me && open(me, withTour);
+  const finish = (withTour = false) => {
+    if (!me) return;
+    rememberFinished();
+    onReady(me, withTour);
+  };
 
   if (step === "checking") return <LoadingScreen />;
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
