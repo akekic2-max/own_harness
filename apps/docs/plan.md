@@ -229,3 +229,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
 
 `npm run lint`, `npm run build`, Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
 Backend-Tests (`uv run pytest`) wenn API berührt. Für Tools gilt die Test-Regel in `CLAUDE.md`.
+16. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
+   - Der aktive Tab folgt dem, was zu sehen ist. Kein anderer Teil der Oberfläche muss die Tabs kennen.
+   - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
+     eine laufende Antwort weiterhin ab.
+   - Im App-Fenster ist die Zeile zugleich der obere Rand mit den Fensterknöpfen.

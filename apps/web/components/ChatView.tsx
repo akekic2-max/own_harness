@@ -21,6 +21,7 @@ type Props = {
   agents?: Agent[];
   chatId: string | null;
   messages: Message[];
+  loading: boolean;
   activity: string | null;
   streaming: boolean;
   onRegenerate: () => void;
@@ -38,6 +39,8 @@ export function ChatView(props: Props) {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, activity]);
 
+  // Beim Wechsel in einen anderen Tab blitzt sonst kurz das Startbild auf.
+  if (props.loading) return null;
   if (messages.length === 0) {
     return <EmptyState agent={agent} />;
   }

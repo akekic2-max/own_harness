@@ -25,10 +25,10 @@ function createWindow() {
     minHeight: 480,
     icon,
     backgroundColor: "#161617",
-    // Der Balken fällt weg, die drei Fensterknöpfe liegen durchsichtig über der Oberfläche. Ihr Grau
+    // Der Balken fällt weg, die drei Fensterknöpfe liegen durchsichtig neben den Tabs. Ihr Grau
     // ist auf hellem und dunklem Grund lesbar. Platz und Griff zum Verschieben: globals.css.
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8e", height: 60 },
+    titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8e", height: 44 },
   });
   // Heftet man das offene Fenster an die Taskleiste, startet es später die Harness und nicht nur
   // ein leeres Fenster.

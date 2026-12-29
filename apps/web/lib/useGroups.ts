@@ -10,6 +10,7 @@ import {
   type MediaItem,
 } from "./api";
 import { useT } from "./i18n";
+import { useRuns } from "./useRuns";
 
 /** Eine Nachricht auf dem Bildschirm. „pending“ heißt: Der Bot schreibt noch daran. */
 export type GroupViewMessage = {
@@ -44,9 +45,11 @@ export function useGroups(agents: Agent[]) {
   const { t, language } = useT();
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<GroupViewMessage[]>([]);
+  const [loaded, setLoaded] = useState<GroupViewMessage[]>([]);
+  const answers = useRuns<GroupViewMessage>();
+  // Wahr, sobald die Liste einmal abgefragt ist, auch wenn das nicht geklappt hat.
+  const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [streaming, setStreaming] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
@@ -54,14 +57,18 @@ export function useGroups(agents: Agent[]) {
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
   const groupIdRef = useRef<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
   const counter = useRef(0);
+  // Antworten hier gerade Bots, zählt ihr Verlauf. Der geladene kennt die neuen Antworten noch nicht.
+  const run = groupId ? answers.runs[groupId] : undefined;
+  const messages = run?.messages ?? loaded;
 
   const refresh = useCallback(async () => {
     try {
       setGroups(await api.groups());
     } catch {
       // Keep the sidebar section empty while the groups API is unavailable.
+    } finally {
+      setReady(true);
     }
   }, []);
 
@@ -75,20 +82,19 @@ export function useGroups(agents: Agent[]) {
   }, []);
 
   // Öffnet einen Gruppenchat. Kommt die Antwort erst nach einem weiteren Wechsel, wird sie
-  // verworfen.
+  // verworfen. Bots, die im vorigen Chat noch antworten, machen dort weiter.
   const open = useCallback(
     async (id: string) => {
-      abort.current?.abort();
-      abort.current = null;
       select(id);
-      setMessages([]);
+      setLoaded([]);
       setLimitReached(false);
       setSendError(null);
+      if (answers.isRunning(id)) return setLoading(false);
       setLoading(true);
       try {
         const list = await api.groupMessages(id);
         if (groupIdRef.current === id) {
-          setMessages(list.map((message) => toView(message, agentsRef.current)));
+          setLoaded(list.map((message) => toView(message, agentsRef.current)));
         }
       } catch (failure) {
         if (groupIdRef.current === id) setSendError((failure as Error).message);
@@ -96,16 +102,13 @@ export function useGroups(agents: Agent[]) {
         if (groupIdRef.current === id) setLoading(false);
       }
     },
-    [select],
+    [answers.isRunning, select],
   );
 
   const close = useCallback(() => {
-    abort.current?.abort();
-    abort.current = null;
     select(null);
-    setMessages([]);
+    setLoaded([]);
     setLoading(false);
-    setStreaming(false);
     setLimitReached(false);
     setSendError(null);
   }, [select]);
@@ -137,10 +140,11 @@ export function useGroups(agents: Agent[]) {
   const remove = useCallback(
     async (id: string) => {
       await api.deleteGroup(id);
+      answers.stop(id);
       setGroups((list) => list.filter((group) => group.id !== id));
       if (groupIdRef.current === id) close();
     },
-    [close],
+    [answers.stop, close],
   );
 
   // Schickt eine Nachricht. Mehrere Bots antworten nacheinander, jeder bekommt eine eigene
@@ -148,13 +152,13 @@ export function useGroups(agents: Agent[]) {
   const send = useCallback(
     async (content: string) => {
       const target = groupIdRef.current;
-      if (!target || abort.current) return;
+      if (!target || answers.isRunning(target)) return;
       setSendError(null);
       setLimitReached(false);
       const sameGroup = () => groupIdRef.current === target;
       const userKey = `local-user-${++counter.current}`;
-      setMessages((list) => [
-        ...list,
+      const signal = answers.start(target, [
+        ...messages,
         {
           key: userKey,
           role: "user",
@@ -169,15 +173,10 @@ export function useGroups(agents: Agent[]) {
 
       // Welcher Bot gerade in welche Nachricht schreibt.
       const cards = new Map<string, string>();
-      const controller = new AbortController();
-      abort.current = controller;
-      setStreaming(true);
-      const patch = (key: string, change: (message: GroupViewMessage) => GroupViewMessage) => {
-        if (!sameGroup()) return;
-        setMessages((list) =>
-          list.map((message) => (message.key === key ? change(message) : message)),
-        );
-      };
+      const update = (change: (list: GroupViewMessage[]) => GroupViewMessage[]) =>
+        answers.change(target, (running) => ({ messages: change(running.messages) }));
+      const patch = (key: string, change: (message: GroupViewMessage) => GroupViewMessage) =>
+        update((list) => list.map((message) => (message.key === key ? change(message) : message)));
 
       try {
         await sendGroupMessage(
@@ -185,12 +184,11 @@ export function useGroups(agents: Agent[]) {
           content,
           (event) => {
             if (event.event === "turn") {
-              if (!sameGroup()) return;
               const key = `turn-${++counter.current}`;
               cards.set(event.agent_id, key);
               const name =
                 agentsRef.current.find((agent) => agent.id === event.agent_id)?.name ?? event.name;
-              setMessages((list) => [
+              update((list) => [
                 ...list,
                 {
                   key,
@@ -228,32 +226,23 @@ export function useGroups(agents: Agent[]) {
               if (event.limit_reached && sameGroup()) setLimitReached(true);
             }
           },
-          controller.signal,
+          signal,
         );
       } catch (failure) {
-        if (sameGroup()) {
-          if (controller.signal.aborted) {
-            setMessages((list) =>
-              list.map((message) =>
-                message.pending ? { ...message, pending: false, error: t("common.chat.aborted") } : message,
-              ),
-            );
-          } else {
-            setSendError((failure as Error).message);
-            setMessages((list) =>
-              list.map((message) => (message.pending ? { ...message, pending: false } : message)),
-            );
-          }
-        }
+        const error = signal.aborted ? t("common.chat.aborted") : null;
+        update((list) =>
+          list.map((message) => (message.pending ? { ...message, pending: false, error } : message)),
+        );
+        if (!signal.aborted && sameGroup()) setSendError((failure as Error).message);
       } finally {
-        if (abort.current === controller) abort.current = null;
+        const list = answers.finish(target);
         if (sameGroup()) {
-          setStreaming(false);
-          if (!controller.signal.aborted) {
+          setLoaded(list);
+          if (!signal.aborted) {
             try {
-              const list = await api.groupMessages(target);
-              if (sameGroup()) {
-                setMessages(list.map((message) => toView(message, agentsRef.current)));
+              const stored = await api.groupMessages(target);
+              if (sameGroup() && !answers.isRunning(target)) {
+                setLoaded(stored.map((message) => toView(message, agentsRef.current)));
               }
             } catch {
               // Keep the streamed messages if the reload fails.
@@ -263,20 +252,20 @@ export function useGroups(agents: Agent[]) {
         void refresh();
       }
     },
-    [refresh, t],
+    [answers, messages, refresh, t],
   );
-
-  const stop = useCallback(() => abort.current?.abort(), []);
 
   const group = groups.find((entry) => entry.id === groupId) ?? null;
 
   return {
     groups,
+    ready,
     group,
     groupId,
     messages,
     loading,
-    streaming,
+    streaming: run !== undefined,
+    running: Object.keys(answers.runs).length,
     limitReached,
     sendError,
     refresh,
@@ -287,6 +276,6 @@ export function useGroups(agents: Agent[]) {
     remove,
     updateMembers,
     send,
-    stop,
+    stop: () => groupId && answers.stop(groupId),
   };
 }
