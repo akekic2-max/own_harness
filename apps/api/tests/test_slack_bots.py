@@ -338,6 +338,15 @@ def test_wrong_key_names_its_field_and_only_its_beginning(client: TestClient) ->
     assert "The first field holds a key that starts with “xoxp-”" in answer.json()["detail"]
 
 
+def test_mention_without_text_is_answered(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    model.replies = iter([AIMessage(content="Ja, bitte?")])
+    join(client, slack)
+    slack.mention("", ts="60.0")
+    slack.wait(lambda: "Ja, bitte?" in slack.texts())
+
+
 def test_bot_is_told_about_a_file_it_cannot_read() -> None:
     event = {"type": "message", "channel_type": "im", "subtype": "file_share", "files": [{}]}
     message = read_message({**event, "user": "U1", "channel": "D1", "ts": "1.0"}, BOT_USER)

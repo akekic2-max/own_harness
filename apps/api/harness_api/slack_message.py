@@ -18,6 +18,7 @@ ALLOW = "allow"
 REJECT = "reject"
 # So viel aus einem Thread liest der Bot höchstens mit, und zwar das Neueste.
 THREAD_LIMIT = 12_000
+NAME_ONLY = "(Du wurdest in Slack erwähnt, ohne weiteren Text.)"
 FILES_NOTE = "(An der Slack-Nachricht hängt eine Datei. Dateien aus Slack kannst du nicht öffnen.)"
 
 
@@ -98,6 +99,9 @@ def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
     # Dateien liest der Bot nicht. Weiß er davon, sagt er es, statt darüber hinwegzugehen.
     if event.get("files"):
         text = f"{text}\n\n{FILES_NOTE}".strip()
+    # Wer nur den Namen schreibt, will trotzdem eine Antwort, im Thread meist zu dem dort.
+    if mention and not text:
+        text = NAME_ONLY
     if not text or not event.get("user"):
         return None
     # Im Kanal bekommt jede Frage einen Thread, eine Direktnachricht geht einfach weiter.

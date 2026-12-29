@@ -206,8 +206,9 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Er antwortet nur der Person, die ihn hinzugefügt hat. Weitere Personen sind bewusst noch nicht
      vorgesehen.
    - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
-   - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
-     Klappt die Anmeldung dort, kann der Weg mit zwei Schlüsseln weg.
+   - Mit echtem Slack klappen das Hinzufügen nur mit der Anmeldung und die Antwort im Thread auf eine
+     Erwähnung. Der Weg mit zwei Schlüsseln wurde dafür nicht gebraucht und kann weg.
+   - Offen sind dort Direktnachrichten, Freigaben per Knopf und Bilder.
 
 ## Prüfung pro Schritt
 
