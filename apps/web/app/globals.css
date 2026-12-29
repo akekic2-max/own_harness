@@ -98,8 +98,8 @@
   --raised: #ffffff;
   --field: #ffffff;
 
-  /* Leiste, Menü und Tabs liegen direkt auf dem Hintergrund. So gibt es nur zwei Töne: diesen und den der
-     Chatfläche. Der gewählte Eintrag hebt sich hell ab, damit man ihn sofort findet. */
+  /* Leiste, Menü und Tabs liegen direkt auf dem Hintergrund. So gibt es nur zwei Flächen: den Hintergrund
+     (`--chrome`) und den Chat (`--pane`). Der gewählte Eintrag hebt sich hell ab, damit man ihn sofort findet. */
   --picked: #ffffff;
   --elev-picked: 0 1px 3px rgb(24 24 26 / 0.1);
 
