@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
@@ -12,8 +12,8 @@ type TFn = ReturnType<typeof useT>["t"];
 
 type Props = {
   agent: Agent;
-  streaming: boolean;
-  uploadTick: number;
+  /** Lädt die Bibliothek neu, sobald sich der Wert ändert. */
+  libraryTick: number;
   onClose: () => void;
   onOpenWindow: () => void;
   width: number;
@@ -82,20 +82,12 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (wi
 
 /** Leiste rechts neben dem Chat mit der Bibliothek des Bots. */
 export function AgentPanel(props: Props) {
-  const { agent, streaming, uploadTick, onClose } = props;
+  const { agent, libraryTick, onClose } = props;
   const { t } = useT();
 
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(true);
-  const [libraryTick, setLibraryTick] = useState(0);
-  const wasStreaming = useRef(streaming);
-
-  // Nach jeder Antwort neu laden, denn der Bot kann dabei Dateien erstellt haben.
-  useEffect(() => {
-    if (wasStreaming.current && !streaming) setLibraryTick((n) => n + 1);
-    wasStreaming.current = streaming;
-  }, [streaming]);
 
   useEffect(() => {
     let active = true;
@@ -116,7 +108,7 @@ export function AgentPanel(props: Props) {
     return () => {
       active = false;
     };
-  }, [agent.id, uploadTick, libraryTick]);
+  }, [agent.id, libraryTick]);
 
   return (
     <aside
@@ -124,8 +116,8 @@ export function AgentPanel(props: Props) {
       className="relative hidden h-full flex-col border-l border-stroke bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
-      {/* Steht über dem scrollenden Teil, damit der Knopf neben den Fensterknöpfen stehen bleibt. */}
-      <div className="flex justify-end pt-(--round-button-top) pr-(--round-button-right)">
+      {/* Steht über dem scrollenden Teil, damit der Knopf immer erreichbar bleibt. */}
+      <div className="flex justify-end pt-3 pr-4">
         <button
           type="button"
           onClick={onClose}

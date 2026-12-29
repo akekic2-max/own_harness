@@ -208,6 +208,18 @@ Sonst ruht er. Das gilt für Chats,
 Gruppenchats, Fragen anderer Bots und tägliche Läufe. Bei einem freigeschalteten Bot sehen es alle, die
 ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 
+## Tabs
+
+Oben stehen die offenen Chats als Tabs, mit Figur und Name des Bots. Hat ein Bot mehrere Tabs, steht dort
+der Titel des Chats. Auch Gruppenchats haben Tabs.
+
+- **Öffnen:** Das Plus öffnet einen neuen Chat mit dem gewählten Bot. Was du danach links anklickst,
+  erscheint in diesem Tab.
+- **Wechseln:** Die Bots arbeiten im Hintergrund weiter, und angefangene Nachrichten bleiben stehen. Ein
+  Klick auf einen Bot links führt zu seinem Tab, wenn er schon einen hat.
+- **Schließen:** Das Kreuz schließt nur den Tab, der Chat bleibt im Verlauf.
+- **Beim nächsten Start** sind dieselben Tabs wieder da. Angefangene Nachrichten nicht.
+
 ## Wissen
 
 In der schmalen Leiste ganz links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier

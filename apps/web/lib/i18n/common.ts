@@ -14,6 +14,10 @@ const de = {
   "page.backendHint": "Läuft das Backend (apps/api)?",
   "menu.open": "Menü öffnen",
   "menu.close": "Menü schließen",
+  "tabs.label": "Geöffnete Tabs",
+  "tabs.new": "Neuer Tab",
+  "tabs.close": "Tab „{title}“ schließen",
+
   "panel.close": "Panel schließen",
   "agent.edit": "Agent bearbeiten",
   "agent.editAria": "Agent {name} bearbeiten",
@@ -176,6 +180,10 @@ const en: Record<keyof typeof de, string> = {
   "page.backendHint": "Is the backend (apps/api) running?",
   "menu.open": "Open menu",
   "menu.close": "Close menu",
+  "tabs.label": "Open tabs",
+  "tabs.new": "New tab",
+  "tabs.close": "Close tab “{title}”",
+
   "panel.close": "Close panel",
   "agent.edit": "Edit agent",
   "agent.editAria": "Edit agent {name}",

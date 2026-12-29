@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mentionHandle, type Agent } from "@/lib/api";
 import { useDictation } from "@/lib/dictation/useDictation";
+import { useDraft } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
@@ -11,6 +12,8 @@ import { DictateButton } from "./DictateButton";
 import { SendIcon, StopIcon } from "./Icons";
 
 type Props = {
+  /** Unter diesem Namen bleibt die angefangene Nachricht liegen. */
+  draftKey: string;
   groupTitle: string;
   members: Agent[];
   streaming: boolean;
@@ -25,10 +28,11 @@ type Mention = { start: number; query: string };
 const MENTION_TOKEN = /(?:^|[\s(])@([^\s@]*)$/;
 
 /** Eingabefeld im Gruppenchat. Nach „@“ erscheint eine Liste der Bots, die man ansprechen kann. */
-export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }: Props) {
+export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend, onStop }: Props) {
   const { prefs } = usePreferences();
   const { t } = useT();
-  const [text, setText] = useState("");
+  const { draft, setText } = useDraft(draftKey);
+  const { text } = draft;
   const [mention, setMention] = useState<Mention | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);

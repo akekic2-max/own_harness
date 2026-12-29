@@ -91,8 +91,8 @@ export function GroupMembersPanel({
       className={`relative flex h-full flex-col border-l border-stroke bg-chrome shadow-dialog md:shadow-none ${className}`}
     >
       <ResizeHandle width={clamped} onResize={onResize} />
-      <div className="flex min-h-0 flex-1 flex-col p-4 pt-(--round-button-top)">
-        <div className="flex h-9 shrink-0 items-center justify-between gap-2 pr-(--window-buttons)">
+      <div className="flex min-h-0 flex-1 flex-col p-4 pt-3">
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2">
           <h2 title={t("chat.members.title")} className="min-w-0 truncate px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
           <button
             type="button"

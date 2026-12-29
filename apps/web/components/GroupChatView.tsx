@@ -13,6 +13,8 @@ import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "./ui"
 
 type Props = {
   group: Group;
+  /** Unter diesem Namen bleibt die angefangene Nachricht liegen. */
+  draftKey: string;
   agents: Agent[];
   messages: GroupViewMessage[];
   loading: boolean;
@@ -61,7 +63,7 @@ export function GroupChatView(props: Props) {
         </button>
       </header>
 
-      <header className={chatHeader(panelOpen)}>
+      <header className={chatHeader}>
         <button
           type="button"
           aria-label={t("chat.group.toggleBots")}
@@ -119,7 +121,8 @@ export function GroupChatView(props: Props) {
       )}
 
       <GroupComposer
-        key={group.id}
+        key={props.draftKey}
+        draftKey={props.draftKey}
         groupTitle={group.title}
         members={members}
         streaming={streaming}

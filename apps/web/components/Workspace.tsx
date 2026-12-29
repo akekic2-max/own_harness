@@ -18,6 +18,7 @@ import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
+import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "@/components/ui";
@@ -28,6 +29,7 @@ import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useProviders } from "@/lib/useProviders";
+import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
 import { useWorkspace } from "@/lib/useWorkspace";
 
 /** Bereiche, die über dem Chat liegen. Es ist immer höchstens einer offen. */
@@ -35,7 +37,8 @@ type Area = "new" | "agent" | "goals" | "knowledge" | "approvals";
 
 /**
  * Der Hauptbildschirm. Er hält fest, welcher Bereich offen ist, und gibt Daten und Aktionen an
- * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats) und useGroups (Gruppenchats).
+ * alle Teile weiter. Die Daten selbst liegen in useWorkspace (Chats), useGroups (Gruppenchats) und
+ * useTabs (offene Tabs).
  */
 export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const ws = useWorkspace();
@@ -55,14 +58,20 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const { providers, checking, refresh } = useProviders();
   const { t, language } = useT();
   const panelOpen = prefs.panelOpen;
-  const approvals = useApprovals(`${ws.streaming}-${ws.chatId}`, ws.reloadChat);
-  const working = useActivity(`${ws.streaming}-${groups.streaming}`);
-  // Auf dem Handy liegen Menü und Apps über dem Chat. Nach einer Auswahl machen sie Platz.
-  const close = <T,>(fn: (arg: T) => unknown) => (arg: T) => {
-    setMenuOpen(false);
-    setToolsOpen(false);
-    fn(arg);
-  };
+  const approvals = useApprovals(`${ws.running}-${ws.chatId}`, ws.reloadChat);
+  const working = useActivity(`${ws.running}-${groups.running}`);
+  const tabs = useTabs({
+    place: groups.group
+      ? { agentId: null, chatId: null, groupId: groups.group.id }
+      : chatPlace(ws.agentId, ws.chatId),
+    ready: Boolean(ws.agent) && groups.ready,
+    exists: (tab) =>
+      tab.groupId
+        ? groups.groups.some((group) => group.id === tab.groupId)
+        : ws.agents.some((agent) => agent.id === tab.agentId),
+    chatTitles: ws.chats,
+    onOpen: openPlace,
+  });
 
   // Welche Ziele auf eine Antwort warten: für die Zahl neben „Ziele“ und den Hinweis beim Bot.
   const refreshWaitingGoals = useCallback(() => {
@@ -82,7 +91,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   }, []);
 
   // Erst wenn der Chat da ist: So kann der Fokus nach der Tour ins Eingabefeld zurück.
-  const chatReady = Boolean(ws.agent);
+  const chatReady = tabs.tabs.length > 0;
   useEffect(() => {
     if (startWithTour && chatReady) setTourOpen(true);
   }, [startWithTour, chatReady]);
@@ -104,20 +113,41 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   };
   const closeArea = () => showArea(null);
 
+  // Zeigt, was in einem Tab offen ist.
+  function openPlace({ agentId, chatId, groupId }: Place) {
+    if (groupId) return void groups.open(groupId);
+    groups.close();
+    ws.show(agentId, chatId);
+  }
+
+  // Hat der Bot schon einen Tab, geht es dort weiter statt mit einem leeren Chat.
+  function selectAgent(id: string) {
+    const open = tabs.tabs.find((tab) => tab.agentId === id);
+    if (id === ws.agentId) groups.close();
+    else if (open) tabs.activate(open);
+    else openPlace(chatPlace(id));
+  }
+
+  // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter dem Menü liegt.
+  const showChatArea = () => {
+    closeArea();
+    setToolsOpen(false);
+  };
+
   // Nach der Tour soll der Chat zu sehen sein, egal was vorher offen war.
   const startTour = () => {
     setSettings(null);
-    closeArea();
-    groups.close();
-    setToolsOpen(false);
+    showChatArea();
     setTourOpen(true);
   };
 
   if (ws.loadError) return <Notice text={t(ws.loadError)} hint={t("common.page.backendHint")} />;
-  if (!ws.agent) return <LoadingScreen />;
+  if (!ws.agent || !chatReady) return <LoadingScreen />;
   const agent = ws.agent;
   const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;
+  // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
+  const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
 
   // „Chats“ und „Apps“ sind keine Fenster über dem Chat, sondern das, was darunter liegt. Darum
   // schließen sie nur das offene Fenster. Die Apps gehören zu einem Bot, nicht zu einer Gruppe.
@@ -125,7 +155,6 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     if (next === "chats" || next === "apps") {
       closeArea();
       setToolsOpen(next === "apps");
-      if (next === "apps") groups.close();
       return;
     }
     if (next === "approvals") void approvals.load();
@@ -158,27 +187,24 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             groupId={groups.groupId}
             groupOpen={Boolean(activeGroup) || sharedAreaOpen}
             onSelectAgent={(id) => {
-              groups.close();
               closeArea();
-              ws.selectAgent(id);
+              selectAgent(id);
             }}
             onSelectChat={(id) => {
-              groups.close();
-              closeArea();
-              close(ws.openChat)(id);
+              showChatArea();
+              openPlace(chatPlace(ws.agentId, id));
             }}
             onNewChat={() => {
-              groups.close();
-              closeArea();
-              close(ws.newChat)(undefined);
+              showChatArea();
+              openPlace(chatPlace(ws.agentId));
             }}
             onDeleteChat={(id) => {
-              if (window.confirm(t("common.chat.deleteConfirm"))) void ws.deleteChat(id);
+              if (!window.confirm(t("common.chat.deleteConfirm"))) return;
+              void ws.deleteChat(id).then(() => tabs.close((tab) => tab.chatId === id));
             }}
             onRenameChat={(id, title) => void ws.renameChat(id, title)}
             onSelectGroup={(id) => {
-              closeArea();
-              setToolsOpen(false);
+              showChatArea();
               void groups.open(id);
             }}
             onNewGroup={() => {
@@ -192,9 +218,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             }}
             onDeleteGroup={(id) => {
               if (window.confirm(t("common.group.deleteConfirm"))) {
-                void groups.remove(id).catch((error: unknown) => {
-                  window.alert((error as Error).message);
-                });
+                void groups
+                  .remove(id)
+                  .then(() => tabs.close((tab) => tab.groupId === id))
+                  .catch((error: unknown) => {
+                    window.alert((error as Error).message);
+                  });
               }
             }}
             toolsOpen={toolsOpen}
@@ -205,7 +234,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             }}
             waitingAgents={[...waitingGoals, ...approvals.open.map((item) => item.agent_id)]}
             onEditAgent={(id) => {
-              ws.selectAgent(id);
+              selectAgent(id);
               showArea("agent");
             }}
           />
@@ -215,123 +244,146 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onClick={() => setMenuOpen(false)}
           />
         </div>
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-pane md:border-l lg:min-w-(--chat-min-width) md:border-stroke">
-          {activeGroup ? (
-            <GroupChatView
-              group={activeGroup}
-              agents={ws.agents}
-              messages={groups.messages}
-              loading={groups.loading}
-              streaming={groups.streaming}
-              limitReached={groups.limitReached}
-              sendError={groups.sendError}
-              panelOpen={groupPanelOpen}
-              onTogglePanel={() => setGroupPanelOpen((open) => !open)}
-              onOpenMenu={() => setMenuOpen(true)}
-              onSend={(text) => void groups.send(text)}
-              onStop={groups.stop}
-            />
-          ) : (
-            <>
-              <header className={mobileHeader}>
-                <button aria-label={t("common.menu.open")} onClick={() => setMenuOpen(true)}>
-                  <MenuIcon className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("common.agent.edit")}
-                  onClick={() => showArea("agent")}
-                  className="min-w-0 truncate text-sm font-medium"
-                >
-                  {agent.name}
-                </button>
-              </header>
-              <header className={chatHeader(panelOpen)}>
-                <button
-                  type="button"
-                  aria-label={t("common.agent.toggleDetails")}
-                  aria-pressed={panelOpen}
-                  onClick={() => update({ panelOpen: !panelOpen })}
-                  className={chatHeaderPill}
-                >
-                  <Avatar agent={agent} size="sm" />
-                  <span className="truncate">{agent.name}</span>
-                  <ChevronIcon
-                    className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
-                  />
-                </button>
-                {!panelOpen && (
-                  <button
-                    aria-label={t("common.agent.toggleDetails")}
-                    onClick={() => update({ panelOpen: true })}
-                    className={panelOpenButton}
-                  >
-                    <PanelIcon />
-                  </button>
-                )}
-              </header>
-              <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
-                {toolsOpen ? (
-                  <ToolsView agent={agent} />
-                ) : (
-                  <ChatView
-                    agent={agent}
-                    agents={ws.agents}
-                    chatId={ws.chatId}
-                    messages={ws.messages}
-                    activity={ws.activity}
-                    streaming={ws.streaming}
-                    onRegenerate={() => void ws.regenerate()}
-                    onDecide={(id, decision) => void ws.decide(id, decision)}
-                  />
-                )}
-              </div>
-              {!toolsOpen && (
-                <Composer
-                  agentName={agent.name}
-                  streaming={ws.streaming}
-                  onSend={(text, files) => void ws.send(text, files)}
-                  onStop={ws.stop}
-                  onAttach={ws.attach}
-                  model={agent.model}
-                  canChangeModel={agent.owned}
-                  providers={providers}
-                  onModelChange={(choice) => void ws.setModel(choice)}
-                />
-              )}
-            </>
-          )}
-        </main>
-        {!activeGroup && panelOpen && (
-          <AgentPanel
-            agent={agent}
-            streaming={ws.streaming}
-            uploadTick={ws.uploadTick}
-            onClose={() => update({ panelOpen: false })}
-            onOpenWindow={() => showArea("agent")}
-            width={prefs.panelWidth}
-            onResize={(panelWidth) => update({ panelWidth })}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TabBar
+            tabs={tabs.tabs}
+            shown={area || toolsOpen ? null : tabs.active}
+            agents={ws.agents}
+            groups={groups.groups}
+            onSelect={(tab) => {
+              showChatArea();
+              if (tab.key !== tabs.active) tabs.activate(tab);
+            }}
+            onClose={(tab) => tabs.close((item) => item.key === tab.key)}
+            onNew={() => {
+              showChatArea();
+              tabs.add(chatPlace(agent.id));
+            }}
           />
-        )}
-        {activeGroup && groupPanelOpen && (
-          <>
-            <button
-              type="button"
-              aria-label={t("common.panel.close")}
-              onClick={() => setGroupPanelOpen(false)}
-              className="fixed inset-0 z-20 scrim md:hidden"
-            />
-            <GroupMembersPanel
-              group={activeGroup}
-              agents={ws.agents}
-              width={prefs.panelWidth}
-              onResize={(panelWidth) => update({ panelWidth })}
-              onClose={() => setGroupPanelOpen(false)}
-              onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
-              className="fixed inset-y-0 right-0 z-30 max-w-[86vw] md:static md:z-auto md:max-w-none"
-            />
-          </>
-        )}
+          <div className="flex min-h-0 flex-1">
+            <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden border-t border-stroke bg-pane md:rounded-tl-xl md:border-l lg:min-w-(--chat-min-width)">
+              {activeGroup ? (
+                <GroupChatView
+                  group={activeGroup}
+                  draftKey={draftKey}
+                  agents={ws.agents}
+                  messages={groups.messages}
+                  loading={groups.loading}
+                  streaming={groups.streaming}
+                  limitReached={groups.limitReached}
+                  sendError={groups.sendError}
+                  panelOpen={groupPanelOpen}
+                  onTogglePanel={() => setGroupPanelOpen((open) => !open)}
+                  onOpenMenu={() => setMenuOpen(true)}
+                  onSend={(text) => void groups.send(text)}
+                  onStop={groups.stop}
+                />
+              ) : (
+                <>
+                  <header className={mobileHeader}>
+                    <button aria-label={t("common.menu.open")} onClick={() => setMenuOpen(true)}>
+                      <MenuIcon className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("common.agent.edit")}
+                      onClick={() => showArea("agent")}
+                      className="min-w-0 truncate text-sm font-medium"
+                    >
+                      {agent.name}
+                    </button>
+                  </header>
+                  <header className={chatHeader}>
+                    <button
+                      type="button"
+                      aria-label={t("common.agent.toggleDetails")}
+                      aria-pressed={panelOpen}
+                      onClick={() => update({ panelOpen: !panelOpen })}
+                      className={chatHeaderPill}
+                    >
+                      <Avatar agent={agent} size="sm" />
+                      <span className="truncate">{agent.name}</span>
+                      <ChevronIcon
+                        className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
+                      />
+                    </button>
+                    {!panelOpen && (
+                      <button
+                        aria-label={t("common.agent.toggleDetails")}
+                        onClick={() => update({ panelOpen: true })}
+                        className={panelOpenButton}
+                      >
+                        <PanelIcon />
+                      </button>
+                    )}
+                  </header>
+                  <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
+                    {toolsOpen ? (
+                      <ToolsView agent={agent} />
+                    ) : (
+                      <ChatView
+                        agent={agent}
+                        agents={ws.agents}
+                        chatId={ws.chatId}
+                        messages={ws.messages}
+                        loading={ws.loading}
+                        activity={ws.activity}
+                        streaming={ws.streaming}
+                        onRegenerate={() => void ws.regenerate()}
+                        onDecide={(id, decision) => void ws.decide(id, decision)}
+                      />
+                    )}
+                  </div>
+                  {!toolsOpen && (
+                    <Composer
+                      key={draftKey}
+                      draftKey={draftKey}
+                      loading={ws.loading}
+                      agentName={agent.name}
+                      streaming={ws.streaming}
+                      onSend={(text, files) => void ws.send(text, files)}
+                      onStop={ws.stop}
+                      onAttach={ws.attach}
+                      model={agent.model}
+                      canChangeModel={agent.owned}
+                      providers={providers}
+                      onModelChange={(choice) => void ws.setModel(choice)}
+                    />
+                  )}
+                </>
+              )}
+            </main>
+            {!activeGroup && panelOpen && (
+              <AgentPanel
+                agent={agent}
+                libraryTick={ws.libraryTick}
+                onClose={() => update({ panelOpen: false })}
+                onOpenWindow={() => showArea("agent")}
+                width={prefs.panelWidth}
+                onResize={(panelWidth) => update({ panelWidth })}
+              />
+            )}
+            {activeGroup && groupPanelOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label={t("common.panel.close")}
+                  onClick={() => setGroupPanelOpen(false)}
+                  className="fixed inset-0 z-20 scrim md:hidden"
+                />
+                <GroupMembersPanel
+                  group={activeGroup}
+                  agents={ws.agents}
+                  width={prefs.panelWidth}
+                  onResize={(panelWidth) => update({ panelWidth })}
+                  onClose={() => setGroupPanelOpen(false)}
+                  onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
+                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:static md:z-auto md:max-w-none"
+                />
+              </>
+            )}
+          </div>
+        </div>
         {area === "agent" && (
           <AgentWindow
             agent={agent}
@@ -342,7 +394,10 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
-            onDelete={() => ws.deleteAgent(agent.id)}
+            onDelete={async () => {
+              await ws.deleteAgent(agent.id);
+              tabs.close((tab) => tab.agentId === agent.id);
+            }}
             onOpenTools={() => {
               setToolsOpen(true);
               closeArea();
@@ -363,10 +418,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             loadFailed={approvals.loadFailed}
             onDecide={(item, decision) => void approvals.decide(item, decision)}
             onOpenChat={(agentId, chatId) => {
-              closeArea();
-              groups.close();
-              setToolsOpen(false);
-              ws.openAgentChat(agentId, chatId);
+              showChatArea();
+              openPlace(chatPlace(agentId, chatId));
             }}
             onClose={closeArea}
           />
@@ -382,6 +435,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             }}
             onCreated={async (payload) => {
               await ws.addAgent(payload);
+              groups.close();
               setToolsOpen(false);
             }}
           />
@@ -406,7 +460,10 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             checking={checking}
             onRefreshProviders={() => void refresh(true)}
             onSetModel={ws.setAgentModel}
-            onDeleteAllChats={ws.deleteAllChats}
+            onDeleteAllChats={async (id) => {
+              await ws.deleteAllChats(id);
+              tabs.close((tab) => tab.agentId === id && tab.chatId !== null);
+            }}
             onResetMemory={api.resetMemory}
             onStartTour={startTour}
           />

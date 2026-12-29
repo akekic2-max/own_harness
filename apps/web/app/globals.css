@@ -2,7 +2,7 @@
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
-/* Im eigenen Fenster der App rücken die oberen Knöpfe auf die Höhe der Fensterknöpfe. */
+/* Nur im eigenen Fenster der App. */
 @custom-variant app-window (&:where([data-app-window], [data-app-window] *));
 
 @theme {
@@ -132,20 +132,13 @@
   /* So passen Leiste, Liste, Chat und Seitenleiste in ein Fenster mit 1024 Pixeln. */
   --chat-min-width: 380px;
 
-  /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts über der
-     Oberfläche. So hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
+  /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
+     hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
-  /* Platz des runden Knopfs oben rechts. */
-  --round-button-top: 0.75rem;
-  --round-button-right: calc(1rem + var(--window-buttons));
-}
-
-/* Im App-Fenster sitzt der runde Knopf mittig auf der Höhe der Fensterknöpfe. Er ist 2.25rem hoch und
-   wächst mit der eingestellten Schriftgröße, die Fensterknöpfe nicht. */
-[data-app-window] {
-  --round-button-top: calc((var(--titlebar-height) - 2.25rem) / 2);
+  /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
+  --tabs-height: max(2.75rem, var(--titlebar-height));
 }
 
 /* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */

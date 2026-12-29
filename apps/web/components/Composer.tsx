@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
 import { useDictation } from "@/lib/dictation/useDictation";
+import { useDraft } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
@@ -12,8 +13,12 @@ import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
 type Props = {
+  /** Unter diesem Namen bleibt die angefangene Nachricht liegen. */
+  draftKey: string;
   agentName: string;
   streaming: boolean;
+  /** Solange der Verlauf lädt, wird nicht gesendet. Sonst fehlte er danach auf dem Bildschirm. */
+  loading: boolean;
   onSend: (text: string, files: Upload[]) => void;
   onStop: () => void;
   onAttach: (file: File) => Promise<Upload>;
@@ -34,9 +39,8 @@ export function Composer(props: Props) {
   const { agentName, streaming, onSend, onStop } = props;
   const { prefs } = usePreferences();
   const { t } = useT();
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<Upload[]>([]);
-  const [uploading, setUploading] = useState(0);
+  const { draft, change, setText } = useDraft(props.draftKey);
+  const { text, files, uploading } = draft;
   const [uploadError, setUploadError] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -50,18 +54,16 @@ export function Composer(props: Props) {
     box.style.height = `${Math.min(box.scrollHeight, 240)}px`;
   }, [text]);
 
-  // Beim Wechsel des Bots verschwinden Anhänge, denn sie liegen im Ordner des alten Bots.
+  // Nach dem Wechsel zu einem anderen Bot oder Tab kann man gleich schreiben.
   useEffect(() => {
     input.current?.focus();
-    setFiles([]);
-  }, [agentName]);
+  }, []);
 
   function submit() {
     const trimmed = text.trim();
-    if (!trimmed || streaming || uploading) return;
+    if (!trimmed || streaming || uploading || props.loading) return;
     onSend(trimmed, files);
-    setText("");
-    setFiles([]);
+    change(() => ({ text: "", files: [] }));
   }
 
   // Ein alter Upload-Fehler würde sonst die Hinweise zum Diktat verdecken.
@@ -87,14 +89,14 @@ export function Composer(props: Props) {
         setUploadError(t("chat.upload.tooLarge", { name: file.name }));
         continue;
       }
-      setUploading((n) => n + 1);
+      change((now) => ({ uploading: now.uploading + 1 }));
       try {
         const saved = await props.onAttach(file);
-        setFiles((current) => [...current, saved]);
+        change((now) => ({ files: [...now.files, saved] }));
       } catch (error) {
         setUploadError(`${file.name}: ${(error as Error).message}`);
       } finally {
-        setUploading((n) => n - 1);
+        change((now) => ({ uploading: now.uploading - 1 }));
       }
     }
     if (picker.current) picker.current.value = "";
@@ -125,7 +127,9 @@ export function Composer(props: Props) {
                 <PaperclipIcon className="h-3 w-3" />
                 <span className="max-w-48 truncate">{file.name}</span>
                 <button
-                  onClick={() => setFiles((current) => current.filter((f) => f.path !== file.path))}
+                  onClick={() =>
+                    change((now) => ({ files: now.files.filter((f) => f.path !== file.path) }))
+                  }
                   aria-label={t("chat.upload.remove", { name: file.name })}
                   className="rounded p-0.5 hover:bg-hover"
                 >
