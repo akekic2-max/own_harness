@@ -52,6 +52,7 @@ export function Sidebar(props: Props) {
   );
 }
 
+// Alle drei Listen haben dieselbe kleine Überschrift, damit sie als gleichrangig zu erkennen sind.
 const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
 
 /** Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. */
