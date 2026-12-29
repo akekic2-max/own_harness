@@ -87,7 +87,7 @@ export function JoinSlack(props: {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
           {isAdmin && (
             <button type="button" onClick={() => setForm("app")} className="hover:text-fg hover:underline">
-              {t("common.slack.newApp")}
+              {t("common.slack.changeApp")}
             </button>
           )}
           <button type="button" onClick={() => setForm("tokens")} className="hover:text-fg hover:underline">

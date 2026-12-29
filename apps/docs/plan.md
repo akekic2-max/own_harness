@@ -207,7 +207,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      vorgesehen.
    - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
    - Mit echtem Slack klappen das Hinzufügen nur mit der Anmeldung und die Antwort im Thread auf eine
-     Erwähnung. Der Weg mit zwei Schlüsseln wurde dafür nicht gebraucht und kann weg.
+     Erwähnung. Der Weg mit zwei Schlüsseln bleibt für Workspaces, die das ablehnen.
    - Offen sind dort Direktnachrichten, Freigaben per Knopf und Bilder.
 
 ## Prüfung pro Schritt
