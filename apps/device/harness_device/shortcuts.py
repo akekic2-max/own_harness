@@ -7,7 +7,7 @@ from pathlib import Path
 
 from harness_device.places import APP, WINDOWS
 from harness_device.registry import read_text
-from harness_device.window import ARGUMENTS, PROGRAM
+from harness_device.window import OPEN_ARGUMENTS, OPEN_PROGRAM
 
 _NAME = "Marketing Harness"
 # Hier merkt sich Windows, wo Startmenü und Desktop liegen. Mit OneDrive ist das oft ein anderer
@@ -70,8 +70,8 @@ def _write(link: Path) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
     paths = {
         "LINK": str(link),
-        "TARGET": str(PROGRAM),
-        "ARGUMENTS": ARGUMENTS,
+        "TARGET": str(OPEN_PROGRAM),
+        "ARGUMENTS": OPEN_ARGUMENTS,
         "ICON": str(APP / "apps" / "device" / "harness_device" / "icon.ico"),
     }
     subprocess.run(

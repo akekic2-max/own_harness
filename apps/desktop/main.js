@@ -85,9 +85,10 @@ function addContextMenu(contents) {
 
 // Antwortet die Oberfläche nicht, steht das im Fenster. Sobald sie da ist, erscheint sie von selbst.
 function retryUntilLoaded(contents) {
-  contents.on("did-fail-load", (_event, code, _text, _url, isMainFrame) => {
+  contents.on("did-fail-load", (_event, code, _text, failed, isMainFrame) => {
     const cancelled = code === -3;
-    if (!isMainFrame || cancelled) return;
+    // Fehlt nach mehreren Updates auch die Hinweisseite, gibt es nichts mehr zu zeigen.
+    if (!isMainFrame || cancelled || failed.startsWith("file:")) return;
     void contents.loadFile(join(import.meta.dirname, "offline.html"));
     setTimeout(() => {
       if (!contents.isDestroyed()) void contents.loadURL(address).catch(() => {});

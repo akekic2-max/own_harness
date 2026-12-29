@@ -2,33 +2,33 @@
 
 import subprocess
 import webbrowser
-from pathlib import Path
 
 from harness_device.places import APP, HOME, WINDOWS, current_version, script
 
-# Dasselbe Programm steckt hinter dem Symbol im Startmenü (shortcuts.py). Der Pfad bleibt nach jedem
-# Update richtig.
-PROGRAM = script(APP / "apps" / "device" / ".venv", "pythonw")
-ARGUMENTS = "-m harness_device open"
+# Das startet das Symbol im Startmenü (shortcuts.py). Der Pfad bleibt nach jedem Update richtig.
+OPEN_PROGRAM = script(APP / "apps" / "device" / ".venv", "pythonw")
+OPEN_ARGUMENTS = "-m harness_device open"
 
 
-def electron(version: Path) -> Path:
-    """Return the program that shows the window (apps/desktop)."""
-    return version / "apps" / "desktop" / "node_modules" / "electron" / "dist" / "electron.exe"
-
-
-# Der Standardordner von Electron läge außerhalb. Hier merkt sich das Fenster Größe und Anmeldung.
+# Unter Windows hat die App ein eigenes Fenster (apps/desktop). Fehlt es, etwa weil ein Virenschutz
+# es gelöscht hat, zeigt der Browser die Oberfläche.
 def show(url: str) -> None:
-    """Open the interface in its own window, or in the browser where there is none yet."""
+    """Open the interface in its own window, or in the browser where there is none."""
     version = current_version()
     if not WINDOWS or version is None:
         webbrowser.open(url)
         return
+    desktop = version / "apps" / "desktop"
+    electron = desktop / "node_modules" / "electron" / "dist" / "electron.exe"
+    if not electron.is_file():
+        webbrowser.open(url)
+        return
     command = [
-        str(electron(version)),
+        str(electron),
+        # Hier merkt sich das Fenster seine Größe und mit welchem Agent es verbunden ist.
         f"--user-data-dir={HOME / 'window'}",
-        str(version / "apps" / "desktop"),
-        f'"{PROGRAM}" {ARGUMENTS}',
+        str(desktop),
+        f'"{OPEN_PROGRAM}" {OPEN_ARGUMENTS}',
         # Die Adresse muss am Ende stehen: Folgt noch etwas, startet Electron unter Windows nicht.
         url,
     ]

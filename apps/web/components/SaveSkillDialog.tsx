@@ -78,7 +78,7 @@ export function SaveSkillDialog({
 
   // Direkt an der Seite, sonst läge das Eingabefeld des Chats über dem Dialog.
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)">
       <form
         ref={dialog}
         onSubmit={(event) => void save(event)}
@@ -86,7 +86,7 @@ export function SaveSkillDialog({
         aria-modal="true"
         aria-label={t("chat.skill.save")}
         tabIndex={-1}
-        className="relative flex max-h-[90dvh] w-full max-w-xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
+        className="relative flex max-h-full w-full max-w-xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
           <h2 className="text-base font-semibold">{t("chat.skill.save")}</h2>

@@ -63,7 +63,7 @@ export function SettingsDialog(props: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)">
       <button aria-label={t("common.settings.close")} className="absolute inset-0" onClick={props.onClose} />
       <div
         ref={dialog}
@@ -71,7 +71,7 @@ export function SettingsDialog(props: Props) {
         aria-modal="true"
         aria-label={t("common.settings.title")}
         tabIndex={-1}
-        className="relative flex h-[min(640px,90dvh)] w-full max-w-3xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none sm:flex-row"
+        className="relative flex h-[min(640px,100%)] w-full max-w-3xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none sm:flex-row"
       >
         <aside className="flex gap-0.5 border-b border-stroke bg-card p-2.5 sm:w-52 sm:flex-col sm:border-r sm:border-b-0">
           <h2 className="hidden px-2.5 pt-1.5 pb-2.5 text-xs font-medium text-fg-subtle sm:block">{t("common.settings.title")}</h2>

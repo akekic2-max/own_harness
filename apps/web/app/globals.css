@@ -207,9 +207,11 @@ body::before {
 button,
 a,
 input,
+label,
 textarea,
 select,
 summary,
+video,
 [role="option"],
 [role="separator"] {
   app-region: no-drag;
