@@ -6,9 +6,10 @@ import type { CSSProperties } from "react";
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
 // Runder Knopf oben rechts, zum Beispiel zum Schließen. Im App-Fenster steht er überall an derselben
-// Stelle: links neben den Fensterknöpfen und auf ihrer Höhe.
+// Stelle: links neben den Fensterknöpfen und auf ihrer Höhe. An `round-button` erkennt globals.css, dass
+// dazwischen eine Trennlinie gehört.
 export const roundButton =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:text-fg";
+  "round-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:text-fg";
 
 export const windowCloseButton =
   `absolute top-4 right-5 z-20 app-window:top-3 app-window:right-[calc(1rem+var(--window-buttons))] ${roundButton}`;

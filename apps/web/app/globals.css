@@ -195,8 +195,9 @@ body {
   letter-spacing: -0.011em;
 }
 
-/* Feine Linie im App-Fenster: Sie trennt die Knöpfe der Oberfläche von den Fensterknöpfen. */
-[data-app-window] body::after {
+/* Feine Linie im App-Fenster: Sie trennt den runden Knopf oben rechts von den Fensterknöpfen. Ohne
+   einen solchen Knopf, etwa auf dem Startbildschirm, gibt es nichts zu trennen. */
+[data-app-window] body:has(.round-button)::after {
   content: "";
   position: fixed;
   top: calc(var(--titlebar-height) / 2 - 10px);
