@@ -209,6 +209,14 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Mit echtem Slack klappen das Hinzufügen nur mit der Anmeldung und die Antwort im Thread auf eine
      Erwähnung. Der Weg mit zwei Schlüsseln bleibt für Workspaces, die das ablehnen.
    - Offen sind dort Direktnachrichten, Freigaben per Knopf und Bilder.
+18. **Diktieren** – Mikrofon im Eingabefeld, die Erkennung läuft mit TinyASR im Browser.
+   - Der Text landet im Feld und wird nicht von selbst gesendet.
+   - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt
+     die Installation klein.
+   - TinyASR steht erst seit dem 29.12.2026 unter Apache 2.0, davor unter GPL 3. Ältere Stände nicht nutzen.
+   - Getestet: in der laufenden App mit abgespielter deutscher Sprache als Mikrofon.
+   - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
+     als nicht fertig.
 
 ## Prüfung pro Schritt
 
