@@ -120,7 +120,7 @@ export function AgentPanel(props: Props) {
   return (
     <aside
       style={{ width: clampWidth(props.width) }}
-      className="relative hidden h-full shrink-0 flex-col border-l border-stroke bg-chrome md:flex"
+      className="relative hidden h-full min-w-[280px] flex-col border-l border-stroke bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
