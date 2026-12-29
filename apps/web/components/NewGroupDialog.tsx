@@ -5,6 +5,7 @@ import type { Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { BotCheckList } from "./GroupBots";
 import { CloseIcon } from "./Icons";
+import { dialogBackdrop } from "./ui";
 
 type Props = {
   agents: Agent[];
@@ -83,7 +84,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)">
+    <div className={dialogBackdrop}>
       <button
         type="button"
         aria-label={t("chat.newGroup.closeDialog")}

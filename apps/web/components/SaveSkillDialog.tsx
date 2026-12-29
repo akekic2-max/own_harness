@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import { CloseIcon } from "./Icons";
 import { Field } from "./goals/GoalForm";
 import { StatusLine } from "./goals/StatusLine";
+import { dialogBackdrop } from "./ui";
 
 const EMPTY: SkillDraft = { title: "", description: "", steps: "" };
 const field = "w-full rounded-lg border border-stroke bg-field px-3 py-2 text-sm focus-field";
@@ -78,7 +79,7 @@ export function SaveSkillDialog({
 
   // Direkt an der Seite, sonst läge das Eingabefeld des Chats über dem Dialog.
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)">
+    <div className={dialogBackdrop}>
       <form
         ref={dialog}
         onSubmit={(event) => void save(event)}

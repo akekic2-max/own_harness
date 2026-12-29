@@ -239,6 +239,7 @@ function Lightbox({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  // Ein Klick daneben schließt das Bild, auch ganz oben. Dort ließe sich sonst das Fenster ziehen.
   return (
     <div
       role="dialog"

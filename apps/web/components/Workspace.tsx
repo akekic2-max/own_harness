@@ -236,7 +236,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   type="button"
                   aria-label={t("common.agent.edit")}
                   onClick={() => showArea("agent")}
-                  className="text-sm font-medium"
+                  className="min-w-0 truncate text-sm font-medium"
                 >
                   {agent.name}
                 </button>

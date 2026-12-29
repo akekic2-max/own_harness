@@ -13,6 +13,7 @@ import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
+import { dialogBackdrop } from "./ui";
 
 export type SettingsTab = "models" | "display" | "data" | "connection" | "team" | "update";
 
@@ -63,7 +64,7 @@ export function SettingsDialog(props: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)">
+    <div className={dialogBackdrop}>
       <button aria-label={t("common.settings.close")} className="absolute inset-0" onClick={props.onClose} />
       <div
         ref={dialog}
