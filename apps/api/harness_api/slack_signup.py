@@ -151,6 +151,13 @@ def _explain(reason: str) -> str:
             "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, "
             "zusammen mit den Bots, die sie anlegt."
         )
+    if reason == "invalid_manager_app":
+        return (
+            "Der Slack-App des Teams fehlen Rechte. Ergänze bei Slack unter „OAuth & Permissions“ "
+            "die User Token Scopes app_configurations:read, app_configurations:write und "
+            "managed_apps:install. Sind sie schon da, erlaubt dein Workspace diesen Weg nicht. "
+            "Nimm dann „Mit zwei Schlüsseln hinzufügen“."
+        )
     return (
         f"Slack hat das Hinzufügen abgelehnt ({reason}). Klappt es wiederholt nicht, nimm "
         "„Mit zwei Schlüsseln hinzufügen“."

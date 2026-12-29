@@ -309,6 +309,8 @@ def test_refused_signup_is_explained_and_leaves_no_app_behind(
     assert "invalid_code" in sign_in(client, "falsch").json()["detail"]
     slack.errors = {"apps.managedInstall": "admin_approval_required"}
     assert "Admin" in sign_in(client).json()["detail"]
+    slack.errors = {"apps.manifest.create": "invalid_manager_app"}
+    assert "app_configurations:write" in sign_in(client).json()["detail"]
     slack.errors = {"apps.managedInstall": "manager_app_not_eligible"}
     assert "manager_app_not_eligible" in sign_in(client).json()["detail"]
     slack.errors = {}
