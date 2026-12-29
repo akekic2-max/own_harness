@@ -6,9 +6,10 @@ import type { CSSProperties } from "react";
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
 // Runder Knopf oben rechts. Im App-Fenster hängt an ihm eine feine Linie, die ihn von den
-// Fensterknöpfen trennt. So ist die Linie nur da, wenn auch der Knopf zu sehen ist.
+// Fensterknöpfen trennt. So ist die Linie nur da, wenn auch der Knopf zu sehen ist. Beim Drüberfahren
+// bleibt er liegen, sonst hüpfte die Linie mit.
 const roundButton =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:text-fg app-window:after:pointer-events-none app-window:after:absolute app-window:after:inset-y-1.5 app-window:after:-right-[14px] app-window:after:w-px app-window:after:bg-stroke-strong app-window:after:content-['']";
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:transform-none! hover:text-fg app-window:after:pointer-events-none app-window:after:absolute app-window:after:inset-y-1.5 app-window:after:-right-[14px] app-window:after:w-px app-window:after:bg-stroke-strong app-window:after:content-['']";
 
 const roundButtonPlace = "absolute top-(--round-button-top) right-(--round-button-right)";
 
