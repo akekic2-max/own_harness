@@ -85,7 +85,7 @@ const de = {
   "sidebar.approvals.count": "Offene Freigaben: {count}",
   "sidebar.waiting.one": "{count} Ziel wartet auf dich",
   "sidebar.waiting.other": "{count} Ziele warten auf dich",
-  "sidebar.yourAgents": "Deine Agents",
+  "sidebar.yourAgents": "Deine Bots",
   "sidebar.connectApps": "Apps verbinden",
   "sidebar.openSettingsAria": "{owner}: Einstellungen öffnen",
 
@@ -244,7 +244,7 @@ const en: Record<keyof typeof de, string> = {
   "sidebar.approvals.count": "Open approvals: {count}",
   "sidebar.waiting.one": "{count} goal is waiting for you",
   "sidebar.waiting.other": "{count} goals are waiting for you",
-  "sidebar.yourAgents": "Your agents",
+  "sidebar.yourAgents": "Your bots",
   "sidebar.connectApps": "Connect apps",
   "sidebar.openSettingsAria": "{owner}: open settings",
 
