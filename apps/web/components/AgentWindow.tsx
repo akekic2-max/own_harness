@@ -87,7 +87,7 @@ export function AgentWindow(props: Props) {
 
   const [instructions, setInstructions] = useState("");
   const [baseRules, setBaseRules] = useState("");
-  const [customisedRules, setCustomisedRules] = useState<string[]>([]);
+  const [customisedSections, setCustomisedSections] = useState<string[]>([]);
   const [instructionsLoading, setInstructionsLoading] = useState(false);
   const [instructionsSaving, setInstructionsSaving] = useState(false);
   const [instructionsHint, setInstructionsHint] = useState<HintState>(null);
@@ -125,7 +125,7 @@ export function AgentWindow(props: Props) {
         if (!active) return;
         setInstructions(data.content);
         setBaseRules(data.base_rules);
-        setCustomisedRules(data.customised_rules);
+        setCustomisedSections(data.customised_sections);
         setInstructionsHint(null);
       })
       .catch((error: unknown) => {
@@ -224,7 +224,7 @@ export function AgentWindow(props: Props) {
     setInstructionsHint(null);
     try {
       const saved = await api.saveInstructions(agent.id, instructions);
-      setCustomisedRules(saved.customised_rules);
+      setCustomisedSections(saved.customised_sections);
       setInstructionsHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setInstructionsHint({ text: (error as Error).message, error: true });
@@ -487,7 +487,7 @@ export function AgentWindow(props: Props) {
                   </button>
                   <StatusText hint={instructionsHint} />
                 </div>
-                {baseRules && <BaseRules rules={baseRules} customised={customisedRules} />}
+                {baseRules && <BaseRules rules={baseRules} customised={customisedSections} />}
               </div>
             </Section>
           )}

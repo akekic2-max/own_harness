@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from harness_api.bots import Bots
 from harness_api.conversations import Conversations
-from harness_api.copied_rules import customised_rules
+from harness_api.copied_rules import customised_sections
 from harness_api.knowledge import read_bot_memory, reset_bot_memory, write_bot_memory
 from harness_api.library import file_kind, find_library_file, library_files
 
@@ -40,7 +40,7 @@ def workspace_router(
         return {
             "content": content,
             "base_rules": bots.get(agent_id).system_prompt(),
-            "customised_rules": customised_rules(content),
+            "customised_sections": customised_sections(content),
         }
 
     # Anweisungen und Gedächtnis sind Textdateien im Ordner des Bots.

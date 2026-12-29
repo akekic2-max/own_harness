@@ -70,8 +70,8 @@ export type GoalDraft = {
 export type Instructions = {
   content: string;
   base_rules: string;
-  /** Grundregeln, für die in den Anweisungen noch eine eigene Fassung steht. */
-  customised_rules: string[];
+  /** Abschnitte der Anweisungen zu Themen, die auch die Grundregeln behandeln. */
+  customised_sections: string[];
 };
 
 export type GoalStatus = "active" | "paused" | "completed" | "abandoned";

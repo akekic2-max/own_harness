@@ -3,8 +3,8 @@ import { ChevronIcon } from "./Icons";
 import { Markdown } from "./Markdown";
 
 /**
- * Die Grundregeln aller Bots zum Lesen. Hat jemand eine davon in den Anweisungen umgeschrieben,
- * steht darüber ein Hinweis, weil sich beide Fassungen widersprechen können.
+ * Die Grundregeln aller Bots zum Lesen. Behandeln die Anweisungen dasselbe Thema in einem eigenen
+ * Abschnitt, steht darüber ein Hinweis, weil sich beides widersprechen kann.
  */
 export function BaseRules({ rules, customised }: { rules: string; customised: string[] }) {
   const { t } = useT();

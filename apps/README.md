@@ -166,9 +166,11 @@ Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 
 Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort liegen die
 Anweisungen in `instructions.md` (schreibgeschützt); was der Agent über dich gelernt hat, steht in
-`memories/user/AGENTS.md` im selben Ordner. Regeln, die für alle Bots gelten (Ziele, Notizen, Firmenwissen),
-stehen nur in `BASE_PROMPT` in `harness_api/profiles.py`, das Bot-Fenster zeigt sie unter den Anweisungen. Wenn du eine Vorlage änderst, lösche diesen
+`memories/user/AGENTS.md` im selben Ordner. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
+
+Die Grundregeln für alle Bots (Ziele, Notizen, Firmenwissen) stehen nur einmal, in `BASE_PROMPT` in
+`apps/api/harness_api/profiles.py`. Das Bot-Fenster zeigt sie unter den Anweisungen zum Lesen.
 
 ### Ablauf aus dem Chat als Skill speichern
 

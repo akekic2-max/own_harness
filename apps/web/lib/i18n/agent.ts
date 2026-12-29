@@ -65,7 +65,7 @@ const de = {
   "baseRules.note":
     "Gelten bei jedem Bot zusätzlich zu den Anweisungen, etwa für Ziele, Notizen und Firmenwissen. Du kannst sie hier nur lesen.",
   "baseRules.customised":
-    "In den Anweisungen steht eine eigene Fassung zu: {sections}. Dazu gibt es auch Grundregeln, beides gilt zugleich. Brauchst du deine Fassung nicht mehr, lösche den Abschnitt.",
+    "In den Anweisungen steht ein eigener Abschnitt zu: {sections}. Dazu gibt es auch Grundregeln, und der Bot liest beides. Prüfe, ob sie zusammenpassen, oder lösche den Abschnitt.",
 
   "memory.note": "Was dieser Agent über dich gelernt hat (Datei /memories/user/AGENTS.md).",
   "memory.aria": "Gedächtnis über {owner}",
@@ -234,7 +234,7 @@ const en: Record<keyof typeof de, string> = {
   "baseRules.note":
     "Apply to every bot on top of its instructions, for example for goals, notes and company knowledge. You can only read them here.",
   "baseRules.customised":
-    "The instructions contain your own version of: {sections}. The basic rules cover this too, and both apply at once. If you no longer need your version, delete the section.",
+    "The instructions have their own section on: {sections}. The basic rules cover this too, and the bot reads both. Check that they fit together, or delete the section.",
 
   "memory.note": "What this agent has learned about you (file /memories/user/AGENTS.md).",
   "memory.aria": "Memory about {owner}",
