@@ -210,8 +210,10 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Er antwortet nur der Person, die ihn hinzugefügt hat. Weitere Personen sind bewusst noch nicht
      vorgesehen.
    - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
-   - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
-     Klappt die Anmeldung dort, kann der Weg mit zwei Schlüsseln weg.
+   - Mit echtem Slack klappen das Hinzufügen nur mit der Anmeldung und die Antwort im Thread auf eine
+     Erwähnung. Der Weg mit zwei Schlüsseln bleibt für Workspaces, die das ablehnen.
+   - Offen sind dort Direktnachrichten, Freigaben per Knopf, Bilder und eine Erwähnung ohne Text. Bis
+     dahin gelten diese Teile nach der Test-Regel in `CLAUDE.md` als nicht fertig.
 18. **Diktieren** – Mikrofon im Eingabefeld, die Erkennung läuft mit TinyASR im Browser.
    - Der Text landet im Feld und wird nicht von selbst gesendet.
    - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt

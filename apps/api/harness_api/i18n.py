@@ -145,6 +145,16 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Slack hat unvollständig geantwortet ({name} fehlt).": (
         "Slack sent an incomplete answer ({name} is missing)."
     ),
+    "Der Slack-App des Teams fehlen vermutlich Rechte. Ergänze sie unter api.slack.com/apps bei "
+    "„OAuth & Permissions“ als User Token Scopes: app_configurations:read, "
+    "app_configurations:write und managed_apps:install. Installiere die App danach dort neu und "
+    "versuche es hier noch einmal. Sind die Rechte schon da, nimm „Mit zwei Schlüsseln "
+    "hinzufügen“.": (
+        "The team's Slack app probably lacks permissions. Add them at api.slack.com/apps under "
+        "“OAuth & Permissions” as User Token Scopes: app_configurations:read, "
+        "app_configurations:write and managed_apps:install. Then reinstall the app there and try "
+        "again here. If the permissions are already there, use “Add with two keys”."
+    ),
     "Slack hat das Hinzufügen abgelehnt ({reason}). Klappt es wiederholt nicht, nimm „Mit zwei "
     "Schlüsseln hinzufügen“.": (
         "Slack refused to add the bot ({reason}). If it keeps failing, use “Add with two keys”."

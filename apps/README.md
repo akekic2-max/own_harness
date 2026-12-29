@@ -297,9 +297,9 @@ dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
 
 Beim allerersten Mal legt der Admin die Slack-App des Teams an: über den fertig ausgefüllten Link, danach
 trägt er ihre Client ID und ihr Client Secret ein. Es ist dieselbe App wie bei „Slack als App“ weiter
-unten. Eine ältere App ohne die Rechte `app_configurations:read`,
-`app_configurations:write` und `managed_apps:install` legst du neu an. Das Slack-Token der
-Person legt nur die App des Bots an und wird nicht gespeichert.
+unten. Fehlen einer älteren App die Rechte `app_configurations:read`, `app_configurations:write` und
+`managed_apps:install`, ergänzt du sie unter „OAuth & Permissions“ und installierst die App neu. Das
+Slack-Token der Person legt nur die App des Bots an und wird nicht gespeichert.
 
 Lehnt Slack das in deinem Workspace ab, bleibt „Mit zwei Schlüsseln hinzufügen“: die App des Bots selbst
 anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.

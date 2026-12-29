@@ -58,7 +58,7 @@ export function JoinSlack(props: {
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {form === "app" && (
         <>
-          <p className="text-sm">{t("common.slack.once")}</p>
+          <p className="text-sm">{t(app.app_saved ? "common.slack.changeApp.text" : "common.slack.once")}</p>
           <OwnAppForm tool={app} busy={busy} onSubmit={(client) => void join(client)} />
         </>
       )}
@@ -87,7 +87,7 @@ export function JoinSlack(props: {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
           {isAdmin && (
             <button type="button" onClick={() => setForm("app")} className="hover:text-fg hover:underline">
-              {t("common.slack.newApp")}
+              {t("common.slack.changeApp")}
             </button>
           )}
           <button type="button" onClick={() => setForm("tokens")} className="hover:text-fg hover:underline">
