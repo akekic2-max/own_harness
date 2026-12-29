@@ -9,7 +9,7 @@ import { MessageMedia } from "./ChatView";
 import { GroupComposer } from "./GroupComposer";
 import { ChevronIcon, MenuIcon, PanelIcon } from "./Icons";
 import { Markdown, MentionText } from "./Markdown";
-import { chatHeader, chatHeaderPill, mobileHeader, panelToggle } from "./ui";
+import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "./ui";
 
 type Props = {
   group: Group;
@@ -77,15 +77,16 @@ export function GroupChatView(props: Props) {
             }`}
           />
         </button>
-        <button
-          type="button"
-          aria-label={t("chat.group.toggleBots")}
-          aria-pressed={panelOpen}
-          onClick={props.onTogglePanel}
-          className={panelToggle(panelOpen)}
-        >
-          <PanelIcon />
-        </button>
+        {!panelOpen && (
+          <button
+            type="button"
+            aria-label={t("chat.group.toggleBots")}
+            onClick={props.onTogglePanel}
+            className={panelOpenButton}
+          >
+            <PanelIcon />
+          </button>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
