@@ -33,8 +33,8 @@ Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anme
 selbst im Hintergrund.
 
 - **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
-  gehört technisch zu Edge oder, wenn das dein Standardbrowser ist, zu Chrome. Schließt du es, arbeitet
-  der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
+  ist ein eigenes Programm (`apps/desktop/`, mit Electron), denn Edge und Chrome können ihren Balken
+  oben nicht weglassen. Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und
