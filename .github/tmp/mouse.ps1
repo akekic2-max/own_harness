@@ -1,4 +1,4 @@
-param($x1,$y1,$x2,$y2)
+param([int]$x1,[int]$y1,[int]$x2,[int]$y2)
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public class M { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
