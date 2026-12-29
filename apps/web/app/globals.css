@@ -129,12 +129,20 @@
   --sidebar-width: calc(var(--rail-width) + var(--list-width));
   --panel-width: 320px;
   --radius-bubble: 18px;
+  /* So passen Leiste, Liste, Chat und Seitenleiste in ein Fenster mit 1024 Pixeln. */
   --chat-min-width: 380px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts über der
      Oberfläche. So hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
+}
+
+/* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root {
+    --list-width: 208px;
+  }
 }
 
 .dark {

@@ -138,7 +138,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).
 5. ✅ **Freigabe-Karten** – HITL der Deep-Agents-Engine im Chat als Karte (Erlauben/Ablehnen/Immer).
    - Umgesetzt: `interrupt_on` für alle App-Tools ohne `readOnlyHint`, auch in Subagents und
-     Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps verbinden“ widerrufbar;
+     Routinen; „Immer“ je Bot und Tool gespeichert und unter „Apps“ widerrufbar;
      Zähler „Freigaben“ in der Sidebar. In Gruppenchats und bei `frage_bot` gibt es keine Karten.
    - „Freigaben“ in der Sidebar öffnet ein Fenster mit allen offenen Anfragen aller Bots, nach Chat
      gruppiert, mit denselben Karten wie im Chat. Kein Verlauf.

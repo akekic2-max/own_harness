@@ -71,7 +71,10 @@ export function NavRail(props: {
   );
 }
 
-/** Ein Bereich: Symbol mit Namen darunter. Die Zahl zeigt, wie viel auf die Person wartet. */
+/**
+ * Ein Bereich: Symbol mit Namen darunter. Die Zahl zeigt, wie viel auf die Person wartet, darum hat
+ * sie dieselbe Farbe wie „wartet auf dich“ beim Bot.
+ */
 function RailItem(props: {
   icon: ReactNode;
   label: string;
@@ -86,20 +89,18 @@ function RailItem(props: {
       type="button"
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
-      className="flex w-full shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-2xs font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+      className="relative flex w-full shrink-0 flex-col items-center gap-1 rounded-xl py-2 text-2xs font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
     >
-      <span className="relative">
-        {props.icon}
-        {count > 0 && (
-          <span
-            aria-label={props.countLabel}
-            className="absolute -top-2 left-3 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning px-1 leading-none font-semibold text-chrome tabular-nums"
-          >
-            {count > 99 ? "99+" : count}
-          </span>
-        )}
-      </span>
+      {props.icon}
       {props.label}
+      {count > 0 && (
+        <span
+          aria-label={props.countLabel}
+          className="absolute top-0 left-[calc(50%+4px)] inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning px-1 leading-none font-semibold text-chrome tabular-nums"
+        >
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </button>
   );
 }
