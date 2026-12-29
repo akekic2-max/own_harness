@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ModelChoice, Provider, Upload } from "@/lib/api";
+import { useDictation } from "@/lib/dictation/useDictation";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
+import { DictateButton } from "./DictateButton";
 import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
@@ -38,6 +40,7 @@ export function Composer(props: Props) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const dictation = useDictation(setText, input);
 
   // Das Feld wächst mit dem Text, bis zu einer festen Höhe.
   useEffect(() => {
@@ -59,6 +62,12 @@ export function Composer(props: Props) {
     onSend(trimmed, files);
     setText("");
     setFiles([]);
+  }
+
+  // Ein alter Upload-Fehler würde sonst die Hinweise zum Diktat verdecken.
+  function dictate() {
+    setUploadError(null);
+    void dictation.toggle();
   }
 
   // Je nach Einstellung sendet Enter oder Strg+Enter. Escape stoppt die Antwort.
@@ -176,6 +185,7 @@ export function Composer(props: Props) {
               )}
             </div>
           </div>
+          <DictateButton status={dictation.status} onClick={dictate} />
           {streaming ? (
             <RoundButton label={t("chat.stop")} onClick={onStop}>
               <StopIcon />
@@ -191,7 +201,7 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
-      <p className="mt-2 text-center text-2xs text-fg-subtle">{uploadError ?? hint}</p>
+      <p className="mt-2 text-center text-2xs text-fg-subtle">{uploadError ?? dictation.notice ?? hint}</p>
     </div>
   );
 }
