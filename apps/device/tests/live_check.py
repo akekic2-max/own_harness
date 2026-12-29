@@ -110,7 +110,8 @@ def icons() -> list[Path]:
 
 
 # Ein Klick auf das Symbol im Startmenü. Die Harness ist dabei beendet und muss von selbst starten.
-# Das Symbol stammt von der Installation und muss die Updates seitdem überstanden haben.
+# Das Symbol stammt von der Installation und muss die Updates seitdem überstanden haben. Die
+# Titelleiste soll leer sein: Die Oberfläche setzt dafür das unsichtbare Zeichen 8203 als Titel.
 def check_window(web: str) -> None:
     """Open the app like a person and look for its own window."""
     links = icons()
@@ -120,7 +121,7 @@ def check_window(web: str) -> None:
     os.startfile(links[0])
     script = (
         "Get-Process msedge,chrome -ErrorAction SilentlyContinue | "
-        "Where-Object MainWindowTitle | ForEach-Object MainWindowTitle; "
+        "Where-Object MainWindowTitle | ForEach-Object { 'Titel ' + [int]$_.MainWindowTitle[0] }; "
         "Get-CimInstance Win32_Process | Where-Object CommandLine -like '*--app=http*' | "
         "ForEach-Object CommandLine"
     )
@@ -129,7 +130,7 @@ def check_window(web: str) -> None:
         found = subprocess.run(
             ["powershell", "-Command", script], capture_output=True, text=True, errors="replace"
         ).stdout
-        return f"--app={web}" in found and "Marketing Harness" in found
+        return f"--app={web}" in found and "Titel 8203" in found
 
     wait_for("Eigenes Fenster über das Startmenü", shown)
 

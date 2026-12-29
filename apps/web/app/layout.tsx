@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
+import { WindowTitle } from "@/components/WindowTitle";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./brand-fonts.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Marketing Harness",
   description: "Gemeinsam mit KI-Agents im Marketingteam arbeiten",
 };
 
@@ -30,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
+        <WindowTitle />
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
       </head>
       <body>{children}</body>
