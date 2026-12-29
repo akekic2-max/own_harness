@@ -19,7 +19,7 @@ import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatHeader, chatHeaderPill, mobileHeader, panelToggle } from "@/components/ui";
+import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -255,14 +255,15 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                     className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
                   />
                 </button>
-                <button
-                  aria-label={t("common.agent.toggleDetails")}
-                  aria-pressed={panelOpen}
-                  onClick={() => update({ panelOpen: !panelOpen })}
-                  className={panelToggle(panelOpen)}
-                >
-                  <PanelIcon />
-                </button>
+                {!panelOpen && (
+                  <button
+                    aria-label={t("common.agent.toggleDetails")}
+                    onClick={() => update({ panelOpen: true })}
+                    className={panelOpenButton}
+                  >
+                    <PanelIcon />
+                  </button>
+                )}
               </header>
               <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
                 {toolsOpen ? (

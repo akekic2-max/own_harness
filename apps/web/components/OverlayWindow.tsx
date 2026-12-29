@@ -64,7 +64,7 @@ export function OverlayWindow({
         onClick={onClose}
         aria-label={t("common.close")}
         title={t("common.close")}
-        className={`absolute ${windowCloseButton}`}
+        className={windowCloseButton}
       >
         <CloseIcon />
       </button>

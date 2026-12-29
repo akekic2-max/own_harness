@@ -195,6 +195,19 @@ body {
   letter-spacing: -0.011em;
 }
 
+/* Feine Linie im App-Fenster: Sie trennt die Knöpfe der Oberfläche von den Fensterknöpfen. */
+[data-app-window] body::after {
+  content: "";
+  position: fixed;
+  top: calc(var(--titlebar-height) / 2 - 10px);
+  right: calc(var(--window-buttons) + 3px);
+  z-index: 30;
+  width: 1px;
+  height: 20px;
+  background: var(--stroke-strong);
+  pointer-events: none;
+}
+
 /* Am oberen Streifen lässt sich das App-Fenster verschieben. Alles Anklickbare bleibt anklickbar. */
 body::before {
   content: "";

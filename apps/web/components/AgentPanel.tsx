@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
 import { CloseIcon, FileIcon, PencilIcon } from "./Icons";
+import { roundButton } from "./ui";
 
 type TFn = ReturnType<typeof useT>["t"];
 
@@ -123,18 +124,18 @@ export function AgentPanel(props: Props) {
       className="relative hidden h-full flex-col border-l border-stroke bg-chrome md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
-        <div className="flex items-center justify-end pr-(--window-buttons)">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("agent.panel.close")}
-            title={t("agent.panel.close")}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
-          >
-            <CloseIcon />
-          </button>
-        </div>
+      <div className="flex justify-end pt-3 pr-[calc(1rem+var(--window-buttons))]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("agent.panel.close")}
+          title={t("agent.panel.close")}
+          className={roundButton}
+        >
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4">
         <div className="flex flex-col items-center gap-1 pb-5 text-center">
           <Avatar agent={agent} size="xl" />
           <h2 className="mt-3 text-lg font-semibold">{agent.name}</h2>

@@ -7,6 +7,7 @@ import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, ResizeHandle } from "./AgentPanel";
 import { Avatar } from "./Avatar";
 import { BotCheckList } from "./GroupBots";
 import { CloseIcon, PencilIcon } from "./Icons";
+import { roundButton } from "./ui";
 
 type Props = {
   group: Group;
@@ -90,15 +91,15 @@ export function GroupMembersPanel({
       className={`relative flex h-full flex-col border-l border-stroke bg-chrome shadow-dialog md:shadow-none ${className}`}
     >
       <ResizeHandle width={clamped} onResize={onResize} />
-      <div className="flex min-h-0 flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2 pr-(--window-buttons)">
+      <div className="flex min-h-0 flex-1 flex-col p-4 pt-3">
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2 pr-(--window-buttons)">
           <h2 className="px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("chat.members.close")}
             title={t("chat.members.close")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
+            className={roundButton}
           >
             <CloseIcon />
           </button>
