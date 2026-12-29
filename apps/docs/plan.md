@@ -208,6 +208,14 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Getestet: Beitritt, Antworten, Thread-Verlauf und Freigaben gegen ein nachgestelltes Slack.
    - Offen: Test mit echtem Slack. Bis dahin gilt er nach der Test-Regel in `CLAUDE.md` als nicht fertig.
      Klappt die Anmeldung dort, kann der Weg mit zwei Schlüsseln weg.
+18. **Diktieren** – Mikrofon im Eingabefeld, die Erkennung läuft mit TinyASR im Browser.
+   - Der Text landet im Feld und wird nicht von selbst gesendet.
+   - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt
+     die Installation klein.
+   - TinyASR steht erst seit dem 29.12.2026 unter Apache 2.0, davor unter GPL 3. Ältere Stände nicht nutzen.
+   - Getestet: in der laufenden App mit abgespielter deutscher Sprache als Mikrofon.
+   - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
+     als nicht fertig.
 
 ## Prüfung pro Schritt
 

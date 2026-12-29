@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mentionHandle, type Agent } from "@/lib/api";
+import { useDictation } from "@/lib/dictation/useDictation";
 import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
 import { Avatar } from "./Avatar";
+import { DictateButton } from "./DictateButton";
 import { SendIcon, StopIcon } from "./Icons";
 
 type Props = {
@@ -30,6 +32,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
   const [mention, setMention] = useState<Mention | null>(null);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation(setText, input);
   // Schließt jemand die Liste mit Escape, bleibt sie für genau dieses „@“ zu.
   const suppressed = useRef<string | null>(null);
 
@@ -221,6 +224,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
               {t("chat.mention.hint")}
             </span>
             <div className="ml-auto flex items-center gap-2">
+              <DictateButton status={dictation.status} onClick={() => void dictation.toggle()} />
               {streaming ? (
                 <RoundButton label={t("chat.stop")} onClick={onStop}>
                   <StopIcon />
@@ -234,7 +238,7 @@ export function GroupComposer({ groupTitle, members, streaming, onSend, onStop }
           </div>
         </div>
       </div>
-      <p className="mt-2 text-center text-2xs text-fg-subtle">{hint}</p>
+      <p className="mt-2 text-center text-2xs text-fg-subtle">{dictation.notice ?? hint}</p>
     </div>
   );
 }
