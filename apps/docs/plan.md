@@ -86,6 +86,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill
      `dreaming` (verdichtet nur in `AGENTS.md`, schreibt keine Ziele), Routinen (täglich zur
      Uhrzeit, Europe/Berlin, eigener Chat je Routine, Standard-Routine Dreaming 03:00).
+   - Seit 29.12.2026 stehen die Standardabschnitte nicht mehr in jeder `instructions.md`, sondern nur in
+     den Grundregeln (`BASE_PROMPT`). Selbst angepasste Abschnitte bleiben, das Bot-Fenster weist darauf hin.
    - Später: weitere Themendateien, Heartbeat für aktive Ziele.
 4e. **Knowledge Factory: Flagging-Tool + Curator** (Branch feat/knowledge-factory)
    - Startbasis (Seed): Regeln (`organization_memory.md`) + hochgeladene Dokumente, wie bisher.

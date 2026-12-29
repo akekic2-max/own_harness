@@ -14,15 +14,8 @@ from harness_api.dreaming import missing
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.library import mentioned_files
 from harness_api.main import create_app
-from harness_api.profiles import load_profiles
 from harness_api.routines import DREAMING_KIND, DREAMING_PROMPT
-from harness_api.standard_instructions import (
-    PREVIOUS_SECTIONS,
-    STANDARD_SECTIONS,
-    with_standard_sections,
-)
 from harness_api.store import Routine
-from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, scripted
 
 GOALS = "/api/agents/kampagnen/goals"
@@ -131,32 +124,6 @@ def test_dreaming_sorts_existing_memory_once_after_the_task_changed(
     assert dream(client).last_status == "ok"
     assert DREAMING_PROMPT in str(model.prompts[0][-1].content)
     assert dream(client).last_status == "skipped"
-
-
-def test_existing_bot_gets_the_new_rules(settings: Settings, tmp_path: Path) -> None:
-    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
-    workspace = prepare_workspace(tmp_path, profile)
-    path = workspace / "instructions.md"
-    old = "\n\n".join(["# Mein Bot", *(f"{head}\n\n{body}" for head, body in PREVIOUS_SECTIONS)])
-    path.write_text(old + "\n", encoding="utf-8")
-
-    prepare_workspace(tmp_path, profile)
-
-    text = path.read_text(encoding="utf-8")
-    assert text.startswith("# Mein Bot\n")
-    assert all(text.count(body) == 1 for _, body in STANDARD_SECTIONS[:2])
-    assert all(body not in text for _, body in PREVIOUS_SECTIONS)
-
-
-def test_customised_rules_are_kept(settings: Settings, tmp_path: Path) -> None:
-    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
-    path = prepare_workspace(tmp_path, profile) / "instructions.md"
-    own = with_standard_sections("# Bot\n\n## Ziele\n\nEigene Regel.\n")
-    path.write_text(own, encoding="utf-8")
-
-    prepare_workspace(tmp_path, profile)
-
-    assert path.read_text(encoding="utf-8") == own
 
 
 RUBRICS = "- Der Newsletter bekommt drei feste Rubriken – Grund: Wiedererkennung (Nutzer, 2026-12-10, Chat)"  # noqa: E501

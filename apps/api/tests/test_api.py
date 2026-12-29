@@ -235,8 +235,8 @@ def test_instructions_round_trip(client: TestClient, tmp_path: Path) -> None:
     content = "# Anweisungen\n\nImmer auf Deutsch antworten.\n"
     saved = client.put("/api/agents/visuals/instructions", json={"content": content})
     assert saved.status_code == 200
-    assert saved.json() == {"content": content}
-    assert client.get("/api/agents/visuals/instructions").json() == {"content": content}
+    assert saved.json()["content"] == content
+    assert client.get("/api/agents/visuals/instructions").json()["content"] == content
     assert (workspace / "instructions.md").read_text(encoding="utf-8") == content
 
     too_long = client.put("/api/agents/visuals/instructions", json={"content": "x" * 100_001})

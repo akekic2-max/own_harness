@@ -169,6 +169,9 @@ Anweisungen in `instructions.md` (schreibgeschützt); was der Agent über dich g
 `memories/user/AGENTS.md` im selben Ordner. Wenn du eine Vorlage änderst, lösche diesen
 Ordner, damit er neu kopiert wird.
 
+Die Grundregeln für alle Bots (Ziele, Notizen, Firmenwissen) stehen nur einmal, in `BASE_PROMPT` in
+`apps/api/harness_api/profiles.py`. Das Bot-Fenster zeigt sie unter den Anweisungen zum Lesen.
+
 ### Ablauf aus dem Chat als Skill speichern
 
 Unter der letzten Antwort eines Bots steht „Als Skill speichern“. Die KI liest den Chat und schlägt

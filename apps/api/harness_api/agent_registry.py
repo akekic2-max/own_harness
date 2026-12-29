@@ -17,7 +17,6 @@ from pathlib import Path
 
 from harness_api.knowledge import ensure_bot_memory
 from harness_api.profiles import AgentProfile, Template, load_profiles
-from harness_api.standard_instructions import with_standard_sections
 from harness_api.workspace import prepare_workspace
 
 CUSTOM_AGENTS_FILE = "custom_agents.json"
@@ -159,7 +158,7 @@ def add_custom_agent(
     workspace = data_dir / "agents" / agent_id
     workspace.mkdir(parents=True, exist_ok=True)
     (workspace / "instructions.md").write_text(
-        with_standard_sections(instructions), encoding="utf-8", newline="\n"
+        instructions.rstrip() + "\n", encoding="utf-8", newline="\n"
     )
     profile = custom_profile(record, data_dir)
     (workspace / "agent.json").write_text(
