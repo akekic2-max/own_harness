@@ -246,8 +246,6 @@ export type Consult = {
   id: string;
   agent_id: string;
   name: string;
-  question: string;
-  answer?: string;
   status: ConsultStatus;
 };
 
@@ -859,7 +857,6 @@ function parseConsult(parsed: ParsedEvent): Consult | null {
     typeof parsed.id !== "string" ||
     typeof parsed.agent_id !== "string" ||
     typeof parsed.name !== "string" ||
-    typeof parsed.question !== "string" ||
     (status !== "running" && status !== "done" && status !== "error")
   ) {
     return null;
@@ -868,8 +865,6 @@ function parseConsult(parsed: ParsedEvent): Consult | null {
     id: parsed.id,
     agent_id: parsed.agent_id,
     name: parsed.name,
-    question: parsed.question,
-    answer: typeof parsed.answer === "string" ? parsed.answer : undefined,
     status,
   };
 }
