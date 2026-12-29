@@ -16,7 +16,7 @@ from harness_api.engine import deep_agents
 from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
-from harness_api.slack_message import FILES_NOTE, MESSAGE_LIMIT, read_message, split_text
+from harness_api.slack_message import FILES_NOTE, MESSAGE_LIMIT, NAME_ONLY, read_message, split_text
 from harness_api.slack_store import SlackMember, SlackStore
 from tests.conftest import ScriptedModel, make_settings, scripted
 from tests.slack_fake import BOT_USER, FakeSlack
@@ -345,6 +345,13 @@ def test_mention_without_text_is_answered(
     join(client, slack)
     slack.mention("", ts="60.0")
     slack.wait(lambda: "Ja, bitte?" in slack.texts())
+
+
+def test_bare_name_in_a_direct_message_is_read() -> None:
+    event = {"type": "message", "channel_type": "im", "text": f"<@{BOT_USER}>"}
+    message = read_message({**event, "user": "U1", "channel": "D1", "ts": "1.0"}, BOT_USER)
+    assert message is not None
+    assert message.text == NAME_ONLY
 
 
 def test_bot_is_told_about_a_file_it_cannot_read() -> None:

@@ -151,7 +151,7 @@ def _explain(reason: str) -> str:
             "Der Admin deines Slack-Workspaces muss die Slack-App des Teams erst zulassen, "
             "zusammen mit den Bots, die sie anlegt."
         )
-    # Die Slack-App des Teams darf keine Apps anlegen. Meist ist sie älter als dieser Weg.
+    # Vermutlich darf die Slack-App des Teams keine Apps anlegen, weil sie älter als dieser Weg ist.
     if reason == "invalid_manager_app":
         return (
             "Der Slack-App des Teams fehlen vermutlich Rechte. Ergänze sie unter "
