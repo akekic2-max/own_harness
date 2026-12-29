@@ -16,6 +16,7 @@ import { fileUrl } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { figureOf, figureText } from "@/lib/creature";
 import { Avatar } from "./Avatar";
+import { BaseRules } from "./BaseRules";
 import { FigurePicker } from "./FigurePicker";
 import { ChevronIcon, CloseIcon, LockIcon, PlugIcon, PlusIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -85,6 +86,8 @@ export function AgentWindow(props: Props) {
   const avatarPicker = useRef<HTMLInputElement>(null);
 
   const [instructions, setInstructions] = useState("");
+  const [baseRules, setBaseRules] = useState("");
+  const [customisedRules, setCustomisedRules] = useState<string[]>([]);
   const [instructionsLoading, setInstructionsLoading] = useState(false);
   const [instructionsSaving, setInstructionsSaving] = useState(false);
   const [instructionsHint, setInstructionsHint] = useState<HintState>(null);
@@ -121,6 +124,8 @@ export function AgentWindow(props: Props) {
       .then((data) => {
         if (!active) return;
         setInstructions(data.content);
+        setBaseRules(data.base_rules);
+        setCustomisedRules(data.customised_rules);
         setInstructionsHint(null);
       })
       .catch((error: unknown) => {
@@ -218,7 +223,8 @@ export function AgentWindow(props: Props) {
     setInstructionsSaving(true);
     setInstructionsHint(null);
     try {
-      await api.saveInstructions(agent.id, instructions);
+      const saved = await api.saveInstructions(agent.id, instructions);
+      setCustomisedRules(saved.customised_rules);
       setInstructionsHint({ text: t("agent.common.saved"), error: false });
     } catch (error) {
       setInstructionsHint({ text: (error as Error).message, error: true });
@@ -481,6 +487,7 @@ export function AgentWindow(props: Props) {
                   </button>
                   <StatusText hint={instructionsHint} />
                 </div>
+                {baseRules && <BaseRules rules={baseRules} customised={customisedRules} />}
               </div>
             </Section>
           )}

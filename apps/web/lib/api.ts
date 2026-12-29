@@ -66,6 +66,14 @@ export type GoalDraft = {
   next_step: string;
 };
 
+/** Eigene Anweisungen eines Bots und die Grundregeln, die für alle Bots gelten. */
+export type Instructions = {
+  content: string;
+  base_rules: string;
+  /** Grundregeln, für die in den Anweisungen noch eine eigene Fassung steht. */
+  customised_rules: string[];
+};
+
 export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
 
 export type GoalUpdateSource = "heartbeat" | "chat";
@@ -656,9 +664,9 @@ export const api = {
       method: "DELETE",
     }),
   instructions: (agentId: string) =>
-    request<{ content: string }>(`/api/agents/${agentId}/instructions`),
+    request<Instructions>(`/api/agents/${agentId}/instructions`),
   saveInstructions: (agentId: string, content: string) =>
-    request<{ content: string }>(
+    request<Instructions>(
       `/api/agents/${agentId}/instructions`,
       json("PUT", { content }),
     ),

@@ -7,26 +7,13 @@ from pathlib import Path
 
 import yaml
 
+from harness_api.copied_rules import without_copied_rules
 from harness_api.goals import migrate_goal_files
 from harness_api.knowledge import ensure_bot_memory, ensure_knowledge, migrate_bot_memory
 from harness_api.profiles import AgentProfile, read_agent_json
-from harness_api.standard_instructions import (
-    BUFFER_HEADING,
-    GOALS_HEADING,
-    KNOWLEDGE_HEADING,
-    with_current_sections,
-    with_section,
-)
 
 MEMORY_HEADER = "# Gelernt\n"
 BUFFER_HEADER = "# Memory Buffer\n"
-KNOWLEDGE_SECTION_MARKER = ".knowledge_section_added"
-# Standard sections added once to existing bots, in this order (heading, marker file).
-BACKFILLED_SECTIONS = (
-    (KNOWLEDGE_HEADING, KNOWLEDGE_SECTION_MARKER),
-    (BUFFER_HEADING, ".buffer_section_added"),
-    (GOALS_HEADING, ".goals_section_added"),
-)
 STANDARD_SKILLS_DIR = Path(__file__).parent / "standard_skills"
 # Steht in den Skills, die eine Person aus einem Chat gespeichert hat. Nur diese darf sie löschen.
 OWN_SKILL = {"source": "chat"}
@@ -94,8 +81,7 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     migrate_goal_files(workspace)
     install_standard_skills(workspace)
     ensure_buffer(workspace)
-    ensure_knowledge_section(workspace)
-    refresh_standard_sections(workspace)
+    remove_copied_rules(workspace)
     ensure_knowledge(data_dir)
     return workspace
 
@@ -111,38 +97,17 @@ def install_standard_skills(workspace: Path) -> None:
         target.write_text(content, encoding="utf-8", newline="\n")
 
 
-def ensure_knowledge_section(workspace: Path) -> None:
-    """Add the `## Unternehmenswissen` section to a bot's instructions.md exactly once.
-
-    A marker file remembers that it was added, so a person who later removes or rewrites
-    the section keeps their version.
-    """
-    for heading, marker_name in BACKFILLED_SECTIONS:
-        _backfill_section(workspace, heading, marker_name)
-
-
-def refresh_standard_sections(workspace: Path) -> None:
-    """Bring unchanged standard sections in a bot's instructions.md up to date."""
+# Früher standen die gemeinsamen Regeln zusätzlich in jeder instructions.md. Bestehende Bots werden
+# hier aufgeräumt, damit jede Regel nur einmal gilt.
+def remove_copied_rules(workspace: Path) -> None:
+    """Drop unchanged copies of the shared rules from a bot's instructions.md."""
     path = workspace / "instructions.md"
     if not path.is_file():
         return
     current = path.read_text(encoding="utf-8")
-    updated = with_current_sections(current)
+    updated = without_copied_rules(current)
     if updated != current:
         path.write_text(updated, encoding="utf-8", newline="\n")
-
-
-def _backfill_section(workspace: Path, heading: str, marker_name: str) -> None:
-    """Append one standard section to instructions.md once, remembered by a marker file."""
-    path = workspace / "instructions.md"
-    marker = workspace / marker_name
-    if marker.exists() or not path.is_file():
-        return
-    current = path.read_text(encoding="utf-8")
-    updated = with_section(current, heading)
-    if updated.rstrip() != current.rstrip():
-        path.write_text(updated, encoding="utf-8", newline="\n")
-    marker.write_text("1\n", encoding="utf-8")
 
 
 def buffer_path(workspace: Path) -> Path:

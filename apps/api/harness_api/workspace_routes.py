@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from harness_api.bots import Bots
 from harness_api.conversations import Conversations
+from harness_api.copied_rules import customised_rules
 from harness_api.knowledge import read_bot_memory, reset_bot_memory, write_bot_memory
 from harness_api.library import file_kind, find_library_file, library_files
 
@@ -34,18 +35,27 @@ def workspace_router(
     """Build the routes; nothing is reset while the bot is answering."""
     router = APIRouter()
 
+    # Zu den eigenen Anweisungen gehören die Grundregeln aller Bots, so wie der Bot sie liest.
+    def instructions_view(agent_id: str, content: str) -> dict[str, object]:
+        return {
+            "content": content,
+            "base_rules": bots.get(agent_id).system_prompt(),
+            "customised_rules": customised_rules(content),
+        }
+
     # Anweisungen und Gedächtnis sind Textdateien im Ordner des Bots.
     @router.get("/api/agents/{agent_id}/instructions")
-    def get_instructions(agent_id: str) -> dict[str, str]:
+    def get_instructions(agent_id: str) -> dict[str, object]:
         path = bots.workspace(agent_id) / "instructions.md"
-        return {"content": path.read_text(encoding="utf-8") if path.is_file() else ""}
+        content = path.read_text(encoding="utf-8") if path.is_file() else ""
+        return instructions_view(agent_id, content)
 
     # Der Bot selbst darf seine Anweisungen nur lesen, ändern kann sie nur die Person.
     @router.put("/api/agents/{agent_id}/instructions")
-    def save_instructions(agent_id: str, body: Instructions) -> dict[str, str]:
+    def save_instructions(agent_id: str, body: Instructions) -> dict[str, object]:
         workspace = bots.workspace(agent_id)
         (workspace / "instructions.md").write_text(body.content, encoding="utf-8", newline="\n")
-        return {"content": body.content}
+        return instructions_view(agent_id, body.content)
 
     # Was der Bot über die Person und seine Arbeit gelernt hat (memories/user/AGENTS.md).
     @router.get("/api/agents/{agent_id}/memory")
