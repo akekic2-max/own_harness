@@ -37,7 +37,7 @@ const de = {
   "approval.cancel": "Abbrechen",
   "approval.allowAlways": "Immer",
   "approval.alwaysHint":
-    "„Immer“ heißt: {name} fragt bei dieser Aktion künftig nicht mehr. Ändern kannst du das unter „Apps verbinden“.",
+    "„Immer“ heißt: {name} fragt bei dieser Aktion künftig nicht mehr. Ändern kannst du das unter „Apps“.",
   "approval.noArgs": "Keine weiteren Angaben.",
   "approval.approved": "Erlaubt",
   "approval.always": "Immer erlaubt",
@@ -157,7 +157,7 @@ const en: Record<keyof typeof de, string> = {
   "approval.cancel": "Cancel",
   "approval.allowAlways": "Always",
   "approval.alwaysHint":
-    "“Always” means {name} no longer asks before this action. You can change this under “Connect apps”.",
+    "“Always” means {name} no longer asks before this action. You can change this under “Apps”.",
   "approval.noArgs": "No further details.",
   "approval.approved": "Allowed",
   "approval.always": "Always allowed",

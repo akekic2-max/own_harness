@@ -13,6 +13,7 @@ import { GroupMembersPanel } from "@/components/GroupMembersPanel";
 import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { NavRail, type NavArea } from "@/components/NavRail";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsDialog, type SettingsTab } from "@/components/SettingsDialog";
@@ -118,12 +119,40 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const sharedAreaOpen = area !== null && area !== "agent";
   const activeGroup = toolsOpen ? null : groups.group;
 
+  // Neuer Bot und das Bot-Fenster gehören zu den Bots, darum bleibt dort „Chats“ markiert.
+  const navArea: NavArea =
+    area === "knowledge" || area === "goals" || area === "approvals"
+      ? area
+      : toolsOpen
+        ? "apps"
+        : "chats";
+  const openNavArea = (next: NavArea) => {
+    if (next === "chats" || next === "apps") {
+      closeArea();
+      setToolsOpen(next === "apps");
+      if (next === "apps") groups.close();
+      return;
+    }
+    if (next === "approvals") void approvals.load();
+    showArea(next);
+  };
+
   return (
     <WorkingAgents value={working}>
       <div
         className="tinted flex h-dvh"
       >
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
+          <NavRail
+            current={navArea}
+            waitingGoals={waitingGoals.length}
+            pendingApprovals={approvals.open.length}
+            onOpen={openNavArea}
+            onOpenSettings={() => {
+              setMenuOpen(false);
+              setSettings("models");
+            }}
+          />
           <Sidebar
             agents={ws.agents}
             agentId={ws.agentId}
@@ -173,32 +202,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               }
             }}
             toolsOpen={toolsOpen}
-            onOpenTools={() => {
-              closeArea();
-              groups.close();
-              setToolsOpen(true);
-            }}
-            knowledgeOpen={area === "knowledge"}
             newAgentOpen={area === "new"}
             onNewAgent={() => {
               setNewBotStarted(true);
               showArea("new");
             }}
-            onOpenKnowledge={() => showArea("knowledge")}
-            goalsOpen={area === "goals"}
-            waitingGoals={waitingGoals.length}
             waitingAgents={[...waitingGoals, ...approvals.open.map((item) => item.agent_id)]}
-            onOpenGoals={() => showArea("goals")}
-            pendingApprovals={approvals.open.length}
-            approvalsOpen={area === "approvals"}
-            onOpenApprovals={() => {
-              void approvals.load();
-              showArea("approvals");
-            }}
-            onOpenSettings={() => {
-              setMenuOpen(false);
-              setSettings("models");
-            }}
             onEditAgent={(id) => {
               ws.selectAgent(id);
               showArea("agent");
@@ -206,7 +215,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
           />
           <button
             aria-label={t("common.menu.close")}
-            className="flex-1 scrim md:hidden"
+            className="min-w-10 flex-1 scrim md:hidden"
             onClick={() => setMenuOpen(false)}
           />
         </div>
