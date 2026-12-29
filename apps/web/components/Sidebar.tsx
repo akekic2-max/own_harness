@@ -55,14 +55,17 @@ export function Sidebar(props: Props) {
 // Alle drei Listen haben dieselbe kleine Überschrift, damit sie als gleichrangig zu erkennen sind.
 const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
 
-/** Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. */
+/**
+ * Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. Sie
+ * steht über der Liste, damit sie bei vielen Einträgen nicht nach unten rutscht.
+ */
 function AddRow(props: { label: string; current?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
-      className="mt-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+      className="mb-px flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
     >
       <PlusIcon /> {props.label}
     </button>
@@ -76,6 +79,7 @@ function GroupList(props: Props) {
   return (
     <section>
       <h2 className={listHeading}>{t("common.group.title")}</h2>
+      <AddRow label={t("common.group.new")} onClick={onNewGroup} />
       {groups.length === 0 ? (
         <p className="px-2.5 text-xs text-fg-subtle">{t("common.group.empty")}</p>
       ) : (
@@ -93,7 +97,6 @@ function GroupList(props: Props) {
           ))}
         </ul>
       )}
-      <AddRow label={t("common.group.new")} onClick={onNewGroup} />
     </section>
   );
 }
@@ -222,17 +225,37 @@ function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boole
   );
 }
 
-/** Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. */
+/**
+ * Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. Ab dem
+ * sechsten Bot scrollt sie für sich, damit Gruppenchats und Verlauf im Bild bleiben. Ein halb
+ * sichtbarer Bot am Rand zeigt, dass es weitergeht.
+ */
 function AgentList(props: Props) {
   const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
   const { t } = useT();
   const working = useContext(WorkingAgents);
+  const list = useRef<HTMLUListElement>(null);
+
+  // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein.
+  useEffect(() => {
+    list.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
+  }, [agentId]);
+
   return (
     <section>
       <h2 className={listHeading}>{t("common.sidebar.yourAgents")}</h2>
-      <ul className="space-y-px">
+      <AddRow
+        label={t("common.sidebar.newBot")}
+        current={props.newAgentOpen}
+        onClick={props.onNewAgent}
+      />
+      <ul ref={list} className="max-h-[17rem] space-y-px overflow-y-auto">
         {agents.map((agent) => (
-          <li key={agent.id} className="group relative flex items-center">
+          <li
+            key={agent.id}
+            data-selected={agent.id === agentId || undefined}
+            className="group relative flex items-center"
+          >
             <button
               onClick={() => onSelectAgent(agent.id)}
               aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
@@ -262,11 +285,6 @@ function AgentList(props: Props) {
           </li>
         ))}
       </ul>
-      <AddRow
-        label={t("common.sidebar.newBot")}
-        current={props.newAgentOpen}
-        onClick={props.onNewAgent}
-      />
     </section>
   );
 }
