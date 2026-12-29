@@ -8,6 +8,8 @@ import { Avatar, AvatarStack } from "./Avatar";
 import { PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./Icons";
 
 type Props = {
+  /** Ob das Menü auf dem Handy offen ist. */
+  menuOpen: boolean;
   agents: Agent[];
   agentId: string | null;
   chats: Chat[];
@@ -35,8 +37,8 @@ type Translate = (key: MessageKey, vars?: Vars) => string;
 
 /**
  * Liste neben der Symbolleiste: Bots, Gruppenchats und Chats. Sie zeigt nur an und meldet Klicks.
- * Die Daten kommen aus Workspace. In niedrigen Fenstern scrollt sie als Ganzes, damit vom Verlauf
- * immer etwas zu sehen bleibt.
+ * Die Daten kommen aus Workspace. In niedrigen Fenstern scrollt sie als Ganzes, damit der
+ * Verlauf nicht zusammenschrumpft.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
@@ -54,6 +56,10 @@ export function Sidebar(props: Props) {
 
 // Alle drei Listen haben dieselbe kleine Überschrift, damit sie als gleichrangig zu erkennen sind.
 const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
+
+// Liste, die für sich scrollt. Der kleine Rand innen lässt Platz für den Rahmen, der bei der Bedienung
+// mit der Tastatur erscheint, sonst wäre er abgeschnitten.
+const scrollList = "-m-1 space-y-px overflow-y-auto p-1";
 
 /**
  * Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. Sie
@@ -83,7 +89,7 @@ function GroupList(props: Props) {
       {groups.length === 0 ? (
         <p className="px-2.5 text-xs text-fg-subtle">{t("common.group.empty")}</p>
       ) : (
-        <ul className="max-h-60 space-y-px overflow-y-auto">
+        <ul className={`max-h-60 ${scrollList}`}>
           {groups.map((group) => (
             <GroupItem
               key={group.id}
@@ -236,10 +242,11 @@ function AgentList(props: Props) {
   const working = useContext(WorkingAgents);
   const list = useRef<HTMLUListElement>(null);
 
-  // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein.
+  // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein. Auf
+  // dem Handy geht das erst, wenn das Menü offen ist.
   useEffect(() => {
     list.current?.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest" });
-  }, [agentId]);
+  }, [agentId, props.menuOpen]);
 
   return (
     <section>
@@ -249,7 +256,7 @@ function AgentList(props: Props) {
         current={props.newAgentOpen}
         onClick={props.onNewAgent}
       />
-      <ul ref={list} className="max-h-[17rem] space-y-px overflow-y-auto">
+      <ul ref={list} className={`max-h-[17.5rem] ${scrollList}`}>
         {agents.map((agent) => (
           <li
             key={agent.id}
