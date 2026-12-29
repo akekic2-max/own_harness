@@ -69,7 +69,7 @@ export function OverlayWindow({
         <CloseIcon />
       </button>
       <div ref={scroller} className="flex-1 overflow-y-auto">
-        <div className={`mx-auto w-full ${width} px-5 pt-14 pb-16 sm:px-10 sm:pt-12`}>{children}</div>
+        <div className={`mx-auto w-full ${width} px-5 pt-14 pb-16 sm:px-10 sm:pt-12 app-window:sm:pt-16`}>{children}</div>
       </div>
     </div>
   );
