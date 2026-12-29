@@ -239,12 +239,13 @@ function Lightbox({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  // Ein Klick daneben schließt das Bild, auch ganz oben. Dort ließe sich sonst das Fenster ziehen.
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={item.name}
-      className="fixed inset-0 z-50 flex animate-fade flex-col items-center justify-center gap-4 bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex animate-fade flex-col items-center justify-center gap-4 bg-black/80 p-4 backdrop-blur-sm [app-region:no-drag]"
       onClick={onClose}
     >
       <img

@@ -1,0 +1,11 @@
+{
+  "name": "marketing-harness",
+  "productName": "Marketing Harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "dependencies": {
+    "electron": "45.8.2"
+  }
+}

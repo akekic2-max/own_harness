@@ -52,8 +52,14 @@ def prepare(folder: Path) -> None:
     env = with_node(app_environment())
     _run([str(UV), "sync", "--frozen", "--no-dev"], folder / "apps" / "api", env)
     web = folder / "apps" / "web"
-    _run([*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"], web, env)
+    install = [*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"]
+    _run(install, web, env)
     _run([str(NODE), "node_modules/next/dist/bin/next", "build"], web, env)
+    # Mac und Linux zeigen die Oberfläche im Browser und sparen sich das Programm für das Fenster.
+    if WINDOWS:
+        desktop = folder / "apps" / "desktop"
+        _run(install, desktop, env)
+        _run([str(NODE), "node_modules/electron/install.js"], desktop, env)
 
 
 def back_up(folder: Path) -> None:

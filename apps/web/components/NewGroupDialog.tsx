@@ -5,6 +5,7 @@ import type { Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { BotCheckList } from "./GroupBots";
 import { CloseIcon } from "./Icons";
+import { dialogBackdrop } from "./ui";
 
 type Props = {
   agents: Agent[];
@@ -83,7 +84,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4">
+    <div className={dialogBackdrop}>
       <button
         type="button"
         aria-label={t("chat.newGroup.closeDialog")}
@@ -96,7 +97,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
         aria-modal="true"
         aria-label={t("chat.newGroup.title")}
         tabIndex={-1}
-        className="relative flex max-h-[min(640px,90dvh)] w-full max-w-lg animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
+        className="relative flex max-h-[min(640px,100%)] w-full max-w-lg animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
       >
         <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
           <h2 className="text-base font-semibold">{t("chat.newGroup.title")}</h2>

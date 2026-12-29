@@ -39,6 +39,7 @@ def tool_environment() -> dict[str, str]:
         "UV_CACHE_DIR": str(HOME / "cache"),
         "UV_PYTHON_INSTALL_DIR": str(HOME / "python"),
         "UV_PYTHON_PREFERENCE": "only-managed",
+        "electron_config_cache": str(HOME / "cache" / "electron"),
         "NEXT_TELEMETRY_DISABLED": "1",
         "PYTHONUTF8": "1",
     }

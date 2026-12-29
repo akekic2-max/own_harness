@@ -9,6 +9,7 @@ on:
   pull_request:
     paths: &paths
       - .github/workflows/installation.yml
+      - apps/desktop/**
       - apps/device/**
       - apps/install*
       - apps/update.sh
