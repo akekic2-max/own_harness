@@ -183,16 +183,10 @@ def load_deleted_team_agents(data_dir: Path) -> set[str]:
     return set(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else set()
 
 
-def delete_agent_files(data_dir: Path, profile: AgentProfile) -> None:
-    """Delete an agent's record and workspace, for custom and team.toml agents alike."""
-    if profile.custom:
-        remaining = [agent for agent in load_custom_agents(data_dir) if agent.id != profile.id]
-        save_custom_agents(data_dir, remaining)
-    else:
-        deleted = sorted(load_deleted_team_agents(data_dir) | {profile.id})
-        path = data_dir / DELETED_TEAM_AGENTS_FILE
-        path.write_text(json.dumps(deleted) + "\n", encoding="utf-8", newline="\n")
-    shutil.rmtree(data_dir / "agents" / profile.id, ignore_errors=True)
+def save_deleted_team_agents(data_dir: Path, agent_ids: set[str]) -> None:
+    """Write the ids of the deleted team.toml agents."""
+    path = data_dir / DELETED_TEAM_AGENTS_FILE
+    path.write_text(json.dumps(sorted(agent_ids)) + "\n", encoding="utf-8", newline="\n")
 
 
 def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_en: str) -> bool:
@@ -231,6 +225,18 @@ class ProfileRegistry(Mapping[str, AgentProfile]):
         for agent in load_custom_agents(self.data_dir):
             profiles[agent.id] = custom_profile(agent, self.data_dir)
         self._profiles = profiles
+
+    # Der Ordner geht zuletzt. Solange der Bot noch bekannt ist, legt ihn jeder Zugriff neu an.
+    def remove(self, profile: AgentProfile) -> None:
+        """Delete an agent's record and workspace, for custom and team.toml agents alike."""
+        if profile.custom:
+            custom = load_custom_agents(self.data_dir)
+            save_custom_agents(self.data_dir, [item for item in custom if item.id != profile.id])
+        else:
+            deleted = load_deleted_team_agents(self.data_dir)
+            save_deleted_team_agents(self.data_dir, deleted | {profile.id})
+        self.reload()
+        shutil.rmtree(self.data_dir / "agents" / profile.id, ignore_errors=True)
 
     def __getitem__(self, agent_id: str) -> AgentProfile:
         """Return the profile for one agent id."""

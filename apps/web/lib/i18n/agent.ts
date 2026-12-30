@@ -55,9 +55,9 @@ const de = {
   "general.knowledgeNote": "Dieser Agent nutzt die Unternehmensregeln und Dokumente.",
   "general.deleteBot": "Bot löschen",
   "general.deleteNote":
-    "Löscht diesen Bot mit seinen Chats, Zielen, Routinen und Dateien. Das lässt sich nicht rückgängig machen.",
+    "Löscht diesen Bot mit seinen Chats, Zielen, Routinen, Dateien und Verbindungen. Das lässt sich nicht rückgängig machen.",
   "general.deleteConfirm":
-    "Bot „{name}“ löschen? Seine Chats, Ziele, Routinen und Dateien sind dann auch weg. Das lässt sich nicht rückgängig machen.",
+    "Bot „{name}“ löschen? Seine Chats, Ziele, Routinen, Dateien und Verbindungen (etwa zu Slack) sind dann auch weg. Das lässt sich nicht rückgängig machen.",
 
   "instructions.note":
     "Wer der Agent ist und wie er arbeitet. Der Agent liest das bei jedem Gespräch, kann es aber nicht verändern.",
@@ -225,9 +225,9 @@ const en: Record<keyof typeof de, string> = {
   "general.knowledgeNote": "This agent uses the company rules and documents.",
   "general.deleteBot": "Delete bot",
   "general.deleteNote":
-    "Deletes this bot with its chats, goals, routines and files. This cannot be undone.",
+    "Deletes this bot with its chats, goals, routines, files and connections. This cannot be undone.",
   "general.deleteConfirm":
-    "Delete bot “{name}”? Its chats, goals, routines and files will be gone too. This cannot be undone.",
+    "Delete bot “{name}”? Its chats, goals, routines, files and connections (such as Slack) will be gone too. This cannot be undone.",
 
   "instructions.note":
     "Who the agent is and how it works. The agent reads this at every conversation but cannot change it.",

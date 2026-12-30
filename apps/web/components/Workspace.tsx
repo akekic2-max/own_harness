@@ -127,11 +127,13 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     else openPlace(chatPlace(id));
   }
 
-  // Mit dem Bot verschwinden auch seine Tabs und sein Platz in den Gruppenchats.
+  // Mit dem Bot verschwinden auch seine Tabs, sein Platz in Gruppenchats und was bei ihm wartet.
   async function deleteAgent(id: string) {
     await ws.deleteAgent(id);
     tabs.close((tab) => tab.agentId === id);
     void groups.refresh();
+    void approvals.load();
+    refreshWaitingGoals();
   }
 
   // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter dem Menü liegt.

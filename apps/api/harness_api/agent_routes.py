@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from harness_api.access import person_of
 from harness_api.agent_builder import AgentBuilder, AgentDraft, BuilderAnswer
-from harness_api.agent_registry import ProfileRegistry, add_custom_agent, delete_agent_files
+from harness_api.agent_registry import ProfileRegistry, add_custom_agent
 from harness_api.agent_view import AgentView
 from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
@@ -167,17 +167,19 @@ def agent_router(
         ensure_default_routines(store, profile.id, settings.dreaming_time, settings.heartbeat_time)
         return view.show(profile, person_of(request), language)
 
+    # „working“ zählt auch, wenn ein anderer Bot ihn gerade etwas fragt.
     def _refuse_while_working(agent_id: str) -> None:
-        if conversations.bot_is_answering(agent_id) or groups.bot_is_answering(agent_id):
+        answering = conversations.bot_is_answering(agent_id) or groups.bot_is_answering(agent_id)
+        if answering or working.get(agent_id, 0) > 0:
             raise HTTPException(409, "Der Agent arbeitet gerade")
 
+    # Ein Bot bleibt immer übrig, denn ohne Bot hätte die Oberfläche nichts zu zeigen.
     def _refuse_last_bot(person: Person) -> None:
         if len(bots.usable_by(person)) == 1:
             raise HTTPException(409, "Das ist dein letzter Bot. Leg zuerst einen neuen an.")
 
     # Löscht einen Bot mit allem, was zu ihm gehört. Nicht während er arbeitet, sonst schriebe er in
-    # einen Ordner, den es nicht mehr gibt. Ein Bot bleibt immer übrig, denn ohne Bot hätte die
-    # Oberfläche nichts zu zeigen.
+    # einen Ordner, den es nicht mehr gibt.
     @router.delete("/api/agents/{agent_id}", status_code=204)
     async def delete_agent(request: Request, agent_id: str) -> None:
         bots.get(agent_id)
@@ -189,12 +191,11 @@ def agent_router(
         profile = bots.get(agent_id)
         _refuse_last_bot(person_of(request))
         _refuse_while_working(agent_id)
-        delete_agent_files(settings.data_dir, profile)
+        profiles.remove(profile)
         store.delete_agent(agent_id)
         people.forget_bot(agent_id)
         for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
             path.unlink(missing_ok=True)
-        profiles.reload()
 
     # Ändert Name oder Figur.
     @router.patch("/api/agents/{agent_id}")
