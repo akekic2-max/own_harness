@@ -18,8 +18,8 @@ from harness_api.answer_events import apply_event, media_item
 from harness_api.approvals import Decision, card_changes
 from harness_api.bot_turns import BotTurns, Turn
 from harness_api.bots import Bots
+from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.people import People, Person
-from harness_api.routines import HEARTBEAT_KIND
 from harness_api.sse import sse
 from harness_api.store import Chat, Store
 

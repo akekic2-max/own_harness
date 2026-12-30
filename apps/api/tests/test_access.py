@@ -285,7 +285,7 @@ def test_member_chat_of_a_daily_run_stays_out_of_the_shared_knowledge(
 ) -> None:
     app = admin.client.app
     routine = app.state.store.list_routines(mia.new_bot())[0]
-    chat = app.state.routines._routine_chat(routine).id
+    chat = app.state.routines.routine_chat(routine).id
     assert mia("PATCH", f"/chats/{chat}", json={"title": "Umbenannt"}).status_code == 200
     assert app.state.curator.private_chats() == {chat}
 

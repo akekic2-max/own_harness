@@ -12,17 +12,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.berlin_time import BERLIN
 from harness_api.config import Settings, load_settings
+from harness_api.dreaming import DREAMING_KIND, DREAMING_PROMPT, EMPTY_BUFFER_MESSAGE
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.main import create_app
-from harness_api.routines import (
-    CUSTOM_KIND,
-    DREAMING_KIND,
-    DREAMING_PROMPT,
-    EMPTY_BUFFER_MESSAGE,
-    HEARTBEAT_KIND,
-    due_routines,
-    ensure_default_routines,
-)
+from harness_api.routines import CUSTOM_KIND, due_routines
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import Routine, Store
 from tests.conftest import ScriptedModel, make_settings, scripted
 

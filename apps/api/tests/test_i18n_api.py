@@ -15,11 +15,11 @@ import harness_api
 from harness_api.agent_builder import DRAFT_ERROR, AgentBuilder
 from harness_api.config import Settings
 from harness_api.curator import EMPTY_SUMMARY
+from harness_api.dreaming import EMPTY_BUFFER_MESSAGE
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.i18n import GERMAN_TO_ENGLISH, tr
 from harness_api.main import create_app
 from harness_api.providers import NETWORK_HINT, ProviderInfo
-from harness_api.routines import EMPTY_BUFFER_MESSAGE
 from tests.conftest import ScriptedModel, make_settings, scripted
 
 EN = {"X-UI-Language": "en"}

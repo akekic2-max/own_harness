@@ -30,12 +30,15 @@ from harness_api.chat_routes import chat_router
 from harness_api.config import Settings, load_settings
 from harness_api.conversations import Conversations
 from harness_api.curator import CuratorRunner
+from harness_api.dreaming import DREAMING_KIND, Dreaming
 from harness_api.engine import AgentEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine, ModelFactory
 from harness_api.fal_collector import FalCollector
 from harness_api.goal_routes import goal_router
+from harness_api.goal_runs import GoalRuns
 from harness_api.group_conversations import GroupConversations
 from harness_api.group_routes import group_router
+from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat
 from harness_api.i18n import language_from, tr
 from harness_api.knowledge_routes import knowledge_router
 from harness_api.learned_routes import learned_router
@@ -46,12 +49,13 @@ from harness_api.people_routes import people_router
 from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
 from harness_api.routine_routes import routine_router
-from harness_api.routines import RoutineRunner, ensure_default_routines, run_scheduler
+from harness_api.routines import RoutineRunner, run_scheduler
 from harness_api.setup_routes import ModelBuilder, setup_router
 from harness_api.skill_routes import skill_router
 from harness_api.slack_bots import SlackBots
 from harness_api.slack_routes import slack_router
 from harness_api.slack_store import SlackStore
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import Store
 from harness_api.tools import load_catalog
 from harness_api.updates import Updates, update_files, update_router
@@ -118,6 +122,7 @@ def create_app(
         }
         return frozenset(chats | group_chats)
 
+    heartbeat = Heartbeat(store)
     runner = RoutineRunner(
         store=store,
         settings=settings,
@@ -125,7 +130,9 @@ def create_app(
         is_answering=conversations.is_answering,
         execute_turn=conversations.run,
         is_resting=people.is_resting,
+        tasks={DREAMING_KIND: Dreaming(store), HEARTBEAT_KIND: heartbeat},
     )
+    goal_runs = GoalRuns(store, runner, heartbeat)
     curator_runner = CuratorRunner(
         store=store,
         settings=settings,
@@ -205,7 +212,7 @@ def create_app(
         )
     )
     app.include_router(workspace_router(settings.data_dir, bots, conversations))
-    app.include_router(goal_router(settings, store, bots, builder_source, runner))
+    app.include_router(goal_router(settings, store, bots, builder_source, goal_runs))
     app.include_router(routine_router(settings, store, bots, conversations, runner))
     app.include_router(knowledge_router(settings.data_dir, brand_source))
     app.include_router(learned_router(settings, store, people, bots, curator_runner))
@@ -216,6 +223,7 @@ def create_app(
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
+    app.state.goal_runs = goal_runs
     app.state.curator = curator_runner
     app.state.store = store
 

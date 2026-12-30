@@ -11,6 +11,7 @@ from harness_api.agent_builder import AgentBuilder, BuilderAnswer, GoalAssist
 from harness_api.bots import Bots
 from harness_api.buffers import delete_project_buffer, open_project_notes
 from harness_api.config import Settings
+from harness_api.goal_runs import GoalRuns
 from harness_api.goals import (
     Goal,
     GoalCreate,
@@ -20,10 +21,11 @@ from harness_api.goals import (
     update_goal,
     write_goal,
 )
+from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.i18n import Language, language_from, tr
 from harness_api.knowledge import read_rules
 from harness_api.library import mentioned_files
-from harness_api.routines import HEARTBEAT_KIND, RoutineRunner, ensure_default_routines
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import GoalUpdateRecord, Store
 
 ASSIST_CONTEXT_LIMIT = 6000
@@ -76,9 +78,9 @@ def goal_router(
     store: Store,
     bots: Bots,
     builder: AgentBuilder,
-    runner: RoutineRunner,
+    runs: GoalRuns,
 ) -> APIRouter:
-    """Build the routes; `runner` works on goals in the background."""
+    """Build the routes; `runs` works on goals in the background."""
     router = APIRouter()
 
     # Ziele liegen als Markdown-Dateien im Ordner des Bots, die Berichte dazu in der Datenbank.
@@ -121,14 +123,14 @@ def goal_router(
         update: GoalUpdateRecord | None,
         language: Language | str = "de",
     ) -> dict[str, object]:
-        error = runner.goal_errors.get((agent_id, goal.slug))
+        error = runs.errors.get((agent_id, goal.slug))
         return {
             **goal_dict(goal, language),
             "open_notes": open_project_notes(workspace, goal.slug),
             "waiting": awaits_answer(goal, update),
             "last_update": goal_update_json(update) if update is not None else None,
             "result_files": mentioned_files(workspace, update.done) if update is not None else [],
-            "working": (agent_id, goal.slug) in runner.goal_runs,
+            "working": (agent_id, goal.slug) in runs.active,
             "run_error": tr(error, language) if error else None,
         }
 
@@ -202,12 +204,12 @@ def goal_router(
         workspace = bots.workspace(agent_id)
         if not any(goal.slug == slug for goal in list_goals(workspace)):
             raise HTTPException(404, "Ziel nicht gefunden")
-        if runner.writes_goal(agent_id, slug):
+        if runs.writes(agent_id, slug):
             raise HTTPException(409, "Der Bot arbeitet gerade an seinen Zielen. Lösche es danach.")
         delete_goal(workspace, slug)
         delete_project_buffer(workspace, slug)
         store.delete_goal_updates(agent_id, slug)
-        runner.goal_errors.pop((agent_id, slug), None)
+        runs.errors.pop((agent_id, slug), None)
 
     # „Jetzt daran arbeiten“ und Antworten starten denselben Lauf für genau ein Ziel.
     def idle_active_goal(agent_id: str, slug: str) -> tuple[Path, Goal]:
@@ -218,7 +220,7 @@ def goal_router(
             raise HTTPException(404, "Ziel nicht gefunden")
         if goal.status != "active":
             raise HTTPException(409, "Das Ziel ist nicht aktiv.")
-        if (agent_id, slug) in runner.goal_runs:
+        if (agent_id, slug) in runs.active:
             raise HTTPException(409, "Der Bot arbeitet gerade an diesem Ziel.")
         return workspace, goal
 
@@ -229,7 +231,7 @@ def goal_router(
         heartbeat = next(
             item for item in store.list_routines(agent_id) if item.kind == HEARTBEAT_KIND
         )
-        runner.start_goal(heartbeat, workspace, goal)
+        runs.start(heartbeat, workspace, goal)
         return {"status": "started"}
 
     # „Jetzt daran arbeiten“. Antwortet sofort, der Bot arbeitet im Hintergrund weiter.

@@ -73,11 +73,8 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die Datei ist größer als 10 MB": "The file is larger than 10 MB",
     # Routines
     "Die Routine läuft gerade": "The routine is currently running",
-    "Die Dreaming-Routine kann nur deaktiviert werden.": (
-        "The Dreaming routine can only be disabled."
-    ),
-    "Die Heartbeat-Routine kann nur deaktiviert werden.": (
-        "The Heartbeat routine can only be disabled."
+    "Die {label}-Routine kann nur deaktiviert werden.": (
+        "The {label} routine can only be disabled."
     ),
     "Name und Auftrag der {label}-Routine können nicht geändert werden.": (
         "The name and task of the {label} routine cannot be changed."

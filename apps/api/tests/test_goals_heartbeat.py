@@ -13,6 +13,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 import harness_api.goals as goals_module
 from harness_api.agent_builder import GOAL_ASSIST_ERROR, AgentBuilder
 from harness_api.config import API_ROOT, Settings, load_settings
+from harness_api.dreaming import DREAMING_KIND
 from harness_api.engine.deep_agents import ACTIVITY_LABELS, DeepAgentsEngine
 from harness_api.goal_updates import (
     GOAL_UPDATE_TOOL_NAME,
@@ -20,18 +21,16 @@ from harness_api.goal_updates import (
     build_goal_update_tool,
 )
 from harness_api.goals import write_goal
-from harness_api.knowledge import write_rules
-from harness_api.main import create_app
-from harness_api.profiles import load_profiles
-from harness_api.routines import (
-    DREAMING_KIND,
-    HEARTBEAT_DELETE_ERROR,
+from harness_api.heartbeat import (
     HEARTBEAT_KIND,
     HEARTBEAT_NAME,
     NO_ACTIVE_GOALS_MESSAGE,
-    ensure_default_routines,
     heartbeat_prompt,
 )
+from harness_api.knowledge import write_rules
+from harness_api.main import create_app
+from harness_api.profiles import load_profiles
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import GoalUpdateRecord, Routine, Store
 from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, make_settings, scripted
@@ -311,8 +310,7 @@ def test_heartbeat_routine_exists_per_bot_and_is_protected(
 
         refused = client.delete(routine_url)
         assert refused.status_code == 403
-        assert refused.json()["detail"] == HEARTBEAT_DELETE_ERROR
-        assert HEARTBEAT_DELETE_ERROR == "Die Heartbeat-Routine kann nur deaktiviert werden."
+        assert refused.json()["detail"] == "Die Heartbeat-Routine kann nur deaktiviert werden."
         dreaming_json = next(item for item in listed if item["kind"] == DREAMING_KIND)
         dreaming_refused = client.delete(f"{base}/{dreaming_json['id']}")
         assert dreaming_refused.status_code == 403
