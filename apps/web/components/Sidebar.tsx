@@ -20,7 +20,6 @@ type Props = {
   groupOpen: boolean;
   onSelectAgent: (id: string) => void;
   onSelectChat: (id: string) => void;
-  onNewChat: () => void;
   onDeleteChat: (id: string) => void;
   onRenameChat: (id: string, title: string) => void;
   onSelectGroup: (id: string) => void;
@@ -61,6 +60,14 @@ const listHeading = "px-2.5 pb-1.5 text-xs font-medium text-fg-subtle";
 // Liste, die für sich scrollt. Der kleine Rand innen lässt Platz für den Rahmen, der bei der Bedienung
 // mit der Tastatur erscheint, sonst wäre er abgeschnitten.
 const scrollList = "-m-1 space-y-px overflow-y-auto p-1";
+
+// Umbenennen und Löschen liegen über dem Ende der Zeile. Platz bekommen sie erst, wenn sie zu sehen sind,
+// sonst wären Namen früher abgeschnitten als nötig. Wann das ist, steht bei `row-active` in globals.css.
+const roomForActions = "row-active:pr-16";
+
+// Unsichtbare Knöpfe sollen keinen Klick abfangen, der der Zeile gilt.
+const rowActions =
+  "pointer-events-none absolute flex opacity-0 transition-opacity row-active:pointer-events-auto row-active:opacity-100";
 
 /**
  * Zeile mit Plus und Wort, die etwas Neues anlegt. Ein Plus ohne Wort war zu leicht zu übersehen. Sie
@@ -161,13 +168,13 @@ function GroupItem(props: {
   const count = props.group.members.length;
 
   return (
-    <li className="group flex items-center">
+    <li className="group relative flex items-center">
       <button
         type="button"
         onClick={props.onSelect}
         onDoubleClick={() => setEditing(true)}
         aria-current={props.current ? "page" : undefined}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
+        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${roomForActions} ${pickedEntry}`}
       >
         <AvatarStack agents={members} size="xs" max={3} />
         <span className="min-w-0 flex-1">
@@ -178,7 +185,7 @@ function GroupItem(props: {
           </span>
         </span>
       </button>
-      <span className="ml-0.5 flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <span className={`${rowActions} right-1.5`}>
         <button
           type="button"
           onClick={() => {
@@ -216,26 +223,30 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   return `${name}: ${content}`;
 }
 
-/** Was der Bot gerade macht. In Ruhe steht hier seine Aufgabe, außer sie ist schon sein Name. */
-function AgentStatus({ agent, working, waiting }: { agent: Agent; working: boolean; waiting: boolean }) {
+/** Die Aufgabe eines Bots. Bei eigenen Bots ist `label` nur ihr Name, dort sagt die Kurzbeschreibung mehr. */
+function agentTask({ custom, template }: Agent): string {
+  return (custom && template.tagline) || template.label;
+}
+
+/** Punkt, der zeigt, dass ein Bot arbeitet oder wartet. In Ruhe hat ein Bot keinen. */
+function StatusDot({ working, waiting }: { working: boolean; waiting: boolean }) {
   const { t } = useT();
-  const line = "block truncate text-xs";
-  if (working)
-    return <span className={`${line} font-medium text-success`}>{t("common.agent.working")}</span>;
-  if (waiting)
-    return <span className={`${line} font-medium text-warning`}>{t("common.agent.waiting")}</span>;
-  const { label } = agent.template;
+  if (!working && !waiting) return null;
+  const label = t(working ? "common.agent.working" : "common.agent.waiting");
   return (
-    <span className={`${line} text-fg-subtle`}>
-      {label === agent.name ? t("common.agent.ready") : label}
-    </span>
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`h-2 w-2 shrink-0 rounded-full ${working ? "bg-success" : "bg-count"}`}
+    />
   );
 }
 
 /**
- * Liste der Bots. Figur und Zeile darunter zeigen, wer arbeitet oder auf eine Antwort wartet. Ab dem
- * sechsten Bot scrollt sie für sich, damit Gruppenchats und Verlauf im Bild bleiben. Ein halb
- * sichtbarer Bot am Rand zeigt, dass es weitergeht.
+ * Liste der Bots. Unter dem Namen steht immer die Aufgabe, der Punkt rechts zeigt, wer arbeitet oder auf
+ * eine Antwort wartet. Ab dem sechsten Bot scrollt sie für sich, damit Gruppenchats und Verlauf im Bild
+ * bleiben. Ein halb sichtbarer Bot am Rand zeigt, dass es weitergeht.
  */
 function AgentList(props: Props) {
   const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
@@ -270,16 +281,14 @@ function AgentList(props: Props) {
               className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
             >
               <Avatar agent={agent} />
-              <span className="min-w-0">
+              {/* Der Stift steht links vom Punkt, damit beide zu sehen sind. Der Name macht ihm Platz. */}
+              <span className="min-w-0 flex-1 row-active:pr-11">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
-                <AgentStatus
-                  agent={agent}
-                  working={working.has(agent.id)}
-                  waiting={waitingAgents.includes(agent.id)}
-                />
+                <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
               </span>
+              <StatusDot working={working.has(agent.id)} waiting={waitingAgents.includes(agent.id)} />
             </button>
-            <span className="absolute right-1.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className={`${rowActions} right-6`}>
               <button
                 type="button"
                 onClick={() => onEditAgent(agent.id)}
@@ -300,7 +309,7 @@ function AgentList(props: Props) {
 /** Chats des gewählten Bots mit Suche. Strg+K springt in das Suchfeld. */
 function ChatList(props: Props) {
   const { t } = useT();
-  const { agentId, chats, chatId, onSelectChat, onNewChat } = props;
+  const { agentId, chats, chatId, onSelectChat } = props;
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
 
@@ -320,7 +329,6 @@ function ChatList(props: Props) {
   const visible = needle ? chats.filter((c) => c.title.toLowerCase().includes(needle)) : chats;
   return (
     <section className="flex min-h-64 flex-1 flex-col">
-      <AddRow label={t("common.chat.new")} onClick={onNewChat} />
       <label className="mb-4 flex h-9 cursor-text items-center gap-2.5 rounded-lg px-2.5 text-sm text-fg-muted transition-colors focus-within:bg-hover focus-within:text-fg hover:bg-hover">
         <SearchIcon />
         <input
@@ -398,16 +406,16 @@ function ChatItem(props: {
     );
   }
   return (
-    <li className="group flex items-center">
+    <li className="group relative flex items-center">
       <button
         onClick={props.onSelect}
         onDoubleClick={() => setEditing(true)}
         aria-current={props.current ? "page" : undefined}
-        className={`h-8 min-w-0 flex-1 truncate rounded-lg px-2.5 text-left text-sm text-fg-muted hover:bg-hover hover:text-fg ${pickedEntry} aria-[current=page]:text-fg`}
+        className={`h-8 min-w-0 flex-1 truncate rounded-lg px-2.5 text-left text-sm text-fg-muted hover:bg-hover hover:text-fg ${roomForActions} ${pickedEntry} aria-[current=page]:text-fg`}
       >
         {props.chat.title}
       </button>
-      <span className="ml-0.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <span className={`${rowActions} right-1.5`}>
         <button
           onClick={() => {
             setTitle(props.chat.title);

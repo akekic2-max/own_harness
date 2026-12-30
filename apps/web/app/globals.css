@@ -4,6 +4,23 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Nur im eigenen Fenster der App. */
 @custom-variant app-window (&:where([data-app-window], [data-app-window] *));
+/* Zeile einer Liste (`group`), deren Knöpfe zu sehen sind: unter der Maus oder bei der Bedienung mit der
+   Tastatur. Ohne Maus, also auf dem Handy, ist es die gewählte Zeile. */
+@custom-variant row-active {
+  @media (hover: hover) {
+    &:is(:where(.group):hover *) {
+      @slot;
+    }
+  }
+  @media (hover: none) {
+    &:is(:where(.group):has([aria-current="page"]) *) {
+      @slot;
+    }
+  }
+  &:is(:where(.group):has(:focus-visible) *) {
+    @slot;
+  }
+}
 
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -109,10 +126,10 @@
   --profile: #8b90a0;
   --on-badge: #111112;
 
-  /* Text. */
+  /* Text. Auch der schwächste Ton bleibt auf allen Flächen gut lesbar (Kontrast mindestens 4,5 zu 1). */
   --fg: #18181a;
-  --fg-muted: color-mix(in srgb, #18181a 62%, transparent);
-  --fg-subtle: color-mix(in srgb, #18181a 44%, transparent);
+  --fg-muted: color-mix(in srgb, #18181a 78%, transparent);
+  --fg-subtle: color-mix(in srgb, #18181a 64%, transparent);
 
   /* Lines and translucent fills that work on every surface. */
   --stroke: color-mix(in srgb, #18181a 10%, transparent);
@@ -143,13 +160,13 @@
   --frame-gap: 0.5rem;
 
   /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. */
-  --rail-width: 4.5rem;
+  --rail-width: 5.5rem;
   --list-width: 280px;
   --sidebar-width: calc(var(--rail-width) + var(--list-width));
   --panel-width: 320px;
   --radius-bubble: 18px;
   /* So passen Leiste, Liste, Chat und Seitenleiste auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
-  --chat-min-width: 370px;
+  --chat-min-width: 350px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
      hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
@@ -178,8 +195,8 @@
   --field: #1d1d1f;
 
   --fg: #ededee;
-  --fg-muted: color-mix(in srgb, #ededee 62%, transparent);
-  --fg-subtle: color-mix(in srgb, #ededee 42%, transparent);
+  --fg-muted: color-mix(in srgb, #ededee 78%, transparent);
+  --fg-subtle: color-mix(in srgb, #ededee 64%, transparent);
 
   --stroke: color-mix(in srgb, #ededee 9%, transparent);
   --stroke-strong: color-mix(in srgb, #ededee 18%, transparent);

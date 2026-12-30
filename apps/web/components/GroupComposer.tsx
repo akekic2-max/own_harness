@@ -219,7 +219,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
             onKeyDown={onKeyDown}
             onSelect={(event) => detect(event.currentTarget)}
             rows={1}
-            placeholder={t("chat.placeholderTo", { name: groupTitle })}
+            placeholder={t("chat.placeholder")}
             aria-label={t("chat.placeholderTo", { name: groupTitle })}
             className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-fg-subtle"
           />

@@ -195,10 +195,6 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                 showChatArea();
                 openPlace(chatPlace(ws.agentId, id));
               }}
-              onNewChat={() => {
-                showChatArea();
-                openPlace(chatPlace(ws.agentId));
-              }}
               onDeleteChat={(id) => {
                 if (!window.confirm(t("common.chat.deleteConfirm"))) return;
                 void ws.deleteChat(id).then(() => tabs.close((tab) => tab.chatId === id));
