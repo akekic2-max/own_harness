@@ -7,7 +7,7 @@ import { chatSurface, windowCloseButton } from "./ui";
 
 /**
  * An area such as goals or knowledge. It lies beside the sidebar like the chat, so switching areas
- * stays one click. The tabs stay visible above it.
+ * stays one click. The tabs are hidden meanwhile.
  */
 export function OverlayWindow({
   label,

@@ -21,6 +21,7 @@ import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
 import { StepCard } from "./StepCard";
 import { WelcomeStep } from "./WelcomeStep";
+import { withoutTabs } from "../ui";
 
 type Step =
   | "checking"
@@ -161,12 +162,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
       // Hier gibt es noch keine Seitenleiste und keine Tabs. Darum hält das Fenster nur den kleinen
       // Abstand zum Rand und lässt oben die Fensterknöpfe der App frei.
       <div
-        style={
-          {
-            "--sidebar-width": "var(--frame-gap)",
-            "--tabs-height": "max(var(--frame-gap), var(--titlebar-height))",
-          } as CSSProperties
-        }
+        style={{ ...withoutTabs, "--sidebar-width": "var(--frame-gap)" } as CSSProperties}
         className="tinted min-h-dvh"
       >
         <NewAgentDialog

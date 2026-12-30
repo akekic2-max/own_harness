@@ -9,8 +9,8 @@ import { CloseIcon, PlusIcon } from "./Icons";
 
 type Props = {
   tabs: Tab[];
-  /** Der Tab, der zu sehen ist. Leer, solange ein anderer Bereich darüberliegt. */
-  shown: string | null;
+  /** Der Tab, der zu sehen ist. */
+  active: string;
   agents: Agent[];
   groups: Group[];
   onSelect: (tab: Tab) => void;
@@ -19,21 +19,21 @@ type Props = {
 };
 
 /**
- * Zeile mit den offenen Chats. Im eigenen Fenster der App ist sie zugleich der obere Rand: Rechts
- * bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt sich das Fenster verschieben. Sie ragt
- * einen Pixel über die Chatfläche, damit der gewählte Tab deren obere Linie verdeckt. Der Rand links und rechts
- * in der Liste lässt Platz für seine Füße. Die Tabs stehen unten und sind immer gleich flach, auch wenn der
- * Streifen mit den Fensterknöpfen höher ist.
+ * Zeile mit den offenen Chats. Sie ist nur da, solange ein Chat zu sehen ist. Im eigenen Fenster der App
+ * ist sie zugleich der obere Rand: Rechts bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt
+ * sich das Fenster verschieben. Sie ragt einen Pixel über die Chatfläche, damit der gewählte Tab deren obere
+ * Linie verdeckt. Der Rand links und rechts in der Liste lässt Platz für seine Füße. Die Tabs stehen unten
+ * und sind immer gleich flach, auch wenn der Streifen mit den Fensterknöpfen höher ist.
  */
 export function TabBar(props: Props) {
-  const { tabs, shown, agents, groups } = props;
+  const { tabs, active, agents, groups } = props;
   const { t } = useT();
   const list = useRef<HTMLUListElement>(null);
 
   // Bei vielen Tabs lässt sich die Zeile schieben. Der gewählte soll immer zu sehen sein.
   useEffect(() => {
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [shown, tabs]);
+  }, [active, tabs]);
 
   function describe(tab: Tab): { label: string; hint: string; figure: ReactNode } | null {
     const group = groups.find((item) => item.id === tab.groupId);
@@ -67,7 +67,7 @@ export function TabBar(props: Props) {
               <TabItem
                 key={tab.key}
                 {...text}
-                current={tab.key === shown}
+                current={tab.key === active}
                 onSelect={() => props.onSelect(tab)}
                 onClose={tabs.length > 1 ? () => props.onClose(tab) : undefined}
               />

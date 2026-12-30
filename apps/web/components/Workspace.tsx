@@ -20,7 +20,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatSurface, mobileHeader, panelOpenButton } from "@/components/ui";
+import { chatSurface, mobileHeader, panelOpenButton, withoutTabs } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -144,6 +144,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   if (!ws.agent || !chatReady) return <LoadingScreen />;
   const agent = ws.agent;
   const sharedAreaOpen = area !== null && area !== "agent";
+  // Die Tabs gehören zu den Chats. Ist etwas anderes offen, sind sie solange weg.
+  const showTabs = !area && !toolsOpen && !settings && !tourOpen;
   const activeGroup = toolsOpen ? null : groups.group;
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
   const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
@@ -162,9 +164,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
 
   return (
     <WorkingAgents value={working}>
-      <div
-        className="tinted flex h-dvh"
-      >
+      <div className="tinted flex h-dvh" style={showTabs ? undefined : withoutTabs}>
         <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
           {/* Eigener Hintergrund, sonst schiene auf dem Handy der Chat durch das offene Menü. */}
           <div className="flex min-w-0 bg-chrome">
@@ -243,21 +243,21 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <TabBar
-            tabs={tabs.tabs}
-            shown={area || toolsOpen ? null : tabs.active}
-            agents={ws.agents}
-            groups={groups.groups}
-            onSelect={(tab) => {
-              showChatArea();
-              if (tab.key !== tabs.active) tabs.activate(tab);
-            }}
-            onClose={(tab) => tabs.close((item) => item.key === tab.key)}
-            onNew={() => {
-              showChatArea();
-              tabs.add(chatPlace(agent.id));
-            }}
-          />
+          {showTabs ? (
+            <TabBar
+              tabs={tabs.tabs}
+              active={tabs.active}
+              agents={ws.agents}
+              groups={groups.groups}
+              onSelect={(tab) => {
+                if (tab.key !== tabs.active) tabs.activate(tab);
+              }}
+              onClose={(tab) => tabs.close((item) => item.key === tab.key)}
+              onNew={() => tabs.add(chatPlace(agent.id))}
+            />
+          ) : (
+            <div className="h-(--tabs-height) shrink-0" />
+          )}
           <div className={`flex min-h-0 flex-1 md:mr-(--frame-gap) md:mb-(--frame-gap) ${chatSurface}`}>
             <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden lg:min-w-(--chat-min-width)">
               {activeGroup ? (
