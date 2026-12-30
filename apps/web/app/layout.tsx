@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 };
 
 // Applies the saved display preferences before the first paint to avoid a flash.
-// „data-app-window“ steht nur im eigenen Fenster der App, siehe „app-window“ in globals.css.
 const preferencesScript = `
 try {
   const p = JSON.parse(localStorage.getItem("preferences") || "{}");
@@ -20,7 +19,6 @@ try {
   root.classList.toggle("dark", dark);
   root.dataset.font = p.fontSize || "normal";
   root.dataset.width = p.width || "normal";
-  root.toggleAttribute("data-app-window", Boolean(navigator.windowControlsOverlay?.visible));
   root.lang = p.language === "en" ? "en" : "de";
 } catch {}
 `;

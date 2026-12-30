@@ -1,7 +1,7 @@
 // Das Fenster der App. Es zeigt nur die Oberfläche, die im Hintergrund schon läuft. Der Browser kann
 // seinen Balken oben nicht weglassen, deshalb hat die App ein eigenes Fenster ohne Balken.
 import { join } from "node:path";
-import { app, BrowserWindow, Menu, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
 
 const LOGIN_WINDOW = "app-login"; // So heißt das Anmeldefenster in apps/web/lib/appLogin.ts.
 const RETRY_MS = 2000;
@@ -25,10 +25,10 @@ function createWindow() {
     minHeight: 480,
     icon,
     backgroundColor: "#161617",
-    // Der Balken fällt weg, die drei Fensterknöpfe liegen durchsichtig neben den Tabs. Ihr Grau
-    // ist auf hellem und dunklem Grund lesbar. Platz und Griff zum Verschieben: globals.css.
+    // Der Balken fällt weg. Die drei Fensterknöpfe zeichnet windowButtons.cjs neben die Tabs. Der Griff
+    // zum Verschieben steht in globals.css.
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#00000000", symbolColor: "#8a8a8e", height: 36 },
+    webPreferences: { preload: join(import.meta.dirname, "windowButtons.cjs") },
   });
   // Heftet man das offene Fenster an die Taskleiste, startet es später die Harness und nicht nur
   // ein leeres Fenster.
@@ -43,6 +43,7 @@ function createWindow() {
   window.on("closed", () => (window = null));
   keepLinksOutside(window.webContents);
   addContextMenu(window.webContents);
+  showMaximized(window);
   retryUntilLoaded(window.webContents);
   void window.loadURL(address).catch(() => {});
 }
@@ -82,6 +83,23 @@ function addContextMenu(contents) {
     if (roles.length) Menu.buildFromTemplate(roles.map((role) => ({ role }))).popup();
   });
 }
+
+// Der mittlere Fensterknopf zeigt, ob das Fenster gerade den ganzen Bildschirm füllt. Eine neu geladene Seite
+// weiß das noch nicht.
+function showMaximized(target) {
+  const send = () => target.webContents.send("maximized", target.isMaximized());
+  target.on("maximize", send);
+  target.on("unmaximize", send);
+  target.webContents.on("dom-ready", send);
+}
+
+// Das tun die drei Fensterknöpfe.
+const windowActions = {
+  minimize: () => window.minimize(),
+  maximize: () => (window.isMaximized() ? window.unmaximize() : window.maximize()),
+  close: () => window.close(),
+};
+ipcMain.on("window-button", (_event, action) => windowActions[action]());
 
 // Antwortet die Oberfläche nicht, steht das im Fenster. Sobald sie da ist, erscheint sie von selbst.
 function retryUntilLoaded(contents) {

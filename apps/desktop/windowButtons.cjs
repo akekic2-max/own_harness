@@ -1,0 +1,53 @@
+// Die drei Knöpfe oben rechts: minimieren, vergrößern, schließen. Die von Windows sind immer 46 Pixel breit
+// und füllen beim Drüberfahren die ganze Leiste. Darum zeichnet die App eigene, kleine. Electron lädt diese
+// Datei vor jeder Seite. So sind sie auch da, wenn die Oberfläche nicht antwortet.
+const { ipcRenderer, webFrame } = require("electron");
+
+// Die ersten beiden Werte sagen der Oberfläche, wie viel Platz sie oben frei lässt, siehe globals.css.
+// Die Farben kommen von ihr. Die zweite Angabe gilt für die Hinweisseite, die keine hat.
+const STYLE = `
+  html:root { --titlebar-height: 36px; --window-buttons: 100px; }
+  #window-buttons { position: fixed; top: 4px; right: 8px; z-index: 2147483647; display: flex; gap: 4px; }
+  #window-buttons button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
+    border-radius: 8px; background: none; color: var(--fg-muted, #a0a0a4); app-region: no-drag; }
+  #window-buttons button:hover { background: var(--active, #313136); color: var(--fg, #ededee); }
+  #window-buttons button:last-child:hover { background: #c42b1c; color: #fff; }
+  #window-buttons svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
+`;
+
+const MAXIMIZE = "M.5.5h9v9h-9z";
+const RESTORE = "M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2";
+const BUTTONS = [
+  { action: "minimize", icon: "M0 5.5h10", de: "Minimieren", en: "Minimize" },
+  { action: "maximize", icon: MAXIMIZE, de: "Fenstergröße ändern", en: "Resize window" },
+  { action: "close", icon: "M.5.5l9 9M9.5.5l-9 9", de: "Schließen", en: "Close" },
+];
+
+webFrame.insertCSS(STYLE);
+
+// Die Leiste hängt neben „body“, damit die Oberfläche sie beim Neuzeichnen nicht entfernt. An „data-app-window“
+// erkennt die Oberfläche das eigene Fenster.
+window.addEventListener("DOMContentLoaded", () => {
+  document.documentElement.toggleAttribute("data-app-window", true);
+  document.documentElement.append(createBar());
+});
+
+function createBar() {
+  const bar = document.createElement("div");
+  bar.id = "window-buttons";
+  bar.append(...BUTTONS.map(createButton));
+  const maximizeIcon = bar.querySelectorAll("path")[1];
+  ipcRenderer.on("maximized", (_event, maximized) => maximizeIcon.setAttribute("d", maximized ? RESTORE : MAXIMIZE));
+  return bar;
+}
+
+// Wie bei Windows erreicht die Tab-Taste die Knöpfe nicht. Dafür gibt es Tasten wie Alt+F4.
+function createButton({ action, icon, de, en }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.tabIndex = -1;
+  button.title = document.documentElement.lang === "en" ? en : de;
+  button.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${icon}"/></svg>`;
+  button.addEventListener("click", () => ipcRenderer.send("window-button", action));
+  return button;
+}

@@ -169,7 +169,8 @@
   --chat-min-width: 350px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
-     hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
+     hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. Die Werte setzt das Fenster
+     selbst. „env“ gilt für Fenster, die seit vor dem Update offen sind und noch die Knöpfe von Windows haben. */
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
