@@ -56,7 +56,7 @@ export function TabBar(props: Props) {
   return (
     <nav
       aria-label={t("common.tabs.label")}
-      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-center gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
+      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-center gap-1 pt-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
     >
       <ul ref={list} className="flex h-full min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
         {tabs.map((tab) => {
@@ -86,8 +86,9 @@ export function TabBar(props: Props) {
 }
 
 /**
- * Ein Tab. Der gewählte geht ohne Linie in die Chatfläche über, so gehören beide sichtbar zusammen. Das
- * Kreuz steht immer am gewählten, bei den anderen erst beim Drüberfahren.
+ * Ein Tab. Der gewählte geht ohne Linie in die Chatfläche über, so gehören beide sichtbar zusammen. Figur
+ * und Name stehen mittig, und der Tab ist nur so breit wie nötig. Darum hat das Kreuz keinen eigenen Platz: Es
+ * erscheint beim Drüberfahren über dem Rand. Ohne Maus gibt es das nicht, dort steht es am gewählten Tab.
  */
 function TabItem(props: {
   label: string;
@@ -99,14 +100,14 @@ function TabItem(props: {
 }) {
   const { t } = useT();
   return (
-    <li className="group relative isolate flex w-48 min-w-36 shrink items-center">
+    <li className="group relative isolate flex max-w-48 min-w-32 shrink items-center">
       {props.current && <span aria-hidden className="tab-shape" />}
       <button
         type="button"
         onClick={props.onSelect}
         aria-current={props.current ? "page" : undefined}
         title={props.hint}
-        className="flex h-8 w-full scroll-mx-2 items-center gap-2 rounded-lg pr-7 pl-2 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
+        className="flex h-8 w-full scroll-mx-2 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
       >
         {props.figure}
         <span className="truncate">{props.label}</span>
@@ -117,8 +118,8 @@ function TabItem(props: {
           onClick={props.onClose}
           aria-label={t("common.tabs.close", { title: props.hint })}
           title={t("common.close")}
-          className={`absolute right-1.5 rounded-md p-1 text-fg-subtle group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
-            props.current ? "" : "opacity-0"
+          className={`absolute right-1 rounded-md bg-raised p-1 text-fg-muted opacity-0 shadow-control group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 ${
+            props.current ? "pointer-coarse:opacity-100" : ""
           }`}
         >
           <CloseIcon className="h-3 w-3" />

@@ -217,7 +217,7 @@ der Titel des Chats. Auch Gruppenchats haben Tabs.
   erscheint in diesem Tab.
 - **Wechseln:** Die Bots arbeiten im Hintergrund weiter, und angefangene Nachrichten bleiben stehen. Ein
   Klick auf einen Bot links führt zu seinem Tab, wenn er schon einen hat.
-- **Schließen:** Das Kreuz schließt nur den Tab, der Chat bleibt im Verlauf.
+- **Schließen:** Das Kreuz erscheint beim Drüberfahren. Es schließt nur den Tab, der Chat bleibt im Verlauf.
 - **Beim nächsten Start** sind dieselben Tabs wieder da. Angefangene Nachrichten nicht.
 
 ## Wissen

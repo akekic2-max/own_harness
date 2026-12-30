@@ -638,7 +638,7 @@ video,
    der Chatfläche, damit Tab und Fläche wie ein Stück wirken. */
 .tab-shape {
   position: absolute;
-  inset: 0.375rem 0 0;
+  inset: 0;
   z-index: -1;
   border: 1px solid var(--stroke-strong);
   border-bottom: 0;
