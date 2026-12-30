@@ -1,4 +1,4 @@
-import { MODEL_KEY } from "./support/backend";
+import { MODEL_KEY } from "./support/fakeModel";
 import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
 
 test.describe("Erster Start", () => {

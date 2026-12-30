@@ -1,10 +1,11 @@
+import path from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
 import { MAIL_PORT, MAIL_URL } from "./addresses";
 import { startBackend } from "./backend";
 import { FakeModel } from "./fakeModel";
 import { startPython } from "./process";
-import path from "node:path";
 
+/** Eine verschickte E-Mail, so wie die Mail-App sie sich merkt. */
 type Mail = { to: string; text: string };
 
 type Fixtures = {

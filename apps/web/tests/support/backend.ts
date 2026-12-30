@@ -2,10 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { BACKEND_PORT, BACKEND_URL, MODEL_URL, WEB_URL } from "./addresses";
+import { MODEL_KEY, MODEL_NAME } from "./fakeModel";
 import { startPython, type Program } from "./process";
-
-/** Der Schlüssel, den das nachgestellte KI-Modell annimmt. */
-export const MODEL_KEY = "test-schluessel";
 
 /**
  * Startet den echten Agent mit einem leeren Datenordner, der danach gelöscht wird. So beginnt jeder Test
@@ -21,14 +19,17 @@ export async function startBackend(options: { hasModelKey: boolean }): Promise<P
       HARNESS_PORT: String(BACKEND_PORT),
       HARNESS_WEB_ORIGIN: WEB_URL,
       HARNESS_CATALOG_FILE: path.join(__dirname, "catalog.json"),
+      // Fest vorgegeben, damit eigene Einstellungen auf dem Rechner die Tests nicht verändern.
+      HARNESS_TEAM_FILE: "team.toml",
+      HARNESS_TEMPLATES_DIR: "agents",
       HARNESS_ACCESS_CODE: "",
       HARNESS_ADMIN_NAME: "Test",
       // Tägliche Läufe würden zu ihrer Uhrzeit mitten in einen Test platzen.
       HARNESS_ROUTINES: "off",
       OPENCODE_BASE_URL: MODEL_URL,
       OPENCODE_API_KEY: options.hasModelKey ? MODEL_KEY : "",
-      AGENT_MODEL: "test-modell",
-      HARNESS_BUILDER_MODEL: "test-modell",
+      AGENT_MODEL: MODEL_NAME,
+      HARNESS_BUILDER_MODEL: MODEL_NAME,
     });
     return {
       log: program.log,

@@ -1,13 +1,16 @@
 import { once } from "node:events";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { MODEL_PORT } from "./addresses";
-import { MODEL_KEY } from "./backend";
+
+/** Der einzige Schlüssel, den das Modell annimmt. */
+export const MODEL_KEY = "test-schluessel";
+export const MODEL_NAME = "test-modell";
 
 /** Was das Modell antwortet: Text, oder es ruft ein Werkzeug auf. */
 export type Reply = string | { tool: string; args: Record<string, unknown> };
 
+/** Der Teil der Anfrage, den die Antwort braucht. */
 type ChatRequest = {
-  stream?: boolean;
   messages: { role: string; content: string | { text?: string }[] | null }[];
 };
 
@@ -50,7 +53,7 @@ export class FakeModel {
       const key = request.headers.authorization;
       const rejected = key !== undefined && key !== `Bearer ${MODEL_KEY}`;
       response.writeHead(rejected ? 401 : 200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ data: [{ id: "test-modell", name: "Testmodell" }] }));
+      response.end(JSON.stringify({ data: [{ id: MODEL_NAME, name: "Testmodell" }] }));
       return;
     }
     let body = "";
@@ -63,6 +66,7 @@ export class FakeModel {
   }
 }
 
+// Der Inhalt einer Nachricht ist Text oder eine Liste von Textstücken, je nachdem, wie der Agent sie baut.
 function lastUserText({ messages }: ChatRequest): string {
   const content = messages.findLast((message) => message.role === "user")?.content ?? "";
   if (typeof content === "string") return content;
@@ -71,8 +75,8 @@ function lastUserText({ messages }: ChatRequest): string {
 
 // Der Agent fragt immer mit `stream: true`. Die Antwort kommt darum in Stücken, wie beim echten Modell.
 function sendStream(response: ServerResponse, reply: Reply) {
-  const calls = typeof reply !== "string";
-  const delta = calls
+  const isToolCall = typeof reply !== "string";
+  const delta = isToolCall
     ? {
         tool_calls: [
           {
@@ -90,13 +94,13 @@ function sendStream(response: ServerResponse, reply: Reply) {
         id: "test",
         object: "chat.completion.chunk",
         created: 0,
-        model: "test-modell",
+        model: MODEL_NAME,
         choices: [{ index: 0, delta: part, finish_reason: finish }],
       })}\n\n`,
     );
   response.writeHead(200, { "Content-Type": "text/event-stream" });
   chunk({ role: "assistant", content: "" });
   chunk(delta);
-  chunk({}, calls ? "tool_calls" : "stop");
+  chunk({}, isToolCall ? "tool_calls" : "stop");
   response.end("data: [DONE]\n\n");
 }

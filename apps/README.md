@@ -428,7 +428,8 @@ cd apps/web && npm run lint && npm test
 `npm test` in `apps/web` bedient die Oberfläche in einem echten Browser, dahinter läuft der echte Agent mit einem
 leeren Datenordner. Nachgestellt sind nur das KI-Modell und eine Mail-App (`tests/support/`). Deine Bots und
 Chats bleiben unberührt, und es kostet nichts. Den Browser installierst du einmal mit
-`npx playwright install chromium`.
+`npx playwright install chromium`. Die Tests bauen die Oberfläche mit ihrer eigenen Adresse. Vor einem
+`npm run start` baust du sie deshalb neu mit `npm run build`, `npm run dev` ist nicht betroffen.
 
 Die Tests gehen die wichtigsten Wege einer Person durch: Einrichtung, Chat, Tabs, Freigaben, Gruppenchat, Ziele,
 Wissen, Bot löschen und die Leiste. Kommt ein wichtiger Weg dazu, bekommt er dort einen Test. Alle laufen auch bei

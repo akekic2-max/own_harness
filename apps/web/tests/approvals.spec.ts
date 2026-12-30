@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, openApp, rail, send, test } from "./support/harness";
 
+// Was der Bot verschicken will. Der Name des Werkzeugs beginnt mit dem Schlüssel der App aus catalog.json.
 const MAIL = { tool: "testpost_send_mail", args: { to: "kunde@example.com", text: "Hallo Kunde" } };
 
 // Verbindet die Mail-App, so wie es eine Person tut.
@@ -13,6 +14,7 @@ async function connectMailApp(page: Page) {
   await rail(page).getByRole("button", { name: "Chats" }).click();
 }
 
+// Die Karte im Chat, auf der man entscheidet.
 const card = (page: Page) =>
   page.getByRole("region", { name: "Kampagnen-Agent braucht deine Freigabe" });
 

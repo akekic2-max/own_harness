@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: "tests",
   // Alle Tests nutzen dieselben Ports, darum läuft immer nur einer.
   workers: 1,
+  // Zum Test zählt auch der Start des Agents. Auf GitHub dauert alles etwas länger als am eigenen Rechner.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: {

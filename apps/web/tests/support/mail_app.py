@@ -8,15 +8,19 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 server = FastMCP("testpost", host="127.0.0.1", port=int(sys.argv[1]))
+
+# Nur im Speicher: Jeder Test startet die App neu und beginnt so ohne E-Mails.
 sent: list[dict[str, str]] = []
 
 
+# Der Agent fragt das ab, bevor er einen Schlüssel speichert. Hier gilt jeder.
 @server.tool(annotations=ToolAnnotations(readOnlyHint=True))
 def check_key() -> dict[str, str]:
     """Report that the key is valid."""
     return {"status": "ok"}
 
 
+# Nicht als „nur lesend“ markiert, darum muss der Agent vorher um Freigabe bitten.
 @server.tool(annotations=ToolAnnotations(title="E-Mail senden", readOnlyHint=False))
 def send_mail(to: str, text: str) -> str:
     """Send an email."""

@@ -4,15 +4,20 @@ test("Ein Bot arbeitet weiter, während man in einem anderen Tab schreibt", asyn
   await openApp(page);
   const finish = model.pause();
   await send(page, "Lange Aufgabe");
+  await expect(page.getByRole("main").getByText("Lange Aufgabe")).toBeVisible();
 
   await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
   await expect(tabs(page)).toHaveCount(2);
   const input = page.getByRole("textbox", { name: "Nachricht an Kampagnen-Agent" });
   await input.fill("Angefangene Nachricht");
 
+  // Die Antwort kommt an, während der andere Tab offen ist. Ist sie fertig, trägt der Tab ihren Titel.
+  finish();
+  await expect(tabs(page)).toHaveText(["Lange Aufgabe", "Neuer Chat"]);
+  await expect(input).toHaveValue("Angefangene Nachricht");
+
   await tabs(page).first().click();
   await expect(input).toHaveValue("");
-  finish();
   await expect(page.getByRole("main").getByText("Echo: Lange Aufgabe")).toBeVisible();
 
   await tabs(page).last().click();
@@ -25,7 +30,7 @@ test("Tabs sind nach dem Neuladen wieder da, und Schließen löscht den Chat nic
   await expect(page.getByRole("main").getByText("Echo: Erster Chat")).toBeVisible();
   await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
   await send(page, "Zweiter Chat");
-  await expect(page.getByRole("main").getByText("Echo: Zweiter Chat")).toBeVisible();
+  await expect(tabs(page)).toHaveText(["Erster Chat", "Zweiter Chat"]);
 
   await page.reload();
   await expect(tabs(page)).toHaveText(["Erster Chat", "Zweiter Chat"]);

@@ -5,8 +5,10 @@ import path from "node:path";
 const API_FOLDER = path.resolve(__dirname, "../../../api");
 const START_TIMEOUT_MS = 60_000;
 
+/** Ein laufendes Programm mit allem, was es bisher ausgegeben hat. */
 export type Program = { log: () => string; stop: () => Promise<void> };
 
+// Solange ein Programm noch startet, lehnt der Rechner die Verbindung ab. Das zählt als „nein“.
 const answers = (url: string) =>
   fetch(url).then(
     (response) => response.ok,
@@ -39,6 +41,7 @@ export async function startPython(
     await closed;
   };
 
+  // Bricht der Start ab, soll sein Protokoll im Fehler stehen, statt dass nur die Zeit abläuft.
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!(await answers(url))) {
     if (!running || Date.now() > deadline) {
