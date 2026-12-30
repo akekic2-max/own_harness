@@ -251,5 +251,5 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
 
 ## Prüfung pro Schritt
 
-`npm run lint`, `npm run build`, Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
+`npm run lint`, `npm run build`, `npm test` (Browser-Tests), Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
 Backend-Tests (`uv run pytest`) wenn API berührt. Für Tools gilt die Test-Regel in `CLAUDE.md`.

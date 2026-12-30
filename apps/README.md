@@ -437,8 +437,18 @@ Alle Agents laufen auf Deep Agents (`create_deep_agent`), außer mit dem Claude-
 ```bash
 cd apps/api && uv run pytest && uv run ruff check .
 cd apps/device && uv run pytest && uv run ruff check .
-cd apps/web && npm run lint
+cd apps/web && npm run lint && npm test
 ```
+
+`npm test` in `apps/web` bedient die Oberfläche in einem echten Browser, dahinter läuft der echte Agent mit einem
+leeren Datenordner. Nachgestellt sind nur das KI-Modell und eine Mail-App (`tests/support/`). Deine Bots und
+Chats bleiben unberührt, und es kostet nichts. Den Browser installierst du einmal mit
+`npx playwright install chromium`. Die Tests bauen die Oberfläche mit ihrer eigenen Adresse. Vor einem
+`npm run start` baust du sie deshalb neu mit `npm run build`, `npm run dev` ist nicht betroffen.
+
+Die Tests gehen die wichtigsten Wege einer Person durch: Einrichtung, Chat, Tabs, Freigaben, Gruppenchat, Ziele,
+Wissen, Bot löschen und die Leiste. Kommt ein wichtiger Weg dazu, bekommt er dort einen Test. Alle laufen auch bei
+jedem Pull Request.
 
 `.github/workflows/installation.yml` führt die Installationsbefehle und den Update-Knopf auf frischen
 Rechnern mit Windows, Mac und Linux wirklich aus.

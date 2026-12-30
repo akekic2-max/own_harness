@@ -1,0 +1,13 @@
+{
+  "apps": [
+    {
+      "key": "testpost",
+      "name": "Testpost",
+      "description": "Verschickt E-Mails, aber nur in den Tests.",
+      "url": "http://localhost:8125/mcp",
+      "domain": "localhost",
+      "key_page": "http://localhost:8125/keys",
+      "key_check": "check_key"
+    }
+  ]
+}
