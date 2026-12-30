@@ -207,7 +207,7 @@ def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_e
 
 
 class ProfileRegistry(Mapping[str, AgentProfile]):
-    """Team profiles plus custom agents; call `reload` after creating or deleting one."""
+    """Team profiles plus custom agents; call `reload` after creating one."""
 
     def __init__(self, team_file: Path, templates_dir: Path, data_dir: Path) -> None:
         """Load the team.toml agents that were not deleted, and the custom agents."""

@@ -254,7 +254,6 @@ function AgentList(props: Props) {
   const { t } = useT();
   const working = useContext(WorkingAgents);
   const list = useRef<HTMLUListElement>(null);
-  const hasDot = (id: string) => working.has(id) || waitingAgents.includes(id);
 
   // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein. Auf
   // dem Handy geht das erst, wenn das Menü offen ist.
@@ -271,51 +270,55 @@ function AgentList(props: Props) {
         onClick={props.onNewAgent}
       />
       <ul ref={list} className={`max-h-[17.5rem] ${scrollList}`}>
-        {agents.map((agent) => (
-          <li
-            key={agent.id}
-            data-selected={agent.id === agentId || undefined}
-            className="group relative flex items-center"
-          >
-            <button
-              onClick={() => onSelectAgent(agent.id)}
-              aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
-              className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
+        {agents.map((agent) => {
+          const isWorking = working.has(agent.id);
+          const isWaiting = waitingAgents.includes(agent.id);
+          return (
+            <li
+              key={agent.id}
+              data-selected={agent.id === agentId || undefined}
+              className="group relative flex items-center"
             >
-              <Avatar agent={agent} />
-              {/* Der Name macht den Knöpfen Platz. */}
-              <span className={`min-w-0 flex-1 ${roomForActions}`}>
-                <span className="block truncate text-sm font-medium">{agent.name}</span>
-                <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
-              </span>
-              <StatusDot working={working.has(agent.id)} waiting={waitingAgents.includes(agent.id)} />
-            </button>
-            {/* Die Knöpfe stehen am Rand. Nur ein Punkt schiebt sie nach links, damit er zu sehen bleibt. */}
-            <span className={`${rowActions} ${hasDot(agent.id) ? "right-6" : "right-1.5"}`}>
               <button
-                type="button"
-                onClick={() => onEditAgent(agent.id)}
-                aria-label={t("common.agent.editAria", { name: agent.name })}
-                title={t("common.edit")}
-                className="rounded-md p-1.5 text-fg-subtle hover:bg-hover hover:text-fg"
+                onClick={() => onSelectAgent(agent.id)}
+                aria-current={agent.id === agentId && !groupOpen ? "page" : undefined}
+                className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
               >
-                <PencilIcon />
+                <Avatar agent={agent} />
+                {/* Der Name macht den Knöpfen Platz. */}
+                <span className={`min-w-0 flex-1 ${roomForActions}`}>
+                  <span className="block truncate text-sm font-medium">{agent.name}</span>
+                  <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
+                </span>
+                <StatusDot working={isWorking} waiting={isWaiting} />
               </button>
-              {/* Einen freigeschalteten Bot löscht nur sein Besitzer. */}
-              {agent.owned && (
+              {/* Die Knöpfe stehen am Rand. Nur ein Punkt schiebt sie nach links, damit er zu sehen bleibt. */}
+              <span className={`${rowActions} ${isWorking || isWaiting ? "right-6" : "right-1.5"}`}>
                 <button
                   type="button"
-                  onClick={() => onDeleteAgent(agent)}
-                  aria-label={t("common.agent.deleteAria", { name: agent.name })}
-                  title={t("common.delete")}
-                  className="rounded-md p-1.5 text-fg-subtle hover:bg-hover hover:text-danger"
+                  onClick={() => onEditAgent(agent.id)}
+                  aria-label={t("common.agent.editAria", { name: agent.name })}
+                  title={t("common.edit")}
+                  className="rounded-md p-1.5 text-fg-subtle hover:bg-hover hover:text-fg"
                 >
-                  <TrashIcon />
+                  <PencilIcon />
                 </button>
-              )}
-            </span>
-          </li>
-        ))}
+                {/* Einen freigeschalteten Bot löscht nur sein Besitzer. */}
+                {agent.owned && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteAgent(agent)}
+                    aria-label={t("common.agent.deleteAria", { name: agent.name })}
+                    title={t("common.delete")}
+                    className="rounded-md p-1.5 text-fg-subtle hover:bg-hover hover:text-danger"
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
