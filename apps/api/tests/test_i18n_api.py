@@ -131,10 +131,12 @@ def test_error_details_follow_header_language(client: TestClient, settings: Sett
     assert german_revert.status_code == 404
     assert german_revert.json()["detail"] == "Änderung nicht gefunden"
 
-    # 403 from agent_routes.py (team agent cannot be deleted)
-    english_team = client.delete("/api/agents/kampagnen", headers=EN)
-    assert english_team.status_code == 403
-    assert english_team.json()["detail"] == "This agent belongs to the team and cannot be deleted."
+    # 409 from agent_routes.py (the last bot cannot be deleted)
+    client.delete("/api/agents/kampagnen")
+    client.delete("/api/agents/konkurrenz")
+    english_last = client.delete("/api/agents/visuals", headers=EN)
+    assert english_last.status_code == 409
+    assert english_last.json()["detail"] == "This is your last bot. Create a new one first."
     assert settings.data_dir.exists()
 
 

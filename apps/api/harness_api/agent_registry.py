@@ -20,6 +20,7 @@ from harness_api.profiles import AgentProfile, Template, load_profiles
 from harness_api.workspace import prepare_workspace
 
 CUSTOM_AGENTS_FILE = "custom_agents.json"
+DELETED_TEAM_AGENTS_FILE = "deleted_team_agents.json"
 CUSTOM_TEMPLATE_KEY = "custom"
 FALLBACK_COLOR = "#525252"
 
@@ -174,15 +175,18 @@ def add_custom_agent(
     return profile
 
 
-def delete_custom_agent(data_dir: Path, agent_id: str) -> bool:
-    """Delete a custom agent's record and workspace; return False when unknown."""
-    custom = load_custom_agents(data_dir)
-    remaining = [agent for agent in custom if agent.id != agent_id]
-    if len(remaining) == len(custom):
-        return False
-    save_custom_agents(data_dir, remaining)
-    shutil.rmtree(data_dir / "agents" / agent_id, ignore_errors=True)
-    return True
+# Die mitgelieferten Bots stehen in team.toml, und die kommt mit jedem Update neu. Deshalb merkt
+# sich der Datenordner, welche davon gelöscht sind. Sonst wären sie nach dem Update wieder da.
+def load_deleted_team_agents(data_dir: Path) -> set[str]:
+    """Return the ids of the team.toml agents that were deleted."""
+    path = data_dir / DELETED_TEAM_AGENTS_FILE
+    return set(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else set()
+
+
+def save_deleted_team_agents(data_dir: Path, agent_ids: set[str]) -> None:
+    """Write the ids of the deleted team.toml agents."""
+    path = data_dir / DELETED_TEAM_AGENTS_FILE
+    path.write_text(json.dumps(sorted(agent_ids)) + "\n", encoding="utf-8", newline="\n")
 
 
 def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_en: str) -> bool:
@@ -203,10 +207,10 @@ def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_e
 
 
 class ProfileRegistry(Mapping[str, AgentProfile]):
-    """Team profiles plus custom agents; call `reload` after creating or deleting one."""
+    """Team profiles plus custom agents; call `reload` after creating one."""
 
     def __init__(self, team_file: Path, templates_dir: Path, data_dir: Path) -> None:
-        """Load the profiles from team.toml and custom_agents.json."""
+        """Load the team.toml agents that were not deleted, and the custom agents."""
         self.team_file = team_file
         self.templates_dir = templates_dir
         self.data_dir = data_dir
@@ -216,9 +220,23 @@ class ProfileRegistry(Mapping[str, AgentProfile]):
     def reload(self) -> None:
         """Re-read team.toml and custom_agents.json."""
         profiles = load_profiles(self.team_file, self.templates_dir)
+        for agent_id in load_deleted_team_agents(self.data_dir):
+            profiles.pop(agent_id, None)
         for agent in load_custom_agents(self.data_dir):
             profiles[agent.id] = custom_profile(agent, self.data_dir)
         self._profiles = profiles
+
+    # Der Ordner geht zuletzt. Solange der Bot noch bekannt ist, legt ihn jeder Zugriff neu an.
+    def remove(self, profile: AgentProfile) -> None:
+        """Delete an agent's record and workspace, for custom and team.toml agents alike."""
+        if profile.custom:
+            custom = load_custom_agents(self.data_dir)
+            save_custom_agents(self.data_dir, [item for item in custom if item.id != profile.id])
+        else:
+            deleted = load_deleted_team_agents(self.data_dir)
+            save_deleted_team_agents(self.data_dir, deleted | {profile.id})
+        self.reload()
+        shutil.rmtree(self.data_dir / "agents" / profile.id, ignore_errors=True)
 
     def __getitem__(self, agent_id: str) -> AgentProfile:
         """Return the profile for one agent id."""

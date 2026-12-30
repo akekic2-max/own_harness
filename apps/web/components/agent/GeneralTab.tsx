@@ -94,7 +94,7 @@ export function GeneralTab(props: Props) {
         <p className="text-sm text-fg-muted">{t("agent.general.knowledgeNote")}</p>
       </Section>
 
-      {agent.custom && <DeleteSection agent={agent} onDelete={props.onDelete} onClose={props.onClose} />}
+      <DeleteSection agent={agent} onDelete={props.onDelete} onClose={props.onClose} />
     </>
   );
 }

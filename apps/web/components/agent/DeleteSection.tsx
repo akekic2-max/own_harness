@@ -5,7 +5,7 @@ import { Section, StatusText, type Hint } from "./shared";
 
 type Props = { agent: Agent; onDelete: () => Promise<unknown>; onClose: () => void };
 
-/** Löscht einen eigenen Bot, nach einer Rückfrage. */
+/** Löscht den Bot, nach einer Rückfrage. */
 export function DeleteSection(props: Props) {
   const { t } = useT();
   const { agent, onClose } = props;
