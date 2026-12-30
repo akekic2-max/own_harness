@@ -39,7 +39,13 @@ export function Tour(props: {
     element?.showModal();
     // Sonst läge der Fokus auf „Überspringen“, und Enter würde die Tour beenden.
     nextButton.current?.focus();
-    return () => element?.close();
+    // Der Dialog sperrt auch die Fensterknöpfe der App (apps/desktop). Darum ziehen sie solange zu ihm um.
+    const windowButtons = document.getElementById("window-buttons");
+    if (windowButtons) element?.append(windowButtons);
+    return () => {
+      if (windowButtons) document.documentElement.append(windowButtons);
+      element?.close();
+    };
   }, []);
 
   useEffect(() => onArea(area), [area]);

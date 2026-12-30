@@ -44,8 +44,8 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     "Der Gruppenchat braucht mindestens zwei Bots.": "The group chat needs at least two bots.",
     "Im Gruppenchat antwortet gerade ein Bot.": "A bot is currently replying in the group chat.",
-    "Dieser Agent gehört zum Team und kann nicht gelöscht werden.": (
-        "This agent belongs to the team and cannot be deleted."
+    "Das ist dein letzter Bot. Leg zuerst einen neuen an.": (
+        "This is your last bot. Create a new one first."
     ),
     "Der Agent arbeitet gerade": "The agent is currently working",
     "Der Agent antwortet in diesem Chat noch": "The agent is still replying in this chat",

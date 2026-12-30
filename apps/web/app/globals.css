@@ -4,6 +4,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Nur im eigenen Fenster der App. */
 @custom-variant app-window (&:where([data-app-window], [data-app-window] *));
+/* Die Leiste ganz links zeigt nur Symbole. Das geht nur mit Maus, sonst kämen die Namen nie zum Vorschein. */
+@custom-variant icon-rail {
+  @media (min-width: 768px) and (hover: hover) {
+    @slot;
+  }
+}
 /* Zeile einer Liste (`group`), deren Knöpfe zu sehen sind: unter der Maus oder bei der Bedienung mit der
    Tastatur. Ohne Maus, also auf dem Handy, ist es die gewählte Zeile. */
 @custom-variant row-active {
@@ -169,12 +175,20 @@
   --chat-min-width: 350px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
-     hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. */
+     hoch ist ihr Streifen, und so viel Platz brauchen sie. Im Browser beides 0. Die Werte setzt das Fenster
+     selbst. „env“ gilt für Fenster, die seit vor dem Update offen sind und noch die Knöpfe von Windows haben. */
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
   /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
-  --tabs-height: max(2.75rem, var(--titlebar-height));
+  --tabs-height: max(2.25rem, var(--titlebar-height));
+}
+
+/* Ohne Namen braucht die Leiste weniger Platz. */
+@variant icon-rail {
+  :root {
+    --rail-width: 3.75rem;
+  }
 }
 
 /* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */
@@ -634,11 +648,41 @@ video,
   --elev-card-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -12px rgb(0 0 0 / 0.85);
 }
 
+/* Name eines Symbols in der Leiste ganz links: ein Hinweis rechts daneben, sofort beim Drüberfahren und mit der
+   Tab-Taste. „fixed“, weil die Leiste ihn sonst am Rand abschneidet. Der Anker hält ihn auf Höhe seines Symbols, auch wenn
+   die Leiste in einem niedrigen Fenster verschoben ist. */
+@variant icon-rail {
+  :has(> .rail-name) {
+    anchor-name: --rail-item;
+    anchor-scope: --rail-item;
+  }
+  .rail-name {
+    position: fixed;
+    position-anchor: --rail-item;
+    align-self: anchor-center;
+    left: calc(var(--rail-width) + 0.375rem);
+    z-index: 50;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--stroke);
+    border-radius: 0.5rem;
+    background-color: var(--raised);
+    box-shadow: var(--elev-pop);
+    color: var(--fg);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  :is(:hover, :focus-visible) > .rail-name {
+    opacity: 1;
+  }
+}
+
 /* Form des gewählten Tabs: oben rund, unten offen. Die beiden Füße führen seine Linie im Bogen in die Linie
    der Chatfläche, damit Tab und Fläche wie ein Stück wirken. */
 .tab-shape {
   position: absolute;
-  inset: 0.375rem 0 0;
+  inset: 0;
   z-index: -1;
   border: 1px solid var(--stroke-strong);
   border-bottom: 0;

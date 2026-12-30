@@ -30,6 +30,12 @@ export const panelOpenButton = `${roundButtonPlace} z-10 max-md:hidden ${roundBu
 // Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.
 export const panelCloseButton = `relative ${roundButton}`;
 
+// Für Ansichten ohne Tabs: Oben bleibt nur der kleine Abstand zum Rand, im App-Fenster der Streifen mit den
+// Fensterknöpfen, an dem man es verschiebt.
+export const withoutTabs = {
+  "--tabs-height": "max(var(--frame-gap), var(--titlebar-height))",
+} as CSSProperties;
+
 // Dunkle Fläche hinter einem Dialog. Im App-Fenster bleibt der obere Streifen frei, sonst läge der
 // Schließen-Knopf in kleinen Fenstern unter den Fensterknöpfen.
 export const dialogBackdrop =

@@ -34,7 +34,8 @@ selbst im Hintergrund.
 
 - **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
   ist ein eigenes Programm (`apps/desktop/`, mit Electron), denn Edge und Chrome können ihren Balken
-  oben nicht weglassen. Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
+  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`).
+  Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und
@@ -194,8 +195,12 @@ nur, wem der Bot gehört.
 Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
 `apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
-`~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
-„Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
+`~/.marketing-harness/custom_agents.json`.
+
+Der Papierkorb in der Bot-Liste oder „Bot löschen“ im Agent-Fenster unter „Allgemein“ löscht einen Bot
+samt Chats, Zielen, Routinen und Dateien. Das geht auch bei den mitgelieferten aus `team.toml`: Welche
+gelöscht sind, steht in `~/.marketing-harness/deleted_team_agents.json`, damit sie nach einem Update nicht
+zurückkommen. Der letzte Bot bleibt immer.
 
 ### Figuren
 
@@ -211,13 +216,14 @@ ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 ## Tabs
 
 Oben stehen die offenen Chats als Tabs, mit Figur und Name des Bots. Hat ein Bot mehrere Tabs, steht dort
-der Titel des Chats. Auch Gruppenchats haben Tabs.
+der Titel des Chats. Auch Gruppenchats haben Tabs. Die Zeile ist nur bei den Chats zu sehen, nicht in
+anderen Bereichen, bei den Apps oder in den Einstellungen.
 
 - **Öffnen:** „Neuer Chat“ neben den Tabs öffnet einen neuen Chat mit dem gewählten Bot. Was du danach links anklickst,
   erscheint in diesem Tab.
 - **Wechseln:** Die Bots arbeiten im Hintergrund weiter, und angefangene Nachrichten bleiben stehen. Ein
   Klick auf einen Bot links führt zu seinem Tab, wenn er schon einen hat.
-- **Schließen:** Das Kreuz schließt nur den Tab, der Chat bleibt im Verlauf.
+- **Schließen:** Das Kreuz erscheint beim Drüberfahren. Es schließt nur den Tab, der Chat bleibt im Verlauf.
 - **Beim nächsten Start** sind dieselben Tabs wieder da. Angefangene Nachrichten nicht.
 
 ## Wissen

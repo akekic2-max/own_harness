@@ -171,7 +171,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
      tragen die Farbe ihres Bots.
    - Ganz links wechselt eine schmale Leiste (`NavRail.tsx`) zwischen Chats, Wissen, Ziele, Freigaben
-     und Apps, darunter Einstellungen und Profil. Unter jedem Symbol steht sein Name.
+     und Apps, darunter Einstellungen und Profil. Den Namen zeigt jedes Symbol beim Drüberfahren,
+     auf dem Handy und ohne Maus steht er darunter (nur nicht beim Profil).
      Daneben stehen Bots und Chats. Unter jedem Bot steht seine Aufgabe, ein Punkt zeigt, ob er arbeitet
      oder wartet.
    - Chat und Fenster liegen auf einer hellen Fläche mit runden Ecken (`chatSurface` in `ui.ts`).
@@ -236,7 +237,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.
    - „Neuer Chat“ steht nur hier neben den Tabs, nicht noch einmal im Menü.
-   - Im App-Fenster ist die Zeile zugleich der obere Rand mit den Fensterknöpfen.
+   - Die Zeile ist nur bei den Chats zu sehen. Ist etwas anderes offen, bleibt oben ein leerer Rand (`withoutTabs`
+     in `ui.ts`), im App-Fenster mit den Fensterknöpfen.
 
 ## Prüfung pro Schritt
 
