@@ -6,9 +6,16 @@ from dataclasses import asdict, dataclass, field
 import httpx
 
 from harness_api.chat_models import RECOMMENDED, USER_AGENT
+from harness_api.claude_login import (
+    NO_SUBSCRIPTION,
+    NOT_INSTALLED,
+    NOT_SIGNED_IN,
+    find_claude,
+    read_login,
+)
 from harness_api.config import DEFAULT_BASE_URL, OPENCODE_CONSOLE_URL, Settings
 from harness_api.i18n import Language, tr
-from harness_api.model_access import ANTHROPIC, GEMINI, OPENCODE, ModelAccess
+from harness_api.model_access import ANTHROPIC, CLAUDE_CODE, GEMINI, OPENCODE, ModelAccess
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/models"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -40,7 +47,8 @@ class ProviderInfo:
     key: str
     label: str
     description: str
-    status: str = "login"  # ready | login
+    status: str = "login"  # ready | login | missing
+    needs_key: bool = True
     hint: str = ""
     models: list[Model] = field(default_factory=list)
     recommended: str = ""
@@ -48,6 +56,7 @@ class ProviderInfo:
     def public(self, language: Language | str = "de") -> dict[str, object]:
         """Return the JSON shape for the frontend in the requested UI language."""
         data = asdict(self)
+        data["label"] = tr(self.label, language)
         data["description"] = tr(self.description, language)
         data["hint"] = tr(self.hint, language)
         return data
@@ -58,6 +67,20 @@ LABELS = {
     ANTHROPIC: ("Anthropic", "Claude-Modelle mit einem API-Schlüssel von Anthropic"),
     GEMINI: ("Gemini", "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio"),
 }
+CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+# Diese Kurznamen führen in Claude Code immer zum neuesten Modell der Reihe.
+CLAUDE_MODELS = [
+    Model("sonnet", "Claude Sonnet", CLAUDE_EFFORTS),
+    Model("opus", "Claude Opus", CLAUDE_EFFORTS),
+    Model("haiku", "Claude Haiku"),
+]
+
+
+# Über das Claude-Abo darf nur fragen, wem es gehört. Auf einem Server fürs Team liefen auch die
+# Fragen der anderen darüber, und das erlaubt Anthropic nicht.
+def offers_claude_plan(settings: Settings) -> bool:
+    """Return whether this agent serves one person on their own device."""
+    return settings.access_code is None
 
 
 class Providers:
@@ -83,6 +106,8 @@ class Providers:
         if self._cache and not refresh and time.monotonic() - self._cache[0] < CACHE_SECONDS:
             return self._cache[1]
         result = [await self._check(key) for key in LABELS]
+        if offers_claude_plan(self.settings):
+            result.append(await self._check_claude_plan())
         self._cache = (time.monotonic(), result)
         return result
 
@@ -132,6 +157,28 @@ class Providers:
             info.models = await self._models(provider, key)
         except (httpx.HTTPError, ValueError, KeyRejectedError):
             info.hint = NETWORK_HINT
+        return info
+
+    # Hier gibt es keinen Schlüssel: Es zählt, ob Claude Code auf diesem Gerät angemeldet ist.
+    async def _check_claude_plan(self) -> ProviderInfo:
+        info = ProviderInfo(
+            key=CLAUDE_CODE,
+            label="Claude-Abo",
+            description="Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
+            "Noch ohne Apps und tägliche Arbeit an Zielen.",
+            needs_key=False,
+            recommended=RECOMMENDED[CLAUDE_CODE],
+        )
+        program = find_claude()
+        if program is None:
+            info.status, info.hint = "missing", NOT_INSTALLED
+            return info
+        login = await read_login(program)
+        if not login.signed_in:
+            info.hint = NOT_SIGNED_IN
+            return info
+        info.status, info.models = "ready", CLAUDE_MODELS
+        info.hint = "" if login.subscription else NO_SUBSCRIPTION
         return info
 
     # Jeder Anbieter liefert seine Modelle in einem eigenen Format. Ein neuer Anbieter kommt hier

@@ -93,7 +93,12 @@ def test_providers_endpoint_lists_opencode_models_without_key(
     with TestClient(create_app(settings, engine, providers=provider_source)) as client:
         data = client.get("/api/providers").json()
 
-    assert [item["key"] for item in data] == ["opencode", "anthropic", "gemini"]
+    assert [item["key"] for item in data] == [
+        "opencode",
+        "anthropic",
+        "gemini",
+        "claude-code",
+    ]
     provider = data[0]
     assert provider["key"] == "opencode"
     assert provider["label"] == "OpenCode"

@@ -18,7 +18,9 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
   useEffect(() => {
     api
       .providers()
-      .then((list) => {
+      .then((all) => {
+        // Ohne Schlüssel geht nur das Chatten. Markenprofil und Kurator brauchen immer einen.
+        const list = all.filter((entry) => entry.needs_key);
         setProviders(list);
         choose(list[0]);
       })

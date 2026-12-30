@@ -197,11 +197,15 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                   <p className="text-sm text-fg-muted">{provider.description}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[provider.status].className}`}>
-                  {t(STATUS[provider.status].key)}
+                  {t(
+                    provider.status === "login" && !provider.needs_key
+                      ? "common.settings.providers.signIn"
+                      : STATUS[provider.status].key,
+                  )}
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
-              {me.is_admin && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
+              {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
           ))}
           {providers.length === 0 && (

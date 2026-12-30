@@ -11,6 +11,7 @@ from harness_api.config import Settings
 OPENCODE = "opencode"
 ANTHROPIC = "anthropic"
 GEMINI = "gemini"
+CLAUDE_CODE = "claude-code"
 
 
 @dataclass(frozen=True)

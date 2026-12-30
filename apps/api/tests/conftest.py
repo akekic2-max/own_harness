@@ -60,6 +60,13 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
     return Settings(**values)
 
 
+# Auf manchen Rechnern ist Claude Code installiert. Tests dürfen es nie wirklich starten.
+@pytest.fixture(autouse=True)
+def no_claude(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("harness_api.providers.find_claude", lambda: None)
+    monkeypatch.setattr("harness_api.engine.claude_code.find_claude", lambda: None)
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return make_settings(tmp_path)

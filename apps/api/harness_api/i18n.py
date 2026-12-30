@@ -240,6 +240,33 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die neue Version ist nicht gestartet. Die bisherige läuft weiter.": (
         "The new version did not start. The previous one keeps running."
     ),
+    # Claude Code
+    "Claude-Abo": "Claude plan",
+    "Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
+    "Noch ohne Apps und tägliche Arbeit an Zielen.": (
+        "Claude models on your plan, with Claude Code on this device. "
+        "Without apps and daily work on goals for now."
+    ),
+    "Claude Code ist auf diesem Gerät nicht installiert. Die Anleitung steht auf "
+    "code.claude.com/docs.": (
+        "Claude Code is not installed on this device. You can find the instructions at "
+        "code.claude.com/docs."
+    ),
+    "Claude Code ist nicht angemeldet. Öffne ein Terminal, starte „claude“ und melde dich mit "
+    "„/login“ an.": (
+        "Claude Code is not signed in. Open a terminal, start “claude” and sign in with “/login”."
+    ),
+    "Claude Code ist nicht mit einem Abo angemeldet. Die Antworten können extra Geld kosten.": (
+        "Claude Code is not signed in with a plan. The answers may cost extra money."
+    ),
+    "Claude Code hat diesen Chat nicht mehr gespeichert. Bitte beginne einen neuen Chat.": (
+        "Claude Code no longer has this chat. Please start a new chat."
+    ),
+    "Die tägliche Arbeit an Zielen geht mit dem Claude-Abo noch nicht. Bitte wähle für diesen Bot "
+    "ein anderes Modell.": (
+        "Daily work on goals does not work with the Claude plan yet. Please choose another model "
+        "for this bot."
+    ),
     # Agent engine errors and status lines
     "Kein gültiger API-Schlüssel. Bitte in den Einstellungen unter „Modelle“ eintragen.": (
         "No valid API key. Please enter it in the settings under “Models”."
