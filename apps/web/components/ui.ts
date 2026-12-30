@@ -6,11 +6,11 @@ import type { CSSProperties } from "react";
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
 // Helle Fläche mit runden Ecken, auf der der Chat und die Fenster darüber liegen. Auf dem Handy reicht
-// sie bis an den Rand, dort trennt sie nur eine Linie von den Tabs.
+// sie bis an den Rand und hat nur oben eine Linie. Der gewählte Tab (`.tab-shape`) führt sie weiter.
 export const chatSurface =
-  "overflow-hidden border-t border-stroke bg-pane md:rounded-2xl md:border md:border-stroke-strong";
+  "overflow-hidden border-t border-stroke-strong bg-pane md:rounded-2xl md:border";
 
-// Gewählter Eintrag in Leiste, Menü und Tabs. Er soll überall gleich hervorstehen.
+// Gewählter Eintrag in Leiste und Menü. Er soll überall gleich hervorstehen.
 export const pickedEntry = "aria-[current=page]:bg-picked aria-[current=page]:shadow-picked";
 
 // Runder Knopf oben rechts. Beim Drüberfahren bleibt er liegen.
@@ -23,8 +23,9 @@ const roundButtonPlace = "absolute top-3 right-4";
 // Schließt ein Fenster, das über dem Chat liegt.
 export const windowCloseButton = `${roundButtonPlace} z-20 ${roundButton}`;
 
-// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle.
-export const panelOpenButton = `${roundButtonPlace} pointer-events-auto ${roundButton}`;
+// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle. Auf dem Handy
+// fehlt er, dort führt ein Tipp auf den Namen in der Kopfzeile weiter.
+export const panelOpenButton = `${roundButtonPlace} z-10 max-md:hidden ${roundButton}`;
 
 // Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.
 export const panelCloseButton = `relative ${roundButton}`;
@@ -36,11 +37,3 @@ export const dialogBackdrop =
 
 // Kopfzeile auf schmalen Bildschirmen.
 export const mobileHeader = "flex items-center gap-2 px-4 py-3 md:hidden";
-
-// Kopfzeile über dem Chat.
-export const chatHeader =
-  "pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex";
-
-// Der Name in der Mitte.
-export const chatHeaderPill =
-  "pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong";

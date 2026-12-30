@@ -4,13 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { AgentPanel } from "@/components/AgentPanel";
 import { AgentWindow } from "@/components/AgentWindow";
 import { ApprovalsWindow } from "@/components/ApprovalsWindow";
-import { Avatar } from "@/components/Avatar";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
 import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
-import { MenuIcon, PanelIcon, ChevronIcon } from "@/components/Icons";
+import { MenuIcon, PanelIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NavRail, type NavArea } from "@/components/NavRail";
@@ -21,7 +20,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatHeader, chatHeaderPill, chatSurface, mobileHeader, panelOpenButton } from "@/components/ui";
+import { chatSurface, mobileHeader, panelOpenButton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
@@ -296,30 +295,17 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                       {agent.name}
                     </button>
                   </header>
-                  <header className={chatHeader}>
+                  {!panelOpen && (
                     <button
                       type="button"
                       aria-label={t("common.agent.toggleDetails")}
-                      aria-pressed={panelOpen}
-                      onClick={() => update({ panelOpen: !panelOpen })}
-                      className={chatHeaderPill}
+                      title={t("common.agent.toggleDetails")}
+                      onClick={() => update({ panelOpen: true })}
+                      className={panelOpenButton}
                     >
-                      <Avatar agent={agent} size="sm" />
-                      <span className="truncate">{agent.name}</span>
-                      <ChevronIcon
-                        className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${panelOpen ? "rotate-90" : "-rotate-90"}`}
-                      />
+                      <PanelIcon />
                     </button>
-                    {!panelOpen && (
-                      <button
-                        aria-label={t("common.agent.toggleDetails")}
-                        onClick={() => update({ panelOpen: true })}
-                        className={panelOpenButton}
-                      >
-                        <PanelIcon />
-                      </button>
-                    )}
-                  </header>
+                  )}
                   <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
                     {toolsOpen ? (
                       <ToolsView agent={agent} />
@@ -381,7 +367,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   onResize={(panelWidth) => update({ panelWidth })}
                   onClose={() => setGroupPanelOpen(false)}
                   onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
-                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:static md:z-auto md:max-w-none"
+                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:relative md:inset-auto md:z-auto md:max-w-none"
                 />
               </>
             )}
