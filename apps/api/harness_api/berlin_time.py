@@ -4,8 +4,8 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-# Alle Uhrzeiten in der App meinen deutsche Zeit, egal wo der Server steht. Die Regel, was eine
-# gültige Uhrzeit ist, steht nur hier, damit Routinen, Kurator und Einstellungen sie teilen.
+# Alle Uhrzeiten in der App meinen deutsche Zeit, egal wo der Server steht. Was eine gültige Uhrzeit
+# ist, steht im Server nur hier, damit Routinen, Kurator und Einstellungen dieselbe Regel nutzen.
 BERLIN = ZoneInfo("Europe/Berlin")
 TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 _TIME_RE = re.compile(TIME_PATTERN)

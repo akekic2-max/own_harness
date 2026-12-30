@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { PlugIcon } from "../Icons";
 import { AppIcon } from "../ToolsView";
 
-/** Apps (MCP servers) connected to this agent; their tools are loaded on every turn. */
+/** Die verbundenen Apps des Bots. Ihre Tools stehen ihm in jeder Antwort zur Verfügung. */
 export function ConnectedApps({ agentId }: { agentId: string }) {
   const { t, language } = useT();
   const [apps, setApps] = useState<Connection[] | null>(null);

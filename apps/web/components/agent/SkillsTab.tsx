@@ -5,7 +5,7 @@ import { ChevronIcon } from "../Icons";
 import { Markdown } from "../Markdown";
 import { Section } from "./shared";
 
-/** Lists the agent's Deep Agents skills (`skills/<name>/SKILL.md`), expandable to the full text. */
+/** Die Skills des Bots, zum Aufklappen mit vollem Text. Eigene Skills lassen sich hier löschen. */
 export function SkillsTab({ agent }: { agent: Agent }) {
   const agentId = agent.id;
   const { t, language } = useT();

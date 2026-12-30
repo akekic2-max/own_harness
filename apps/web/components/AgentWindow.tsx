@@ -28,12 +28,12 @@ const TABS: { key: Tab; labelKey: MessageKey }[] = [
 ];
 
 /**
- * Fenster mit allem zu einem Bot. Jeder Reiter steht in einer eigenen Datei unter components/agent/
- * und lädt seine Daten selbst.
+ * Fenster mit allem zu einem Bot. Jeder Reiter ist ein eigenes Modul: die Ziele unter
+ * components/goals/, alle anderen unter components/agent/. Keiner greift auf einen anderen zu.
  */
 export function AgentWindow(props: Props) {
   const { agent, onClose } = props;
-  const { t } = useT();
+  const { t, language } = useT();
   // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
   const tabs = agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals");
   const [tab, setTab] = useState<Tab>(tabs[0].key);
@@ -88,7 +88,8 @@ export function AgentWindow(props: Props) {
         {tab === "instructions" && <InstructionsTab agent={agent} />}
         {tab === "memory" && <MemoryTab agent={agent} />}
         {tab === "goals" && <GoalsView agents={[agent]} />}
-        {tab === "routines" && <RoutinesTab agentId={agent.id} />}
+        {/* Bei einer anderen Sprache schließen sich offene Formulare, damit keine alte Meldung stehen bleibt. */}
+        {tab === "routines" && <RoutinesTab key={language} agentId={agent.id} />}
         {tab === "skills" && <SkillsTab agent={agent} />}
       </div>
     </OverlayWindow>

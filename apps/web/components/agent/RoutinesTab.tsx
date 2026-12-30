@@ -34,6 +34,7 @@ export function RoutinesTab({ agentId }: { agentId: string }) {
   }
 
   function removeAfterConfirm(routine: Routine) {
+    if (busy.remove) return;
     if (!window.confirm(t("agent.routines.deleteConfirm", { name: routine.name }))) return;
     void act("remove", routine, () => remove(routine), "agent.routines.deleted");
   }

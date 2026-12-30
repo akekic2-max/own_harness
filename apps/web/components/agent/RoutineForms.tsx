@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { Routine, RoutinePatch, RoutinePayload } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { StatusText, type Hint } from "./shared";
+import { useSubmit } from "./useSubmit";
 
+/** Dieselbe Regel prüft auch der Server. Hier kommt die Meldung schon vor dem Absenden. */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 type Values = { name: string; prompt: string; time: string };
@@ -100,27 +102,6 @@ export function AddRoutineForm(props: {
   );
 }
 
-/** Speichert einmal zur selben Zeit. Klappt es, schließt der Reiter das Formular, sonst steht hier der Fehler. */
-function useSubmit() {
-  const [saving, setSaving] = useState(false);
-  const [hint, setHint] = useState<Hint>(null);
-
-  async function submit(save: () => Promise<unknown>) {
-    if (saving) return;
-    setSaving(true);
-    setHint(null);
-    try {
-      await save();
-    } catch (failure) {
-      setHint({ text: (failure as Error).message, error: true });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return { saving, hint, setHint, submit };
-}
-
 /** Name und Auftrag, beim Anlegen und beim Ändern gleich. */
 function TextFields({ values, onChange }: FieldsProps) {
   const { t } = useT();
@@ -149,6 +130,7 @@ function TextFields({ values, onChange }: FieldsProps) {
   );
 }
 
+/** Uhrzeit des täglichen Laufs. */
 function TimeField({ values, onChange }: FieldsProps) {
   const { t } = useT();
   return (
@@ -164,6 +146,7 @@ function TimeField({ values, onChange }: FieldsProps) {
   );
 }
 
+/** Ein Eingabefeld mit seiner Beschriftung darüber. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
@@ -173,6 +156,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/** Speichern, Abbrechen und die Rückmeldung dazu. */
 function Buttons(props: { label: string; saving: boolean; hint: Hint; onCancel: () => void }) {
   const { t } = useT();
   return (

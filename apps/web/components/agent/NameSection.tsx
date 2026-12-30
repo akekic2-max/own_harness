@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { useT } from "@/lib/i18n";
-import { Section, StatusText, type Hint } from "./shared";
+import { Section, StatusText } from "./shared";
+import { useSubmit } from "./useSubmit";
 
 type Props = {
   name: string;
@@ -11,31 +11,21 @@ type Props = {
 /** Name des Bots. Den Text hält das Fenster, damit er schon beim Tippen oben erscheint. */
 export function NameSection(props: Props) {
   const { t } = useT();
-  const [hint, setHint] = useState<Hint>(null);
-  const [saving, setSaving] = useState(false);
+  const { saving, hint, setHint, submit } = useSubmit();
 
-  async function saveName(event: React.FormEvent<HTMLFormElement>) {
+  function saveName(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!props.name.trim()) {
       setHint({ text: t("agent.general.nameRequired"), error: true });
       return;
     }
-    setSaving(true);
-    setHint(null);
-    try {
-      await props.onRename(props.name);
-      setHint({ text: t("agent.common.saved"), error: false });
-    } catch (error) {
-      setHint({ text: (error as Error).message, error: true });
-    } finally {
-      setSaving(false);
-    }
+    void submit(() => props.onRename(props.name), t("agent.common.saved"));
   }
 
   return (
     <Section label={t("agent.common.name")}>
       <div className="space-y-2">
-        <form onSubmit={(event) => void saveName(event)} className="flex gap-2">
+        <form onSubmit={saveName} className="flex gap-2">
           <input
             value={props.name}
             onChange={(event) => props.onNameChange(event.target.value)}

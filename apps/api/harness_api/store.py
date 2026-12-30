@@ -339,7 +339,8 @@ class Store:
             if "figure" not in setting_columns:
                 db.execute("ALTER TABLE agent_settings ADD COLUMN figure TEXT")
 
-    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
+    # Hier zusätzlich: Spalten lassen sich mit Namen lesen, und wer einen Chat löscht, löscht seine
+    # Nachrichten mit.
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         with open_database(self.path) as db:

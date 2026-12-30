@@ -1,7 +1,7 @@
 /** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
 const timestampFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** Format an ISO timestamp in Europe/Berlin as medium date and short time. */
+/** Datum und Uhrzeit in deutscher Zeit. */
 export function formatTimestamp(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -19,7 +19,7 @@ export function formatTimestamp(value: string, locale: string): string {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** Format an ISO timestamp in Europe/Berlin as a medium date without time. */
+/** Nur das Datum, in deutscher Zeit. */
 export function formatDay(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -43,8 +43,7 @@ function relativeFormat(locale: string): Intl.RelativeTimeFormat {
 }
 
 /**
- * Relative time for an ISO timestamp: "vor 3 Std.", "gestern" / "yesterday",
- * or a plain date once the timestamp is older (or newer) than a week.
+ * Wie lange etwas her ist, etwa „vor 3 Std.“ oder „gestern“. Ab einer Woche steht dort das Datum.
  */
 export function formatRelative(value: string, locale: string, now: number = Date.now()): string {
   const date = new Date(value);

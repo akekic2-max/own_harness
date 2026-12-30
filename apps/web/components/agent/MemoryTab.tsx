@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
 import { api, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { Section, StatusText, type Hint } from "./shared";
+import { Section, StatusText } from "./shared";
+import { useSubmit } from "./useSubmit";
 
 /** Was sich der Bot über seine Person gemerkt hat. Man kann es ändern oder leeren. */
 export function MemoryTab({ agent }: { agent: Agent }) {
   const { t, language } = useT();
-  const [memory, setMemory] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // Leer, bis geladen ist. Scheitert das Laden, bleibt das Feld gesperrt, sonst würde Speichern den
+  // echten Text mit einem leeren überschreiben.
+  const [memory, setMemory] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
-  const [hint, setHint] = useState<Hint>(null);
+  const { saving, hint, setHint, submit } = useSubmit();
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     api
       .memory(agent.id)
       .then((data) => {
@@ -24,42 +24,25 @@ export function MemoryTab({ agent }: { agent: Agent }) {
       })
       .catch((error: unknown) => {
         if (active) setHint({ text: (error as Error).message, error: true });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
   }, [agent.id, language]);
 
-  async function saveMemory() {
-    setSaving(true);
-    setHint(null);
-    try {
-      await api.saveMemory(agent.id, memory);
-      setHint({ text: t("agent.common.saved"), error: false });
-    } catch (error) {
-      setHint({ text: (error as Error).message, error: true });
-    } finally {
-      setSaving(false);
-    }
+  function saveMemory() {
+    if (memory === null) return;
+    void submit(() => api.saveMemory(agent.id, memory), t("agent.common.saved"));
   }
 
   async function clearMemory() {
     if (!window.confirm(t("agent.memory.clearConfirm", { owner: agent.owner }))) return;
     setClearing(true);
-    setHint(null);
-    try {
+    await submit(async () => {
       await api.clearMemory(agent.id);
-      const data = await api.memory(agent.id);
-      setMemory(data.content);
-      setHint({ text: t("agent.memory.cleared"), error: false });
-    } catch (error) {
-      setHint({ text: (error as Error).message, error: true });
-    } finally {
-      setClearing(false);
-    }
+      setMemory((await api.memory(agent.id)).content);
+    }, t("agent.memory.cleared"));
+    setClearing(false);
   }
 
   return (
@@ -67,10 +50,10 @@ export function MemoryTab({ agent }: { agent: Agent }) {
       <div className="space-y-3">
         <p className="text-sm text-fg-muted">{t("agent.memory.note")}</p>
         <textarea
-          value={memory}
+          value={memory ?? ""}
           onChange={(event) => setMemory(event.target.value)}
           rows={14}
-          disabled={loading}
+          disabled={memory === null}
           aria-label={t("agent.memory.aria", { owner: agent.owner })}
           spellCheck={false}
           className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
@@ -78,16 +61,16 @@ export function MemoryTab({ agent }: { agent: Agent }) {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => void saveMemory()}
-            disabled={saving || loading || clearing}
+            onClick={saveMemory}
+            disabled={saving || memory === null}
             className="btn-primary"
           >
-            {saving ? t("agent.common.saving") : t("agent.common.save")}
+            {saving && !clearing ? t("agent.common.saving") : t("agent.common.save")}
           </button>
           <button
             type="button"
             onClick={() => void clearMemory()}
-            disabled={clearing || loading || saving}
+            disabled={saving || memory === null}
             className="btn-secondary"
           >
             {clearing ? t("agent.memory.clearing") : t("agent.memory.clear")}
