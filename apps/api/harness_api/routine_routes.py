@@ -7,16 +7,10 @@ from harness_api.berlin_time import TIME_PATTERN
 from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.conversations import Conversations
+from harness_api.dreaming import DREAMING_KIND
 from harness_api.i18n import Language, language_from, tr
-from harness_api.routines import (
-    CUSTOM_KIND,
-    DREAMING_DELETE_ERROR,
-    DREAMING_KIND,
-    HEARTBEAT_DELETE_ERROR,
-    HEARTBEAT_KIND,
-    RoutineRunner,
-    ensure_default_routines,
-)
+from harness_api.routines import CUSTOM_KIND, RoutineRunner
+from harness_api.standard_routines import STANDARD_NAMES, ensure_default_routines
 from harness_api.store import Routine, Store
 
 
@@ -135,10 +129,8 @@ def routine_router(
         language = language_from(request)
         bots.get(agent_id)
         routine = routine_or_404(agent_id, routine_id)
-        if routine.kind in (DREAMING_KIND, HEARTBEAT_KIND) and (
-            body.name is not None or body.prompt is not None
-        ):
-            label = "Dreaming" if routine.kind == DREAMING_KIND else "Heartbeat"
+        if routine.kind in STANDARD_NAMES and (body.name is not None or body.prompt is not None):
+            label = STANDARD_NAMES[routine.kind]
             raise HTTPException(
                 422, f"Name und Auftrag der {label}-Routine können nicht geändert werden."
             )
@@ -158,10 +150,9 @@ def routine_router(
     def delete_routine(agent_id: str, routine_id: str) -> None:
         bots.get(agent_id)
         routine = routine_or_404(agent_id, routine_id)
-        if routine.kind == DREAMING_KIND:
-            raise HTTPException(403, DREAMING_DELETE_ERROR)
-        if routine.kind == HEARTBEAT_KIND:
-            raise HTTPException(403, HEARTBEAT_DELETE_ERROR)
+        if routine.kind in STANDARD_NAMES:
+            label = STANDARD_NAMES[routine.kind]
+            raise HTTPException(403, f"Die {label}-Routine kann nur deaktiviert werden.")
         store.delete_routine(routine.id)
 
     # Startet eine Routine sofort. Der tägliche Lauf findet trotzdem statt.

@@ -9,8 +9,9 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.goal_runs import APPROVAL_FIRST_MESSAGE
+from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.main import create_app
-from harness_api.routines import APPROVAL_FIRST_MESSAGE, HEARTBEAT_KIND
 from harness_api.store import Store
 from tests.conftest import ScriptedModel, make_settings, scripted
 
@@ -226,9 +227,10 @@ def test_goal_cannot_be_deleted_while_the_bot_works_on_goals(tmp_path: Path) -> 
         slug = add_goal(client, "Messe")
         app: Any = client.app
         runner = app.state.routines
-        runner.goal_runs.add(("kampagnen", slug))
+        goal_runs = app.state.goal_runs
+        goal_runs.active.add(("kampagnen", slug))
         assert client.delete(f"{GOALS}/{slug}").status_code == 409
-        runner.goal_runs.clear()
+        goal_runs.active.clear()
 
         for routine in store_of(client).list_routines("kampagnen"):
             runner.running.add(routine.id)

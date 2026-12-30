@@ -19,8 +19,8 @@ from harness_api.group_conversations import GroupConversations
 from harness_api.i18n import language_from
 from harness_api.model_routes import ModelChoice
 from harness_api.people import People
-from harness_api.routines import ensure_default_routines
 from harness_api.slack_bots import SlackBots
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import Store
 from harness_api.uploads import decode_upload
 

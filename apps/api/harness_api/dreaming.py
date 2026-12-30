@@ -1,16 +1,29 @@
-"""Safety net for the nightly dreaming run.
+"""Dreaming: every night the bot sorts its notes into its memory and its goals.
 
-The model rewrites the bot's memory, buffers and goal files. This module finds notes that vanished
-and project facts left in the general memory, so the bot can correct both.
+The model rewrites the bot's memory, buffers and goal files. Afterwards the code looks for notes
+that vanished and project facts left in the general memory, so the bot can correct both.
 """
 
 import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from harness_api.buffers import project_buffers, project_notes, reset_project_buffer
+from harness_api import goals as goals_module
+from harness_api.buffers import has_notes, project_buffers, project_notes, reset_project_buffer
 from harness_api.goals import list_goals
+from harness_api.routine_task import Ask, NothingToDoError, RoutineTask
+from harness_api.store import Routine, Store
 
+DREAMING_NAME = "Dreaming"
+DREAMING_KIND = "dreaming"
+EMPTY_BUFFER_MESSAGE = "Keine neuen Notizen – nichts zu verdichten."
+DREAMING_PROMPT = (
+    "Routine Dreaming: Nutze jetzt den Skill dreaming. Verdichte /memories/user/buffer.md in "
+    "/memories/user/AGENTS.md, pflege jeden Projekt-Buffer unter /memories/user/projects/ in das "
+    "passende Ziel unter /memories/user/goals/ ein und verschiebe Projektbezogenes aus AGENTS.md "
+    "dorthin. "
+    "Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
+)
 ARCHIVE_NAME = "archiv.md"
 ARCHIVE_HEADER = "# Archiv\n\nEinträge, die beim Dreaming entfallen sind.\n"
 MISSING_PROMPT = (
@@ -36,6 +49,52 @@ _WORD = re.compile(r"\w+")
 _STEM_LENGTH = 6
 _NAME_LENGTH = 5
 _SAME_ENTRY_SHARE = 0.5
+
+
+# Das nächtliche Sortieren. Die Routinen starten es nur und kennen die einzelnen Schritte nicht.
+class Dreaming(RoutineTask):
+    """Sort the notes and make sure that none of them gets lost."""
+
+    def __init__(self, store: Store) -> None:
+        """Keep the store, which remembers the task of the last successful run."""
+        self.store = store
+
+    # Der nächtliche Lauf kostet einen Modellaufruf und startet deshalb nur, wenn es etwas zu tun
+    # gibt. Ein geänderter Auftrag gilt auch für das vorhandene Gedächtnis: einmal neu sortieren.
+    def message(self, routine: Routine, workspace: Path) -> str:
+        """Return the task; skip unless notes are new, the last run failed or the task changed."""
+        changed = routine.prompt != DREAMING_PROMPT
+        if not (has_notes(workspace) or routine.last_status == "error" or changed):
+            raise NothingToDoError(EMPTY_BUFFER_MESSAGE)
+        return DREAMING_PROMPT
+
+    # Das Modell übersieht gelegentlich einen Eintrag oder lässt Projektbezogenes in AGENTS.md. Es
+    # bekommt beides einmal zurück; was es dann bewusst weglässt, bleibt im Archiv nachlesbar.
+    async def run(
+        self, routine: Routine, workspace: Path, message: str, ask: Ask
+    ) -> tuple[str, str | None]:
+        """Let the bot sort and correct once, then archive what is missing and empty the buffers."""
+        before = entries(workspace)
+        answer, error = await ask(message)
+        lost = missing(before, kept_texts(workspace))
+        correction = follow_up(lost, project_mentions(workspace))
+        remembered = [*before, *entries(workspace)]
+        if correction and not error:
+            _, error = await ask(correction)
+        kept = kept_texts(workspace)
+        # Nach einem Fehler bleiben die Buffer stehen und kommen beim nächsten Lauf wieder dran.
+        if error:
+            kept += entries(workspace)
+        dropped = missing(remembered, kept)
+        if dropped:
+            archive(workspace, list(dict.fromkeys(dropped)), goals_module.today())
+        if error:
+            return answer, error
+        clear_goal_buffers(workspace, before, goals_module.today())
+        # Erst nach einem gelungenen Lauf gilt der neue Auftrag als erledigt.
+        if message != routine.prompt:
+            self.store.update_routine(routine.id, prompt=message)
+        return answer, None
 
 
 def entries(workspace: Path, skip: Sequence[Path] = ()) -> list[str]:
