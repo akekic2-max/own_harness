@@ -331,11 +331,11 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
 - **Was er liest:** nur Nachrichten an ihn und die Threads, in denen du ihn erwähnst. Slack meldet der
   Harness dafür alle neuen Nachrichten aus seinen Kanälen. Was nicht dazugehört, verwirft sie sofort.
 - **Mehrere Bots im selben Thread:** Ohne @ antworten alle, die du dort schon erwähnt hast.
-- **Schon vor dem 30.12.2026 hinzugefügt?** Dann braucht er im Thread weiter ein @. Ergänze in seiner
+- **Hinzugefügt, bevor es das gab?** Dann braucht er im Thread weiter ein @. Ergänze in seiner
   Slack-App unter api.slack.com/apps bei „Event Subscriptions“ → „Subscribe to bot events“
   `message.channels`, `message.groups` und `message.mpim` und klick auf „Save Changes“.
 - **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
-  „Immer“ gehen in der Harness.
+  „Immer“ gehen in der Harness. Schreibst du in Slack weiter, statt zu klicken, verfällt die Karte.
 - **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
 - **Dauerbetrieb:** Er antwortet nur, solange die Harness läuft. Eine Adresse im Internet braucht sie nicht.
 - **Entfernen:** „Aus Slack entfernen“ trennt den Bot. Seine Slack-App bleibt, bis du sie unter

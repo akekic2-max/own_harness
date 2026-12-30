@@ -154,7 +154,7 @@ const de = {
   "slack.botToken.text": "Klick in Slack links auf „Install App“, installiere ihn und kopiere den Schlüssel:",
   "slack.appToken.text": "Klick links auf „Basic Information“, dort bei „App-Level Tokens“ auf „Generate Token and Scopes“. Füge „connections:write“ hinzu und kopiere den Schlüssel:",
   "slack.sendCode": "Ein Schritt fehlt noch: Schick {name} in Slack als Direktnachricht diesen Code. So weiß er, dass du es bist, und antwortet nur dir.",
-  "slack.ready": "{name} ist in deinem Workspace und antwortet nur dir. Schreib ihm direkt, oder lade ihn mit /invite in einen Kanal ein und erwähne ihn mit @. Im Thread schreibst du dann ohne @ weiter. Er antwortet, solange diese App läuft.",
+  "slack.ready": "{name} ist in deinem Workspace und antwortet nur dir. Schreib ihm direkt, oder lade ihn mit /invite in einen Kanal ein und erwähne ihn mit @. Er antwortet, solange diese App läuft.",
   "slack.offline": "Gerade keine Verbindung zu Slack. Bleibt das so, entferne den Bot und füg ihn neu hinzu.",
   "slack.remove": "Aus Slack entfernen",
 
@@ -319,7 +319,7 @@ const en: Record<keyof typeof de, string> = {
   "slack.botToken.text": "In Slack, click “Install App” on the left, install it and copy the key:",
   "slack.appToken.text": "Click “Basic Information” on the left, then “Generate Token and Scopes” under “App-Level Tokens”. Add “connections:write” and copy the key:",
   "slack.sendCode": "One step is left: send {name} this code as a direct message in Slack. That tells it who you are, and it answers only you.",
-  "slack.ready": "{name} is in your workspace and answers only you. Message it directly, or bring it into a channel with /invite and mention it with @. In the thread you then go on without @. It answers as long as this app is running.",
+  "slack.ready": "{name} is in your workspace and answers only you. Message it directly, or bring it into a channel with /invite and mention it with @. It answers as long as this app is running.",
   "slack.offline": "No connection to Slack right now. If this persists, remove the bot and add it again.",
   "slack.remove": "Remove from Slack",
 
