@@ -22,7 +22,8 @@ type Props = {
  * Zeile mit den offenen Chats. Im eigenen Fenster der App ist sie zugleich der obere Rand: Rechts
  * bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt sich das Fenster verschieben. Sie ragt
  * einen Pixel über die Chatfläche, damit der gewählte Tab deren obere Linie verdeckt. Der Rand links und rechts
- * in der Liste lässt Platz für seine Füße.
+ * in der Liste lässt Platz für seine Füße. Die Tabs stehen unten und sind immer gleich flach, auch wenn der
+ * Streifen mit den Fensterknöpfen höher ist.
  */
 export function TabBar(props: Props) {
   const { tabs, shown, agents, groups } = props;
@@ -56,9 +57,9 @@ export function TabBar(props: Props) {
   return (
     <nav
       aria-label={t("common.tabs.label")}
-      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-center gap-1 pt-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
+      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-end gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
     >
-      <ul ref={list} className="flex h-full min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
+      <ul ref={list} className="flex h-8 min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
         {tabs.map((tab) => {
           const text = describe(tab);
           return (
@@ -77,7 +78,7 @@ export function TabBar(props: Props) {
       <button
         type="button"
         onClick={props.onNew}
-        className="flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+        className="mb-0.5 flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg"
       >
         <PlusIcon /> {t("common.chat.new")}
       </button>
@@ -100,14 +101,14 @@ function TabItem(props: {
 }) {
   const { t } = useT();
   return (
-    <li className="group relative isolate flex max-w-48 min-w-32 shrink items-center">
+    <li className="group relative isolate flex max-w-44 min-w-24 shrink items-center">
       {props.current && <span aria-hidden className="tab-shape" />}
       <button
         type="button"
         onClick={props.onSelect}
         aria-current={props.current ? "page" : undefined}
         title={props.hint}
-        className="flex h-8 w-full scroll-mx-2 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
+        className="flex h-7 w-full scroll-mx-2 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
       >
         {props.figure}
         <span className="truncate">{props.label}</span>

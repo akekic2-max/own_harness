@@ -174,7 +174,7 @@
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
   /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
-  --tabs-height: max(2.75rem, var(--titlebar-height));
+  --tabs-height: max(2.25rem, var(--titlebar-height));
 }
 
 /* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */
