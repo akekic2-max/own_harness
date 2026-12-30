@@ -7,7 +7,7 @@ import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
 import { tint } from "../ui";
-import { formatGoalDate } from "./format";
+import { formatDay } from "@/lib/dates";
 import { GoalForm } from "./GoalForm";
 import { GoalQuestion } from "./GoalQuestion";
 import { GoalStatusBadge } from "./GoalStatusBadge";
@@ -81,7 +81,7 @@ export function GoalDetail({
         {agent && <Avatar agent={agent} size="xl" />}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-fg-muted">
-            {goal.agent_name} · {t("goals.detail.since", { date: formatGoalDate(goal.created, locale) })}
+            {goal.agent_name} · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
           </p>
           <h1 className="mt-1 text-3xl leading-tight font-semibold text-balance">{goal.title}</h1>

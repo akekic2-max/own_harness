@@ -6,7 +6,7 @@ import type { ApprovalRun } from "@/lib/useApprovals";
 import { ApprovalCard } from "./ApprovalCard";
 import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
-import { formatGoalRelative } from "./goals/format";
+import { formatRelative } from "@/lib/dates";
 import { StatusLine } from "./goals/StatusLine";
 import { OverlayWindow } from "./OverlayWindow";
 
@@ -80,7 +80,7 @@ function ChatApprovals({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{name}</h2>
           <p className="truncate text-xs text-fg-muted">
-            {latest.chat_title} · {formatGoalRelative(latest.created_at, locale)}
+            {latest.chat_title} · {formatRelative(latest.created_at, locale)}
           </p>
         </div>
         <button type="button" onClick={onOpenChat} className="btn-secondary shrink-0">

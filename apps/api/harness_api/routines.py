@@ -2,15 +2,14 @@
 
 import asyncio
 import logging
-import re
 from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
-from zoneinfo import ZoneInfo
 
 from harness_api import dreaming
 from harness_api import goals as goals_module
+from harness_api.berlin_time import BERLIN, parse_time, to_berlin
 from harness_api.buffers import has_notes
 from harness_api.config import DEFAULT_HEARTBEAT_TIME, Settings
 from harness_api.goals import Goal
@@ -20,9 +19,6 @@ from harness_api.workspace import prepare_workspace
 
 logger = logging.getLogger(__name__)
 
-BERLIN = ZoneInfo("Europe/Berlin")
-TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
-_TIME_RE = re.compile(TIME_PATTERN)
 DREAMING_NAME = "Dreaming"
 DREAMING_KIND = "dreaming"
 CUSTOM_KIND = "custom"
@@ -141,15 +137,6 @@ def needs_dreaming(routine: Routine, workspace: Path) -> bool:
     )
 
 
-def _parse_time(value: str) -> tuple[int, int] | None:
-    """Return hour and minute of a valid HH:MM time, or None."""
-    match = _TIME_RE.fullmatch(value.strip())
-    if match is None:
-        return None
-    hour, minute = value.strip().split(":")
-    return int(hour), int(minute)
-
-
 def _parse_datetime(value: str | None) -> datetime | None:
     """Parse an ISO timestamp; naive values are read as Europe/Berlin local time."""
     if not value:
@@ -161,17 +148,12 @@ def _parse_datetime(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=BERLIN)
 
 
-def _berlin(now: datetime) -> datetime:
-    """Return a datetime in Europe/Berlin, treating naive values as local Berlin time."""
-    return now.astimezone(BERLIN) if now.tzinfo else now.replace(tzinfo=BERLIN)
-
-
 def is_due(routine: Routine, now: datetime) -> bool:
     """Return whether a routine is enabled and due at `now` without having run today."""
-    local_now = _berlin(now)
+    local_now = to_berlin(now)
     if not routine.enabled:
         return False
-    parsed = _parse_time(routine.time)
+    parsed = parse_time(routine.time)
     if parsed is None:
         return False
     hour, minute = parsed
@@ -184,8 +166,8 @@ def is_due(routine: Routine, now: datetime) -> bool:
         # Never ran: only due once its time has passed after it was created, so a routine
         # created in the evening for 09:00 waits until the next morning.
         created = _parse_datetime(routine.created_at)
-        return created is None or _berlin(created) < scheduled
-    return _berlin(last).date() < today
+        return created is None or to_berlin(created) < scheduled
+    return to_berlin(last).date() < today
 
 
 def due_routines(routines: Iterable[Routine], now: datetime) -> list[Routine]:

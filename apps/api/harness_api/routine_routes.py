@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from harness_api.berlin_time import TIME_PATTERN
 from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.conversations import Conversations
@@ -13,7 +14,6 @@ from harness_api.routines import (
     DREAMING_KIND,
     HEARTBEAT_DELETE_ERROR,
     HEARTBEAT_KIND,
-    TIME_PATTERN,
     RoutineRunner,
     ensure_default_routines,
 )

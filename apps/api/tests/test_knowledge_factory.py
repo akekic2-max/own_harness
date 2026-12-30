@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from harness_api.berlin_time import BERLIN
 from harness_api.config import Settings, load_settings
 from harness_api.curator import (
-    BERLIN,
     CURATOR_CONFIGURED_KEY,
     EMPTY_SUMMARY,
     curator_due,

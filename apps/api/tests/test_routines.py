@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from harness_api.berlin_time import BERLIN
 from harness_api.config import Settings, load_settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
 from harness_api.main import create_app
 from harness_api.routines import (
-    BERLIN,
     CUSTOM_KIND,
     DREAMING_KIND,
     DREAMING_PROMPT,

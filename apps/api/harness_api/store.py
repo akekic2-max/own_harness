@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from harness_api.database import open_database
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
     id TEXT PRIMARY KEY,
@@ -337,17 +339,14 @@ class Store:
             if "figure" not in setting_columns:
                 db.execute("ALTER TABLE agent_settings ADD COLUMN figure TEXT")
 
-    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
+    # Hier zusätzlich: Spalten lassen sich mit Namen lesen, und wer einen Chat löscht, löscht seine
+    # Nachrichten mit.
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self.path)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys = ON")
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with open_database(self.path) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA foreign_keys = ON")
+            yield db
 
     def create_chat(self, agent_id: str) -> Chat:
         """Create an empty chat with a fresh engine thread id."""
@@ -529,11 +528,6 @@ class Store:
         """Give a chat a new title."""
         with self._connect() as db:
             db.execute("UPDATE chats SET title = ? WHERE id = ?", (title, chat_id))
-
-    def delete_chats(self, agent_id: str) -> None:
-        """Delete all chats of one agent."""
-        with self._connect() as db:
-            db.execute("DELETE FROM chats WHERE agent_id = ?", (agent_id,))
 
     def delete_agent(self, agent_id: str) -> None:
         """Delete an agent's chats with their messages, model choice, settings and connections."""

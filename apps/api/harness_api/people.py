@@ -3,13 +3,12 @@
 import hashlib
 import hmac
 import secrets
-import sqlite3
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+from harness_api.database import open_database
 
 ADMIN_ID = "admin"
 
@@ -68,18 +67,8 @@ class People:
         self.path = path
         self.admin = Person(ADMIN_ID, admin_name)
         self.admin_hash = hash_code(admin_code) if admin_code else None
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.executescript(SCHEMA)
-
-    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self.path)
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
 
     # --- Personen und Codes ---
 
@@ -88,7 +77,7 @@ class People:
         given = hash_code(code)
         if self.admin_hash and hmac.compare_digest(given, self.admin_hash):
             return self.admin
-        with self._connect() as db:
+        with open_database(self.path) as db:
             row = db.execute("SELECT id, name FROM people WHERE code_hash = ?", (given,)).fetchone()
         return Person(*row) if row else None
 
@@ -109,7 +98,7 @@ class People:
 
     def members(self) -> list[Person]:
         """Return everyone the admin invited, oldest first."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
         return [Person(*row) for row in rows]
 
@@ -120,7 +109,7 @@ class People:
     def invite(self, name: str) -> tuple[Person, str]:
         """Add a person; the code is returned once and only its hash is kept."""
         person = Person(uuid.uuid4().hex, name)
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)",
                 (person.id, person.name, datetime.now(UTC).isoformat()),
@@ -137,12 +126,12 @@ class People:
     # Fenster, einem anderen Browser oder nach einem Update nicht noch einmal.
     def finish_setup(self, person: Person) -> None:
         """Remember that this person has been through the onboarding."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute("INSERT OR IGNORE INTO finished_setups VALUES (?)", (person.id,))
 
     def finished_setup(self, person: Person) -> bool:
         """Whether this person has been through the onboarding."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             row = db.execute("SELECT 1 FROM finished_setups WHERE person_id = ?", (person.id,))
             return row.fetchone() is not None
 
@@ -155,21 +144,21 @@ class People:
     # Gespeichert ist nie der Zugangscode selbst, nur seine Prüfsumme. Gesperrte Personen haben
     # keine.
     def _hashes(self) -> dict[str, str]:
-        with self._connect() as db:
+        with open_database(self.path) as db:
             rows = db.execute("SELECT id, code_hash FROM people WHERE code_hash IS NOT NULL")
             hashes = dict(rows.fetchall())
         return {**hashes, ADMIN_ID: self.admin_hash} if self.admin_hash else hashes
 
     # „None“ sperrt die Person, ein neuer Wert ersetzt ihren alten Code.
     def _set_hash(self, person_id: str, value: str | None) -> None:
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
 
     # --- Wem was gehört ---
 
     def assign(self, kind: str, item_id: str, person: Person) -> None:
         """Make a person the owner of a new bot, chat or group."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "INSERT OR REPLACE INTO owners (kind, item_id, person_id) VALUES (?, ?, ?)",
                 (kind, item_id, person.id),
@@ -177,7 +166,7 @@ class People:
 
     # Wem ein Bot, Chat oder Gruppenchat gehört. Ohne Eintrag ist es der Admin, siehe _person.
     def _owner_id(self, kind: str, item_id: str) -> str | None:
-        with self._connect() as db:
+        with open_database(self.path) as db:
             row = db.execute(
                 "SELECT person_id FROM owners WHERE kind = ? AND item_id = ?", (kind, item_id)
             ).fetchone()
@@ -213,13 +202,13 @@ class People:
 
     def shared_with(self, agent_id: str) -> list[str]:
         """Return the ids of everyone the admin shared this bot with."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             rows = db.execute("SELECT person_id FROM shared_bots WHERE agent_id = ?", (agent_id,))
             return [row[0] for row in rows]
 
     def share(self, agent_id: str, person_ids: list[str]) -> None:
         """Set who may use this bot besides its owner."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute("DELETE FROM shared_bots WHERE agent_id = ?", (agent_id,))
             db.executemany(
                 "INSERT INTO shared_bots (agent_id, person_id) VALUES (?, ?)",
@@ -229,5 +218,5 @@ class People:
     def forget_bot(self, agent_id: str) -> None:
         """Drop owner and sharing of a deleted bot."""
         self.share(agent_id, [])
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute("DELETE FROM owners WHERE kind = 'bot' AND item_id = ?", (agent_id,))

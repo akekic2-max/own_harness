@@ -1,8 +1,8 @@
 /** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
 const timestampFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** Format an ISO timestamp in Europe/Berlin as medium date and short time. */
-export function formatGoalTimestamp(value: string, locale: string): string {
+/** Datum und Uhrzeit in deutscher Zeit. */
+export function formatTimestamp(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   let format = timestampFormats.get(locale);
@@ -19,8 +19,8 @@ export function formatGoalTimestamp(value: string, locale: string): string {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-/** Format an ISO timestamp in Europe/Berlin as a medium date without time. */
-export function formatGoalDate(value: string, locale: string): string {
+/** Nur das Datum, in deutscher Zeit. */
+export function formatDay(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   let format = dateFormats.get(locale);
@@ -43,10 +43,9 @@ function relativeFormat(locale: string): Intl.RelativeTimeFormat {
 }
 
 /**
- * Relative time for an ISO timestamp: "vor 3 Std.", "gestern" / "yesterday",
- * or a plain date once the timestamp is older (or newer) than a week.
+ * Wie lange etwas her ist, etwa „vor 3 Std.“ oder „gestern“. Ab einer Woche steht dort das Datum.
  */
-export function formatGoalRelative(value: string, locale: string, now: number = Date.now()): string {
+export function formatRelative(value: string, locale: string, now: number = Date.now()): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const diff = date.getTime() - now;
@@ -56,5 +55,5 @@ export function formatGoalRelative(value: string, locale: string, now: number = 
   if (abs < 3_600_000) return format.format(Math.trunc(diff / 60_000), "minute");
   if (abs < 86_400_000) return format.format(Math.trunc(diff / 3_600_000), "hour");
   if (abs < 7 * 86_400_000) return format.format(Math.trunc(diff / 86_400_000), "day");
-  return formatGoalDate(value, locale);
+  return formatDay(value, locale);
 }

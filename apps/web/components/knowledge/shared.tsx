@@ -54,22 +54,6 @@ export function formatDate(value: string, locale: string): string {
   });
 }
 
-/** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
-const DATE_TIME_FORMATS = new Map<string, Intl.DateTimeFormat>();
-
-export function formatDateTime(value: string, locale: string): string {
-  let format = DATE_TIME_FORMATS.get(locale);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, {
-      timeZone: "Europe/Berlin",
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-    DATE_TIME_FORMATS.set(locale, format);
-  }
-  return format.format(new Date(value));
-}
-
 export function formatNumber(value: number, locale: string): string {
   return value.toLocaleString(locale);
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
-import { formatGoalRelative } from "../goals/format";
+import { formatRelative } from "@/lib/dates";
 import { ExpandableText } from "./shared";
 import { useCurator } from "./useCurator";
 
@@ -18,7 +18,7 @@ export function CareSection({ onFinished }: { onFinished: () => void }) {
   function state(): string {
     if (curator?.running) return t("knowledge.curator.running");
     if (!last) return t("knowledge.curator.noRun");
-    const date = formatGoalRelative(last.started_at, locale);
+    const date = formatRelative(last.started_at, locale);
     return t(failed ? "knowledge.curator.lastFailed" : "knowledge.curator.lastRun", { date });
   }
 

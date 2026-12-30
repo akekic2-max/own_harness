@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from harness_api.access import person_of
+from harness_api.berlin_time import TIME_PATTERN
 from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.curator import (
@@ -19,7 +20,6 @@ from harness_api.i18n import Language, language_from, tr
 from harness_api.knowledge import fachwissen_overview, fachwissen_text
 from harness_api.knowledge_origin import KnowledgeOrigin, readable_source
 from harness_api.people import People
-from harness_api.routines import TIME_PATTERN
 from harness_api.store import KnowledgeChange, KnowledgeFlag, Store
 
 

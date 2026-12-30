@@ -8,7 +8,6 @@ reverted individually. Documents and the brand profile stay untouched.
 
 import asyncio
 import logging
-import re
 import shutil
 import uuid
 from collections.abc import Callable, Sequence
@@ -16,7 +15,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from deepagents import FilesystemPermission, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
@@ -25,6 +23,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
+from harness_api.berlin_time import parse_time, to_berlin
 from harness_api.chat_models import chat_model, default_model
 from harness_api.config import DEFAULT_CURATOR_TIME, Settings
 from harness_api.knowledge import ensure_knowledge, ensure_rules
@@ -39,9 +38,6 @@ from harness_api.store import (
 
 logger = logging.getLogger(__name__)
 
-BERLIN = ZoneInfo("Europe/Berlin")
-TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
-_TIME_RE = re.compile(TIME_PATTERN)
 
 CURATOR_TIME_KEY = "curator_time"
 CURATOR_ENABLED_KEY = "curator_enabled"
@@ -118,24 +114,10 @@ class RevertError(ValueError):
         self.status_code = status_code
 
 
-def _berlin(now: datetime) -> datetime:
-    """Return a datetime in Europe/Berlin, treating naive values as local Berlin time."""
-    return now.astimezone(BERLIN) if now.tzinfo else now.replace(tzinfo=BERLIN)
-
-
 def _iso_utc(value: datetime) -> str:
     """Return a datetime as an aware UTC ISO string, treating naive values as UTC."""
     aware = value if value.tzinfo else value.replace(tzinfo=UTC)
     return aware.astimezone(UTC).isoformat()
-
-
-def _parse_time(value: str) -> tuple[int, int] | None:
-    """Return hour and minute of a valid HH:MM time, or None."""
-    match = _TIME_RE.fullmatch(value.strip())
-    if match is None:
-        return None
-    hour, minute = value.strip().split(":")
-    return int(hour), int(minute)
 
 
 def _parse_datetime(value: str | None) -> datetime | None:
@@ -152,7 +134,7 @@ def _parse_datetime(value: str | None) -> datetime | None:
 def curator_settings(store: Store, default_time: str = DEFAULT_CURATOR_TIME) -> CuratorSettings:
     """Return the stored curator time and enabled flag, falling back to the default time."""
     raw_time = store.get_setting(CURATOR_TIME_KEY) or default_time
-    time_value = raw_time.strip() if _parse_time(raw_time) else DEFAULT_CURATOR_TIME
+    time_value = raw_time.strip() if parse_time(raw_time) else DEFAULT_CURATOR_TIME
     raw_enabled = store.get_setting(CURATOR_ENABLED_KEY)
     enabled = (
         True
@@ -177,7 +159,7 @@ def ensure_curator_settings(
     """Create missing curator settings; the creation time anchors the first due check."""
     if store.get_setting(CURATOR_TIME_KEY) is None:
         store.set_setting(
-            CURATOR_TIME_KEY, default_time if _parse_time(default_time) else DEFAULT_CURATOR_TIME
+            CURATOR_TIME_KEY, default_time if parse_time(default_time) else DEFAULT_CURATOR_TIME
         )
     if store.get_setting(CURATOR_ENABLED_KEY) is None:
         store.set_setting(CURATOR_ENABLED_KEY, "1")
@@ -221,10 +203,10 @@ def curator_due(
     Like routines, a newly configured curator never fires retroactively: when it never ran
     and was configured after today's scheduled time, it waits until the next day.
     """
-    local_now = _berlin(now)
+    local_now = to_berlin(now)
     if not enabled:
         return False
-    parsed = _parse_time(time)
+    parsed = parse_time(time)
     if parsed is None:
         return False
     hour, minute = parsed
@@ -234,8 +216,8 @@ def curator_due(
     last = _parse_datetime(last_started_at)
     if last is None:
         configured = _parse_datetime(configured_at)
-        return configured is None or _berlin(configured) < scheduled
-    return _berlin(last).date() < local_now.date()
+        return configured is None or to_berlin(configured) < scheduled
+    return to_berlin(last).date() < local_now.date()
 
 
 def curator_dir(data_dir: Path) -> Path:
@@ -457,13 +439,13 @@ def render_flags(flags: Sequence[KnowledgeFlag], agent_name: AgentName) -> str:
 def _berlin_date(value: str) -> str:
     """Return the Europe/Berlin date of an ISO timestamp as YYYY-MM-DD."""
     parsed = _parse_datetime(value)
-    return _berlin(parsed).date().isoformat() if parsed is not None else value[:10]
+    return to_berlin(parsed).date().isoformat() if parsed is not None else value[:10]
 
 
 def _berlin_stamp(value: str) -> str:
     """Return the Europe/Berlin date and time of an ISO timestamp as YYYY-MM-DD HH:MM."""
     parsed = _parse_datetime(value)
-    return _berlin(parsed).strftime("%Y-%m-%d %H:%M") if parsed is not None else value[:16]
+    return to_berlin(parsed).strftime("%Y-%m-%d %H:%M") if parsed is not None else value[:16]
 
 
 def _when(value: str) -> datetime:
@@ -524,7 +506,7 @@ def _chat_items(
         last_dt = _when(str(messages[-1].get("created_at") or ""))
         header = (
             f"## Chat „{chat.title}“ – Bot: {bot_name} ({chat.agent_id}) – "
-            f"{_berlin(last_dt).date().isoformat()}"
+            f"{to_berlin(last_dt).date().isoformat()}"
         )
         for message in messages:
             raw_when = str(message.get("created_at") or "")
@@ -551,7 +533,7 @@ def _chat_items(
         last_dt = _when(str(messages[-1].get("created_at") or ""))
         header = (
             f"## Gruppenchat „{group.title}“ – Bots: {members} – "
-            f"{_berlin(last_dt).date().isoformat()}"
+            f"{to_berlin(last_dt).date().isoformat()}"
         )
         for message in messages:
             raw_when = str(message.get("created_at") or "")

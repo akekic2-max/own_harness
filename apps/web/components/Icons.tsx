@@ -4,7 +4,7 @@ type IconProps = { className?: string };
  * Alle Symbole der App. Der gemeinsame Rahmen sorgt für gleiche Größe und Strichstärke. Die Farbe
  * kommt vom Text daneben.
  */
-function Svg({ className, children }: IconProps & { children: React.ReactNode }) {
+export function Svg({ className, children }: IconProps & { children: React.ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -55,11 +55,6 @@ export const TrashIcon = (p: IconProps) => (
 export const MenuIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 6h16M4 12h16M4 18h16" />
-  </Svg>
-);
-export const SunMoonIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" />
   </Svg>
 );
 export const PlugIcon = (p: IconProps) => (

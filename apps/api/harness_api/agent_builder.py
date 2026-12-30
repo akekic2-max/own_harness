@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from harness_api.chat_models import chat_model, helper_model
 from harness_api.config import Settings, load_settings
+from harness_api.goals import GoalInput
 from harness_api.model_access import ModelRef
 from harness_api.own_skills import SkillDraft
 
@@ -135,6 +136,26 @@ Regeln:
   Passwörter, Zugangsdaten oder persönlichen Daten."""
 
 
+# Rückfragen müssen kurz sein, damit man sie schnell beantwortet. Das gilt für Bots und Ziele.
+def _short_questions(values: list[str]) -> list[str]:
+    """Return the questions on one line each; empty or long ones are invalid."""
+    cleaned = [" ".join(value.split()) for value in values]
+    if any(not value or len(value) > 300 for value in cleaned):
+        msg = "questions must be non-empty and at most 300 characters"
+        raise ValueError(msg)
+    return cleaned
+
+
+# Name und Kurzbeschreibung stehen in der Seitenleiste auf einer Zeile, in beiden Sprachen.
+def _one_line_text(value: str) -> str:
+    """Return the text on one line; an empty one is invalid."""
+    cleaned = " ".join(value.split())
+    if not cleaned:
+        msg = "value must not be empty"
+        raise ValueError(msg)
+    return cleaned
+
+
 class BuilderAnswer(BaseModel):
     """One answered follow-up question from the builder model."""
 
@@ -142,33 +163,10 @@ class BuilderAnswer(BaseModel):
     answer: str = Field(default="", max_length=1000)
 
 
-class GoalDraft(BaseModel):
+# Der Entwurf wird später ein Ziel, deshalb gelten dieselben Grenzen und Prüfungen. Ist eine Antwort
+# der KI ungültig, wird sie noch einmal gefragt.
+class GoalDraft(GoalInput):
     """Draft text of one long-term goal, returned by the builder model."""
-
-    title: str = Field(min_length=1, max_length=120)
-    desired_outcome: str = Field(min_length=1, max_length=1000)
-    next_step: str = Field(min_length=1, max_length=500)
-
-    # Diese Prüfungen gelten für Antworten der KI. Ist eine ungültig, wird die KI noch einmal
-    # gefragt.
-    @field_validator("title")
-    @classmethod
-    def _one_line(cls, value: str) -> str:
-        cleaned = " ".join(value.split())
-        if not cleaned:
-            msg = "title must not be empty"
-            raise ValueError(msg)
-        return cleaned
-
-    # Ein Ziel ohne Ergebnis oder nächsten Schritt nützt dem Bot nichts.
-    @field_validator("desired_outcome", "next_step")
-    @classmethod
-    def _not_blank(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not cleaned:
-            msg = "value must not be empty"
-            raise ValueError(msg)
-        return cleaned
 
 
 class GoalAssist(BaseModel):
@@ -177,15 +175,10 @@ class GoalAssist(BaseModel):
     questions: list[str] = Field(default_factory=list, max_length=3)
     draft: GoalDraft | None = None
 
-    # Rückfragen müssen kurz sein, damit man sie schnell beantwortet.
     @field_validator("questions")
     @classmethod
     def _clean_questions(cls, values: list[str]) -> list[str]:
-        cleaned = [" ".join(value.split()) for value in values]
-        if any(not value or len(value) > 300 for value in cleaned):
-            msg = "questions must be non-empty and at most 300 characters"
-            raise ValueError(msg)
-        return cleaned
+        return _short_questions(values)
 
     # Die KI fragt entweder nach oder liefert den Entwurf, nie beides.
     @model_validator(mode="after")
@@ -207,15 +200,10 @@ class AgentDraft(BaseModel):
     tagline_en: str = Field(min_length=1, max_length=120)
     instructions: str = Field(min_length=1, max_length=50_000)
 
-    # Name und Kurzbeschreibung stehen in der Seitenleiste auf einer Zeile.
     @field_validator("name", "tagline", "tagline_en")
     @classmethod
     def _one_line(cls, value: str) -> str:
-        cleaned = " ".join(value.split())
-        if not cleaned:
-            msg = "value must not be empty"
-            raise ValueError(msg)
-        return cleaned
+        return _one_line_text(value)
 
     # Ohne Anweisungen hätte der Bot keine Aufgabe.
     @field_validator("instructions")
@@ -233,15 +221,10 @@ class AgentUiTranslation(BaseModel):
 
     tagline_en: str = Field(min_length=1, max_length=120)
 
-    # Für die englische Fassung gelten dieselben Regeln wie für die deutsche.
     @field_validator("tagline_en")
     @classmethod
     def _one_line(cls, value: str) -> str:
-        cleaned = " ".join(value.split())
-        if not cleaned:
-            msg = "value must not be empty"
-            raise ValueError(msg)
-        return cleaned
+        return _one_line_text(value)
 
 
 class _QuestionList(BaseModel):
@@ -249,15 +232,10 @@ class _QuestionList(BaseModel):
 
     questions: list[str] = Field(min_length=1)
 
-    # Wie bei den Rückfragen zu einem Ziel: kurz und nicht leer.
     @field_validator("questions")
     @classmethod
     def _clean(cls, values: list[str]) -> list[str]:
-        cleaned = [" ".join(value.split()) for value in values]
-        if any(not value or len(value) > 300 for value in cleaned):
-            msg = "questions must be non-empty and at most 300 characters"
-            raise ValueError(msg)
-        return cleaned
+        return _short_questions(values)
 
 
 class AgentBuilder:

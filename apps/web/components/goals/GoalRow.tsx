@@ -4,7 +4,7 @@ import type { Agent, DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { ChevronIcon } from "../Icons";
-import { formatGoalRelative, formatGoalTimestamp } from "./format";
+import { formatRelative, formatTimestamp } from "@/lib/dates";
 import { isClosed } from "./groups";
 
 /** One goal in the overview; clicking it opens the goal. */
@@ -48,9 +48,9 @@ export function GoalRow({
         {update && (
           <span
             className="hidden text-xs whitespace-nowrap text-fg-subtle sm:inline"
-            title={formatGoalTimestamp(update.created_at, locale)}
+            title={formatTimestamp(update.created_at, locale)}
           >
-            {formatGoalRelative(update.created_at, locale)}
+            {formatRelative(update.created_at, locale)}
           </span>
         )}
         <ChevronIcon className="h-4 w-4 shrink-0 -rotate-90 text-fg-subtle transition-transform group-hover:translate-x-0.5" />
