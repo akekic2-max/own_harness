@@ -14,6 +14,8 @@ MESSAGE_LIMIT = 11_000
 SECTION_LIMIT = 2_900
 # Gewöhnliche Nachrichten, solche mit Datei und Antworten, die auch im Gespräch erscheinen.
 READABLE = {None, "file_share", "thread_broadcast"}
+# So schreibt Slack Erwähnungen von Personen, Gruppen und allen im Kanal.
+SOMEONE = re.compile(r"<@|<!(subteam\^|here|channel|everyone)")
 ALLOW = "allow"
 REJECT = "reject"
 # So viel aus einem Thread liest der Bot höchstens mit, und zwar das Neueste.
@@ -73,7 +75,7 @@ def create_link(name: str) -> str:
 
 @dataclass(frozen=True)
 class SlackMessage:
-    """A message to the bot; an empty `thread` is the ongoing direct conversation.
+    """A message the bot may answer; an empty `thread` is the ongoing direct conversation.
 
     `in_thread` tells whether it was written in a thread that already existed. `addressed` is False
     for a message in a thread that does not mention the bot.
@@ -106,12 +108,12 @@ class SlackDecision:
 # Eine Erwähnung meldet Slack zweimal, als `app_mention` und als `message`. Es zählt nur die erste
 # Art. Wer im Thread jemand anderen erwähnt, spricht nicht mit dem Bot.
 def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
-    """Return the message in a Slack event, or None if it is not meant for the bot."""
+    """Return the message in a Slack event, or None if it cannot be meant for the bot."""
     direct = event.get("type") == "message" and event.get("channel_type") == "im"
     mention = event.get("type") == "app_mention"
     name = f"<@{bot_user}>"
-    written = event.get("text", "")
-    follow_up = event.get("type") == "message" and "thread_ts" in event and "<@" not in written
+    written = event.get("text") or ""
+    follow_up = event.get("type") == "message" and "thread_ts" in event and not SOMEONE.search(written)
     if not (direct or mention or follow_up):
         return None
     if event.get("bot_id") or event.get("subtype") not in READABLE:

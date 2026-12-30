@@ -200,6 +200,8 @@ def test_bot_answers_in_its_thread_without_being_mentioned(
     slack.channel("Anderer Thread", ts="52.0", thread_ts="40.0")
     slack.channel("Von Anna", user="UANNA", ts="53.0", thread_ts="50.0")
     slack.channel("<@UANNA> was meinst du?", ts="54.0", thread_ts="50.0")
+    slack.channel("<!subteam^S1> schaut mal", ts="54.1", thread_ts="50.0")
+    slack.channel("<!here> schaut mal", ts="54.2", thread_ts="50.0")
     slack.channel("Und weiter?", ts="55.0", thread_ts="50.0")
     slack.wait(lambda: "Zwei." in slack.texts())
     assert prompt(model) == "Und weiter?"

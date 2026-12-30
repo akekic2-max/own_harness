@@ -326,8 +326,8 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
   Harness dafür alle neuen Nachrichten aus seinen Kanälen. Was nicht dazugehört, verwirft sie sofort.
 - **Mehrere Bots im selben Thread:** Ohne @ antworten alle, die du dort schon erwähnt hast.
 - **Schon vor dem 30.12.2026 hinzugefügt?** Dann braucht er im Thread weiter ein @. Ergänze in seiner
-  Slack-App unter „Event Subscriptions“ → „Subscribe to bot events“ `message.channels` und
-  `message.groups`, oder entferne ihn und füg ihn neu hinzu.
+  Slack-App unter api.slack.com/apps bei „Event Subscriptions“ → „Subscribe to bot events“
+  `message.channels`, `message.groups` und `message.mpim` und klick auf „Save Changes“.
 - **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
   „Immer“ gehen in der Harness.
 - **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.
