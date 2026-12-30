@@ -6,7 +6,6 @@ import { useT } from "@/lib/i18n";
 import type { Tab } from "@/lib/useTabs";
 import { Avatar, AvatarStack } from "./Avatar";
 import { CloseIcon, PlusIcon } from "./Icons";
-import { pickedEntry } from "./ui";
 
 type Props = {
   tabs: Tab[];
@@ -21,7 +20,8 @@ type Props = {
 
 /**
  * Zeile mit den offenen Chats. Im eigenen Fenster der App ist sie zugleich der obere Rand: Rechts
- * bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt sich das Fenster verschieben.
+ * bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt sich das Fenster verschieben. Sie ragt
+ * einen Pixel über die Chatfläche, damit der gewählte Tab deren obere Linie verdeckt.
  */
 export function TabBar(props: Props) {
   const { tabs, shown, agents, groups } = props;
@@ -55,9 +55,9 @@ export function TabBar(props: Props) {
   return (
     <nav
       aria-label={t("common.tabs.label")}
-      className="flex h-(--tabs-height) shrink-0 items-center gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-2"
+      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-center gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
     >
-      <ul ref={list} className="flex min-w-0 gap-1 overflow-x-auto p-0.5 [scrollbar-width:none]">
+      <ul ref={list} className="flex h-full min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
         {tabs.map((tab) => {
           const text = describe(tab);
           return (
@@ -86,7 +86,10 @@ export function TabBar(props: Props) {
   );
 }
 
-/** Ein Tab. Das Kreuz steht immer am gewählten, bei den anderen erst beim Drüberfahren. */
+/**
+ * Ein Tab. Der gewählte geht ohne Linie in die Chatfläche über, so gehören beide sichtbar zusammen. Das
+ * Kreuz steht immer am gewählten, bei den anderen erst beim Drüberfahren.
+ */
 function TabItem(props: {
   label: string;
   hint: string;
@@ -97,13 +100,14 @@ function TabItem(props: {
 }) {
   const { t } = useT();
   return (
-    <li className="group relative w-48 min-w-36 shrink">
+    <li className="group relative isolate flex w-48 min-w-36 shrink items-center">
+      {props.current && <span aria-hidden className="tab-shape" />}
       <button
         type="button"
         onClick={props.onSelect}
         aria-current={props.current ? "page" : undefined}
         title={props.hint}
-        className={`flex h-8 w-full items-center gap-2 rounded-lg pr-7 pl-2 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg ${pickedEntry} aria-[current=page]:text-fg`}
+        className="flex h-8 w-full scroll-mx-2 items-center gap-2 rounded-lg pr-7 pl-2 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
       >
         {props.figure}
         <span className="truncate">{props.label}</span>
@@ -114,7 +118,7 @@ function TabItem(props: {
           onClick={props.onClose}
           aria-label={t("common.tabs.close", { title: props.hint })}
           title={t("common.close")}
-          className={`absolute top-1.5 right-1.5 rounded-md p-1 text-fg-subtle group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
+          className={`absolute right-1.5 rounded-md p-1 text-fg-subtle group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 ${
             props.current ? "" : "opacity-0"
           }`}
         >
