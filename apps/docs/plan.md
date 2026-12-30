@@ -172,7 +172,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      tragen die Farbe ihres Bots.
    - Ganz links wechselt eine schmale Leiste (`NavRail.tsx`) zwischen Chats, Wissen, Ziele, Freigaben
      und Apps, darunter Einstellungen und Profil. Den Namen zeigt jedes Symbol beim Drüberfahren,
-     auf dem Handy und ohne Maus steht er darunter.
+     auf dem Handy und ohne Maus steht er darunter (nur nicht beim Profil).
      Daneben stehen Bots und Chats. Unter jedem Bot steht seine Aufgabe, ein Punkt zeigt, ob er arbeitet
      oder wartet.
    - Chat und Fenster liegen auf einer hellen Fläche mit runden Ecken (`chatSurface` in `ui.ts`).
