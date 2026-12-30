@@ -220,8 +220,8 @@ class SlackBots:
         self._answers.add(task)
         task.add_done_callback(self._answers.discard)
 
-    # In Kanälen antwortet der Bot ohne Erwähnung nur seiner Person und nur in Threads, in denen sie ihn schon
-    # angesprochen hat. Bei allem anderen schweigt er, sonst stört er fremde Gespräche.
+    # In Kanälen antwortet der Bot ohne Erwähnung nur seiner Person und nur in Threads, in denen sie
+    # ihn schon angesprochen hat. Bei allem anderen schweigt er, sonst stört er fremde Gespräche.
     def _is_meant(self, agent_id: str, message: SlackMessage) -> bool:
         """Return whether a message is for the bot, even if it does not mention it."""
         if message.addressed:
