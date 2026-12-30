@@ -411,8 +411,9 @@ Denkaufwand ein.
 Bots darüber mit deinem Claude-Abo antworten. Wähle dafür beim Bot ein Modell unter „Claude-Abo“. Die
 Antworten zählen auf die Limits deines Abos. Bisher geht damit nur das Chatten mit Gedächtnis, Wissen und
 Entwürfen. Verbundene Apps, Freigaben, Fragen an andere Bots und die tägliche Arbeit an Zielen fehlen
-noch. Kurator, Markenprofil und das Anlegen neuer Bots brauchen weiter einen Schlüssel. Mit Zugangscode, also auf einem Server
-fürs Team, gibt es das Abo nicht, weil Anthropic es nur für die eigene Nutzung erlaubt.
+noch. Kurator, Markenprofil und das Anlegen neuer Bots brauchen weiter einen Schlüssel. Mit Zugangscode,
+also auf einem Server fürs Team, gibt es das Abo nicht, weil Anthropic es nur für die eigene Nutzung
+erlaubt.
 
 Jeder Schlüssel wird beim Anbieter geprüft, bevor er in `~/.marketing-harness/providers.json` gespeichert
 wird. Diese Datei darf nur der Benutzer lesen, unter dem der Agent läuft. Ein `OPENCODE_API_KEY` in
