@@ -25,9 +25,10 @@ NAME_ONLY = (
 FILES_NOTE = "(An der Slack-Nachricht hängt eine Datei. Dateien aus Slack kannst du nicht öffnen.)"
 
 
-# Der Bot wird nur bei Erwähnungen und Direktnachrichten aktiv. Den Verlauf darf er lesen, damit er
-# einen Thread versteht, in dem man ihn erwähnt. „Socket Mode“ heißt, dass sich die Harness bei
-# Slack meldet. So braucht sie keine Adresse im Internet.
+# Der Bot wird bei Erwähnungen, Direktnachrichten und in seinen Threads aktiv. Für die Threads muss
+# Slack ihm alle Nachrichten seiner Kanäle melden, eine Auswahl gibt es dort nicht. Den Verlauf darf
+# er lesen, damit er einen Thread versteht, in dem man ihn erwähnt. „Socket Mode“ heißt, dass sich
+# die Harness bei Slack meldet. So braucht sie keine Adresse im Internet.
 def app_manifest(name: str) -> dict[str, Any]:
     """Return name, permissions and settings of a bot's Slack app."""
     return {
@@ -50,7 +51,15 @@ def app_manifest(name: str) -> dict[str, Any]:
             }
         },
         "settings": {
-            "event_subscriptions": {"bot_events": ["app_mention", "message.im"]},
+            "event_subscriptions": {
+                "bot_events": [
+                    "app_mention",
+                    "message.channels",
+                    "message.groups",
+                    "message.im",
+                    "message.mpim",
+                ]
+            },
             "interactivity": {"is_enabled": True},
             "socket_mode_enabled": True,
         },
@@ -66,7 +75,8 @@ def create_link(name: str) -> str:
 class SlackMessage:
     """A message to the bot; an empty `thread` is the ongoing direct conversation.
 
-    `in_thread` tells whether it was written in a thread that already existed.
+    `in_thread` tells whether it was written in a thread that already existed. `addressed` is False
+    for a message in a thread that does not mention the bot.
     """
 
     user: str
@@ -76,6 +86,7 @@ class SlackMessage:
     direct: bool
     ts: str = ""
     in_thread: bool = False
+    addressed: bool = True
 
 
 @dataclass(frozen=True)
@@ -92,14 +103,19 @@ class SlackDecision:
 
 
 # Eigene Nachrichten und die anderer Bots zählen nicht, sonst antworten zwei Bots einander endlos.
+# Eine Erwähnung meldet Slack zweimal, als `app_mention` und als `message`. Es zählt nur die erste
+# Art. Wer im Thread jemand anderen erwähnt, spricht nicht mit dem Bot.
 def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
     """Return the message in a Slack event, or None if it is not meant for the bot."""
     direct = event.get("type") == "message" and event.get("channel_type") == "im"
     mention = event.get("type") == "app_mention"
-    if not (direct or mention) or event.get("bot_id") or event.get("subtype") not in READABLE:
-        return None
     name = f"<@{bot_user}>"
     written = event.get("text", "")
+    follow_up = event.get("type") == "message" and "thread_ts" in event and "<@" not in written
+    if not (direct or mention or follow_up):
+        return None
+    if event.get("bot_id") or event.get("subtype") not in READABLE:
+        return None
     text = html.unescape(written.replace(name, "")).strip()
     # Dateien liest der Bot nicht. Weiß er davon, sagt er es, statt darüber hinwegzugehen.
     if event.get("files"):
@@ -113,7 +129,14 @@ def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
     thread = event.get("thread_ts") or ("" if direct else event["ts"])
     in_thread = "thread_ts" in event
     return SlackMessage(
-        event["user"], event["channel"], thread, text, direct, event["ts"], in_thread
+        event["user"],
+        event["channel"],
+        thread,
+        text,
+        direct,
+        event["ts"],
+        in_thread,
+        addressed=direct or mention,
     )
 
 

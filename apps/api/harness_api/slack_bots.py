@@ -190,7 +190,11 @@ class SlackBots:
                 return
             if request.type == "events_api":
                 message = read_message(request.payload["event"], bot_user)
-                if message and self._is_new(member.agent_id, message):
+                if (
+                    message
+                    and self._is_meant(member.agent_id, message)
+                    and self._is_new(member.agent_id, message)
+                ):
                     self._run(self._handle(member.agent_id, line, message))
             elif request.type == "interactive":
                 decision = read_decision(request.payload)
@@ -215,6 +219,19 @@ class SlackBots:
         task = asyncio.create_task(work)
         self._answers.add(task)
         task.add_done_callback(self._answers.discard)
+
+    # Ohne Erwähnung antwortet der Bot nur seiner Person und nur in Threads, in denen sie ihn schon
+    # angesprochen hat. Bei allem anderen schweigt er, sonst stört er fremde Gespräche.
+    def _is_meant(self, agent_id: str, message: SlackMessage) -> bool:
+        """Return whether a message is for the bot, even if it does not mention it."""
+        if message.addressed:
+            return True
+        member = self.members.get(agent_id)
+        return (
+            member is not None
+            and message.user == member.slack_user
+            and self.members.chat_id(agent_id, message.channel, message.thread) is not None
+        )
 
     def _is_new(self, agent_id: str, message: SlackMessage) -> bool:
         """Accept a message once; a repeated one must not be answered again."""

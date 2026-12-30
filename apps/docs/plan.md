@@ -219,6 +219,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Erwähnung. Der Weg mit zwei Schlüsseln bleibt für Workspaces, die das ablehnen.
    - Offen sind dort Direktnachrichten, Freigaben per Knopf, Bilder und eine Erwähnung ohne Text. Bis
      dahin gelten diese Teile nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+   - Im Thread antwortet er auch ohne @. Auch das ist nur gegen das nachgestellte Slack getestet.
 18. **Diktieren** – Mikrofon im Eingabefeld, die Erkennung läuft mit TinyASR im Browser.
    - Der Text landet im Feld und wird nicht von selbst gesendet.
    - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt

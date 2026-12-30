@@ -306,6 +306,7 @@ es nicht.
 
 Ein Bot kann Mitglied in deinem Slack-Workspace werden. Dort schreibst du ihm direkt oder holst ihn mit
 `/invite` in einen Kanal und erwähnst ihn mit @. Er antwortet im Thread, mit seinem Wissen und seinen Apps.
+In diesem Thread schreibst du ohne @ weiter. Erwähnst du dort jemand anderen, hält er sich heraus.
 
 Unter „Apps“ klickst du oben auf „In Slack hinzufügen“ und bestätigst bei Slack. Der Bot schreibt
 dir dann dort. Jeder Bot bekommt so seine eigene Slack-App mit eigenem Namen.
@@ -321,7 +322,12 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
 
 - **Wer ihn nutzen darf:** nur die Person, die ihn hinzugefügt hat. Seine Antworten in einem Kanal
   sehen dort alle.
-- **Was er liest:** nur Nachrichten an ihn und den Thread, in dem du ihn erwähnst.
+- **Was er liest:** nur Nachrichten an ihn und die Threads, in denen du ihn erwähnst. Slack meldet der
+  Harness dafür alle neuen Nachrichten aus seinen Kanälen. Was nicht dazugehört, verwirft sie sofort.
+- **Mehrere Bots im selben Thread:** Ohne @ antworten alle, die du dort schon erwähnt hast.
+- **Schon vor dem 30.12.2026 hinzugefügt?** Dann braucht er im Thread weiter ein @. Ergänze in seiner
+  Slack-App unter „Event Subscriptions“ → „Subscribe to bot events“ `message.channels` und
+  `message.groups`, oder entferne ihn und füg ihn neu hinzu.
 - **Freigaben:** Braucht er eine, zeigt er die Karte in Slack mit „Erlauben“ und „Ablehnen“. Bearbeiten und
   „Immer“ gehen in der Harness.
 - **Chats:** Jeder Thread ist auch in der Harness ein Chat. Deine Direktnachrichten sind ein einziger.

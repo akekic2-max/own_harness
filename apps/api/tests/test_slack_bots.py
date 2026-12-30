@@ -187,6 +187,32 @@ def test_mention_is_answered_in_its_thread_with_what_was_said_before(
     assert len(client.get("/api/agents/kampagnen/chats").json()) == 2
 
 
+def test_bot_answers_in_its_thread_without_being_mentioned(
+    client: TestClient, slack: FakeSlack, model: ScriptedModel
+) -> None:
+    model.replies = iter(AIMessage(content=text) for text in ("Eins.", "Zwei.", "Drei."))
+    join(client, slack)
+    slack.mention("Hilf mir", ts="50.0")
+    slack.wait(lambda: "Eins." in slack.texts())
+
+    # Nichts davon ist für den Bot: Kanal, fremder Thread, andere Person, jemand anderes erwähnt.
+    slack.channel("Im Kanal", ts="51.0")
+    slack.channel("Anderer Thread", ts="52.0", thread_ts="40.0")
+    slack.channel("Von Anna", user="UANNA", ts="53.0", thread_ts="50.0")
+    slack.channel("<@UANNA> was meinst du?", ts="54.0", thread_ts="50.0")
+    slack.channel("Und weiter?", ts="55.0", thread_ts="50.0")
+    slack.wait(lambda: "Zwei." in slack.texts())
+    assert prompt(model) == "Und weiter?"
+    assert list(slack.posts.values())[-1]["thread_ts"] == "50.0"
+
+    # Eine Erwähnung meldet Slack zweimal, beantwortet wird sie einmal.
+    slack.channel(f"<@{BOT_USER}> Noch was", ts="56.0", thread_ts="50.0")
+    slack.mention("Noch was", ts="56.0", thread_ts="50.0")
+    slack.wait(lambda: "Drei." in slack.texts())
+    assert len(model.prompts) == 3
+    assert len(client.get("/api/agents/kampagnen/chats").json()) == 1
+
+
 def test_approval_buttons_work_only_for_the_bots_person(
     client: TestClient, slack: FakeSlack, model: ScriptedModel, sent: list[str]
 ) -> None:
