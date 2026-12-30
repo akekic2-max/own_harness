@@ -1,56 +1,55 @@
 <div align="center">
-  <img src="apps/web/app/icon.png" alt="Logo der Marketing Harness" width="96">
+  <img src="apps/web/app/icon.png" alt="Marketing Harness logo" width="96">
   <h1>Marketing Harness</h1>
-  <p><strong>Eigene KI-Agents fürs Marketing, auf deinem Gerät oder einem Server fürs Team.</strong></p>
+  <p>English · <a href="README.de.md">Deutsch</a></p>
+  <p><strong>Your own AI agents for marketing, on your device or on a server for your team.</strong></p>
 </div>
 
-![Oberfläche der Marketing Harness mit Kampagnen-, Konkurrenz- und Visuals-Agent](apps/docs/oberflaeche.png)
+![The Marketing Harness interface with a campaign, a competitor and a visuals agent](apps/docs/oberflaeche-en.png)
 
-In der Marketing Harness arbeitet jede Person mit ihren eigenen Bots, zum Beispiel für Kampagnen,
-Konkurrenzanalyse oder Bilder. Die Bots kennen Marke und Dokumente der Firma und arbeiten auf Ziele hin.
-Bevor sie in einer verbundenen App etwas senden oder ändern, fragen sie nach.
+In the Marketing Harness, everyone works with their own bots, for example for campaigns, competitor
+analysis or images. The bots know your company's brand and documents and work towards goals. Before they
+send or change anything in a connected app, they ask you first.
 
-## Was sie kann
+## What it can do
 
-- **Eigene Bots:** beschreiben, was ein Bot tun soll, Entwurf prüfen, fertig.
-- **Wissen:** Marke, Regeln und Dokumente gelten für alle Bots gemeinsam.
-- **Ziele:** Bots arbeiten täglich an ihren Zielen weiter und melden sich, wenn sie eine Antwort brauchen.
-- **Freigaben:** Aktionen in verbundenen Apps erlaubst, änderst oder lehnst du vorher ab.
-- **Apps:** weitere Werkzeuge über MCP anbinden.
-- **Gruppenchats:** mehrere Bots in einem Gespräch.
-- **Team:** auf einem Server hat jede Person ihren eigenen Zugang und ihre eigenen Chats.
+- **Your own bots:** describe what a bot should do, check the draft, done.
+- **Knowledge:** brand, rules and documents are shared by all bots.
+- **Goals:** bots keep working on their goals every day and get in touch when they need an answer.
+- **Approvals:** you allow, edit or reject actions in connected apps before they happen.
+- **Apps:** connect more tools through MCP.
+- **Group chats:** several bots in one conversation.
+- **Team:** on a server, everyone has their own access and their own chats.
 
-## Installieren
+The interface is available in English and German.
 
-Du brauchst nur einen API-Schlüssel von OpenCode, Anthropic oder Google (Gemini). Du trägst ihn beim
-ersten Start ein.
+## Install
 
-**Windows** (PowerShell oder Eingabeaufforderung):
+All you need is an API key from OpenCode, Anthropic or Google (Gemini). You enter it when you start the
+app for the first time.
+
+**Windows** (PowerShell or Command Prompt):
 
 ```powershell
 powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
 ```
 
-**Mac und Linux** (Terminal):
+**Mac and Linux** (terminal):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh
 ```
 
-Danach läuft sie unter http://localhost:3000. Server, Updates und alles Weitere stehen in der
-[Anleitung](apps/README.md).
+It then runs at http://localhost:3000. Servers, updates and everything else are covered in the
+[guide](apps/README.md) (in German).
 
-## Was wo liegt
+## What is where
 
-| Ordner | Inhalt |
+| Folder | Contents |
 |---|---|
-| [`apps/`](apps/README.md) | die Marketing Harness: Agent, Oberfläche, Windows-App und Installation |
-| `libs/`, `examples/` | Deep Agents von LangChain, unverändert |
+| [`apps/`](apps/README.md) | the Marketing Harness: agent, interface, Windows app and installation |
+| `libs/`, `examples/` | Deep Agents by LangChain, unchanged |
 
-Stand und nächste Schritte: [Plan](apps/docs/plan.md).
+Status and next steps: [plan](apps/docs/plan.md) (in German).
 
-## Grundlage und Lizenz
-
-Die Marketing Harness ist ein Fork von [Deep Agents](https://github.com/langchain-ai/deepagents) von
-LangChain und nutzt es als Motor für ihre Bots. Sie ist kein Produkt von LangChain. Deep Agents steht
-unter der [MIT-Lizenz](LICENSE), Copyright (c) LangChain, Inc.
+<sub>Built on [Deep Agents](https://github.com/langchain-ai/deepagents) by LangChain ([MIT license](LICENSE)).</sub>
