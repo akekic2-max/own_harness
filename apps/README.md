@@ -195,8 +195,12 @@ nur, wem der Bot gehört.
 Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `HARNESS_BUILDER_MODEL` in
 `apps/api/.env`), bei anderen Anbietern das Standardmodell. Beim Erstellen entsteht `~/.marketing-harness/agents/<id>/` mit `instructions.md`,
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
-`~/.marketing-harness/custom_agents.json`. Im Agent-Fenster unter „Allgemein“ löscht
-„Bot löschen“ den Bot samt Chats und Dateien. Agents aus `team.toml` sind davor geschützt.
+`~/.marketing-harness/custom_agents.json`.
+
+Der Papierkorb in der Bot-Liste oder „Bot löschen“ im Agent-Fenster unter „Allgemein“ löscht einen Bot
+samt Chats, Zielen, Routinen und Dateien. Das geht auch bei den mitgelieferten aus `team.toml`: Welche
+gelöscht sind, steht in `~/.marketing-harness/deleted_team_agents.json`, damit sie nach einem Update nicht
+zurückkommen. Der letzte Bot bleibt immer.
 
 ### Figuren
 

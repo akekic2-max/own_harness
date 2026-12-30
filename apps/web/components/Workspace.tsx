@@ -127,6 +127,13 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     else openPlace(chatPlace(id));
   }
 
+  // Mit dem Bot verschwinden auch seine Tabs und sein Platz in den Gruppenchats.
+  async function deleteAgent(id: string) {
+    await ws.deleteAgent(id);
+    tabs.close((tab) => tab.agentId === id);
+    void groups.refresh();
+  }
+
   // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter dem Menü liegt.
   const showChatArea = () => {
     closeArea();
@@ -233,6 +240,17 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               onEditAgent={(id) => {
                 selectAgent(id);
                 showArea("agent");
+              }}
+              onDeleteAgent={(bot) => {
+                if (!window.confirm(t("agent.general.deleteConfirm", { name: bot.name }))) return;
+                void deleteAgent(bot.id)
+                  .then(() => {
+                    // Das offene Fenster würde sonst zum nächsten Bot springen.
+                    if (area === "agent" && bot.id === agent.id) closeArea();
+                  })
+                  .catch((error: unknown) => {
+                    window.alert((error as Error).message);
+                  });
               }}
             />
           </div>
@@ -379,10 +397,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
-            onDelete={async () => {
-              await ws.deleteAgent(agent.id);
-              tabs.close((tab) => tab.agentId === agent.id);
-            }}
+            onDelete={() => deleteAgent(agent.id)}
             onOpenTools={() => {
               setToolsOpen(true);
               closeArea();

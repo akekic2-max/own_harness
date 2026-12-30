@@ -29,6 +29,7 @@ type Props = {
   toolsOpen: boolean;
   waitingAgents: string[];
   onEditAgent: (id: string) => void;
+  onDeleteAgent: (agent: Agent) => void;
   newAgentOpen: boolean;
   onNewAgent: () => void;
 };
@@ -249,7 +250,7 @@ function StatusDot({ working, waiting }: { working: boolean; waiting: boolean })
  * bleiben. Ein halb sichtbarer Bot am Rand zeigt, dass es weitergeht.
  */
 function AgentList(props: Props) {
-  const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent } = props;
+  const { agents, agentId, groupOpen, waitingAgents, onSelectAgent, onEditAgent, onDeleteAgent } = props;
   const { t } = useT();
   const working = useContext(WorkingAgents);
   const list = useRef<HTMLUListElement>(null);
@@ -281,8 +282,8 @@ function AgentList(props: Props) {
               className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
             >
               <Avatar agent={agent} />
-              {/* Der Stift steht links vom Punkt, damit beide zu sehen sind. Der Name macht ihm Platz. */}
-              <span className="min-w-0 flex-1 row-active:pr-11">
+              {/* Die Knöpfe stehen links vom Punkt, damit alles zu sehen ist. Der Name macht ihnen Platz. */}
+              <span className="min-w-0 flex-1 row-active:pr-18">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
                 <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
               </span>
@@ -298,6 +299,18 @@ function AgentList(props: Props) {
               >
                 <PencilIcon />
               </button>
+              {/* Einen freigeschalteten Bot löscht nur sein Besitzer. */}
+              {agent.owned && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteAgent(agent)}
+                  aria-label={t("common.agent.deleteAria", { name: agent.name })}
+                  title={t("common.delete")}
+                  className="rounded-md p-1.5 text-fg-subtle hover:bg-hover hover:text-danger"
+                >
+                  <TrashIcon />
+                </button>
+              )}
             </span>
           </li>
         ))}
