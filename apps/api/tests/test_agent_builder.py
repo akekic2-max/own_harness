@@ -374,12 +374,33 @@ def test_delete_custom_agent_removes_workspace_chats_and_settings(
         assert client.delete(f"/api/agents/{agent_id}").status_code == 404
 
 
-def test_delete_team_agent_is_forbidden(client: TestClient) -> None:
-    response = client.delete("/api/agents/kampagnen")
-    assert response.status_code == 403
-    assert "Team" in response.json()["detail"]
-    assert "kampagnen" in [agent["id"] for agent in client.get("/api/agents").json()]
-    assert client.get("/api/agents/kampagnen/instructions").status_code == 200
+def test_deleted_team_agent_stays_deleted_after_a_restart(
+    settings: Settings, builder_model: ScriptedModel, chat_model: ScriptedModel, tmp_path: Path
+) -> None:
+    with make_client(settings, builder_model, chat_model) as client:
+        chat = client.post("/api/agents/kampagnen/chats").json()
+        client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Hallo"})
+        assert (tmp_path / "agents" / "kampagnen").exists()
+        assert client.delete("/api/agents/kampagnen").status_code == 204
+        assert client.delete("/api/agents/kampagnen").status_code == 404
+        assert client.get(f"/api/chats/{chat['id']}/messages").status_code == 404
+
+    with make_client(settings, builder_model, chat_model) as client:
+        assert [agent["id"] for agent in client.get("/api/agents").json()] == [
+            "konkurrenz",
+            "visuals",
+        ]
+        assert not (tmp_path / "agents" / "kampagnen").exists()
+        assert Store(tmp_path / "harness.sqlite").list_routines("kampagnen") == []
+
+
+def test_last_bot_can_not_be_deleted(client: TestClient) -> None:
+    assert client.delete("/api/agents/kampagnen").status_code == 204
+    assert client.delete("/api/agents/konkurrenz").status_code == 204
+    refused = client.delete("/api/agents/visuals")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Das ist dein letzter Bot. Leg zuerst einen neuen an."
+    assert [agent["id"] for agent in client.get("/api/agents").json()] == ["visuals"]
 
 
 def test_reset_memory_keeps_custom_workspace(client: TestClient, tmp_path: Path) -> None:

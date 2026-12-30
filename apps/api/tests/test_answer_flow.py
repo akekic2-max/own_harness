@@ -9,7 +9,7 @@ import asyncio
 import json
 import sqlite3
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from harness_api.config import Settings
-from harness_api.engine import EngineEvent
+from harness_api.engine import EngineEvent, TurnRequest
 from harness_api.main import create_app
 from tests.conftest import PausingEngine, answering
 
@@ -181,6 +181,29 @@ def test_bot_can_not_be_deleted_or_reset_while_it_answers(
         assert client.post(f"/api/agents/{bot}/memory/reset").status_code == 409
     assert client.post(f"/api/agents/{bot}/memory/reset").status_code == 204
     assert client.delete(f"/api/agents/{bot}").status_code == 204
+
+
+class AskingEngine(PausingEngine):
+    """Der Kampagnen-Agent fragt den Visuals-Agent, und dessen Antwort hält an."""
+
+    async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
+        if request.profile.id == "kampagnen":
+            assert request.consult is not None
+            tool = request.consult.tool(request.profile)
+            answer = await tool.ainvoke({"bot": "Visuals-Agent", "frage": "Welche Farbe?"})
+            yield EngineEvent("text", str(answer))
+            return
+        async for event in super().run(request):
+            yield event
+
+
+def test_bot_can_not_be_deleted_while_another_bot_asks_it(settings: Settings) -> None:
+    engine = AskingEngine()
+    with TestClient(create_app(settings, engine)) as client:
+        chat = new_chat(client, "kampagnen")
+        with answering(engine, lambda: send(client, chat)):
+            assert client.delete("/api/agents/visuals").status_code == 409
+        assert client.delete("/api/agents/visuals").status_code == 204
 
 
 def test_group_chat_and_its_bots_are_occupied_while_it_answers(
