@@ -7,9 +7,9 @@ import type { GroupViewMessage } from "@/lib/useGroups";
 import { Avatar, AvatarStack } from "./Avatar";
 import { MessageMedia } from "./ChatView";
 import { GroupComposer } from "./GroupComposer";
-import { ChevronIcon, MenuIcon, PanelIcon } from "./Icons";
+import { MenuIcon, PanelIcon } from "./Icons";
 import { Markdown, MentionText } from "./Markdown";
-import { chatHeader, chatHeaderPill, mobileHeader, panelOpenButton } from "./ui";
+import { mobileHeader, panelOpenButton } from "./ui";
 
 type Props = {
   group: Group;
@@ -63,33 +63,17 @@ export function GroupChatView(props: Props) {
         </button>
       </header>
 
-      <header className={chatHeader}>
+      {!panelOpen && (
         <button
           type="button"
           aria-label={t("chat.group.toggleBots")}
-          aria-pressed={panelOpen}
+          title={t("chat.group.toggleBots")}
           onClick={props.onTogglePanel}
-          className={chatHeaderPill}
+          className={panelOpenButton}
         >
-          <AvatarStack agents={members} size="xs" max={4} />
-          <span className="truncate">{group.title}</span>
-          <ChevronIcon
-            className={`h-3.5 w-3.5 shrink-0 text-fg-muted transition-transform ${
-              panelOpen ? "rotate-90" : "-rotate-90"
-            }`}
-          />
+          <PanelIcon />
         </button>
-        {!panelOpen && (
-          <button
-            type="button"
-            aria-label={t("chat.group.toggleBots")}
-            onClick={props.onTogglePanel}
-            className={panelOpenButton}
-          >
-            <PanelIcon />
-          </button>
-        )}
-      </header>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
         {loading ? (

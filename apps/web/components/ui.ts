@@ -23,8 +23,9 @@ const roundButtonPlace = "absolute top-3 right-4";
 // Schließt ein Fenster, das über dem Chat liegt.
 export const windowCloseButton = `${roundButtonPlace} z-20 ${roundButton}`;
 
-// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle.
-export const panelOpenButton = `${roundButtonPlace} pointer-events-auto ${roundButton}`;
+// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle. Auf dem Handy
+// steht dafür der Name in der Kopfzeile.
+export const panelOpenButton = `${roundButtonPlace} z-10 max-md:hidden ${roundButton}`;
 
 // Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.
 export const panelCloseButton = `relative ${roundButton}`;
@@ -36,11 +37,3 @@ export const dialogBackdrop =
 
 // Kopfzeile auf schmalen Bildschirmen.
 export const mobileHeader = "flex items-center gap-2 px-4 py-3 md:hidden";
-
-// Kopfzeile über dem Chat.
-export const chatHeader =
-  "pointer-events-none absolute inset-x-0 top-0 z-10 hidden items-center justify-center px-4 py-3 md:flex";
-
-// Der Name in der Mitte.
-export const chatHeaderPill =
-  "pointer-events-auto flex max-w-[60%] min-w-0 items-center gap-2 rounded-full border border-stroke bg-raised/80 py-1 pr-3 pl-1 text-sm font-semibold shadow-pop backdrop-blur-xl hover:border-stroke-strong";

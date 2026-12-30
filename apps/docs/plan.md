@@ -228,6 +228,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      als nicht fertig.
 19. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
    - Der aktive Tab geht ohne Linie in die Chatfläche über (`.tab-shape` in `globals.css`).
+     Der Name steht nur noch dort, die frühere Titel-Pille über dem Chat ist weg.
    - Der aktive Tab folgt dem, was zu sehen ist. Wer etwas öffnet, muss die Tabs darum nicht kennen.
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.
