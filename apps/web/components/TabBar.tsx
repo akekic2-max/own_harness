@@ -88,9 +88,10 @@ export function TabBar(props: Props) {
 
 /**
  * Ein Tab. Der gewählte geht ohne Linie in die Chatfläche über, so gehören beide sichtbar zusammen. Figur
- * und Name stehen mittig, und der Tab ist nur so breit wie nötig. Darum hat das Kreuz keinen eigenen Platz: Es
- * erscheint beim Drüberfahren über dem Rand. Ohne Maus gibt es das nicht, dort steht es am gewählten Tab.
- * Der Rahmen für die Tastatur liegt innen, weil die flache Liste ihn außen abschneiden würde.
+ * und Name stehen mittig, und der Tab ist immer so breit wie der Name. Nur lange Titel werden gekürzt. Darum
+ * hat das Kreuz keinen eigenen Platz: Es erscheint beim Drüberfahren über dem Rand. Ohne Maus gibt es das
+ * nicht, dort steht es am gewählten Tab. Der Rahmen für die Tastatur liegt innen, weil die flache Liste ihn
+ * außen abschneiden würde.
  */
 function TabItem(props: {
   label: string;
@@ -102,7 +103,7 @@ function TabItem(props: {
 }) {
   const { t } = useT();
   return (
-    <li className="group relative isolate flex max-w-44 min-w-28 shrink items-center">
+    <li className="group relative isolate flex max-w-44 shrink-0 items-center">
       {props.current && <span aria-hidden className="tab-shape" />}
       <button
         type="button"
