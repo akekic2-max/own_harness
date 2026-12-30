@@ -32,6 +32,7 @@ function otherInstalledVersion() {
   }
 }
 
+/** Das Programm des Fensters liegt in jeder Version an derselben Stelle. */
 const programIn = (folder) => join(folder, relative(ownVersion, process.execPath));
 
 // Die letzten drei Angaben sind der Ordner des Fensters, der Befehl zum Öffnen und die Adresse, siehe
