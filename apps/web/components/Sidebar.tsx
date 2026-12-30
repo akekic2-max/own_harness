@@ -254,6 +254,7 @@ function AgentList(props: Props) {
   const { t } = useT();
   const working = useContext(WorkingAgents);
   const list = useRef<HTMLUListElement>(null);
+  const hasDot = (id: string) => working.has(id) || waitingAgents.includes(id);
 
   // Ein neuer Bot kommt ans Ende der Liste. Der gewählte Bot soll trotzdem immer zu sehen sein. Auf
   // dem Handy geht das erst, wenn das Menü offen ist.
@@ -282,14 +283,15 @@ function AgentList(props: Props) {
               className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
             >
               <Avatar agent={agent} />
-              {/* Die Knöpfe stehen links vom Punkt, damit alles zu sehen ist. Der Name macht ihnen Platz. */}
-              <span className="min-w-0 flex-1 row-active:pr-18">
+              {/* Der Name macht den Knöpfen Platz. */}
+              <span className={`min-w-0 flex-1 ${roomForActions}`}>
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
                 <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
               </span>
               <StatusDot working={working.has(agent.id)} waiting={waitingAgents.includes(agent.id)} />
             </button>
-            <span className={`${rowActions} right-6`}>
+            {/* Die Knöpfe stehen am Rand. Nur ein Punkt schiebt sie nach links, damit er zu sehen bleibt. */}
+            <span className={`${rowActions} ${hasDot(agent.id) ? "right-6" : "right-1.5"}`}>
               <button
                 type="button"
                 onClick={() => onEditAgent(agent.id)}
