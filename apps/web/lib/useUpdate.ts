@@ -28,15 +28,19 @@ export function useUpdate(place: UpdatePlace) {
 
   useEffect(() => void refresh(), [refresh]);
 
+  // Nach einem Update dieses Geräts zeigt der Bildschirm noch die alte Oberfläche, darum lädt sie von selbst
+  // neu. Das eigene Fenster der App startet sogar ganz neu, siehe apps/desktop/newVersion.js.
   useEffect(() => {
     if (!updating) return;
     const timer = setInterval(() => {
       void refresh().then((next) => {
-        if (next?.managed && next.phase === "idle" && !next.error) setFinished(true);
+        if (!next?.managed || next.phase !== "idle" || next.error) return;
+        if (place === "device") window.location.reload();
+        else setFinished(true);
       });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [updating, refresh]);
+  }, [updating, refresh, place]);
 
   async function start() {
     setError(null);

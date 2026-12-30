@@ -22,6 +22,7 @@ import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatSurface, mobileHeader, panelOpenButton, withoutTabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
@@ -157,7 +158,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const showTabs = !area && !toolsOpen && !settings && !newGroupOpen && !tourOpen;
   const activeGroup = toolsOpen ? null : groups.group;
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
-  const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
+  const draftKey = draftKeyOf(tabs.active, activeGroup?.id ?? agent.id);
 
   // „Chats“ und „Apps“ sind keine Fenster über dem Chat, sondern das, was darunter liegt. Darum
   // schließen sie nur das offene Fenster. Die Apps gehören zu einem Bot, nicht zu einer Gruppe.

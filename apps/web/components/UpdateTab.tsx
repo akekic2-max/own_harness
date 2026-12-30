@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
@@ -45,7 +45,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
               {t(`common.update.${status.phase}`)}
             </p>
           ) : finished ? (
-            <Finished place={place} />
+            <Finished />
           ) : (
             <Idle status={status} day={day} onSearch={refresh} onStart={() => void start()} />
           )}
@@ -58,15 +58,9 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
   );
 }
 
-/**
- * Nach dem Update dieses Geräts ist die Oberfläche auf dem Bildschirm noch die alte. Darum lädt sie von selbst
- * neu. Das eigene Fenster der App startet sogar ganz neu, siehe apps/desktop/newVersion.js.
- */
-function Finished({ place }: { place: UpdatePlace }) {
+/** Nach dem Update des Servers. Ein Update dieses Geräts lädt die Seite von selbst neu, siehe useUpdate. */
+function Finished() {
   const { t } = useT();
-  useEffect(() => {
-    if (place === "device") window.location.reload();
-  }, [place]);
   return (
     <div className="mt-3 space-y-3">
       <p role="status" className="text-sm text-success">{t("common.update.done")}</p>

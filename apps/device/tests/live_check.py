@@ -132,7 +132,9 @@ def check_window_restarted(old: str) -> None:
     wait_for("Fenster startet nach dem Update neu", changed)
 
 
-def window_shown(text: str) -> bool:
+# Am Befehl erkennt man, aus welchem Versionsordner das Fenster stammt. Den Titel nennt Windows
+# nur getrennt davon.
+def window_shown(command_part: str) -> bool:
     """Whether the app has a visible window and this text is part of its command."""
     script = (
         "Get-Process electron -ErrorAction SilentlyContinue | "
@@ -142,7 +144,7 @@ def window_shown(text: str) -> bool:
     found = subprocess.run(
         ["powershell", "-Command", script], capture_output=True, text=True, errors="replace"
     ).stdout
-    return text in found and "Marketing Harness" in found.splitlines()
+    return command_part in found and "Marketing Harness" in found.splitlines()
 
 
 # Windows führt beim Anmelden genau diesen Eintrag aus.

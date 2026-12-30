@@ -8,6 +8,9 @@ import { loadTabs } from "./useTabs";
 type Draft = { text: string; files: Upload[]; uploading: number };
 
 const KEY = "drafts";
+/** Der Name einer Nachricht: Jeder Tab hat seine eigene, getrennt je Bot oder Gruppe. */
+export const draftKeyOf = (tabKey: string, placeId: string) => `${tabKey}/${placeId}`;
+
 const EMPTY: Draft = { text: "", files: [], uploading: 0 };
 
 // Liegt außerhalb der Eingabefelder, denn beim Wechsel des Tabs verschwindet das Feld. Eine Datei, die
@@ -28,7 +31,7 @@ function load(): Map<string, Draft> {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as [string, Draft][];
     const open = loadTabs().tabs;
-    return new Map(saved.filter(([key]) => open.some((tab) => key.startsWith(`${tab.key}/`))));
+    return new Map(saved.filter(([key]) => open.some((tab) => key.startsWith(draftKeyOf(tab.key, "")))));
   } catch {
     // Auf dem Server gibt es keinen Speicher, und eine beschädigte Angabe zählt nicht.
     return new Map();
