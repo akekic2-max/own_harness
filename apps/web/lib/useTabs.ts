@@ -85,8 +85,8 @@ export function useTabs(options: {
   }
 
   /**
-   * Trägt einen Chat in den Tab ein, in dem er begonnen wurde. Nötig, wenn man schon woanders war, als er
-   * angelegt wurde. Zeigt der Tab inzwischen etwas anderes, bleibt es dabei. Ist man schon wieder zurück,
+   * Trägt einen neuen Chat in den Tab ein, in dem er begonnen wurde, auch wenn man inzwischen in einem anderen
+   * ist. Zeigt der Tab inzwischen etwas anderes, bleibt es dabei. Ist man schon wieder zurück,
    * wird der Chat gleich geöffnet, außer er ist ohnehin zu sehen (`shown`).
    */
   function fill(key: string, { agentId, chatId }: Place, shown: boolean) {
