@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
 
 test("Ein Bot arbeitet weiter, während man in einem anderen Tab schreibt", async ({ page, model }) => {
@@ -41,4 +42,67 @@ test("Tabs sind nach dem Neuladen wieder da, und Schließen löscht den Chat nic
   await expect(tabs(page)).toHaveText(["Kampagnen-Agent"]);
   await expect(page.getByRole("main").getByText("Echo: Erster Chat")).toBeVisible();
   await expect(sidebar(page).getByRole("button", { name: "Zweiter Chat", exact: true })).toBeVisible();
+});
+
+test.describe("Wer gleich nach dem Senden wechselt, findet den Chat im alten Tab", () => {
+  // Der Agent legt den Chat erst an, wenn der Test es erlaubt. So ist der Wechsel immer schneller.
+  async function holdNewChats(page: Page) {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/agents/*/chats", async (route) => {
+      if (route.request().method() === "POST") await released;
+      await route.continue();
+    });
+    return release;
+  }
+  const answer = (page: Page) => page.getByRole("main").getByText("Echo: Schnell weg");
+
+  test("aus einem neuen Tab", async ({ page }) => {
+    await openApp(page);
+    const createChat = await holdNewChats(page);
+    await send(page, "Schnell weg");
+    await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
+    await expect(tabs(page)).toHaveCount(2);
+    createChat();
+
+    await expect(tabs(page)).toHaveText(["Schnell weg", "Neuer Chat"]);
+    await expect(answer(page)).toHaveCount(0);
+    await tabs(page).first().click();
+    await expect(answer(page)).toBeVisible();
+  });
+
+  test("auch wenn man schon zurück ist, bevor es den Chat gibt", async ({ page }) => {
+    await openApp(page);
+    const createChat = await holdNewChats(page);
+    await send(page, "Schnell weg");
+    await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
+    await expect(tabs(page)).toHaveCount(2);
+    await tabs(page).first().click();
+    createChat();
+
+    await expect(answer(page)).toBeVisible();
+    await expect(tabs(page)).toHaveText(["Schnell weg", "Neuer Chat"]);
+  });
+
+  test("aus dem Tab eines Gruppenchats", async ({ page }) => {
+    await openApp(page);
+    await sidebar(page).getByRole("button", { name: "Neuer Gruppenchat" }).click();
+    const dialog = page.getByRole("dialog", { name: "Neuer Gruppenchat" });
+    await dialog.getByRole("checkbox", { name: /Kampagnen-Agent/ }).check();
+    await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();
+    await dialog.getByRole("textbox", { name: "Titel des Gruppenchats" }).fill("Team");
+    await dialog.getByRole("button", { name: "Erstellen" }).click();
+    await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
+    await expect(tabs(page)).toHaveText(["Team", "Kampagnen-Agent"]);
+
+    const createChat = await holdNewChats(page);
+    await send(page, "Schnell weg");
+    await tabs(page).first().click();
+    await expect(page.getByRole("textbox", { name: "Nachricht an Team" })).toBeVisible();
+    createChat();
+
+    await expect(sidebar(page).getByRole("button", { name: "Schnell weg", exact: true })).toBeVisible();
+    await tabs(page).last().click();
+    await expect(answer(page)).toBeVisible();
+  });
 });

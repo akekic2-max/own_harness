@@ -84,6 +84,20 @@ export function useTabs(options: {
     onOpen(tab);
   }
 
+  /**
+   * Trägt einen neuen Chat in den Tab ein, in dem er begonnen wurde, auch wenn man inzwischen in einem anderen
+   * ist. Zeigt der Tab inzwischen etwas anderes, bleibt es dabei. Ist man schon wieder zurück,
+   * wird der Chat gleich geöffnet, außer er ist ohnehin zu sehen (`shown`).
+   */
+  function fill(key: string, { agentId, chatId }: Place, shown: boolean) {
+    const { tabs, active } = latest.current;
+    const empty = tabs.find((tab) => tab.key === key && tab.agentId === agentId && !tab.chatId);
+    if (!empty) return;
+    const filled = { ...empty, chatId };
+    save({ tabs: tabs.map((tab) => (tab === empty ? filled : tab)), active });
+    if (key === active && !shown) onOpen(filled);
+  }
+
   /** Schließt Tabs. War der aktive dabei, rückt sein Nachbar nach. Einer bleibt immer offen. */
   function close(which: (tab: Tab) => boolean) {
     const { tabs, active } = latest.current;
@@ -99,7 +113,7 @@ export function useTabs(options: {
     onOpen(next);
   }
 
-  return { ...state, activate, add, close };
+  return { ...state, activate, add, fill, close };
 }
 
 const samePlace = (a: Place, b: Place) =>
