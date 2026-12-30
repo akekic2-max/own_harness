@@ -55,7 +55,6 @@
 /* Expose the design tokens below as Tailwind colours (bg-chrome, text-fg, border-stroke, ...). */
 @theme inline {
   --color-chrome: var(--chrome);
-  --color-rail: var(--rail);
   --color-picked: var(--picked);
   --color-count: var(--count);
   --color-profile: var(--profile);
@@ -99,9 +98,8 @@
   --raised: #ffffff;
   --field: #ffffff;
 
-  /* Die Leiste ganz links ist etwas dunkler als der Hintergrund. Der gewählte Eintrag in Leiste, Menü und
-     Tabs hebt sich hell ab, damit man ihn sofort findet. */
-  --rail: #e3e3e6;
+  /* Leiste, Menü und Tabs liegen direkt auf dem Hintergrund. So gibt es nur zwei Flächen: den Hintergrund
+     (`--chrome`) und den Chat (`--pane`). Der gewählte Eintrag hebt sich hell ab, damit man ihn sofort findet. */
   --picked: #ffffff;
   --elev-picked: 0 1px 3px rgb(24 24 26 / 0.1);
 
@@ -140,12 +138,13 @@
   --elev-composer: 0 1px 2px rgb(24 24 26 / 0.04), 0 10px 28px -14px rgb(24 24 26 / 0.14);
   --scrim: rgb(24 24 26 / 0.32);
 
-  /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. Leiste
-     und Chatfläche halten ringsum denselben Abstand zum Rand des Fensters. */
+  /* Abstand der Chatfläche zum Rand des Fensters. */
   --frame-gap: 0.5rem;
-  --rail-width: 4rem;
+
+  /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. */
+  --rail-width: 4.5rem;
   --list-width: 280px;
-  --sidebar-width: calc(var(--frame-gap) + var(--rail-width) + var(--list-width));
+  --sidebar-width: calc(var(--rail-width) + var(--list-width));
   --panel-width: 320px;
   --radius-bubble: 18px;
   /* So passen Leiste, Liste, Chat und Seitenleiste auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
@@ -171,7 +170,6 @@
   color-scheme: dark;
 
   --chrome: #18181a;
-  --rail: #131315;
   --picked: #313136;
   --elev-picked: none;
   --pane: #242427;
