@@ -24,7 +24,7 @@ const roundButtonPlace = "absolute top-3 right-4";
 export const windowCloseButton = `${roundButtonPlace} z-20 ${roundButton}`;
 
 // Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle. Auf dem Handy
-// steht dafür der Name in der Kopfzeile.
+// fehlt er, dort führt ein Tipp auf den Namen in der Kopfzeile weiter.
 export const panelOpenButton = `${roundButtonPlace} z-10 max-md:hidden ${roundButton}`;
 
 // Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.

@@ -21,7 +21,8 @@ type Props = {
 /**
  * Zeile mit den offenen Chats. Im eigenen Fenster der App ist sie zugleich der obere Rand: Rechts
  * bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt sich das Fenster verschieben. Sie ragt
- * einen Pixel über die Chatfläche, damit der gewählte Tab deren obere Linie verdeckt.
+ * einen Pixel über die Chatfläche, damit der gewählte Tab deren obere Linie verdeckt. Der Rand links und rechts
+ * in der Liste lässt Platz für seine Füße.
  */
 export function TabBar(props: Props) {
   const { tabs, shown, agents, groups } = props;

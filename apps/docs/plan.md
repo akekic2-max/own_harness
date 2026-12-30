@@ -13,7 +13,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
 - CSS-Tokens: pane `#191919`, chrome `#141414`, Text `#f5f5f5`, Akzent `#71aeff`, Sidebar 280px
   (Rail 88px), Chat min. 424px, Bubble-Radius 18px, Menü 16px / Zeile 10px.
 - Live-Aufnahme Bot-Chat: Sidebar (Suche/Neu, Bot-Zeilen mit Vorschau + Ungelesen, Gruppen,
-  Gruppenchats, Profil unten) | Chat (Titel-Pille, Karten, Composer-Pille) | Bot-Panel (Profil,
+  Gruppenchats, Profil unten) | Chat (Karten, Composer-Pille) | Bot-Panel (Profil,
   Tabs Aktivität/Bibliothek, Einstellungsblöcke).
 
 ## Zuordnung Grok-UI -> Deep-Agents-Baustein (kein neues Agent-Konzept im Backend)
@@ -228,7 +228,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      als nicht fertig.
 19. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
    - Der aktive Tab geht ohne Linie in die Chatfläche über (`.tab-shape` in `globals.css`).
-     Der Name steht nur noch dort, die frühere Titel-Pille über dem Chat ist weg.
+     Darum gibt es über dem Chat keine Titel-Pille mehr. Auf dem Handy steht der Name in der Kopfzeile.
    - Der aktive Tab folgt dem, was zu sehen ist. Wer etwas öffnet, muss die Tabs darum nicht kennen.
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.
