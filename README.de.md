@@ -5,11 +5,12 @@
   <p><strong>Eigene KI-Agents fürs Marketing, auf deinem Gerät oder einem Server fürs Team.</strong></p>
 </div>
 
-![Oberfläche der Marketing Harness mit Kampagnen-, Konkurrenz- und Visuals-Agent](apps/docs/oberflaeche.png)
+![Oberfläche der Marketing Harness mit Kampagnen-, Konkurrenz- und Visuals-Agent](apps/docs/oberflaeche-de.png)
 
 In der Marketing Harness arbeitet jede Person mit ihren eigenen Bots, zum Beispiel für Kampagnen,
 Konkurrenzanalyse oder Bilder. Die Bots kennen Marke und Dokumente der Firma und arbeiten auf Ziele hin.
-Bevor sie in einer verbundenen App etwas senden oder ändern, fragen sie nach.
+Bevor sie in einer verbundenen App etwas senden oder ändern, fragen sie nach, außer du hast
+diese Aktion dauerhaft erlaubt.
 
 ## Was sie kann
 

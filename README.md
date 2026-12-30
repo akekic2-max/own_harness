@@ -9,7 +9,8 @@
 
 In the Marketing Harness, everyone works with their own bots, for example for campaigns, competitor
 analysis or images. The bots know your company's brand and documents and work towards goals. Before they
-send or change anything in a connected app, they ask you first.
+send or change anything in a connected app, they ask you first, unless you have allowed that action
+permanently.
 
 ## What it can do
 
