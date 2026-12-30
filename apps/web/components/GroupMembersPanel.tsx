@@ -88,7 +88,7 @@ export function GroupMembersPanel({
     <aside
       aria-label={t("chat.members.title")}
       style={{ width: clamped, minWidth: PANEL_MIN_WIDTH }}
-      className={`relative flex h-full flex-col border-l border-stroke bg-pane shadow-dialog md:shadow-none ${className}`}
+      className={`flex flex-col border-l border-stroke bg-pane shadow-dialog md:shadow-none ${className}`}
     >
       <ResizeHandle width={clamped} onResize={onResize} />
       <div className="flex min-h-0 flex-1 flex-col p-4 pt-3">

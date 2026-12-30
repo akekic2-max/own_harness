@@ -367,7 +367,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   onResize={(panelWidth) => update({ panelWidth })}
                   onClose={() => setGroupPanelOpen(false)}
                   onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
-                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:static md:z-auto md:max-w-none"
+                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:relative md:inset-auto md:z-auto md:max-w-none"
                 />
               </>
             )}
