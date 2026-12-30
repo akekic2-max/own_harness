@@ -1,0 +1,39 @@
+import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
+
+test("Ein Bot arbeitet weiter, während man in einem anderen Tab schreibt", async ({ page, model }) => {
+  await openApp(page);
+  const finish = model.pause();
+  await send(page, "Lange Aufgabe");
+
+  await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
+  await expect(tabs(page)).toHaveCount(2);
+  const input = page.getByRole("textbox", { name: "Nachricht an Kampagnen-Agent" });
+  await input.fill("Angefangene Nachricht");
+
+  await tabs(page).first().click();
+  await expect(input).toHaveValue("");
+  finish();
+  await expect(page.getByRole("main").getByText("Echo: Lange Aufgabe")).toBeVisible();
+
+  await tabs(page).last().click();
+  await expect(input).toHaveValue("Angefangene Nachricht");
+});
+
+test("Tabs sind nach dem Neuladen wieder da, und Schließen löscht den Chat nicht", async ({ page }) => {
+  await openApp(page);
+  await send(page, "Erster Chat");
+  await expect(page.getByRole("main").getByText("Echo: Erster Chat")).toBeVisible();
+  await page.getByRole("button", { name: "Neuer Chat", exact: true }).click();
+  await send(page, "Zweiter Chat");
+  await expect(page.getByRole("main").getByText("Echo: Zweiter Chat")).toBeVisible();
+
+  await page.reload();
+  await expect(tabs(page)).toHaveText(["Erster Chat", "Zweiter Chat"]);
+  await expect(page.getByRole("main").getByText("Echo: Zweiter Chat")).toBeVisible();
+
+  await tabs(page).last().hover();
+  await page.getByRole("button", { name: "Tab „Kampagnen-Agent: Zweiter Chat“ schließen" }).click();
+  await expect(tabs(page)).toHaveText(["Kampagnen-Agent"]);
+  await expect(page.getByRole("main").getByText("Echo: Erster Chat")).toBeVisible();
+  await expect(sidebar(page).getByRole("button", { name: "Zweiter Chat", exact: true })).toBeVisible();
+});
