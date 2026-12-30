@@ -145,7 +145,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const agent = ws.agent;
   const sharedAreaOpen = area !== null && area !== "agent";
   // Die Tabs gehören zu den Chats. Ist etwas anderes offen, sind sie solange weg.
-  const showTabs = !area && !toolsOpen && !settings && !tourOpen;
+  const showTabs = !area && !toolsOpen && !settings && !newGroupOpen && !tourOpen;
   const activeGroup = toolsOpen ? null : groups.group;
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
   const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
@@ -256,6 +256,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               onNew={() => tabs.add(chatPlace(agent.id))}
             />
           ) : (
+            // Hält den oberen Rand frei. Im App-Fenster liegen dort die Fensterknöpfe.
             <div className="h-(--tabs-height) shrink-0" />
           )}
           <div className={`flex min-h-0 flex-1 md:mr-(--frame-gap) md:mb-(--frame-gap) ${chatSurface}`}>

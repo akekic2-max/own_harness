@@ -6,8 +6,8 @@ import { CloseIcon } from "./Icons";
 import { chatSurface, windowCloseButton } from "./ui";
 
 /**
- * An area such as goals or knowledge. It lies beside the sidebar like the chat, so switching areas
- * stays one click. The tabs are hidden meanwhile.
+ * Ein Bereich wie Ziele oder Wissen. Er liegt wie der Chat neben der Liste, so bleibt der Wechsel ein Klick.
+ * Die Tabs sind solange ausgeblendet.
  */
 export function OverlayWindow({
   label,
