@@ -21,6 +21,7 @@ import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatSurface, mobileHeader, panelOpenButton, withoutTabs } from "@/components/ui";
+import { useAnsweringMark } from "@/lib/answering";
 import { api } from "@/lib/api";
 import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
@@ -60,6 +61,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const panelOpen = prefs.panelOpen;
   const approvals = useApprovals(`${ws.running}-${ws.chatId}`, ws.reloadChat);
   const working = useActivity(`${ws.running}-${groups.running}`);
+  useAnsweringMark(ws.running + groups.running > 0);
   const tabs = useTabs({
     place: groups.group
       ? { agentId: null, chatId: null, groupId: groups.group.id }

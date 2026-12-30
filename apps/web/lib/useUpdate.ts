@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { isAnswering } from "@/lib/answering";
 import { api, type UpdatePlace, type UpdateStatus } from "@/lib/api";
 
 const POLL_MS = 2000;
@@ -29,13 +30,14 @@ export function useUpdate(place: UpdatePlace) {
   useEffect(() => void refresh(), [refresh]);
 
   // Nach einem Update dieses Geräts zeigt der Bildschirm noch die alte Oberfläche, darum lädt sie von selbst
-  // neu. Das eigene Fenster der App startet sogar ganz neu, siehe apps/desktop/newVersion.js.
+  // neu. Trifft gerade eine Antwort ein, erscheint stattdessen der Knopf dafür. Das eigene Fenster der App
+  // startet sogar ganz neu, siehe apps/desktop/newVersion.js.
   useEffect(() => {
     if (!updating) return;
     const timer = setInterval(() => {
       void refresh().then((next) => {
         if (!next?.managed || next.phase !== "idle" || next.error) return;
-        if (place === "device") window.location.reload();
+        if (place === "device" && !isAnswering()) window.location.reload();
         else setFinished(true);
       });
     }, POLL_MS);

@@ -39,7 +39,7 @@ selbst im Hintergrund.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Läuft sie, schließt sich das Fenster der App und öffnet sich mit ihr wieder (`apps/desktop/newVersion.js`).
-  Angefangene Nachrichten bleiben erhalten. Startet sie nicht, läuft die bisherige weiter. Der
+  Eine laufende Antwort wartet es ab, angefangene Nachrichten bleiben erhalten. Startet sie nicht, läuft die bisherige weiter. Der
   Installationsbefehl aktualisiert ebenfalls und repariert eine kaputte Installation.
 - **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
   `%USERPROFILE%\.marketing-harness-app\harness.cmd stop` und `start`.

@@ -8,6 +8,7 @@ import { loadTabs } from "./useTabs";
 type Draft = { text: string; files: Upload[]; uploading: number };
 
 const KEY = "drafts";
+
 /** Der Name einer Nachricht: Jeder Tab hat seine eigene, getrennt je Bot oder Gruppe. */
 export const draftKeyOf = (tabKey: string, placeId: string) => `${tabKey}/${placeId}`;
 

@@ -58,7 +58,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
   );
 }
 
-/** Nach dem Update des Servers. Ein Update dieses Geräts lädt die Seite von selbst neu, siehe useUpdate. */
+/** Nur zu sehen, wenn die Seite nach dem Update nicht von selbst neu lädt, siehe useUpdate. */
 function Finished() {
   const { t } = useT();
   return (

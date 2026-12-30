@@ -121,9 +121,16 @@ function showWindow() {
   window?.focus();
 }
 
+// Trifft im Fenster gerade eine Antwort ein? Das vermerkt apps/web/lib/answering.ts. Ohne Fenster oder nach
+// einem Absturz der Seite gibt es keine.
+async function isAnswering() {
+  const script = 'document.documentElement.hasAttribute("data-answering")';
+  return (await window?.webContents.executeJavaScript(script).catch(() => false)) ?? false;
+}
+
 app.on("second-instance", showWindow);
 app.on("window-all-closed", () => app.quit());
 if (app.requestSingleInstanceLock()) {
   void app.whenReady().then(createWindow);
-  restartAfterUpdate();
+  void restartAfterUpdate(isAnswering);
 } else app.quit();
