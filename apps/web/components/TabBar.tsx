@@ -77,11 +77,9 @@ export function TabBar(props: Props) {
       <button
         type="button"
         onClick={props.onNew}
-        aria-label={t("common.tabs.new")}
-        title={t("common.tabs.new")}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
+        className="flex h-8 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
       >
-        <PlusIcon />
+        <PlusIcon /> {t("common.chat.new")}
       </button>
     </nav>
   );

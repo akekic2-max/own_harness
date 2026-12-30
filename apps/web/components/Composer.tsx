@@ -148,7 +148,7 @@ export function Composer(props: Props) {
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           rows={1}
-          placeholder={t("chat.placeholderTo", { name: agentName })}
+          placeholder={t("chat.placeholder")}
           aria-label={t("chat.placeholderTo", { name: agentName })}
           className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-fg-subtle"
         />

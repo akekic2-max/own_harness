@@ -75,8 +75,8 @@ export function NavRail(props: {
 }
 
 /**
- * Ein Symbol der Leiste. Sein Name erscheint beim Drüberfahren und wird Vorleseprogrammen genannt. Die
- * Zahl zeigt, wie viel auf die Person wartet. Ohne Namen darunter ist das Symbol größer als sonst.
+ * Ein Symbol der Leiste mit seinem Namen darunter, damit niemand raten muss. Die Zahl zeigt, wie viel auf die
+ * Person wartet.
  */
 function RailItem(props: {
   icon: ReactNode;
@@ -93,13 +93,13 @@ function RailItem(props: {
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
       aria-label={count > 0 ? `${props.label}, ${props.countLabel}` : props.label}
-      title={props.label}
-      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg-muted [&>svg]:size-5 hover:bg-hover hover:text-fg aria-[current=page]:text-fg ${pickedEntry}`}
+      className={`relative flex h-13 w-19 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-fg-muted [&>svg]:size-5 hover:bg-hover hover:text-fg aria-[current=page]:text-fg ${pickedEntry}`}
     >
       {props.icon}
+      <span className="text-2xs leading-none font-medium">{props.label}</span>
       {count > 0 && (
         <span
-          className="absolute top-0.5 right-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-count px-1 text-2xs leading-none font-semibold text-on-badge tabular-nums"
+          className="absolute top-0.5 right-3.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-count px-1 text-2xs leading-none font-semibold text-on-badge tabular-nums"
         >
           {count > 99 ? "99+" : count}
         </span>

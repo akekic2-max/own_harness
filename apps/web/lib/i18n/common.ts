@@ -15,7 +15,6 @@ const de = {
   "menu.open": "Menü öffnen",
   "menu.close": "Menü schließen",
   "tabs.label": "Geöffnete Tabs",
-  "tabs.new": "Neuer Tab",
   "tabs.close": "Tab „{title}“ schließen",
 
   "panel.close": "Panel schließen",
@@ -23,7 +22,6 @@ const de = {
   "agent.editAria": "Agent {name} bearbeiten",
   "agent.working": "arbeitet gerade",
   "agent.waiting": "wartet auf dich",
-  "agent.ready": "bereit",
   "agent.toggleDetails": "Agent-Details ein-/ausblenden",
 
   "settings.title": "Einstellungen",
@@ -181,7 +179,6 @@ const en: Record<keyof typeof de, string> = {
   "menu.open": "Open menu",
   "menu.close": "Close menu",
   "tabs.label": "Open tabs",
-  "tabs.new": "New tab",
   "tabs.close": "Close tab “{title}”",
 
   "panel.close": "Close panel",
@@ -189,7 +186,6 @@ const en: Record<keyof typeof de, string> = {
   "agent.editAria": "Edit agent {name}",
   "agent.working": "working right now",
   "agent.waiting": "waiting for you",
-  "agent.ready": "ready",
   "agent.toggleDetails": "Show/hide agent details",
 
   "settings.title": "Settings",
