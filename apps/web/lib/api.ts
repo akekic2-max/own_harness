@@ -208,7 +208,9 @@ export type Provider = {
   key: string;
   label: string;
   description: string;
-  status: "ready" | "login" | "missing";
+  status: "ready" | "login" | "sign_in" | "missing";
+  /** False for the Claude plan: there the person signs in to Claude Code. */
+  needs_key: boolean;
   hint: string;
   models: ProviderModel[];
   recommended: string;

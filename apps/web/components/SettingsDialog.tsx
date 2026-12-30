@@ -117,6 +117,10 @@ const STATUS: Record<Provider["status"], { key: MessageKey; className: string }>
     key: "common.settings.providers.login",
     className: "bg-warning/12 text-warning",
   },
+  sign_in: {
+    key: "common.settings.providers.signIn",
+    className: "bg-warning/12 text-warning",
+  },
   missing: { key: "common.settings.providers.missing", className: "bg-active text-fg-muted" },
 };
 
@@ -201,7 +205,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
-              {me.is_admin && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
+              {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
           ))}
           {providers.length === 0 && (

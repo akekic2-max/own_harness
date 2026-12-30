@@ -6,13 +6,24 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
 from harness_api.config import Settings
-from harness_api.model_access import ANTHROPIC, GEMINI, OPENCODE, ModelAccess, ModelRef
+from harness_api.model_access import (
+    ANTHROPIC,
+    CLAUDE_CODE,
+    GEMINI,
+    OPENCODE,
+    ModelAccess,
+    ModelRef,
+)
 
 USER_AGENT = "marketing-harness/0.1"
 # Ohne Angabe bricht Claude lange Antworten nach 4096 Tokens ab.
 ANTHROPIC_MAX_TOKENS = 16_000
 # Vorauswahl im Onboarding und Modell für „Standard“, wenn der Anbieter nicht der gewählte ist.
-RECOMMENDED = {ANTHROPIC: "claude-sonnet-5-6", GEMINI: "gemini-flash-latest"}
+RECOMMENDED = {
+    ANTHROPIC: "claude-sonnet-5-6",
+    CLAUDE_CODE: "sonnet",
+    GEMINI: "gemini-flash-latest",
+}
 
 
 # Welches Modell gilt, wenn ein Bot kein eigenes hat: die Wahl aus dem Onboarding, sonst das
