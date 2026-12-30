@@ -33,7 +33,7 @@ export function TabBar(props: Props) {
   // Bei vielen Tabs lässt sich die Zeile schieben. Der gewählte soll immer zu sehen sein.
   useEffect(() => {
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [shown, tabs.length]);
+  }, [shown, tabs]);
 
   function describe(tab: Tab): { label: string; hint: string; figure: ReactNode } | null {
     const group = groups.find((item) => item.id === tab.groupId);
@@ -88,10 +88,10 @@ export function TabBar(props: Props) {
 
 /**
  * Ein Tab. Der gewählte geht ohne Linie in die Chatfläche über, so gehören beide sichtbar zusammen. Figur
- * und Name stehen mittig, und der Tab ist immer so breit wie der Name. Nur lange Titel werden gekürzt. Darum
- * hat das Kreuz keinen eigenen Platz: Es erscheint beim Drüberfahren über dem Rand. Ohne Maus gibt es das
- * nicht, dort steht es am gewählten Tab. Der Rahmen für die Tastatur liegt innen, weil die flache Liste ihn
- * außen abschneiden würde.
+ * und Name stehen mittig, und der Tab ist immer so breit wie der Name. Darum hat das Kreuz keinen eigenen
+ * Platz: Es erscheint beim Drüberfahren über dem Rand. Ohne Maus gibt es das nicht, dort steht es am
+ * gewählten Tab neben dem Namen. Nur lange Titel werden gekürzt. Der Rahmen für die Tastatur liegt innen,
+ * weil die flache Liste ihn außen abschneiden würde.
  */
 function TabItem(props: {
   label: string;
@@ -110,7 +110,9 @@ function TabItem(props: {
         onClick={props.onSelect}
         aria-current={props.current ? "page" : undefined}
         title={props.hint}
-        className="flex h-7 w-full scroll-mx-2 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg focus-visible:-outline-offset-2 aria-[current=page]:bg-transparent aria-[current=page]:text-fg"
+        className={`flex h-7 w-full scroll-mx-2 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg focus-visible:-outline-offset-2 aria-[current=page]:bg-transparent aria-[current=page]:text-fg ${
+          props.current && props.onClose ? "pointer-coarse:pr-7" : ""
+        }`}
       >
         {props.figure}
         <span className="truncate">{props.label}</span>
