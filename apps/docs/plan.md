@@ -234,7 +234,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.
    - „Neuer Chat“ steht nur hier neben den Tabs, nicht noch einmal im Menü.
-   - Im App-Fenster ist die Zeile zugleich der obere Rand mit den Fensterknöpfen.
+   - Die Zeile ist nur bei den Chats zu sehen. Ist etwas anderes offen, bleibt oben ein leerer Rand (`withoutTabs`
+     in `ui.ts`), im App-Fenster mit den Fensterknöpfen.
 
 ## Prüfung pro Schritt
 

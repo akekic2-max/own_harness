@@ -212,7 +212,8 @@ ihn nutzen dürfen, aber nicht, für wen er arbeitet.
 ## Tabs
 
 Oben stehen die offenen Chats als Tabs, mit Figur und Name des Bots. Hat ein Bot mehrere Tabs, steht dort
-der Titel des Chats. Auch Gruppenchats haben Tabs.
+der Titel des Chats. Auch Gruppenchats haben Tabs. Die Zeile ist nur bei den Chats zu sehen, nicht in
+anderen Bereichen, bei den Apps oder in den Einstellungen.
 
 - **Öffnen:** „Neuer Chat“ neben den Tabs öffnet einen neuen Chat mit dem gewählten Bot. Was du danach links anklickst,
   erscheint in diesem Tab.
