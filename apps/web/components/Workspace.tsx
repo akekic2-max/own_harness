@@ -22,6 +22,7 @@ import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatSurface, mobileHeader, panelOpenButton, withoutTabs } from "@/components/ui";
 import { api } from "@/lib/api";
+import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
@@ -157,7 +158,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const showTabs = !area && !toolsOpen && !settings && !newGroupOpen && !tourOpen;
   const activeGroup = toolsOpen ? null : groups.group;
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
-  const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
+  const draftKey = draftKeyOf(tabs.active, activeGroup?.id ?? agent.id);
 
   // Ein neuer Chat gehört in den Tab, in dem er begonnen wurde, auch wenn schon ein anderer offen ist.
   const fillTab = (chatId: string, shown: boolean) =>

@@ -58,7 +58,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
   );
 }
 
-/** Nach dem Update zeigt das Fenster noch die alte Oberfläche, bis die Seite neu lädt. */
+/** Nur zu sehen, wenn die Seite nach dem Update nicht von selbst neu lädt, siehe useUpdate. */
 function Finished() {
   const { t } = useT();
   return (

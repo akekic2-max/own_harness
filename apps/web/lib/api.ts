@@ -1,3 +1,4 @@
+import { markAnswering } from "./answering";
 import { connection, fileUrl, LOCAL_URL } from "./connection";
 import { translate } from "./i18n";
 import { loadPreferences } from "./preferences";
@@ -959,8 +960,11 @@ export async function sendGroupMessage(
 
 type ParsedEvent = Record<string, unknown>;
 
+/** Jede Antwort eines Bots läuft hier durch: im Chat, in der Gruppe und nach einer Freigabe. */
+const streamEvents = (...request: Parameters<typeof readEvents>) => markAnswering(readEvents(...request));
+
 /** Send a request to an SSE endpoint and hand each `event:`/`data:` block to `onEvent`; stop when it returns true. */
-async function streamEvents(
+async function readEvents(
   path: string,
   init: RequestInit,
   onEvent: (event: string, parsed: ParsedEvent) => boolean | void,

@@ -2,6 +2,7 @@
 // seinen Balken oben nicht weglassen, deshalb hat die App ein eigenes Fenster ohne Balken.
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, Menu, shell } from "electron";
+import { restartAfterUpdate } from "./newVersion.js";
 
 const LOGIN_WINDOW = "app-login"; // So heißt das Anmeldefenster in apps/web/lib/appLogin.ts.
 const RETRY_MS = 2000;
@@ -120,7 +121,16 @@ function showWindow() {
   window?.focus();
 }
 
+// Trifft im Fenster gerade eine Antwort ein? Das vermerkt apps/web/lib/answering.ts. Ohne Fenster oder nach
+// einem Absturz der Seite gibt es keine.
+async function isAnswering() {
+  const script = 'document.documentElement.hasAttribute("data-answering")';
+  return (await window?.webContents.executeJavaScript(script).catch(() => false)) ?? false;
+}
+
 app.on("second-instance", showWindow);
 app.on("window-all-closed", () => app.quit());
-if (app.requestSingleInstanceLock()) void app.whenReady().then(createWindow);
-else app.quit();
+if (app.requestSingleInstanceLock()) {
+  void app.whenReady().then(createWindow);
+  void restartAfterUpdate(isAnswering);
+} else app.quit();
