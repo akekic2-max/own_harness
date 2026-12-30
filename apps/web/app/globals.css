@@ -4,6 +4,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Nur im eigenen Fenster der App. */
 @custom-variant app-window (&:where([data-app-window], [data-app-window] *));
+/* Die Leiste ganz links zeigt nur Symbole. Das geht nur mit Maus, sonst kämen die Namen nie zum Vorschein. */
+@custom-variant icon-rail {
+  @media (min-width: 768px) and (hover: hover) {
+    @slot;
+  }
+}
 /* Zeile einer Liste (`group`), deren Knöpfe zu sehen sind: unter der Maus oder bei der Bedienung mit der
    Tastatur. Ohne Maus, also auf dem Handy, ist es die gewählte Zeile. */
 @custom-variant row-active {
@@ -176,6 +182,13 @@
 
   /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
   --tabs-height: max(2.25rem, var(--titlebar-height));
+}
+
+/* Ohne Namen braucht die Leiste weniger Platz. */
+@variant icon-rail {
+  :root {
+    --rail-width: 3.75rem;
+  }
 }
 
 /* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */
