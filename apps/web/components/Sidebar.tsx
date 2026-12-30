@@ -223,9 +223,9 @@ function groupPreview(group: Group, agents: Agent[], t: Translate): string {
   return `${name}: ${content}`;
 }
 
-/** Die Aufgabe eines Bots. Eigene Bots heißen oft wie ihre Aufgabe, dann hilft die Kurzbeschreibung weiter. */
-function agentTask({ name, template }: Agent): string {
-  return template.label === name ? template.tagline : template.label;
+/** Die Aufgabe eines Bots. Bei eigenen Bots ist `label` nur ihr Name, dort sagt die Kurzbeschreibung mehr. */
+function agentTask({ custom, template }: Agent): string {
+  return (custom && template.tagline) || template.label;
 }
 
 /** Punkt, der zeigt, dass ein Bot arbeitet oder wartet. In Ruhe hat ein Bot keinen. */
@@ -238,7 +238,7 @@ function StatusDot({ working, waiting }: { working: boolean; waiting: boolean })
       role="img"
       aria-label={label}
       title={label}
-      className={`h-2 w-2 shrink-0 rounded-full ${working ? "bg-success" : "bg-warning"}`}
+      className={`h-2 w-2 shrink-0 rounded-full ${working ? "bg-success" : "bg-count"}`}
     />
   );
 }
@@ -281,7 +281,8 @@ function AgentList(props: Props) {
               className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover ${pickedEntry}`}
             >
               <Avatar agent={agent} />
-              <span className="min-w-0 flex-1">
+              {/* Der Stift steht links vom Punkt, damit beide zu sehen sind. Der Name macht ihm Platz. */}
+              <span className="min-w-0 flex-1 row-active:pr-11">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
                 <span className="block truncate text-xs text-fg-subtle">{agentTask(agent)}</span>
               </span>
