@@ -25,6 +25,12 @@ export const LAST_AGENT = "lastAgent";
 
 const NOTHING_LOADED = { id: null, messages: [] };
 
+/**
+ * Meldet einen neuen Chat an den Tab, in dem er begonnen wurde. `shown` ist falsch, wenn man inzwischen
+ * gewechselt hat und ihn hier niemand mehr anzeigt.
+ */
+type OnCreated = (chatId: string, shown: boolean) => void;
+
 /** All state of the main screen: agents, the selected agent's chats and the open chat. */
 export function useWorkspace() {
   const { t, language } = useT();
@@ -122,27 +128,27 @@ export function useWorkspace() {
   );
 
   // Ein neuer Chat entsteht erst mit der ersten Nachricht oder Datei. So bleiben keine leeren
-  // zurück. `onLeft` erfährt den Chat, wenn man inzwischen woanders ist und ihn sonst niemand zeigt.
-  const ensureChat = useCallback(async (onLeft: (chatId: string) => void) => {
+  // zurück.
+  const ensureChat = useCallback(async (onCreated: OnCreated) => {
     if (chatId) return chatId;
     if (!agentId) throw new Error(t("common.error.noAgent"));
     const started = visit.current;
     const id = (await api.createChat(agentId)).id;
     // Wer inzwischen in einen anderen Tab gewechselt hat, bleibt dort.
-    if (visit.current === started) {
+    const shown = visit.current === started;
+    if (shown) {
       setLoaded({ id, messages: [] });
       showChat(id);
-    } else {
-      onLeft(id);
     }
+    onCreated(id, shown);
     return id;
   }, [agentId, chatId, showChat, t]);
 
   // Zeigt die Nachricht sofort an und füllt die leere Antwort darunter, während der Bot schreibt.
   const send = useCallback(
-    async (text: string, files: Upload[], onLeft: (chatId: string) => void) => {
+    async (text: string, files: Upload[], onCreated: OnCreated) => {
       if (!agentId || streaming) return;
-      const id = await ensureChat(onLeft);
+      const id = await ensureChat(onCreated);
       const shown = files.length
         ? `${text}\n\n${t("common.chat.attachments", { files: files.map((f) => f.name).join(", ") })}`
         : text;
@@ -187,8 +193,8 @@ export function useWorkspace() {
 
   // Lädt eine Datei hoch. „libraryTick“ sagt der Bibliothek, dass sie neu laden soll.
   const attach = useCallback(
-    async (file: File, onLeft: (chatId: string) => void) => {
-      const saved = await api.upload(await ensureChat(onLeft), file);
+    async (file: File, onCreated: OnCreated) => {
+      const saved = await api.upload(await ensureChat(onCreated), file);
       setLibraryTick((n) => n + 1);
       return saved;
     },

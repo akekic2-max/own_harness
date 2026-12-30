@@ -160,7 +160,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
 
   // Ein neuer Chat gehört in den Tab, in dem er begonnen wurde, auch wenn schon ein anderer offen ist.
-  const fillTab = (chatId: string) => tabs.fill(tabs.active, chatPlace(agent.id, chatId));
+  const fillTab = (chatId: string, shown: boolean) =>
+    tabs.fill(tabs.active, chatPlace(agent.id, chatId), shown);
 
   // „Chats“ und „Apps“ sind keine Fenster über dem Chat, sondern das, was darunter liegt. Darum
   // schließen sie nur das offene Fenster. Die Apps gehören zu einem Bot, nicht zu einer Gruppe.
