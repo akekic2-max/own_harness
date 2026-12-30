@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 // Applies the saved display preferences before the first paint to avoid a flash.
-// „data-app-window“ steht nur im eigenen Fenster der App, siehe „app-window“ in globals.css.
+// „data-app-window“ setzt das eigene Fenster der App selbst. Die Zeile hier ist für Fenster, die seit vor
+// dem Update offen sind, siehe „--titlebar-height“ in globals.css.
 const preferencesScript = `
 try {
   const p = JSON.parse(localStorage.getItem("preferences") || "{}");
