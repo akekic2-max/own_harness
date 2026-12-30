@@ -227,6 +227,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
      als nicht fertig.
 19. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
+   - Der aktive Tab geht ohne Linie in die Chatfläche über (`.tab-shape` in `globals.css`).
    - Der aktive Tab folgt dem, was zu sehen ist. Wer etwas öffnet, muss die Tabs darum nicht kennen.
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.

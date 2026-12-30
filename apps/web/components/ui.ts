@@ -6,9 +6,9 @@ import type { CSSProperties } from "react";
 export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
 
 // Helle Fläche mit runden Ecken, auf der der Chat und die Fenster darüber liegen. Auf dem Handy reicht
-// sie bis an den Rand, dort trennt sie nur eine Linie von den Tabs.
+// sie bis an den Rand und hat nur oben eine Linie. Der gewählte Tab (`.tab-shape`) führt sie weiter.
 export const chatSurface =
-  "overflow-hidden border-t border-stroke bg-pane md:rounded-2xl md:border md:border-stroke-strong";
+  "overflow-hidden border-t border-stroke-strong bg-pane md:rounded-2xl md:border";
 
 // Gewählter Eintrag in Leiste und Menü. Er soll überall gleich hervorstehen.
 export const pickedEntry = "aria-[current=page]:bg-picked aria-[current=page]:shadow-picked";

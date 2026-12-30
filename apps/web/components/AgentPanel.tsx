@@ -113,7 +113,7 @@ export function AgentPanel(props: Props) {
   return (
     <aside
       style={{ width: clampWidth(props.width), minWidth: PANEL_MIN_WIDTH }}
-      className="relative hidden h-full flex-col border-l border-stroke bg-chrome md:flex"
+      className="relative hidden h-full flex-col border-l border-stroke bg-pane md:flex"
     >
       <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
       {/* Steht über dem scrollenden Teil, damit der Knopf immer erreichbar bleibt. */}
