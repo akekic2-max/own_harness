@@ -757,18 +757,7 @@ class BrandProfileBuilder:
     ) -> dict[str, Any]:
         """Return profile parts from candidates and text, or the automatic fallback."""
         if not colors and not fonts and not any(text.strip() for _, text in doc_texts):
-            return {
-                "colors": [],
-                "fonts": [],
-                "tone": None,
-                "brand_name": None,
-                "description": None,
-                "brief": None,
-                "audience": None,
-                "positioning": None,
-                "notes": "",
-                "generated_by": "automatisch",
-            }
+            return _fallback_parts([], [])
         if not self._injected and not self._has_key():
             return _fallback_parts(colors, fonts)
         prompt = _brand_prompt(colors, fonts, _text_sample(doc_texts))

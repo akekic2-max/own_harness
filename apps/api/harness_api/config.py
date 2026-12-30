@@ -1,9 +1,10 @@
 """Runtime settings read from environment variables."""
 
 import os
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from harness_api.berlin_time import parse_time
 
 API_ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,7 +19,6 @@ DEFAULT_DREAMING_TIME = "03:00"
 DEFAULT_CURATOR_TIME = "04:00"
 DEFAULT_HEARTBEAT_TIME = "08:00"
 DEFAULT_ROUTINE_INTERVAL = 30.0
-_TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 @dataclass(frozen=True)
@@ -49,22 +49,11 @@ def _resolve(raw: str) -> Path:
     return path if path.is_absolute() else API_ROOT / path
 
 
-def _dreaming_time(raw: str | None) -> str:
-    """Return a valid HH:MM dreaming time from the environment, or the default."""
+# Eine ungültige Uhrzeit soll den Start nicht verhindern, dann gilt der Standard.
+def _time_or_default(raw: str | None, default: str) -> str:
+    """Return a valid HH:MM time from the environment, or the default."""
     value = (raw or "").strip()
-    return value if _TIME_RE.fullmatch(value) else DEFAULT_DREAMING_TIME
-
-
-def _curator_time(raw: str | None) -> str:
-    """Return a valid HH:MM curator time from the environment, or the default."""
-    value = (raw or "").strip()
-    return value if _TIME_RE.fullmatch(value) else DEFAULT_CURATOR_TIME
-
-
-def _heartbeat_time(raw: str | None) -> str:
-    """Return a valid HH:MM heartbeat time from the environment, or the default."""
-    value = (raw or "").strip()
-    return value if _TIME_RE.fullmatch(value) else DEFAULT_HEARTBEAT_TIME
+    return value if parse_time(value) else default
 
 
 def _routine_interval(raw: str | None) -> float:
@@ -99,9 +88,9 @@ def load_settings() -> Settings:
         access_code=env("HARNESS_ACCESS_CODE") or None,
         admin_name=env("HARNESS_ADMIN_NAME") or None,
         builder_model=env("HARNESS_BUILDER_MODEL") or DEFAULT_BUILDER_MODEL,
-        dreaming_time=_dreaming_time(env("HARNESS_DREAMING_TIME")),
-        curator_time=_curator_time(env("HARNESS_CURATOR_TIME")),
-        heartbeat_time=_heartbeat_time(env("HARNESS_HEARTBEAT_TIME")),
+        dreaming_time=_time_or_default(env("HARNESS_DREAMING_TIME"), DEFAULT_DREAMING_TIME),
+        curator_time=_time_or_default(env("HARNESS_CURATOR_TIME"), DEFAULT_CURATOR_TIME),
+        heartbeat_time=_time_or_default(env("HARNESS_HEARTBEAT_TIME"), DEFAULT_HEARTBEAT_TIME),
         routine_interval=_routine_interval(env("HARNESS_ROUTINE_INTERVAL")),
         routines_enabled=_routines_enabled(env("HARNESS_ROUTINES")),
     )

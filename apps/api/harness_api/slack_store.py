@@ -1,10 +1,9 @@
 """What the harness remembers about bots that are members of a Slack workspace."""
 
-import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from harness_api.database import open_database
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS slack_members (
@@ -42,22 +41,12 @@ class SlackStore:
     def __init__(self, path: Path) -> None:
         """Open the tables in the harness database."""
         self.path = path
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.executescript(SCHEMA)
-
-    # Öffnet die Datenbank für einen Vorgang. Geht darin etwas schief, wird nichts gespeichert.
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self.path)
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
 
     def members(self) -> list[SlackMember]:
         """Return all bots that are in Slack."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             rows = db.execute(
                 "SELECT agent_id, bot_token, app_token, code, slack_user FROM slack_members"
             ).fetchall()
@@ -71,7 +60,7 @@ class SlackStore:
     def save(self, member: SlackMember) -> None:
         """Add a bot to Slack, replacing an earlier membership."""
         self.delete(member.agent_id)
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "INSERT INTO slack_members VALUES (?, ?, ?, ?, ?)",
                 (
@@ -85,7 +74,7 @@ class SlackStore:
 
     def set_user(self, agent_id: str, slack_user: str) -> None:
         """Remember the person the bot answers."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "UPDATE slack_members SET slack_user = ? WHERE agent_id = ?",
                 (slack_user, agent_id),
@@ -93,13 +82,13 @@ class SlackStore:
 
     def delete(self, agent_id: str) -> None:
         """Forget a bot's Slack membership; its chats stay."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute("DELETE FROM slack_members WHERE agent_id = ?", (agent_id,))
             db.execute("DELETE FROM slack_chats WHERE agent_id = ?", (agent_id,))
 
     def chat_id(self, agent_id: str, channel: str, thread: str) -> str | None:
         """Return the chat that belongs to a Slack conversation."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             row = db.execute(
                 "SELECT chat_id FROM slack_chats WHERE agent_id = ? AND channel = ? AND thread = ?",
                 (agent_id, channel, thread),
@@ -108,7 +97,7 @@ class SlackStore:
 
     def set_chat(self, agent_id: str, channel: str, thread: str, chat_id: str) -> None:
         """Continue a Slack conversation in this chat from now on."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "INSERT OR REPLACE INTO slack_chats (agent_id, channel, thread, chat_id) "
                 "VALUES (?, ?, ?, ?)",
@@ -117,7 +106,7 @@ class SlackStore:
 
     def seen(self, agent_id: str, channel: str, thread: str) -> str:
         """Return the id of the last message the bot answered, empty if there is none."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             row = db.execute(
                 "SELECT seen FROM slack_chats WHERE agent_id = ? AND channel = ? AND thread = ?",
                 (agent_id, channel, thread),
@@ -126,7 +115,7 @@ class SlackStore:
 
     def set_seen(self, agent_id: str, channel: str, thread: str, message: str) -> None:
         """Remember up to which message the bot knows a Slack conversation."""
-        with self._connect() as db:
+        with open_database(self.path) as db:
             db.execute(
                 "UPDATE slack_chats SET seen = ? WHERE agent_id = ? AND channel = ? AND thread = ?",
                 (message, agent_id, channel, thread),

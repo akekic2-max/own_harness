@@ -13,7 +13,8 @@ from langchain.tools.tool_node import ToolCallRequest
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator
 
-from harness_api.routines import CUSTOM_KIND, ROUTINE_TITLE_PREFIX, TIME_PATTERN
+from harness_api.berlin_time import TIME_PATTERN
+from harness_api.routines import CUSTOM_KIND, ROUTINE_TITLE_PREFIX
 from harness_api.store import Store
 
 # Was der Bot über das Tool erfährt. Wann er etwas anbietet, steht in der Anweisung, weil er dafür

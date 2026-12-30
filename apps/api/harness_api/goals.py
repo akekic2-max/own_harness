@@ -5,15 +5,15 @@ import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
 
+from harness_api.berlin_time import BERLIN
+
 GOAL_STATUSES = ("active", "paused", "completed", "abandoned")
 DEFAULT_STATUS = "active"
 NEW_GOAL_STATE = "Noch nicht begonnen."
-BERLIN = ZoneInfo("Europe/Berlin")
 _SLUG_RE = re.compile(r"^[a-z0-9_-]+$")
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",
