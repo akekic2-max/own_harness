@@ -117,19 +117,32 @@ def check_window(web: str) -> None:
     if missing := [str(link) for link in links if not link.is_file()]:
         sys.exit(f"FEHLER: Symbol fehlt: {missing}")
     os.startfile(links[0])
+    wait_for("Eigenes Fenster über das Startmenü", lambda: window_shown(web))
+
+
+# Seit der Installation ist das Fenster offen. Nach jedem Update muss es sich von selbst schließen
+# und mit der neuen Version wieder öffnen.
+def check_window_restarted(old: str) -> None:
+    """Expect the open window to have changed from an old version to the installed one."""
+    new = (HOME / "current").read_text()
+
+    def changed() -> bool:
+        return window_shown(f"{new}\\apps\\desktop") and not window_shown(f"{old}\\apps\\desktop")
+
+    wait_for("Fenster startet nach dem Update neu", changed)
+
+
+def window_shown(text: str) -> bool:
+    """Whether the app has a visible window and this text is part of its command."""
     script = (
         "Get-Process electron -ErrorAction SilentlyContinue | "
         "Where-Object MainWindowTitle | ForEach-Object MainWindowTitle; "
         "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | ForEach-Object CommandLine"
     )
-
-    def shown() -> bool:
-        found = subprocess.run(
-            ["powershell", "-Command", script], capture_output=True, text=True, errors="replace"
-        ).stdout
-        return web in found and "Marketing Harness" in found.splitlines()
-
-    wait_for("Eigenes Fenster über das Startmenü", shown)
+    found = subprocess.run(
+        ["powershell", "-Command", script], capture_output=True, text=True, errors="replace"
+    ).stdout
+    return text in found and "Marketing Harness" in found.splitlines()
 
 
 # Windows führt beim Anmelden genau diesen Eintrag aus.
@@ -154,6 +167,8 @@ def check_device(api: str, web: str) -> None:
         check_update(api, "", HOME / "update-status.json")
         if (HOME / "current").read_text() == before:
             sys.exit("FEHLER: Es läuft noch der alte Ordner")
+        if os.name == "nt":
+            check_window_restarted(before)
     if not list((HOME / "backups").glob("*.tar.gz")):
         sys.exit("FEHLER: keine Sicherung")
     kill_agent()

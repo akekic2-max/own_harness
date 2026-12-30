@@ -49,7 +49,7 @@ export function useTabs(options: {
     if (!ready) return;
     if (!restored.current) {
       restored.current = true;
-      const saved = load();
+      const saved = loadTabs();
       const tabs = saved.tabs.filter(exists);
       latest.current = { tabs, active: saved.active };
       const active = tabs.find((tab) => tab.key === saved.active);
@@ -125,7 +125,7 @@ function follow({ tabs, active }: Tabs, place: Place): Tabs {
 }
 
 /** Die Tabs vom letzten Mal. Ist die Angabe beschädigt, geht es ohne sie los. */
-function load(): Tabs {
+export function loadTabs(): Tabs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "") as Tabs;
     if (Array.isArray(saved.tabs)) return saved;

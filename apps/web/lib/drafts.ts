@@ -2,15 +2,17 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { Upload } from "./api";
+import { loadTabs } from "./useTabs";
 
 /** Eine angefangene Nachricht. `uploading` zählt die Dateien, die noch hochladen. */
 type Draft = { text: string; files: Upload[]; uploading: number };
 
+const KEY = "drafts";
 const EMPTY: Draft = { text: "", files: [], uploading: 0 };
 
 // Liegt außerhalb der Eingabefelder, denn beim Wechsel des Tabs verschwindet das Feld. Eine Datei, die
 // noch hochlädt, kommt so trotzdem in der richtigen Nachricht an.
-const drafts = new Map<string, Draft>();
+const drafts = load();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -18,7 +20,28 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** Die angefangene Nachricht zu `key`. Sie bleibt erhalten, bis die Seite neu lädt. */
+/**
+ * Die Nachrichten vom letzten Mal. Nach einem Update startet die App von selbst neu, dabei soll nichts
+ * Getipptes verloren gehen. Was zu einem geschlossenen Tab gehört, fällt weg.
+ */
+function load(): Map<string, Draft> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as [string, Draft][];
+    const open = loadTabs().tabs;
+    return new Map(saved.filter(([key]) => open.some((tab) => key.startsWith(`${tab.key}/`))));
+  } catch {
+    // Auf dem Server gibt es keinen Speicher, und eine beschädigte Angabe zählt nicht.
+    return new Map();
+  }
+}
+
+/** Merkt sich alles Angefangene. Ein Upload, der noch läuft, überlebt einen Neustart nicht. */
+function save() {
+  const started = [...drafts].filter(([, { text, files }]) => text || files.length);
+  localStorage.setItem(KEY, JSON.stringify(started.map(([key, draft]) => [key, { ...draft, uploading: 0 }])));
+}
+
+/** Die angefangene Nachricht zu `key`. Sie bleibt auch nach einem Neustart der App erhalten. */
 export function useDraft(key: string) {
   const draft = useSyncExternalStore(
     subscribe,
@@ -29,6 +52,7 @@ export function useDraft(key: string) {
     (patch: (draft: Draft) => Partial<Draft>) => {
       const current = drafts.get(key) ?? EMPTY;
       drafts.set(key, { ...current, ...patch(current) });
+      save();
       listeners.forEach((listener) => listener());
     },
     [key],
