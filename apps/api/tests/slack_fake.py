@@ -57,6 +57,12 @@ class FakeSlack:
         text = f"<@{BOT_USER}> {text}"
         self.event(type="app_mention", channel="C1", user=user, text=text, **more)
 
+    def channel(self, text: str, user: str = "UADMIR", **more: Any) -> None:
+        """Eine Nachricht im Kanal, die den Bot nicht erwähnt."""
+        self.event(
+            type="message", channel_type="channel", channel="C1", user=user, text=text, **more
+        )
+
     def click(self, card: dict[str, Any], action_id: str, user: str = "UADMIR") -> None:
         buttons = card["blocks"][-1]["elements"]
         action = next(item for item in buttons if item["action_id"] == action_id)
