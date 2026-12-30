@@ -113,7 +113,9 @@ def read_message(event: dict[str, Any], bot_user: str) -> SlackMessage | None:
     mention = event.get("type") == "app_mention"
     name = f"<@{bot_user}>"
     written = event.get("text") or ""
-    follow_up = event.get("type") == "message" and "thread_ts" in event and not SOMEONE.search(written)
+    follow_up = (
+        event.get("type") == "message" and "thread_ts" in event and not SOMEONE.search(written)
+    )
     if not (direct or mention or follow_up):
         return None
     if event.get("bot_id") or event.get("subtype") not in READABLE:
