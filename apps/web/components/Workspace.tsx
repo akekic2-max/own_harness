@@ -159,6 +159,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
   const draftKey = `${tabs.active}/${activeGroup?.id ?? agent.id}`;
 
+  // Ein neuer Chat gehört in den Tab, in dem er begonnen wurde, auch wenn schon ein anderer offen ist.
+  const fillTab = (chatId: string) => tabs.fill(tabs.active, chatPlace(agent.id, chatId));
+
   // „Chats“ und „Apps“ sind keine Fenster über dem Chat, sondern das, was darunter liegt. Darum
   // schließen sie nur das offene Fenster. Die Apps gehören zu einem Bot, nicht zu einer Gruppe.
   const openNavArea = (next: NavArea) => {
@@ -347,9 +350,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                       loading={ws.loading}
                       agentName={agent.name}
                       streaming={ws.streaming}
-                      onSend={(text, files) => void ws.send(text, files)}
+                      onSend={(text, files) => void ws.send(text, files, fillTab)}
                       onStop={ws.stop}
-                      onAttach={ws.attach}
+                      onAttach={(file) => ws.attach(file, fillTab)}
                       model={agent.model}
                       canChangeModel={agent.owned}
                       providers={providers}
