@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { api, type Agent, type FachwissenEntry, type KnowledgeChange } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { formatGoalRelative } from "../goals/format";
+import { formatRelative } from "@/lib/dates";
 import { BotIcon } from "./BotIcon";
 import { ChangeDetails } from "./ChangeDetails";
 import { ListRow, ListSection } from "./ListSection";
@@ -80,7 +80,7 @@ function ItemRow({ item, agents, onChanged }: Omit<Props, "version"> & { item: C
           {parts[1]}
         </>
       }
-      meta={formatGoalRelative(item.date, locale)}
+      meta={formatRelative(item.date, locale)}
     >
       {() => (
         <div className="space-y-4">
@@ -92,7 +92,7 @@ function ItemRow({ item, agents, onChanged }: Omit<Props, "version"> & { item: C
                   key={change.id}
                   title={change.reason}
                   line={<ActionLabel change={change} />}
-                  meta={formatGoalRelative(change.created_at, locale)}
+                  meta={formatRelative(change.created_at, locale)}
                   startOpen={!item.topic && item.changes.length === 1}
                 >
                   {() => <ChangeDetails change={change} title={title} onChanged={onChanged} />}

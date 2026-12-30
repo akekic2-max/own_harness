@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ModelChoice, Provider } from "@/lib/api";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { CheckIcon, ChevronIcon } from "./Icons";
+import { useFloatingMenu } from "./useFloatingMenu";
 
 type Option = {
   value: string;
@@ -25,8 +26,6 @@ type Props = {
   placement?: "up" | "down";
 };
 
-const MENU_MAX_HEIGHT = 360;
-
 /** Display labels (English, as OpenCode names them) for the reasoning efforts OpenCode reports per model. */
 const EFFORT_LABELS: Record<string, string> = {
   none: "None",
@@ -39,9 +38,6 @@ const EFFORT_LABELS: Record<string, string> = {
 };
 
 export const effortLabel = (effort: string) => EFFORT_LABELS[effort] ?? effort;
-const MENU_GAP = 8;
-
-type MenuPosition = { right: number; top?: number; bottom?: number; maxHeight: number };
 
 /** Anbieter und Modell in einem Text, weil jeder Eintrag der Liste genau einen Wert braucht. */
 const encode = (choice: ModelChoice) => `${choice.provider}|${choice.model}`;
@@ -98,11 +94,8 @@ function buildGroups(providers: Provider[], t: Translate): Group[] {
 /** Model picker styled like the rest of the UI (the native select list cannot be themed). */
 export function ModelSelect({ value, providers, onChange, label, variant = "field", placement = "down" }: Props) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
-  const [position, setPosition] = useState<MenuPosition | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const { root, button, open, position, show, close } = useFloatingMenu(placement);
   const listId = useId();
 
   const groups = buildGroups(providers, t);
@@ -113,49 +106,19 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
     (value.model || t("common.models.default"));
   const currentLabel = modelLabel;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    // The menu is fixed to the viewport, so close it when anything around it moves.
-    const onMove = (event: Event) => {
-      if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("scroll", onMove, true);
-    window.addEventListener("resize", onMove);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
-    };
-  }, [open]);
-
   // Beim Blättern mit den Pfeiltasten bleibt der markierte Eintrag im Bild.
   useEffect(() => {
     if (open && active) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [open, active, listId]);
 
-  // Öffnet nach oben oder unten, je nachdem, wo genug Platz ist.
-  const show = () => {
-    const rect = button.current?.getBoundingClientRect();
-    if (!rect) return;
-    const below = window.innerHeight - rect.bottom - MENU_GAP * 2;
-    const above = rect.top - MENU_GAP * 2;
-    const up = placement === "up" ? above >= Math.min(MENU_MAX_HEIGHT, below) : below < Math.min(MENU_MAX_HEIGHT, above);
-    setPosition({
-      right: window.innerWidth - rect.right,
-      ...(up ? { bottom: window.innerHeight - rect.top + MENU_GAP } : { top: rect.bottom + MENU_GAP }),
-      maxHeight: Math.min(MENU_MAX_HEIGHT, up ? above : below),
-    });
+  const openMenu = () => {
     setActive(enabled.some((o) => o.value === current) ? current : (enabled[0]?.value ?? null));
-    setOpen(true);
+    show();
   };
 
   const choose = (option: Option, effort?: string | null) => {
     if (option.disabled) return;
-    setOpen(false);
+    close();
     button.current?.focus();
     const next =
       effort === undefined
@@ -175,12 +138,12 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
         event.preventDefault();
-        show();
+        openMenu();
       }
       return;
     }
     if (event.key === "Escape" || event.key === "Tab") {
-      setOpen(false);
+      close();
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -208,7 +171,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open && active ? `${listId}-${active}` : undefined}
-        onClick={() => (open ? setOpen(false) : show())}
+        onClick={() => (open ? close() : openMenu())}
         onKeyDown={onKeyDown}
         className={`flex max-w-full cursor-pointer items-center gap-1 text-sm ${trigger}`}
       >

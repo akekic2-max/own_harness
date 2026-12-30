@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { ModelChoice, Provider } from "@/lib/api";
 import { CheckIcon, ChevronIcon } from "./Icons";
 import { effortLabel } from "./ModelSelect";
+import { useFloatingMenu } from "./useFloatingMenu";
 
 type Props = {
   value: ModelChoice;
@@ -25,18 +26,10 @@ const SHORT: Record<string, string> = {
   max: "Max",
 };
 
-const MENU_GAP = 8;
-const MENU_MAX_HEIGHT = 360;
-
-type MenuPosition = { right: number; top?: number; bottom?: number; maxHeight: number };
-
 /** Compact reasoning-effort picker shown next to the model; only for models that report efforts. */
 export function EffortSelect({ value, providers, onChange, variant = "pill", placement = "up" }: Props) {
-  const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [position, setPosition] = useState<MenuPosition | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const { root, button, open, position, show, close } = useFloatingMenu(placement);
   const listId = useId();
 
   const model = providers.find((p) => p.key === value.provider)?.models.find((m) => m.id === value.model);
@@ -44,26 +37,6 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
   const defaultEffort = model?.default_effort ?? null;
   const options: (string | null)[] = [null, ...efforts];
   const current = value.effort ?? null;
-
-  // Das Menü liegt fest auf der Seite. Bewegt sich etwas darunter, schließt es, statt falsch zu
-  // stehen.
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onMove = (event: Event) => {
-      if (!(event.target instanceof Node && root.current?.contains(event.target))) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("scroll", onMove, true);
-    window.addEventListener("resize", onMove);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
-    };
-  }, [open]);
 
   if (!model || efforts.length === 0) return null;
 
@@ -73,24 +46,13 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
       ? (SHORT[defaultEffort] ?? effortLabel(defaultEffort))
       : "Auto";
 
-  // Öffnet nach oben oder unten, je nachdem, wo genug Platz ist.
-  const show = () => {
-    const rect = button.current?.getBoundingClientRect();
-    if (!rect) return;
-    const below = window.innerHeight - rect.bottom - MENU_GAP * 2;
-    const above = rect.top - MENU_GAP * 2;
-    const up = placement === "up" ? above >= Math.min(MENU_MAX_HEIGHT, below) : below < Math.min(MENU_MAX_HEIGHT, above);
-    setPosition({
-      right: window.innerWidth - rect.right,
-      ...(up ? { bottom: window.innerHeight - rect.top + MENU_GAP } : { top: rect.bottom + MENU_GAP }),
-      maxHeight: Math.min(MENU_MAX_HEIGHT, up ? above : below),
-    });
+  const openMenu = () => {
     setActive(Math.max(0, options.indexOf(current)));
-    setOpen(true);
+    show();
   };
 
   const choose = (effort: string | null) => {
-    setOpen(false);
+    close();
     button.current?.focus();
     if (effort !== current) onChange({ ...value, effort });
   };
@@ -99,12 +61,12 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
         event.preventDefault();
-        show();
+        openMenu();
       }
       return;
     }
     if (event.key === "Escape" || event.key === "Tab") {
-      setOpen(false);
+      close();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -130,7 +92,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
-        onClick={() => (open ? setOpen(false) : show())}
+        onClick={() => (open ? close() : openMenu())}
         onKeyDown={onKeyDown}
         className={`flex cursor-pointer items-center gap-1 ${trigger}`}
       >

@@ -5,7 +5,7 @@ import { api, type KnowledgeDocument } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
-import { formatGoalRelative } from "../goals/format";
+import { formatRelative } from "@/lib/dates";
 import { DocumentFilters } from "./DocumentFilters";
 import { ListRow, ListSection } from "./ListSection";
 import { TypeTile, formatSize } from "./shared";
@@ -90,7 +90,7 @@ export function DocumentsPage({ docs }: { docs: KnowledgeDocumentsState }) {
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              meta={formatGoalRelative(doc.uploaded_at, locale)}
+              meta={formatRelative(doc.uploaded_at, locale)}
             >
               {() => <DocumentDetails doc={doc} onDelete={() => void docs.removeDocument(doc)} />}
             </ListRow>

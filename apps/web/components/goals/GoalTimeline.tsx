@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type DashboardGoal, type GoalUpdate } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { formatGoalDate, formatGoalRelative } from "./format";
+import { formatDay, formatRelative } from "@/lib/dates";
 import { ResultFiles } from "./ResultFiles";
 
 const FIRST_STEPS = 4;
@@ -36,7 +36,7 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   return (
     <ol>
       {shown.map((update, index) => (
-        <Step key={update.id} when={formatGoalRelative(update.created_at, locale)} latest={index === 0}>
+        <Step key={update.id} when={formatRelative(update.created_at, locale)} latest={index === 0}>
           <p className="whitespace-pre-wrap">{update.done}</p>
           {update.id === latestId && (
             <ResultFiles agentId={goal.agent_id} paths={goal.result_files} />
@@ -53,7 +53,7 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
           </button>
         </Step>
       )}
-      <Step when={formatGoalDate(goal.created, locale)} last>
+      <Step when={formatDay(goal.created, locale)} last>
         <p className="text-fg-muted">{t("goals.timeline.created")}</p>
       </Step>
     </ol>

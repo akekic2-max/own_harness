@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api, type Agent, type Flag, type FlagKind } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
-import { formatGoalRelative } from "../goals/format";
+import { formatRelative } from "@/lib/dates";
 import { BotIcon } from "./BotIcon";
 import { ListRow, ListSection, quietButton } from "./ListSection";
 import { useLoaded } from "./useLoaded";
@@ -94,7 +94,7 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
           <span className={`font-medium ${state.color}`}>{state.label}</span> · {flag.agent_name}
         </>
       }
-      meta={formatGoalRelative(when(flag), locale)}
+      meta={formatRelative(when(flag), locale)}
     >
       {() => (
         <div className="space-y-4">
