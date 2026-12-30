@@ -34,7 +34,8 @@ selbst im Hintergrund.
 
 - **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
   ist ein eigenes Programm (`apps/desktop/`, mit Electron), denn Edge und Chrome können ihren Balken
-  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`). Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
+  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`).
+  Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Startet sie nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und

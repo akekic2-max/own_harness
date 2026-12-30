@@ -4,17 +4,19 @@
 const { ipcRenderer, webFrame } = require("electron");
 
 // Die ersten beiden Werte sagen der Oberfläche, wie viel Platz sie oben frei lässt, siehe globals.css.
-// Die Farben kommen von ihr. Die zweite Angabe gilt für die Hinweisseite, die keine hat.
+// Die Breite ist die Summe aus drei Knöpfen, zwei Lücken und dem Rand rechts. Das Grau ist auf hellem und
+// dunklem Grund lesbar, auch über der Bildansicht.
 const STYLE = `
   html:root { --titlebar-height: 36px; --window-buttons: 100px; }
   #window-buttons { position: fixed; top: 4px; right: 8px; z-index: 2147483647; display: flex; gap: 4px; }
   #window-buttons button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
-    border-radius: 8px; background: none; color: var(--fg-muted, #a0a0a4); app-region: no-drag; }
-  #window-buttons button:hover { background: var(--active, #313136); color: var(--fg, #ededee); }
+    border-radius: 8px; background: none; color: #8a8a8e; app-region: no-drag; }
+  #window-buttons button:hover { background: rgb(138 138 142 / 0.22); }
   #window-buttons button:last-child:hover { background: #c42b1c; color: #fff; }
   #window-buttons svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
 `;
 
+// Was die Knöpfe tun, wie sie aussehen und wie sie heißen. Der mittlere wechselt sein Symbol.
 const MAXIMIZE = "M.5.5h9v9h-9z";
 const RESTORE = "M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2";
 const BUTTONS = [
@@ -36,7 +38,7 @@ function createBar() {
   const bar = document.createElement("div");
   bar.id = "window-buttons";
   bar.append(...BUTTONS.map(createButton));
-  const maximizeIcon = bar.querySelectorAll("path")[1];
+  const maximizeIcon = bar.querySelector("[data-action=maximize] path");
   ipcRenderer.on("maximized", (_event, maximized) => maximizeIcon.setAttribute("d", maximized ? RESTORE : MAXIMIZE));
   return bar;
 }
@@ -46,6 +48,7 @@ function createButton({ action, icon, de, en }) {
   const button = document.createElement("button");
   button.type = "button";
   button.tabIndex = -1;
+  button.dataset.action = action;
   button.title = document.documentElement.lang === "en" ? en : de;
   button.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${icon}"/></svg>`;
   button.addEventListener("click", () => ipcRenderer.send("window-button", action));
