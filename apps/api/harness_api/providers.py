@@ -47,7 +47,7 @@ class ProviderInfo:
     key: str
     label: str
     description: str
-    status: str = "login"  # ready | login | missing
+    status: str = "login"  # ready | login | sign_in | missing
     needs_key: bool = True
     hint: str = ""
     models: list[Model] = field(default_factory=list)
@@ -165,7 +165,8 @@ class Providers:
             key=CLAUDE_CODE,
             label="Claude-Abo",
             description="Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
-            "Noch ohne Apps und tägliche Arbeit an Zielen.",
+            "Noch ohne Apps, Bilder, Fragen an andere Bots und tägliche Arbeit an Zielen.",
+            status="sign_in",
             needs_key=False,
             recommended=RECOMMENDED[CLAUDE_CODE],
         )

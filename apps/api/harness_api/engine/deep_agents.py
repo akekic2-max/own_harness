@@ -106,6 +106,12 @@ ACTIVITY_LABELS_EN = {
 }
 
 
+# Gilt für jede Engine, damit ein Bot nach einem Wechsel des Modells dasselbe weiß.
+def known_paths(workspace: Path) -> list[str]:
+    """Return the files a bot always has in its prompt."""
+    return [*MEMORY_PATHS, *goal_paths(workspace), *project_buffer_paths(workspace)]
+
+
 def activity_labels(language: str | None = "de") -> dict[str, str]:
     """Return the activity labels in the requested UI language."""
     return ACTIVITY_LABELS_EN if normalize_language(language) == "en" else ACTIVITY_LABELS
@@ -262,11 +268,7 @@ class DeepAgentsEngine:
             tools=tools,
             system_prompt=system_prompt,
             backend=backend,
-            memory=[
-                *MEMORY_PATHS,
-                *goal_paths(request.workspace),
-                *project_buffer_paths(request.workspace),
-            ],
+            memory=known_paths(request.workspace),
             permissions=permissions,
             skills=["/skills/"],
             subagents=[

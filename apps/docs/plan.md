@@ -237,14 +237,14 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - „Neuer Chat“ steht nur hier neben den Tabs, nicht noch einmal im Menü.
    - Die Zeile ist nur bei den Chats zu sehen. Ist etwas anderes offen, bleibt oben ein leerer Rand (`withoutTabs`
      in `ui.ts`), im App-Fenster mit den Fensterknöpfen.
-20. **Claude-Abo über Claude Code** – ein weiterer Anbieter neben den API-Schlüsseln.
+20. ✅ **Claude-Abo über Claude Code** – ein weiterer Anbieter neben den API-Schlüsseln.
    - `engine/claude_code.py` startet je Antwort das installierte Claude Code (`claude -p`). Zugangsdaten
      liest die Harness nie, sie fragt nur nach dem Stand der Anmeldung (`claude_login.py`).
    - Der Bot liest nur seinen Ordner und das Wissen und schreibt nur Gedächtnis und Entwürfe.
    - Nur ohne Zugangscode: Auf einem Teamserver erlaubt Anthropic es nicht.
    - Getestet: Claude Code unter Linux mit nachgestelltem Modell, auch in der App.
-   - Offen: Test mit echtem Abo unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md` als
-     nicht fertig.
+   - Getestet unter Windows mit echtem Abo: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
+   - Claude Code löscht alte Chats nach einer Weile selbst. Dann bittet der Bot um einen neuen Chat.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
 
 ## Prüfung pro Schritt

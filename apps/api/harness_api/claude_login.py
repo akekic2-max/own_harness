@@ -6,6 +6,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+# Antwortet Claude Code nicht, sollen die Einstellungen trotzdem aufgehen.
 CHECK_SECONDS = 20.0
 NOT_INSTALLED = (
     "Claude Code ist auf diesem Gerät nicht installiert. Die Anleitung steht auf "

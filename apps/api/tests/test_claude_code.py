@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sys
+from contextlib import aclosing
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +62,7 @@ class FakeClaude:
     def __init__(self, folder: Path) -> None:
         self.path = folder / "claude"
         self.seen = folder / "seen.json"
+        self.saved = folder / "saved"
 
     def prints(self, *lines: object) -> None:
         output = "\n".join(line if isinstance(line, str) else json.dumps(line) for line in lines)
@@ -72,7 +74,11 @@ class FakeClaude:
             "seen = {'args': args, 'message': sys.stdin.read(),\n"
             "        'prompt': open(prompt, encoding='utf-8').read() if prompt else ''}\n"
             f"open({str(self.seen)!r}, 'w').write(json.dumps(seen))\n"
-            f"print({output!r})\n",
+            f"print({output!r}, flush=True)\n"
+            # Wie das echte Programm: erst antworten, dann den Chat speichern.
+            "import pathlib, time\n"
+            "time.sleep(0.2)\n"
+            f"pathlib.Path({str(self.saved)!r}).touch()\n",
             encoding="utf-8",
         )
         self.path.chmod(0o755)
@@ -130,6 +136,11 @@ def test_answer_streams_text_and_activity(settings: Settings, claude: FakeClaude
         ("done", ""),
     ]
     assert claude.call()["message"] == "Was kostet der Tisch? äöü"
+
+
+def test_a_message_is_never_a_command(settings: Settings, claude: FakeClaude) -> None:
+    answer(settings, message="/clear")
+    assert claude.call()["message"] == "Nachricht: /clear"
 
 
 def test_bot_knows_its_role_memory_and_the_company_rules(
@@ -205,6 +216,19 @@ def test_failures_reach_the_person(
     assert event.text.startswith(message)
 
 
+# Der Chat hört nach dem letzten Ereignis auf zu lesen. Gespeichert sein muss er schon davor.
+def test_the_chat_is_saved_before_the_answer_ends(settings: Settings, claude: FakeClaude) -> None:
+    async def leave_at_the_end() -> None:
+        async with aclosing(ClaudeCodeEngine(settings.data_dir).run(request_for(settings))) as run:
+            async for event in run:
+                if event.kind == "done":
+                    assert claude.saved.exists()
+                    return
+
+    asyncio.run(leave_at_the_end())
+    assert claude.saved.exists()
+
+
 def test_goal_runs_are_refused_without_asking_claude(
     settings: Settings, claude: FakeClaude
 ) -> None:
@@ -224,10 +248,10 @@ def test_missing_program_is_explained(settings: Settings) -> None:
 @pytest.mark.parametrize(
     ("login", "status", "hint"),
     [
-        ({"loggedIn": False, "authMethod": "none"}, "login", "Claude Code ist nicht angemeldet."),
+        ({"loggedIn": False, "authMethod": "none"}, "sign_in", "Claude Code ist nicht angemeldet."),
         ({"loggedIn": True, "authMethod": "claude.ai"}, "ready", ""),
         ({"loggedIn": True, "authMethod": "api_key"}, "ready", "Claude Code ist nicht mit einem"),
-        ("kaputt", "login", "Claude Code ist nicht angemeldet."),
+        ("kaputt", "sign_in", "Claude Code ist nicht angemeldet."),
     ],
 )
 def test_settings_show_the_sign_in(

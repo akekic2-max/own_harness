@@ -409,9 +409,10 @@ Denkaufwand ein.
 
 **Claude-Abo statt Schlüssel:** Ist auf dem eigenen Gerät Claude Code installiert und angemeldet, können
 Bots darüber mit deinem Claude-Abo antworten. Wähle dafür beim Bot ein Modell unter „Claude-Abo“. Die
-Antworten zählen auf die Limits deines Abos. Bisher geht damit nur das Chatten mit Gedächtnis, Wissen und
-Entwürfen. Verbundene Apps, Freigaben, Fragen an andere Bots und die tägliche Arbeit an Zielen fehlen
-noch. Kurator, Markenprofil und das Anlegen neuer Bots brauchen weiter einen Schlüssel. Mit Zugangscode,
+Antworten zählen auf die Limits deines Abos. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
+Eigene Routinen und das nächtliche Dreaming laufen auch über das Abo. Verbundene Apps mit Freigaben,
+Bilder, Fragen an andere Bots, Unteragenten, das Melden von Wissenslücken und die tägliche Arbeit an
+Zielen fehlen noch. Kurator, Markenprofil und das Anlegen neuer Bots brauchen weiter einen Schlüssel. Mit Zugangscode,
 also auf einem Server fürs Team, gibt es das Abo nicht, weil Anthropic es nur für die eigene Nutzung
 erlaubt.
 

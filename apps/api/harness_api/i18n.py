@@ -243,9 +243,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     # Claude Code
     "Claude-Abo": "Claude plan",
     "Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
-    "Noch ohne Apps und tägliche Arbeit an Zielen.": (
+    "Noch ohne Apps, Bilder, Fragen an andere Bots und tägliche Arbeit an Zielen.": (
         "Claude models on your plan, with Claude Code on this device. "
-        "Without apps and daily work on goals for now."
+        "Without apps, images, questions to other bots and daily work on goals for now."
     ),
     "Claude Code ist auf diesem Gerät nicht installiert. Die Anleitung steht auf "
     "code.claude.com/docs.": (

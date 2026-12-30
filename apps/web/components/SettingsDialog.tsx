@@ -117,6 +117,10 @@ const STATUS: Record<Provider["status"], { key: MessageKey; className: string }>
     key: "common.settings.providers.login",
     className: "bg-warning/12 text-warning",
   },
+  sign_in: {
+    key: "common.settings.providers.signIn",
+    className: "bg-warning/12 text-warning",
+  },
   missing: { key: "common.settings.providers.missing", className: "bg-active text-fg-muted" },
 };
 
@@ -197,11 +201,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                   <p className="text-sm text-fg-muted">{provider.description}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[provider.status].className}`}>
-                  {t(
-                    provider.status === "login" && !provider.needs_key
-                      ? "common.settings.providers.signIn"
-                      : STATUS[provider.status].key,
-                  )}
+                  {t(STATUS[provider.status].key)}
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}

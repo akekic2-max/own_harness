@@ -10,15 +10,14 @@ import json
 import os
 import tempfile
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from harness_api.buffers import project_buffer_paths
 from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
 from harness_api.engine.base import EngineEvent, TurnRequest
-from harness_api.engine.deep_agents import APPROVAL_GONE, MEMORY_PATHS, activity_labels
-from harness_api.goals import goal_paths
+from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_paths
 from harness_api.i18n import normalize_language, tr
 from harness_api.model_access import CLAUDE_CODE
 from harness_api.workspace import list_skills
@@ -28,7 +27,8 @@ TOOLS = "Read,Glob,Grep,Edit,Write"
 WRITABLE = ("memories", "entwuerfe")
 # Eine Zeile kann den Inhalt einer ganzen Datei enthalten.
 LINE_LIMIT = 16 * 1024 * 1024
-KILL_SECONDS = 5.0
+# So lange darf Claude Code nach der Antwort noch den Chat speichern.
+SAVE_SECONDS = 5.0
 
 CHAT_GONE = "Claude Code hat diesen Chat nicht mehr gespeichert. Bitte beginne einen neuen Chat."
 NO_GOAL_RUNS = (
@@ -44,7 +44,8 @@ SETUP_PROMPT = """
   {workspace}/memories/user/buffer.md.
 - Nur /wissen/ liegt woanders: {knowledge}.
 - Schreiben kannst du nur unter /memories/ und /entwuerfe/.
-- Verbundene Apps, wissen_melden, ziel_update, frage_bot und Unteragenten hast du hier nicht.
+- Verbundene Apps, wissen_melden, ziel_update, frage_bot, Unteragenten und Werkzeuge für Bilder
+  hast du hier nicht.
   Braucht eine Aufgabe eines davon, sag das der Person offen.
 """.strip()
 
@@ -58,6 +59,7 @@ ACTIVITIES = {
 }
 
 
+# Je Antwort läuft das Programm einmal. Den Chat merkt es sich selbst unter der thread_id.
 class ClaudeCodeEngine:
     """Run agent turns with Claude Code."""
 
@@ -69,15 +71,15 @@ class ClaudeCodeEngine:
         """Run one turn and stream its text and activity."""
         language = normalize_language(request.language)
         program = find_claude()
-        problem = None
+        if program is None:
+            yield EngineEvent("error", tr(NOT_INSTALLED, language))
+            return
+        # Eine offene Freigabe stammt noch vom vorigen Modell, sie kennt Claude Code nicht.
         if request.decisions is not None:
-            problem = APPROVAL_GONE
-        elif request.goal_updates is not None:
-            problem = NO_GOAL_RUNS
-        elif program is None:
-            problem = NOT_INSTALLED
-        if program is None or problem:
-            yield EngineEvent("error", tr(problem or NOT_INSTALLED, language))
+            yield EngineEvent("error", tr(APPROVAL_GONE, language))
+            return
+        if request.goal_updates is not None:
+            yield EngineEvent("error", tr(NO_GOAL_RUNS, language))
             return
         # Der Prompt steht in einer Datei, weil Windows die Länge eines Befehls begrenzt.
         with tempfile.TemporaryDirectory(prefix="harness-") as folder:
@@ -87,7 +89,7 @@ class ClaudeCodeEngine:
                 async for event in self._answer(program, request, prompt, language):
                     yield event
             except (OSError, ValueError) as error:
-                yield failed(str(error), language)
+                yield error_event(str(error), language)
 
     def system_prompt(self, request: TurnRequest) -> str:
         """Return the rules, the setup and everything the bot always knows."""
@@ -98,7 +100,7 @@ class ClaudeCodeEngine:
                 workspace=workspace.as_posix(), knowledge=self.knowledge.as_posix()
             ),
         ]
-        for path in [*MEMORY_PATHS, *goal_paths(workspace), *project_buffer_paths(workspace)]:
+        for path in known_paths(workspace):
             file = self._real_path(workspace, path)
             if file.is_file():
                 text = file.read_text(encoding="utf-8")
@@ -154,35 +156,35 @@ class ClaudeCodeEngine:
         )
         assert process.stdin is not None  # noqa: S101 - PIPE set above
         assert process.stdout is not None  # noqa: S101 - PIPE set above
-        output = Output(language)
+        output = ClaudeOutput(language)
         try:
-            process.stdin.write(request.message.encode())
+            process.stdin.write(as_message(request.message).encode())
             process.stdin.close()
             async for line in process.stdout:
                 for event in output.events(line):
                     yield event
-                if output.finished:
+                if output.end:
                     break
-            else:
-                yield failed(output.last_words, language)
-            # Erst wenn Claude Code selbst endet, ist der Chat zum Fortsetzen gespeichert.
-            await asyncio.wait_for(process.wait(), KILL_SECONDS)
-        except TimeoutError:
-            pass
+            # Nach dem letzten Ereignis hört niemand mehr zu und das Programm wird beendet. Es kommt
+            # darum erst, wenn Claude Code den Chat zum Fortsetzen gespeichert hat.
+            with suppress(TimeoutError):
+                await asyncio.wait_for(process.wait(), SAVE_SECONDS)
+            yield output.end or error_event(output.last_words, language)
         finally:
             if process.returncode is None:
                 process.kill()
                 await process.wait()
 
 
-class Output:
+# Claude Code schreibt je Zeile ein JSON-Objekt. Hier wird daraus, was der Chat zeigt.
+class ClaudeOutput:
     """Reads the lines Claude Code prints while it answers."""
 
     def __init__(self, language: str) -> None:
-        """Start before the first line."""
+        """Start before the first line; `end` is set by the last one."""
         self.language = language
         self.labels = activity_labels(language)
-        self.finished = False
+        self.end: EngineEvent | None = None
         self.last_words = ""
         self._has_text = False
 
@@ -198,8 +200,7 @@ class Output:
         if data.get("type") == "stream_event":
             return self._stream(data["event"])
         if data.get("type") == "result":
-            self.finished = True
-            return self._result(data)
+            self.end = self._result(data)
         return []
 
     # Zwischen zwei Textstücken liegt Arbeit, darum beginnt danach ein neuer Absatz.
@@ -216,16 +217,22 @@ class Output:
             return [EngineEvent("text", event["delta"]["text"])]
         return []
 
-    def _result(self, data: dict[str, Any]) -> list[EngineEvent]:
+    def _result(self, data: dict[str, Any]) -> EngineEvent:
         if data.get("is_error"):
             details = data.get("result") or "; ".join(data.get("errors", []))
-            return [failed(details or data.get("subtype", ""), self.language)]
-        return [EngineEvent("done")]
+            return error_event(details or data.get("subtype", ""), self.language)
+        return EngineEvent("done")
+
+
+# Am Anfang wäre ein „/clear“ ein Befehl an Claude Code und bliebe ohne Antwort.
+def as_message(text: str) -> str:
+    """Return the message so that Claude Code never takes it for a command."""
+    return f"Nachricht: {text}" if text.lstrip().startswith("/") else text
 
 
 # Zwei Fehler kann die Person selbst beheben, dafür gibt es klare Sätze. Alles andere, etwa ein
 # erreichtes Limit, sagt Claude Code selbst.
-def failed(details: str, language: str) -> EngineEvent:
+def error_event(details: str, language: str) -> EngineEvent:
     """Return the error event for a failed turn."""
     if "/login" in details:
         return EngineEvent("error", tr(NOT_SIGNED_IN, language))
