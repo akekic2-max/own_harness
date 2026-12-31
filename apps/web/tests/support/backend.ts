@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BACKEND_PORT, BACKEND_URL, MODEL_URL, WEB_URL } from "./addresses";
+import { BACKEND_PORT, BACKEND_URL, MODEL_URL, OPENAI_URL, WEB_URL } from "./addresses";
 import { MODEL_KEY, MODEL_NAME } from "./fakeModel";
 import { startPython, type Program } from "./process";
 
@@ -28,6 +28,8 @@ export async function startBackend(options: { hasModelKey: boolean }): Promise<P
       HARNESS_ROUTINES: "off",
       OPENCODE_BASE_URL: MODEL_URL,
       OPENCODE_API_KEY: options.hasModelKey ? MODEL_KEY : "",
+      HARNESS_OPENAI_URL: `${OPENAI_URL}/v1`,
+      HARNESS_OPENAI_AUTH_URL: OPENAI_URL,
       AGENT_MODEL: MODEL_NAME,
       HARNESS_BUILDER_MODEL: MODEL_NAME,
     });

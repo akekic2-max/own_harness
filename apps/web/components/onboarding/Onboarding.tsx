@@ -115,6 +115,12 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
 
   useEffect(() => void start(), [start]);
 
+  // Ging nur die Anmeldung beim Abo verloren, ist die übrige Einrichtung längst erledigt.
+  const afterProvider = async () => {
+    if ((await api.setup()).finished) await check();
+    else await showBotStep(await api.agents());
+  };
+
   const finish = (withTour = false) => {
     if (!me) return;
     rememberFinished();
@@ -126,7 +132,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
   if (step === "provider") {
-    return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;
+    return <ProviderStep onDone={afterProvider} />;
   }
   if (step === "wait") {
     return (

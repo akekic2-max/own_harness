@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Agent, ModelChoice, Provider } from "@/lib/api";
+import { api, type Agent, type ModelChoice, type Provider } from "@/lib/api";
 import { connection, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
@@ -11,6 +11,7 @@ import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
+import { PlanSignIn } from "./onboarding/PlanSignIn";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
 import { dialogBackdrop } from "./ui";
@@ -205,6 +206,11 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
+              {me.is_admin && provider.key === "chatgpt" && (
+                <div className="mt-3">
+                  <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                </div>
+              )}
               {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
           ))}

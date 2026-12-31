@@ -9,6 +9,8 @@ from harness_api.berlin_time import parse_time
 API_ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
+OPENAI_URL = "https://api.openai.com/v1"
+OPENAI_AUTH_URL = "https://auth.openai.com"
 OPENCODE_CONSOLE_URL = "https://opencode.ai/inference/openai/v1"
 # Native chat-completions model on OpenCode Go with zero data retention; DeepSeek models need the
 # non-default "Global" region in the OpenCode workspace, so they are not the default.
@@ -41,6 +43,8 @@ class Settings:
     heartbeat_time: str = DEFAULT_HEARTBEAT_TIME
     routine_interval: float = DEFAULT_ROUTINE_INTERVAL
     routines_enabled: bool = True
+    openai_url: str = OPENAI_URL
+    openai_auth_url: str = OPENAI_AUTH_URL
 
 
 # Pfade ohne Laufwerk oder „/“ am Anfang gelten ab dem Ordner apps/api, egal von wo man startet.
@@ -93,4 +97,7 @@ def load_settings() -> Settings:
         heartbeat_time=_time_or_default(env("HARNESS_HEARTBEAT_TIME"), DEFAULT_HEARTBEAT_TIME),
         routine_interval=_routine_interval(env("HARNESS_ROUTINE_INTERVAL")),
         routines_enabled=_routines_enabled(env("HARNESS_ROUTINES")),
+        # Nur die Tests der Oberfläche ändern das, sie stellen OpenAI nach.
+        openai_url=env("HARNESS_OPENAI_URL") or OPENAI_URL,
+        openai_auth_url=env("HARNESS_OPENAI_AUTH_URL") or OPENAI_AUTH_URL,
     )

@@ -4,7 +4,12 @@
  * The app sends the login window to this device, while the agent may run on a server. The two
  * windows cannot always talk to each other, so the result waits here for a moment.
  */
-export type OAuthResult = { state: string; code: string };
+export type OAuthResult = {
+  state: string;
+  code: string;
+  /** Nur ChatGPT teilt bei der ersten Anmeldung eine eigene Kennung zu. */
+  client_id?: string;
+};
 
 const WAIT_MS = 5 * 60_000;
 

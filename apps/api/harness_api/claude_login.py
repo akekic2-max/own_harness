@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +21,10 @@ NO_SUBSCRIPTION = (
     "Claude Code ist nicht mit einem Abo angemeldet. Die Antworten können extra Geld kosten."
 )
 
+# Die eigenen Einstellungen, Skills und Apps der Person aus Claude Code gehören nicht in die Bots.
+# Was nicht ausdrücklich erlaubt ist, wird abgelehnt.
+ISOLATED = ("--restricted", "--safe-mode", "--strict-mcp-config")
+
 
 @dataclass(frozen=True)
 class ClaudeLogin:
@@ -34,6 +39,12 @@ class ClaudeLogin:
 def find_claude() -> str | None:
     """Return the path of the installed Claude Code, or None."""
     return shutil.which("claude") or shutil.which("claude", path=str(Path.home() / ".local/bin"))
+
+
+# Was Claude Code sich sonst selbst merkt, käme aus anderen Chats der Person.
+def claude_environment() -> dict[str, str]:
+    """Return the environment in which Claude Code works for the bots."""
+    return {**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 
 
 # Gefragt wird Claude Code selbst. Zugangsdaten liest und speichert die Harness nie.
