@@ -46,7 +46,7 @@ export function Sidebar(props: Props) {
   return (
     <nav
       aria-label={t("common.sidebar.chats")}
-      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto px-3 pt-5 pb-2.5"
+      className="flex h-full w-(--list-width) min-w-0 flex-col gap-5 overflow-y-auto px-3 pt-[calc(1.25rem+var(--mac-buttons-height))] pb-2.5"
     >
       <AgentList {...props} />
       <GroupList {...props} groupId={props.toolsOpen ? null : props.groupId} />

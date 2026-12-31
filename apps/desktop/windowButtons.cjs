@@ -1,11 +1,14 @@
 // Die drei Knöpfe oben rechts: minimieren, vergrößern, schließen. Die von Windows sind immer 46 Pixel breit
 // und füllen beim Drüberfahren die ganze Leiste. Darum zeichnet die App eigene, kleine. Electron lädt diese
-// Datei vor jeder Seite. So sind sie auch da, wenn die Oberfläche nicht antwortet.
+// Datei vor jeder Seite. So sind sie auch da, wenn die Oberfläche nicht antwortet. Auf dem Mac bleiben die
+// gewohnten Knöpfe oben links, dort hält die Oberfläche nur den Platz für sie frei.
 const { ipcRenderer, webFrame } = require("electron");
 
 // Die ersten beiden Werte sagen der Oberfläche, wie viel Platz sie oben frei lässt, siehe globals.css.
 // Die Breite ist die Summe aus drei Knöpfen, zwei Lücken und dem Rand rechts. Das Grau ist auf hellem und
 // dunklem Grund lesbar, auch über der Bildansicht.
+const MAC = process.platform === "darwin";
+const MAC_STYLE = "html:root { --titlebar-height: 36px; --mac-buttons-width: 72px; --mac-buttons-height: 24px; }";
 const STYLE = `
   html:root { --titlebar-height: 36px; --window-buttons: 100px; }
   #window-buttons { position: fixed; top: 4px; right: 8px; z-index: 2147483647; display: flex; gap: 4px; }
@@ -25,13 +28,13 @@ const BUTTONS = [
   { action: "close", icon: "M.5.5l9 9M9.5.5l-9 9", de: "Schließen", en: "Close" },
 ];
 
-webFrame.insertCSS(STYLE);
+webFrame.insertCSS(MAC ? MAC_STYLE : STYLE);
 
 // Die Leiste hängt neben „body“, damit die Oberfläche sie beim Neuzeichnen nicht entfernt. An „data-app-window“
 // erkennt die Oberfläche das eigene Fenster.
 window.addEventListener("DOMContentLoaded", () => {
   document.documentElement.toggleAttribute("data-app-window", true);
-  document.documentElement.append(createBar());
+  if (!MAC) document.documentElement.append(createBar());
 });
 
 function createBar() {

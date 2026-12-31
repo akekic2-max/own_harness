@@ -30,7 +30,7 @@ export function NavRail(props: {
   return (
     <nav
       aria-label={t("common.sidebar.areas")}
-      className="flex w-(--rail-width) shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-stroke py-5 [scrollbar-width:none]"
+      className="flex w-(--rail-width) shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-stroke pt-[calc(1.25rem+var(--mac-buttons-height))] pb-5 [scrollbar-width:none]"
     >
       {/* Das Logo kommt direkt als Datei. So braucht der Server auf dem Gerät keine Bilder umzurechnen. */}
       <Image src={appLogo} alt="" unoptimized className="mb-4 h-10 w-10 shrink-0" />

@@ -60,6 +60,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: powershell -ExecutionPolicy ByPass -c "irm %RAW%/%HARNESS_REF%/apps/install-device.ps1 | iex"
+      # Der Rechner hat keinen Bildschirm, hier bekommt er einen gedachten. Die Freigabe ist die aus README.md.
+      - name: Bildschirm und Freigabe (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb x11-utils libgtk-3-bin
+          Xvfb :99 -screen 0 1440x900x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          sh apps/desktop/allow-linux.sh
       - name: Installieren (Mac und Linux)
         if: runner.os != 'Windows'
         run: curl -fsSL "$RAW/$HARNESS_REF/apps/install-device.sh" | sh

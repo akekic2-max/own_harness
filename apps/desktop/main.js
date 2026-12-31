@@ -8,10 +8,14 @@ const LOGIN_WINDOW = "app-login"; // So heißt das Anmeldefenster in apps/web/li
 const RETRY_MS = 2000;
 
 // apps/device/harness_device/window.py startet das Fenster und gibt beides mit: den Befehl
-// hinter dem Symbol im Startmenü und die Adresse der Oberfläche.
+// hinter dem Symbol im Startmenü und die Adresse der Oberfläche. Auf dem Mac macht das macApp.js.
 const [openCommand, address] = process.argv.slice(-2);
 const { origin } = new URL(address);
-const icon = join(import.meta.dirname, "../device/harness_device/icon.ico");
+// Nur Windows liest „.ico“. Auf dem Mac kommt das Symbol aus der App selbst.
+const icon = join(
+  import.meta.dirname,
+  process.platform === "win32" ? "../device/harness_device/icon.ico" : "../web/app/icon.png",
+);
 
 let window = null;
 
@@ -27,8 +31,9 @@ function createWindow() {
     icon,
     backgroundColor: "#161617",
     // Der Balken fällt weg. Die drei Fensterknöpfe zeichnet windowButtons.cjs neben die Tabs. Der Griff
-    // zum Verschieben steht in globals.css.
+    // zum Verschieben steht in globals.css. Der Mac behält seine eigenen Knöpfe, sie liegen links über dem Logo.
     titleBarStyle: "hidden",
+    trafficLightPosition: { x: 18, y: 14 },
     webPreferences: { preload: join(import.meta.dirname, "windowButtons.cjs") },
   });
   // Heftet man das offene Fenster an die Taskleiste, startet es später die Harness und nicht nur

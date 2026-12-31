@@ -13,6 +13,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+import live_window
+
 HOME = Path.home() / ".marketing-harness-app"
 LIMIT = 15 * 60
 
@@ -163,14 +165,24 @@ def check_autostart(web: str) -> None:
 def check_device(api: str, web: str) -> None:
     """Check everything on a person's own device."""
     wait_for("Oberfläche antwortet", lambda: b"<html" in ask(web))
+    if os.name != "nt":
+        wait_for("Eigenes Fenster nach der Installation", live_window.shown)
+    if live_window.MAC:
+        live_window.check_signature()
     # Dreimal ohne Neustart: Beim dritten Mal fehlte dem Wächter früher sein eigenes Node.js.
     for _ in range(3):
         before = (HOME / "current").read_text()
+        window = None if os.name == "nt" else live_window.shown()
         check_update(api, "", HOME / "update-status.json")
         if (HOME / "current").read_text() == before:
             sys.exit("FEHLER: Es läuft noch der alte Ordner")
         if os.name == "nt":
             check_window_restarted(before)
+        else:
+            wait_for(
+                "Fenster startet nach dem Update neu",
+                lambda old=window: live_window.shown() not in (None, old),
+            )
     if not list((HOME / "backups").glob("*.tar.gz")):
         sys.exit("FEHLER: keine Sicherung")
     kill_agent()
@@ -183,7 +195,10 @@ def check_device(api: str, web: str) -> None:
         check_window(web)
         check_autostart(web)
     else:
-        control("start")
+        live_window.close()
+        wait_for("Fenster ist zu", lambda: not live_window.shown())
+        live_window.click()
+        wait_for("Eigenes Fenster über das Symbol", live_window.shown)
     wait_for("Start nach dem Beenden", lambda: b"<html" in ask(web))
     kill_keeper()
     time.sleep(2)
@@ -195,7 +210,7 @@ def check_device(api: str, web: str) -> None:
         sys.exit("FEHLER: Der Installationsbefehl repariert nicht")
     print("ok: Reparieren ohne Wächter", flush=True)
     control("uninstall")
-    if os.name == "nt" and any(link.exists() for link in icons()):
+    if any(link.exists() for link in (icons() if os.name == "nt" else [live_window.icon()])):
         sys.exit("FEHLER: Ein Symbol bleibt nach dem Entfernen liegen")
 
 
