@@ -55,7 +55,6 @@ function Goals({ agents }: { agents: Agent[] }) {
       </Head>
       <div data-tour>
         <GoalList
-          agents={agents}
           goals={[waitingGoal(t, agents[agents.length - 1]), runningGoal(t, agents[0])]}
           onOpen={nothing}
         />

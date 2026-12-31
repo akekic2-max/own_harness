@@ -6,6 +6,7 @@ import { AgentWindow } from "@/components/AgentWindow";
 import { ApprovalsWindow } from "@/components/ApprovalsWindow";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
+import { needsPerson } from "@/components/goals/groups";
 import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
@@ -78,7 +79,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     api
       .allGoals()
       .then((list) => {
-        setWaitingGoals(list.filter((goal) => goal.waiting).map((goal) => goal.agent_id));
+        setWaitingGoals(list.filter(needsPerson).map((goal) => goal.agent_id));
       })
       .catch(() => {
         // Keep the last known count when the request fails.

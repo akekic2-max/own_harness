@@ -1,32 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { api, type Agent, type DashboardGoal } from "@/lib/api";
+import { api, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
 import { tint } from "../ui";
 import { formatDay } from "@/lib/dates";
+import { ChooseBots } from "./ChooseBots";
+import { ConsentCard } from "./ConsentCard";
 import { GoalForm } from "./GoalForm";
+import { GoalMeasure } from "./GoalMeasure";
 import { GoalQuestion } from "./GoalQuestion";
 import { GoalStatusBadge } from "./GoalStatusBadge";
+import { GoalTeam } from "./GoalTeam";
 import { GoalTimeline } from "./GoalTimeline";
+import { actingBot, askedBot, canStart } from "./groups";
+import { ResultFiles } from "./ResultFiles";
 
 /** One goal: what is wanted, where it stands, what comes next and everything done so far. */
 export function GoalDetail({
   goal,
-  agent,
   onChanged,
   onDeleted,
 }: {
   goal: DashboardGoal;
-  agent?: Agent;
   onChanged: () => Promise<void>;
   onDeleted: () => void;
 }) {
   const { t, locale } = useT();
   const [editing, setEditing] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +53,7 @@ export function GoalDetail({
   async function remove() {
     if (!window.confirm(t("goals.detail.deleteConfirm", { title: goal.title }))) return;
     await act(async () => {
-      await api.deleteGoal(goal.agent_id, goal.slug);
+      await api.deleteGoal(goal.slug);
       onDeleted();
     });
   }
@@ -59,7 +64,7 @@ export function GoalDetail({
         initial={goal}
         onCancel={() => setEditing(false)}
         onSave={async (values) => {
-          await api.updateGoal(goal.agent_id, goal.slug, values);
+          await api.updateGoal(goal.slug, values);
           await onChanged();
           setEditing(false);
         }}
@@ -67,6 +72,16 @@ export function GoalDetail({
     );
   }
 
+  const agree = (agentId: string, agreed: boolean) =>
+    void act(() => api.letBotJoin(goal.slug, agentId, agreed));
+  const chosen = async () => {
+    await onChanged();
+    setChoosing(false);
+  };
+
+  const agent = actingBot(goal);
+  const asked = askedBot(goal);
+  const several = goal.team.length > 1;
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
   const hasNotes = Boolean(goal.notes || goal.open_notes);
@@ -81,7 +96,12 @@ export function GoalDetail({
         {agent && <Avatar agent={agent} size="xl" />}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-fg-muted">
-            {goal.agent_name} · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
+            {goal.started
+              ? several
+                ? goal.team.map((bot) => bot.name).join(", ")
+                : goal.agent_name
+              : t("goals.row.proposed", { name: goal.proposed_by ?? "" })}{" "}
+            · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
           </p>
           <h1 className="mt-1 text-3xl leading-tight font-semibold text-balance">{goal.title}</h1>
@@ -94,7 +114,31 @@ export function GoalDetail({
         </div>
       </header>
 
-      {/* Zuerst das eine, was jetzt zählt: die Frage oder der Stand mit dem nächsten Schritt. */}
+      {/* Zuerst, was die Person entscheiden muss: Bots auswählen oder den eigenen mitmachen lassen. */}
+      {(choosing || canStart(goal)) && (
+        <div className="mt-8">
+          <ChooseBots
+            goal={goal}
+            onDone={chosen}
+            onCancel={choosing ? () => setChoosing(false) : undefined}
+          />
+        </div>
+      )}
+      {asked && (
+        <div className="mt-8">
+          <ConsentCard bot={asked} busy={busy} onAnswer={(agreed) => agree(asked.id, agreed)} />
+        </div>
+      )}
+      {!goal.started && !goal.may_start && (
+        <p className="mt-8 text-sm text-fg-muted">{t("goals.propose.waiting")}</p>
+      )}
+      {goal.measure && (
+        <div className="mt-8">
+          <GoalMeasure goal={goal} measure={goal.measure} />
+        </div>
+      )}
+
+      {/* Dann das eine, was jetzt zählt: die Frage oder der Stand mit dem nächsten Schritt. */}
       <div className="mt-8">
         {asks ? (
           <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
@@ -117,7 +161,7 @@ export function GoalDetail({
                 {goal.working ? t("goals.detail.working") : t("goals.detail.next")}
               </h2>
               <p className="mt-1 text-lg leading-snug font-semibold">{goal.next_step || "–"}</p>
-              {goal.status === "active" && !goal.working && (
+              {goal.status === "active" && goal.may_run && !goal.working && (
                 <button
                   type="button"
                   disabled={busy}
@@ -131,6 +175,24 @@ export function GoalDetail({
           </section>
         )}
       </div>
+
+      {goal.started && !choosing && (goal.may_start || several) && (
+        <div className="mt-10">
+          <GoalTeam
+            goal={goal}
+            onChange={() => setChoosing(true)}
+            onAgree={(bot, agreed) => agree(bot.id, agreed)}
+          />
+        </div>
+      )}
+      {goal.results.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-base font-semibold">{t("goals.results.title")}</h2>
+          <ResultFiles
+            files={goal.results.map((name) => ({ name, url: api.goalResultUrl(goal.slug, name) }))}
+          />
+        </section>
+      )}
 
       <div className={`mt-10 mb-8 grid gap-x-12 gap-y-10 ${hasNotes ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
         <section>
@@ -152,7 +214,7 @@ export function GoalDetail({
       </div>
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
-      {!goal.working && (
+      {!goal.working && goal.may_edit && (
         <div className="flex flex-wrap items-center border-t border-stroke pt-4">
           <button type="button" onClick={() => setEditing(true)} className={quiet}>
             {t("goals.detail.edit")}
@@ -163,7 +225,7 @@ export function GoalDetail({
               disabled={busy}
               onClick={() =>
                 void act(() =>
-                  api.updateGoal(goal.agent_id, goal.slug, {
+                  api.updateGoal(goal.slug, {
                     status: goal.status === "active" ? "paused" : "active",
                   }),
                 )
