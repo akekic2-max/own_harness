@@ -232,7 +232,6 @@ def create_app(
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
-    app.state.goals = goals
     app.state.goal_runs = goal_runs
     app.state.curator = curator_runner
     app.state.store = store

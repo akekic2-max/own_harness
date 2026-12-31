@@ -17,8 +17,8 @@ from typing import Any
 from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
 from harness_api.engine.base import EngineEvent, TurnRequest
-from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_paths
-from harness_api.goals import GOALS_PATH, goal_path
+from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_files
+from harness_api.goals import goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.model_access import CLAUDE_CODE
 from harness_api.workspace import list_skills
@@ -67,6 +67,7 @@ class ClaudeCodeEngine:
 
     def __init__(self, data_dir: Path) -> None:
         """Use the shared knowledge in this data folder."""
+        self.data_dir = data_dir
         self.knowledge = data_dir / "wissen"
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
@@ -107,11 +108,8 @@ class ClaudeCodeEngine:
                 ),
             ),
         ]
-        for path in known_paths(request):
-            file = self._real_path(request, path)
-            if file.is_file():
-                text = file.read_text(encoding="utf-8")
-                parts.append(f'<datei pfad="{path}">\n{text}\n</datei>')
+        for path, text in known_files(request, self.data_dir).items():
+            parts.append(f'<datei pfad="{path}">\n{text}\n</datei>')
         skills = "\n".join(
             f"- {skill.name}: {skill.description} ({skill.path})"
             for skill in list_skills(workspace)
@@ -135,7 +133,7 @@ class ClaudeCodeEngine:
             *("--restricted", "--safe-mode", "--strict-mcp-config"),
             *("--tools", TOOLS, "--permission-mode", "dontAsk"),
         ]
-        # Wen ein anderer Bot fragt, der ändert dabei nichts an seinem Gedächtnis.
+        # Wen ein anderer Bot fragt, der ändert dabei nichts an Gedächtnis und Zielen.
         writable = ["entwuerfe"] if request.consulted_by else WRITABLE
         rules = [f"Edit(./{name}/**)" for name in writable]
         for folder in request.goals.values():
@@ -146,15 +144,6 @@ class ClaudeCodeEngine:
         if request.effort:
             command += ["--effort", request.effort]
         return command
-
-    def _real_path(self, request: TurnRequest, path: str) -> Path:
-        """Translate a path from the bot's rules into one on this device."""
-        if path.startswith("/wissen/"):
-            return self.knowledge / path.removeprefix("/wissen/")
-        if path.startswith(f"{GOALS_PATH}/"):
-            slug, file = path.removeprefix(f"{GOALS_PATH}/").split("/", 1)
-            return request.goals[slug] / file
-        return request.workspace / path.lstrip("/")
 
     async def _answer(
         self, program: str, request: TurnRequest, prompt: Path, language: str

@@ -63,7 +63,7 @@ class Heartbeat(RoutineTask):
     reports_goals = True
 
     def __init__(self, store: Store, goals: GoalBook) -> None:
-        """Keep the store, which holds the person's answers about goals."""
+        """Keep the goals to work on and the store with the person's answers about them."""
         self.store = store
         self.goals = goals
 

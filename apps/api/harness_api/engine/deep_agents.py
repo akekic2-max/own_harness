@@ -18,11 +18,13 @@ from typing import Any
 
 from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
+from langchain.agents.middleware import AgentMiddleware, AgentState, before_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from langgraph.runtime import Runtime
 from langgraph.types import Checkpointer, Command
 
 from harness_api import approvals, media
@@ -148,6 +150,32 @@ def agent_backend(workspace: Path, data_dir: Path, goals: Mapping[str, Path]) ->
             },
         },
     )
+
+
+# Der Inhalt zu `known_paths`, für beide Engines gleich gelesen.
+def known_files(request: TurnRequest, data_dir: Path) -> dict[str, str]:
+    """Return the text of each file a bot always has in its prompt, by path."""
+    paths = known_paths(request)
+    files = agent_backend(request.workspace, data_dir, request.goals).download_files(paths)
+    return {
+        path: file.content.decode("utf-8")
+        for path, file in zip(paths, files, strict=True)
+        if file.content is not None
+    }
+
+
+# Deep Agents lädt Gedächtnis und Ziele nur einmal je Chat. Ein laufender Chat wüsste sonst nichts
+# von einem Ziel, das später dazukommt. „memory_contents“ ist der Name, unter dem Deep Agents sie
+# ablegt; ändert er sich dort, meldet es der Test `test_running_chat_knows_a_goal_added_later`.
+def _fresh_memory(request: TurnRequest, data_dir: Path) -> AgentMiddleware[Any, Any]:
+    """Return a step that reads memory and goals again at the start of every turn."""
+
+    @before_agent
+    def load_again(state: AgentState[Any], runtime: Runtime[Any]) -> dict[str, Any]:
+        del state, runtime
+        return {"memory_contents": known_files(request, data_dir)}
+
+    return load_again
 
 
 def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
@@ -280,6 +308,7 @@ class DeepAgentsEngine:
             system_prompt=system_prompt,
             backend=backend,
             memory=known_paths(request),
+            middleware=[_fresh_memory(request, self.settings.data_dir)],
             permissions=permissions,
             skills=["/skills/"],
             subagents=[

@@ -9,14 +9,14 @@ the table `goal_bots` says who works on it. A bot sees the folders of its own go
 
 import re
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from threading import RLock
 
 from harness_api import goals as goal_format
 from harness_api.berlin_time import BERLIN
-from harness_api.buffers import delete_project_buffer, rename_project_buffer
+from harness_api.buffers import delete_project_buffer, project_buffers, rename_project_buffer
 from harness_api.database import open_database
 from harness_api.goals import GOAL_FILE, Goal, GoalCreate, GoalUpdate
 from harness_api.store import Store
@@ -49,8 +49,10 @@ class GoalBook:
 
     # --- Lesen ---
 
+    # Lesen räumt dabei auch auf: Es holt neue Zieldateien des Bots ab und berichtigt ihr Format.
+    # So braucht es dafür keinen eigenen Anstoß, und niemand sieht ein Ziel zu spät.
     def of(self, agent_id: str) -> list[Goal]:
-        """Return the goals a bot works on, sorted by slug."""
+        """Return the goals a bot works on, sorted by slug; first take in its new goal files."""
         with self._lock:
             self._collect(agent_id)
             return [self._read(slug) for slug in self._slugs(agent_id)]
@@ -105,6 +107,7 @@ class GoalBook:
                     self.delete(slug)
             with open_database(self.store.path) as db:
                 db.execute("DELETE FROM goal_bots WHERE agent_id = ?", (agent_id,))
+            shutil.rmtree(self._old_goals(agent_id), ignore_errors=True)
 
     # --- Ziele einsammeln, die noch im Ordner des Bots liegen ---
 
@@ -120,38 +123,71 @@ class GoalBook:
         if self.is_working(agent_id):
             return
         workspace = self._workspace(agent_id)
-        for path in sorted((workspace / "memories" / "user" / "goals").glob("*.md")):
-            if self._adopt(agent_id, path.stem, path):
-                # Die alte Datei bleibt als Sicherung, außerhalb der Reichweite des Bots.
-                kept = self.data_dir / "ziele-vorher" / agent_id / path.name
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                path.replace(kept)
-        for path in sorted((workspace / "ziele").glob(f"*/{GOAL_FILE}")):
-            if self._adopt(agent_id, path.parent.name, path):
-                path.unlink()
+        for path in _by_name((workspace / "memories" / "user" / "goals").glob("*.md")):
+            self._adopt_old(agent_id, path)
+        new = workspace / "ziele"
+        for path in sorted(new.glob(f"*/{GOAL_FILE}")):
+            self._adopt_new(agent_id, path.parent.name, path)
+        # Manche Bots schreiben aus alter Gewohnheit /ziele/<slug>.md ohne Ordner.
+        for path in _by_name(new.glob("*.md")):
+            self._adopt_new(agent_id, path.stem, path)
+
+    # Eine alte Datei ersetzt nie ein Ziel, das es hier schon gibt: Dessen Stand ist neuer. Hat der
+    # Bot schon eines mit diesem Namen, wird sie ein eigenes, und Berichte und Notizen bleiben,
+    # wo sie sind.
+    def _adopt_old(self, agent_id: str, path: Path) -> None:
+        """Move a goal from the time when each goal belonged to one bot, and keep a copy."""
+        if not _has_text(path):
+            return
+        known = path.stem in self._slugs(agent_id)
+        slug = self._slug_for(agent_id, path.stem)
+        if not known:
+            self._rename_belongings(agent_id, path.stem, slug)
+        # Die Sicherung liegt außerhalb der Reichweite des Bots.
+        kept = self._old_goals(agent_id) / path.name
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, kept)
+        self._move_in(agent_id, slug, path)
 
     # Kennt der Bot schon ein Ziel mit diesem Namen, meint er dasselbe und die neue Fassung gilt.
-    # Gehört der Name dagegen zu einem Ziel anderer Bots, bekommt seines eine Nummer. Berichte und
-    # Notizen hängen am Namen und ziehen dann mit um.
-    def _adopt(self, agent_id: str, name: str, path: Path) -> bool:
-        """Store one file as a goal of this bot; return False while it is still empty."""
-        text = path.read_text(encoding="utf-8")
-        if not text.strip():
-            return False
+    def _adopt_new(self, agent_id: str, name: str, path: Path) -> None:
+        """Take over a goal the bot has just written in its own folder."""
+        if not _has_text(path):
+            return
         slug = name
         if name not in self._slugs(agent_id):
-            slug = self._free_slug(name if _SLUG.fullmatch(name) else goal_format.slugify(name))
+            slug = self._slug_for(agent_id, name)
+            self._rename_belongings(agent_id, name, slug)
+        self._move_in(agent_id, slug, path)
+
+    # Die Datei zieht unverändert um. Stimmt ihr Format nicht, berichtigt das wie immer `_read`.
+    def _move_in(self, agent_id: str, slug: str, path: Path) -> None:
+        self._folder(slug).mkdir(parents=True, exist_ok=True)
+        path.replace(self._folder(slug) / GOAL_FILE)
+        self._add_bot(slug, agent_id)
+
+    # Notizen gibt es auch zu Projekten ohne Ziel. Bekäme dieses Ziel deren Namen, würden seine
+    # Notizen sie beim Umbenennen überschreiben.
+    def _slug_for(self, agent_id: str, name: str) -> str:
+        """Return the name for a goal file, numbered when it is taken."""
+        slug = name if _SLUG.fullmatch(name) else goal_format.slugify(name)
+        notes = project_buffers(self._workspace(agent_id))
+        return self._free_slug(slug, {path.stem for path in notes} - {name})
+
+    # Berichte und Notizen finden ihr Ziel nur über den Namen.
+    def _rename_belongings(self, agent_id: str, name: str, slug: str) -> None:
+        """Let the reports and notes of a goal follow it to its new name."""
         if slug != name:
             self.store.rename_goal_updates(agent_id, name, slug)
             rename_project_buffer(self._workspace(agent_id), name, slug)
-        self._write(goal_format.parse_goal(slug, text, _modified(path)))
-        self._add_bot(slug, agent_id)
-        return True
 
     # --- Ablage ---
 
     def _folder(self, slug: str) -> Path:
         return self.data_dir / "ziele" / slug
+
+    def _old_goals(self, agent_id: str) -> Path:
+        return self.data_dir / "ziele-vorher" / agent_id
 
     def _workspace(self, agent_id: str) -> Path:
         return self.data_dir / "agents" / agent_id
@@ -175,10 +211,10 @@ class GoalBook:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(goal_format.render_goal(goal), encoding="utf-8", newline="\n")
 
-    def _free_slug(self, base: str) -> str:
+    def _free_slug(self, base: str, taken: Iterable[str] = ()) -> str:
         """Return the name, numbered when another goal of the company already has it."""
         slug, counter = base, 2
-        while self._folder(slug).exists():
+        while slug in taken or self._folder(slug).exists():
             slug, counter = f"{base}-{counter}", counter + 1
         return slug
 
@@ -207,6 +243,17 @@ def _numbered(slug: str) -> tuple[str, int]:
     """Sort by name, and numbered goals of the same name by their number."""
     match = re.fullmatch(r"(.+)-(\d+)", slug)
     return (match.group(1), int(match.group(2))) if match else (slug, 0)
+
+
+# Namen, die schon passen, kommen zuerst dran. Sonst nähme „Plan.md“ dem Ziel „plan.md“ den Namen.
+def _by_name(paths: Iterable[Path]) -> list[Path]:
+    """Sort goal files by name, those that keep their name first."""
+    return sorted(paths, key=lambda path: (not _SLUG.fullmatch(path.stem), path.name))
+
+
+# Speichert ein Bot oder eine Person gerade, ist die Datei kurz leer.
+def _has_text(path: Path) -> bool:
+    return bool(path.read_text(encoding="utf-8").strip())
 
 
 def _modified(path: Path) -> str:

@@ -56,7 +56,7 @@ class Dreaming(RoutineTask):
     """Sort the notes and make sure that none of them gets lost."""
 
     def __init__(self, store: Store, goals: GoalBook) -> None:
-        """Keep the store, which remembers the task of the last successful run."""
+        """Keep the store, which remembers the last successful run, and the goals to work into."""
         self.store = store
         self.goals = goals
 

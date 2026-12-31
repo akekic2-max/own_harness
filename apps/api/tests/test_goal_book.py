@@ -153,6 +153,43 @@ def test_old_goals_with_the_same_name_stay_apart(company: Company) -> None:
     assert "Notiz ben" in notes.read_text(encoding="utf-8")
 
 
+def test_notes_of_a_project_without_goal_survive_the_move(company: Company) -> None:
+    company.goals.create("anna", WANTED.model_copy(update={"title": "Messe"}))
+    company.put("ben", "memories/user/goals/messe.md", NEWSLETTER_GOAL)
+    company.put("ben", "memories/user/projects/messe.md", "- zum Ziel\n")
+    other = company.put("ben", "memories/user/projects/messe-2.md", "- anderes Projekt\n")
+
+    assert [goal.slug for goal in company.goals.of("ben")] == ["messe-3"]
+    assert other.read_text(encoding="utf-8") == "- anderes Projekt\n"
+    assert (other.parent / "messe-3.md").read_text(encoding="utf-8") == "- zum Ziel\n"
+
+
+def test_old_files_never_replace_a_goal(company: Company) -> None:
+    for name in ("Messe", "messe"):
+        company.put(
+            "anna", f"memories/user/goals/{name}.md", NEWSLETTER_GOAL.replace("geplant", name)
+        )
+    first, second = company.goals.of("anna")
+    assert (first.slug, second.slug) == ("messe", "messe-2")
+    assert (first.current_state, second.current_state) == (
+        "Erste Ausgabe messe.",
+        "Erste Ausgabe Messe.",
+    )
+
+    company.put("anna", "memories/user/goals/messe.md", NEWSLETTER_GOAL)
+    assert company.goals.get("anna", "messe") == first
+    assert len(company.goals.of("anna")) == 3
+
+
+def test_moving_keeps_what_the_format_does_not_know(company: Company) -> None:
+    text = NEWSLETTER_GOAL.replace("Rhythmus\n\n", "Rhythmus\n\nBudget 5000 Euro\n\n")
+    company.put("anna", "ziele/messe/ziel.md", text)
+
+    company.goals.of("anna")
+
+    assert company.stored("messe") == text
+
+
 def test_old_goal_with_gaps_is_still_readable(company: Company) -> None:
     company.put("anna", "memories/user/goals/altes_ziel.md", "# Altes Ziel\n\nStatus: irgendwann\n")
 
@@ -183,6 +220,12 @@ def test_goal_written_by_a_bot_is_taken_over_after_its_turn(company: Company) ->
     company.working.clear()
     assert [goal.slug for goal in company.goals.of("anna")] == ["messe"]
     assert not written.exists()
+
+
+def test_goal_written_without_its_folder_is_found(company: Company) -> None:
+    company.put("anna", "ziele/messe.md", NEWSLETTER_GOAL)
+
+    assert [goal.slug for goal in company.goals.of("anna")] == ["messe"]
 
 
 def test_writing_a_known_goal_again_changes_it_instead_of_adding_one(company: Company) -> None:

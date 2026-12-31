@@ -286,7 +286,7 @@ für einen Bot.
   einem Projekt noch kein Ziel, fragt der Bot, ob er eines anlegen soll.
 - **Ablage:** Jedes Ziel liegt einmal für die ganze Firma unter `<Datenordner>/ziele/<ziel>/ziel.md`. Welche
   Bots daran arbeiten, steht in der Datenbank. Ein Bot sieht nur seine eigenen Ziele. Ziele aus älteren
-  Versionen ziehen von selbst um, die alten Dateien bleiben unter `ziele-vorher/` erhalten.
+  Versionen ziehen von selbst um, die alten Dateien bleiben unter `ziele-vorher/`, bis der Bot gelöscht wird.
 - **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten und
   offenen Fragen. Fertige Dateien bleiben in der Bibliothek. Solange der Bot an seinen Zielen arbeitet,
   ist Löschen gesperrt.

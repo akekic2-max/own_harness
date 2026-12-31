@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 
 from harness_api.dreaming import DREAMING_KIND
-from harness_api.goals import Goal
+from harness_api.goals import Goal, goal_path
 from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat, heartbeat_prompt
 from harness_api.routines import MESSAGE_LIMIT, RoutineRunner
 from harness_api.store import Routine, Store
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 # Zusatz für „Jetzt daran arbeiten“ und für Antworten: derselbe Auftrag, aber nur für ein Ziel.
 SINGLE_GOAL_TEMPLATE = (
     "\n\nAusnahme für diesen Lauf: Bearbeite und melde nur das Ziel „{title}“ "
-    "(/ziele/{slug}/ziel.md). Lass alle anderen Ziele unverändert."
+    "({path}). Lass alle anderen Ziele unverändert."
 )
 APPROVAL_FIRST_MESSAGE = (
     "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten."
@@ -46,7 +46,7 @@ class GoalRuns:
         # The answer is read now: a daily run that is still going may report over it.
         message = (
             heartbeat_prompt()
-            + SINGLE_GOAL_TEMPLATE.format(title=goal.title, slug=goal.slug)
+            + SINGLE_GOAL_TEMPLATE.format(title=goal.title, path=goal_path(goal.slug))
             + self.heartbeat.answers(routine.agent_id, [goal])
         )
         self.errors.pop(key, None)
