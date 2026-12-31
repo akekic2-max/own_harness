@@ -252,6 +252,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Dependabot prüft montags auf neue Versionen und öffnet einen Pull Request (`.github/dependabot.yml`).
      Er kümmert sich nur um Deep Agents.
    - Geräte laden beim Update nur noch `apps/` herunter.
+   - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
 
 ## Prüfung pro Schritt
 

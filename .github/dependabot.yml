@@ -1,8 +1,8 @@
 # Hält Deep Agents aktuell.
 #
 # Einmal pro Woche schaut Dependabot nach einer neuen Version und öffnet dafür einen Pull Request.
-# Gemergt wird er erst nach den Prüfungen und einem Code-Review. In einem Fork muss Dependabot einmal in
-# den Einstellungen des Repositorys eingeschaltet werden, unter „Advanced Security“.
+# Von selbst gemergt wird nichts. In einem Fork muss man Dependabot einmal einschalten, siehe
+# apps/README.md.
 version: 2
 
 updates:

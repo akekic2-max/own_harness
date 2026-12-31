@@ -16,7 +16,7 @@ import truststore
 from harness_device.places import VERSIONS, write_json
 
 REPO = "akekic2-max/own_harness"
-# Nur das wird gebraucht. Der Rest des Projekts ist die Kopie von Deep Agents, und die App lädt
+# Nur das wird gebraucht. Der Rest ist vor allem die Kopie von Deep Agents, und die App lädt
 # Deep Agents als fertiges Paket.
 _NEEDED = "apps/"
 
