@@ -8,12 +8,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from harness_api.chat_models import chat_model
 from harness_api.config import Settings
 from harness_api.engine import EngineEvent, TurnRequest
 from harness_api.engine.claude_code import ClaudeCodeEngine
-from harness_api.main import make_engines
+from harness_api.main import create_app, make_engines
+from harness_api.model_access import ModelRef
 from harness_api.profiles import load_profiles
 from harness_api.providers import ProviderInfo, Providers
 from harness_api.workspace import prepare_workspace
@@ -95,6 +99,7 @@ def claude(
     fake.prints(*ANSWER)
     monkeypatch.setattr("harness_api.providers.find_claude", lambda: str(fake.path))
     monkeypatch.setattr("harness_api.engine.claude_code.find_claude", lambda: str(fake.path))
+    monkeypatch.setattr("harness_api.claude_model.find_claude", lambda: str(fake.path))
     return fake
 
 
@@ -272,3 +277,31 @@ def test_a_team_server_does_not_offer_the_plan(tmp_path: Path, claude: FakeClaud
     assert plan(team) is None
     assert "claude-code" not in make_engines(team, InMemorySaver())  # type: ignore[arg-type]
     assert "claude-code" in make_engines(make_settings(tmp_path), InMemorySaver())  # type: ignore[arg-type]
+
+
+# Damit legt die Einrichtung auch nur mit dem Abo einen Bot an.
+def test_single_questions_use_the_plan_without_any_tools(
+    settings: Settings, claude: FakeClaude
+) -> None:
+    claude.prints({"type": "result", "is_error": False, "result": "OK"})
+    model = chat_model(settings, ModelRef("claude-code", "sonnet"), "s")
+    assert model.invoke([SystemMessage("Kurz."), HumanMessage("/clear")]).text == "OK"
+    call = claude.call()
+    assert (call["prompt"], call["message"]) == ("Kurz.", "Nachricht: /clear")
+    assert value_of(call["args"], "--tools") == ""
+
+
+def test_single_questions_explain_a_missing_sign_in(settings: Settings, claude: FakeClaude) -> None:
+    claude.prints({"type": "result", "is_error": True, "result": "Please run /login"})
+    model = chat_model(settings, ModelRef("claude-code", "sonnet"), "s")
+    with pytest.raises(RuntimeError, match="Claude Code ist nicht angemeldet"):
+        model.invoke("Hallo")
+
+
+def test_the_plan_is_enough_for_the_setup(tmp_path: Path, claude: FakeClaude) -> None:
+    claude.prints({"type": "result", "is_error": False, "result": "OK"})
+    choice = {"provider": "claude-code", "model": "sonnet"}
+    with TestClient(create_app(make_settings(tmp_path, routines_enabled=False))) as client:
+        assert client.get("/api/setup").json()["ready"] is False
+        assert client.put("/api/setup/model", json=choice).status_code == 204
+        assert client.get("/api/setup").json()["ready"] is True

@@ -96,7 +96,9 @@ def test_providers_endpoint_lists_opencode_models_without_key(
     assert [item["key"] for item in data] == [
         "opencode",
         "anthropic",
+        "openai",
         "gemini",
+        "chatgpt",
         "claude-code",
     ]
     provider = data[0]

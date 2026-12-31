@@ -3,8 +3,7 @@
 Stand: 17.12.2026. Vorgabe: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 Der Agent läuft auf dem eigenen Gerät oder auf einem Server fürs Team (siehe `apps/README.md`).
-Unter Windows öffnet sich die Oberfläche als eigene App. Danach geplant: das ChatGPT-Abo für den
-eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
+Unter Windows öffnet sich die Oberfläche als eigene App.
 
 ## Belege
 
@@ -248,6 +247,22 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Getestet unter Windows mit dem echten Dienst: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
    - Claude Code löscht alte Chats nach einer Weile selbst. Dann bittet der Bot um einen neuen Chat.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
+   - Reicht auch für die Einrichtung: Einzelne Fragen, etwa beim Anlegen eines Bots, stellt
+     `claude_model.py`. Der Kurator braucht Werkzeuge und geht deshalb noch nicht.
+21. **Deep Agents aktuell halten** – die App lädt Deep Agents als Paket von PyPI statt aus `libs/`.
+   - Dependabot prüft montags auf neue Versionen und öffnet einen Pull Request (`.github/dependabot.yml`).
+     Er kümmert sich nur um Deep Agents.
+   - Geräte laden beim Update nur noch `apps/` herunter.
+   - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
+22. **ChatGPT-Abo und OpenAI** – in der Einrichtung und den Einstellungen.
+   - Weg: „Sign in with ChatGPT“ für Open-Source-Programme. `chatgpt_login.py` meldet an und erneuert,
+     `openai_models.py` bringt Anfragen in die Form, die OpenAI beim Abo verlangt. Nicht genommen:
+     `_ChatOpenAICodex` aus LangChain, das nutzt eine interne Adresse, die OpenAI dafür verbietet.
+   - Läuft auf Deep Agents, darum gehen Apps, Ziele und Kurator wie mit einem Schlüssel.
+   - Auf einem Server nur, solange niemand außer dem Admin Zugang hat (`plans.py`).
+   - Getestet: der ganze Weg in der App samt Werkzeug gegen ein nachgestelltes OpenAI.
+   - Offen: Test mit echtem ChatGPT-Abo und mit echtem OpenAI-Schlüssel. Bis dahin gilt beides nach der
+     Test-Regel in `CLAUDE.md` als nicht fertig.
 
 ## Prüfung pro Schritt
 
