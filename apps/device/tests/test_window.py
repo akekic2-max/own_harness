@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from harness_device import mac_app, places, shortcuts, window
+from harness_device import linux_menu, mac_app, places, shortcuts, window
 
 DESKTOP = Path(__file__).resolve().parents[2] / "desktop"
 
@@ -25,8 +25,9 @@ def desktop(tmp_path: Path) -> Path:
     return folder
 
 
-def seal(app: Path, text: str) -> None:
-    file = app / "Contents/_CodeSignature/CodeResources"
+# Das Unterschreiben geht nur am Mac. Hier zählt, dass sich das Hauptprogramm dabei ändert.
+def sign(app: Path, text: str) -> None:
+    file = app / "Contents/MacOS/Electron"
     file.parent.mkdir(exist_ok=True)
     file.write_text(text)
 
@@ -44,13 +45,13 @@ def test_mac_app_is_only_replaced_when_it_changed(desktop, tmp_path, monkeypatch
     installed = tmp_path / "Applications" / "Marketing Harness.app"
     monkeypatch.setattr(mac_app, "INSTALLED", installed)
     built = mac_app.build(desktop)
-    seal(built, "eins")
+    sign(built, "eins")
     installed.parent.mkdir()
     mac_app.install(desktop)
     (installed / "marke").touch()
     mac_app.install(desktop)
     assert (installed / "marke").exists()
-    seal(built, "zwei")
+    sign(built, "zwei")
     mac_app.install(desktop)
     assert not (installed / "marke").exists()
     assert [item.name for item in installed.parent.iterdir()] == [installed.name]
@@ -81,9 +82,9 @@ def test_linux_menu_entry_stays_right_after_an_update(tmp_path, monkeypatch) -> 
     icon = tmp_path / "version/apps/web/app/icon.png"
     icon.parent.mkdir(parents=True)
     icon.touch()
-    monkeypatch.setattr(shortcuts, "_LINUX_ENTRY", entry)
-    monkeypatch.setattr(shortcuts, "HOME", tmp_path)
-    monkeypatch.setattr(shortcuts, "current_version", lambda: tmp_path / "version")
+    monkeypatch.setattr(linux_menu, "ENTRY", entry)
+    monkeypatch.setattr(linux_menu, "HOME", tmp_path)
+    monkeypatch.setattr(linux_menu, "current_version", lambda: tmp_path / "version")
     shortcuts.add_missing()
     text = entry.read_text(encoding="utf-8")
     assert f'Exec="{tmp_path / "harness"}" open' in text

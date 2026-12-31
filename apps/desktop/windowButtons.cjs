@@ -7,8 +7,6 @@ const { ipcRenderer, webFrame } = require("electron");
 // Die ersten beiden Werte sagen der Oberfläche, wie viel Platz sie oben frei lässt, siehe globals.css.
 // Die Breite ist die Summe aus drei Knöpfen, zwei Lücken und dem Rand rechts. Das Grau ist auf hellem und
 // dunklem Grund lesbar, auch über der Bildansicht.
-const MAC = process.platform === "darwin";
-const MAC_STYLE = "html:root { --titlebar-height: 36px; --mac-buttons-width: 72px; --mac-buttons-height: 24px; }";
 const STYLE = `
   html:root { --titlebar-height: 36px; --window-buttons: 100px; }
   #window-buttons { position: fixed; top: 4px; right: 8px; z-index: 2147483647; display: flex; gap: 4px; }
@@ -18,6 +16,10 @@ const STYLE = `
   #window-buttons button:last-child:hover { background: #c42b1c; color: #fff; }
   #window-buttons svg { width: 10px; height: 10px; fill: none; stroke: currentColor; }
 `;
+
+// Auf dem Mac zählen nur die Maße. Sie passen zu „trafficLightPosition“ in main.js.
+const MAC = process.platform === "darwin";
+const MAC_STYLE = "html:root { --titlebar-height: 36px; --mac-buttons-width: 72px; --mac-buttons-height: 24px; }";
 
 // Was die Knöpfe tun, wie sie aussehen und wie sie heißen. Der mittlere wechselt sein Symbol.
 const MAXIMIZE = "M.5.5h9v9h-9z";

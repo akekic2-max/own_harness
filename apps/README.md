@@ -51,7 +51,8 @@ selbst im Hintergrund.
   Läuft sie, schließt sich das Fenster der App und öffnet sich mit ihr wieder (`apps/desktop/newVersion.js`).
   Eine laufende Antwort wartet es ab, angefangene Nachrichten bleiben erhalten. Startet die neue Version
   nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und repariert eine
-  kaputte Installation.
+  kaputte Installation. Wer am Mac oder unter Linux von einer Version ohne eigene App kommt, führt ihn
+  einmal aus.
 - **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
   `%USERPROFILE%\.marketing-harness-app\harness.cmd stop` und `start`.
 - **Entfernen:** denselben Befehl mit `uninstall`, danach den Ordner `.marketing-harness-app` löschen.

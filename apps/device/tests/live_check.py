@@ -169,6 +169,7 @@ def check_device(api: str, web: str) -> None:
         wait_for("Eigenes Fenster nach der Installation", live_window.shown)
     if live_window.MAC:
         live_window.check_signature()
+        live_window.pretend_old_app()
     # Dreimal ohne Neustart: Beim dritten Mal fehlte dem Wächter früher sein eigenes Node.js.
     for _ in range(3):
         before = (HOME / "current").read_text()
@@ -183,6 +184,9 @@ def check_device(api: str, web: str) -> None:
                 "Fenster startet nach dem Update neu",
                 lambda old=window: live_window.shown() not in (None, old),
             )
+    if live_window.MAC:
+        wait_for("Update tauscht die Mac-App aus", live_window.app_replaced)
+        live_window.check_signature()
     if not list((HOME / "backups").glob("*.tar.gz")):
         sys.exit("FEHLER: keine Sicherung")
     kill_agent()

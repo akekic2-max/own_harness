@@ -12,6 +12,7 @@ const home = join(homedir(), ".marketing-harness-app");
 const version = readFileSync(join(home, "current"), "utf8").trim();
 const [, port] = /^HARNESS_WEB_PORT=(\d+)/m.exec(readFileSync(join(home, "settings.env"), "utf8"));
 
+// settings.env schreibt apps/device/harness_device/settings.py bei jeder Installation, der Port steht immer darin.
 // Hier merkt sich das Fenster seine Größe und mit welchem Agent es verbunden ist.
 app.setPath("userData", join(home, "window"));
 

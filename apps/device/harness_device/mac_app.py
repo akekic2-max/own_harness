@@ -47,14 +47,18 @@ def sign_command(app: Path) -> list[str]:
 def install(desktop: Path) -> None:
     """Put the app of this version into the Applications folder."""
     app = _built(desktop)
-    if not app.is_dir() or _seal(app) == _seal(INSTALLED):
+    if not app.is_dir() or _signed_program(app) == _signed_program(INSTALLED):
         return
     draft = INSTALLED.with_name(f".{NAME}.new")
+    old = INSTALLED.with_name(f".{NAME}.old")
     try:
-        shutil.rmtree(draft, ignore_errors=True)
+        for left_over in (draft, old):
+            shutil.rmtree(left_over, ignore_errors=True)
         shutil.copytree(app, draft, symlinks=True)
-        remove()
+        if INSTALLED.exists():
+            INSTALLED.rename(old)
         draft.rename(INSTALLED)
+        shutil.rmtree(old, ignore_errors=True)
     except OSError as error:
         log.warning("App ließ sich nicht einrichten: %s", error)
 
@@ -69,8 +73,8 @@ def _built(desktop: Path) -> Path:
     return desktop / f"{NAME}.app"
 
 
-# Diese Datei der Unterschrift enthält die Prüfsummen aller anderen Dateien. Gleicht sie sich, ist
-# es dieselbe App.
-def _seal(app: Path) -> bytes | None:
-    file = app / "Contents" / "_CodeSignature" / "CodeResources"
+# Die Unterschrift steht im Hauptprogramm und enthält die Prüfsummen aller anderen Dateien. Gleicht
+# es sich, ist es dieselbe App.
+def _signed_program(app: Path) -> bytes | None:
+    file = app / "Contents" / "MacOS" / "Electron"
     return file.read_bytes() if file.is_file() else None

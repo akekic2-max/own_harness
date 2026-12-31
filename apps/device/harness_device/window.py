@@ -23,6 +23,7 @@ def show(url: str) -> None:
         webbrowser.open(url)
 
 
+# Am Mac öffnet das System die App. So gibt es sie nur einmal, und sie steht richtig im Dock.
 def _open_window(desktop: Path, url: str) -> bool:
     """Open the window; tell whether that worked."""
     if MAC:

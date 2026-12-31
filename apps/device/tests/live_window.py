@@ -7,6 +7,7 @@ from pathlib import Path
 HOME = Path.home() / ".marketing-harness-app"
 MAC = sys.platform == "darwin"
 MAC_APP = Path.home() / "Applications" / "Marketing Harness.app"
+OLD_NAME = "alte-app"
 LINUX_ENTRY = Path.home() / ".local/share/applications/marketing-harness.desktop"
 # Daran erkennt man das Hauptprogramm des Fensters. Seine Unterprozesse heißen anders.
 _PROGRAM = (
@@ -43,6 +44,19 @@ def icon() -> Path:
 def click() -> None:
     """Open the app like a person."""
     subprocess.run(["open", MAC_APP] if MAC else ["gtk-launch", LINUX_ENTRY.stem], check=True)
+
+
+# Ein Update tauscht die App nur aus, wenn sie sich geändert hat. Damit auch das geprüft wird,
+# bekommt die installierte hier eine andere Unterschrift, während sie läuft.
+def pretend_old_app() -> None:
+    """Make the installed Mac app differ from the next one."""
+    subprocess.run(["codesign", "-f", "-s", "-", "-i", OLD_NAME, MAC_APP], check=True)
+
+
+def app_replaced() -> bool:
+    """Whether an update brought a new Mac app."""
+    found = subprocess.run(["codesign", "-dv", MAC_APP], capture_output=True, text=True, check=True)
+    return OLD_NAME not in found.stderr
 
 
 # macOS öffnet nur Apps mit gültiger Unterschrift. Ohne die Markierung „quarantine“ fragt es nicht

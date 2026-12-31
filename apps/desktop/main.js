@@ -120,7 +120,7 @@ function retryUntilLoaded(contents) {
   });
 }
 
-// Ein zweiter Klick auf das Symbol holt das offene Fenster nach vorn.
+// Ein zweiter Klick auf das Symbol holt das offene Fenster nach vorn. Der Mac meldet ihn als „activate“.
 function showWindow() {
   if (window?.isMinimized()) window.restore();
   window?.focus();
@@ -134,6 +134,7 @@ async function isAnswering() {
 }
 
 app.on("second-instance", showWindow);
+app.on("activate", showWindow);
 app.on("window-all-closed", () => app.quit());
 if (app.requestSingleInstanceLock()) {
   void app.whenReady().then(createWindow);
