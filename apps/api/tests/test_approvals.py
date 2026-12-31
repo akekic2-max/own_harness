@@ -403,7 +403,7 @@ def test_heartbeat_pauses_and_reports_that_it_waits(
 
 
 # Nach einer Freigabe geht der Lauf im Chat weiter. Auch dann zählt ein Ziel erst nach der Prüfung
-# als erreicht. Hier fehlt der Schlüssel für das prüfende Modell, darum steht der Ausfall im Verlauf.
+# als erreicht. Hier hat das prüfende Modell keinen Schlüssel, der Ausfall steht dann im Verlauf.
 def test_a_goal_reached_after_an_approval_is_checked_too(
     client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
 ) -> None:
