@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "main": "main.js",
+  "desktopName": "marketing-harness.desktop",
   "dependencies": {
     "electron": "45.8.2"
   }

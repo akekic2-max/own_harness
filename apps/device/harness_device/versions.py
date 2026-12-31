@@ -5,9 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from harness_device import autostart, places
+from harness_device import autostart, mac_app, places
 from harness_device.node import NODE, NPM, with_node
-from harness_device.places import APP, CURRENT, HOME, LOGS, VERSIONS, WINDOWS, write
+from harness_device.places import APP, CURRENT, HOME, LOGS, MAC, VERSIONS, WINDOWS, write
 from harness_device.releases import Release, download
 from harness_device.settings import app_environment, tool_environment
 
@@ -55,11 +55,12 @@ def prepare(folder: Path) -> None:
     install = [*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"]
     _run(install, web, env)
     _run([str(NODE), "node_modules/next/dist/bin/next", "build"], web, env)
-    # Mac und Linux zeigen die Oberfläche im Browser und sparen sich das Programm für das Fenster.
-    if WINDOWS:
-        desktop = folder / "apps" / "desktop"
-        _run(install, desktop, env)
-        _run([str(NODE), "node_modules/electron/install.js"], desktop, env)
+    desktop = folder / "apps" / "desktop"
+    _run(install, desktop, env)
+    _run([str(NODE), "node_modules/electron/install.js"], desktop, env)
+    if MAC:
+        app = mac_app.build(desktop)
+        _run(mac_app.sign_command(app), desktop, env)
 
 
 def back_up(folder: Path) -> None:
@@ -71,6 +72,8 @@ def back_up(folder: Path) -> None:
 
 def activate(folder: Path) -> None:
     """Make a version the one that starts from now on."""
+    if MAC:
+        mac_app.install(folder / "apps" / "desktop")
     write(CURRENT, folder.name)
     if WINDOWS:
         _point_app_to(folder)

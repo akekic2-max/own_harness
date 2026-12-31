@@ -14,8 +14,7 @@ OpenAI oder Google (Gemini). Das verbindest du beim ersten Start in der Oberflä
 ## Auf dem eigenen Gerät installieren
 
 Ein Befehl installiert Agent und Oberfläche samt Python und Node.js, startet beides und öffnet die
-Oberfläche, unter Windows als eigene App, sonst im Browser. Das dauert ein paar Minuten und braucht
-keine Adminrechte.
+Oberfläche als eigene App. Das dauert ein paar Minuten und braucht keine Adminrechte.
 
 **Windows** (PowerShell oder Eingabeaufforderung):
 
@@ -29,19 +28,31 @@ powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/ake
 curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh
 ```
 
+**Linux, einmalig:** Ubuntu ab 24.04 und manche andere Systeme sperren den Schutz, mit dem die App
+Webseiten vom Rest des Geräts trennt. Dann öffnet sich die Harness im Browser. Diese Freigabe für das eigene
+Fenster braucht dein Admin-Passwort:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/desktop/allow-linux.sh | sh
+```
+
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
-- **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
+- **Öffnen:** über „Marketing Harness“, unter Windows im Startmenü oder auf dem Desktop, am Mac im
+  Launchpad oder über Spotlight, unter Linux im Programmmenü. Am Mac liegt die App im Ordner „Programme“
+  deines Benutzers und lässt sich ins Dock ziehen. Das Fenster
   ist ein eigenes Programm (`apps/desktop/`, mit Electron), denn Edge und Chrome können ihren Balken
-  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`).
+  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`), am Mac
+  bleiben die gewohnten oben links.
   Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Läuft sie, schließt sich das Fenster der App und öffnet sich mit ihr wieder (`apps/desktop/newVersion.js`).
   Eine laufende Antwort wartet es ab, angefangene Nachrichten bleiben erhalten. Startet die neue Version
   nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und repariert eine
-  kaputte Installation.
+  kaputte Installation. Wer am Mac oder unter Linux von einer Version ohne eigene App kommt, führt ihn
+  einmal aus.
 - **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
   `%USERPROFILE%\.marketing-harness-app\harness.cmd stop` und `start`.
 - **Entfernen:** denselben Befehl mit `uninstall`, danach den Ordner `.marketing-harness-app` löschen.
@@ -52,6 +63,10 @@ selbst im Hintergrund.
   Installationsbefehl neu ausführen.
 - **Fehlersuche:** Protokolle in `.marketing-harness-app/logs`, Sicherungen in `backups`. Die
   Sicherungen enthalten Schlüssel, gib sie nicht weiter.
+
+**Mac ohne Apple-Konto:** Die App entsteht bei der Installation auf dem Gerät selbst
+(`apps/device/harness_device/mac_app.py`). Darum öffnet macOS sie ohne Warnung. Wer sie stattdessen als Datei
+weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert macOS sie beim Empfänger.
 
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.

@@ -3,7 +3,7 @@
 Stand: 17.12.2026. Vorgabe: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 Der Agent läuft auf dem eigenen Gerät oder auf einem Server fürs Team (siehe `apps/README.md`).
-Unter Windows öffnet sich die Oberfläche als eigene App.
+Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
 
 ## Belege
 
