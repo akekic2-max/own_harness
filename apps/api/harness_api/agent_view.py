@@ -75,10 +75,10 @@ class AgentView:
         self, profile: AgentProfile, person: Person, language: Language | str = "de"
     ) -> dict[str, object]:
         """Return a bot as the interface shows it to this person."""
-        owner = self.people.bot_owner(profile.id)
-        profile = replace(profile, owner=owner.name)
         if language == "en" and profile.custom:
             profile = self._with_english(profile)
+        owner = self.people.bot_owner(profile.id)
+        profile = replace(profile, owner=owner.name)
         overrides = self.store.agent_settings(profile.id)
         avatar_url = None
         if overrides.avatar:

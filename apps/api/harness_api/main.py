@@ -18,7 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from harness_api.access import Permissions, PersonMiddleware
 from harness_api.activity import TrackedEngine
 from harness_api.agent_builder import AgentBuilder
-from harness_api.agent_registry import ProfileRegistry
+from harness_api.agent_registry import ProfileRegistry, earlier_owner
 from harness_api.agent_routes import agent_router
 from harness_api.agent_view import AgentView
 from harness_api.app_routes import app_router
@@ -100,6 +100,9 @@ def create_app(
     store = Store(settings.data_dir / "harness.sqlite")
     admin_name = settings.admin_name or default_owner(settings.team_file)
     people = People(store.path, admin_name, settings.access_code)
+    # Ältere Installationen haben noch keinen gespeicherten Namen. Sie behalten den bisherigen.
+    if not people.named and (earlier := earlier_owner(settings.data_dir, people)):
+        people.name_admin(earlier)
     permissions = Permissions(people, store)
     catalog = load_catalog(settings.catalog_file)
     provider_source = providers or Providers(settings)
@@ -134,8 +137,7 @@ def create_app(
     heartbeat = Heartbeat(store)
     runner = RoutineRunner(
         store=store,
-        settings=settings,
-        profiles=profiles,
+        bots=bots,
         is_answering=conversations.is_answering,
         execute_turn=conversations.run,
         is_resting=people.is_resting,
@@ -202,7 +204,7 @@ def create_app(
     app.include_router(setup_router(settings, provider_source, people, setup_model))
     app.include_router(update_router(Updates(update_files())))
     app.include_router(people_router(people, profiles, bots.name))
-    app.include_router(skill_router(settings.data_dir, store, profiles, builder_source, bots.name))
+    app.include_router(skill_router(bots, store, builder_source))
     view = AgentView(settings.data_dir, store, people, profiles, turns, builder_source)
     app.include_router(
         agent_router(

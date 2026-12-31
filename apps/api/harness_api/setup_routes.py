@@ -16,6 +16,7 @@ from harness_api.i18n import language_from
 from harness_api.model_access import CHATGPT, ModelAccess, ModelRef
 from harness_api.openai_models import plan_problem
 from harness_api.people import People
+from harness_api.people_routes import PersonName
 from harness_api.plans import NOT_FOR_TEAMS, PlanError, offered_plans
 from harness_api.providers import LABELS, KeyRejectedError, Providers
 
@@ -71,9 +72,17 @@ def setup_router(
             "ready": is_connected(settings, chosen.provider),
             "finished": people.finished_setup(person),
             "file_token": people.file_token(person),
+            "named": people.named or not person.is_admin,
             "person": {"name": person.name, "is_admin": person.is_admin},
             "team": people.admin_hash is not None,
         }
+
+    # Den Namen fragt die Einrichtung ab, später ändert ihn der Admin in den Einstellungen.
+    @router.put("/api/setup/name")
+    def save_name(body: PersonName) -> dict[str, str]:
+        name = body.cleaned()
+        people.name_admin(name)
+        return {"name": name}
 
     # Meldet die Oberfläche am Ende der Einrichtung, damit sie in keinem Fenster noch einmal kommt.
     @router.put("/api/setup/finished", status_code=204)

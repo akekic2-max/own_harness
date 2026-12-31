@@ -30,7 +30,7 @@ def from_documents(**changes: object) -> dict[str, object]:
         "colors": [color],
         "fonts": [font],
         "tone": tone,
-        "brand_name": "Yaasa",
+        "brand_name": "Nordhang",
         "description": "Möbel.",
         "brief": None,
         "audience": None,
@@ -59,7 +59,7 @@ def test_change_reaches_page_and_agents_and_leaves_the_rest(
     assert saved == client.get(URL).json()
     assert saved["edited"] == ["brief", "do"]
     assert saved["tone"]["do"] == rules
-    assert (saved["brand_name"], saved["tone"]["traits"]) == ("Yaasa", ["locker"])
+    assert (saved["brand_name"], saved["tone"]["traits"]) == ("Nordhang", ["locker"])
     markdown = brand_markdown_path(settings.data_dir).read_text(encoding="utf-8")
     assert "- **Briefing:** Erste Zeile. Zweite Zeile." in markdown
     assert "- Regel 8" in markdown
@@ -68,16 +68,16 @@ def test_change_reaches_page_and_agents_and_leaves_the_rest(
 def test_reading_documents_again_keeps_changes_and_null_drops_them(
     client: TestClient, settings: Settings
 ) -> None:
-    client.patch(URL, json={"brand_name": "Yaasa Österreich"})
-    save_brand_profile(settings.data_dir, from_documents(brand_name="Yaasa GmbH", brief="Neu."))
+    client.patch(URL, json={"brand_name": "Nordhang Österreich"})
+    save_brand_profile(settings.data_dir, from_documents(brand_name="Nordhang GmbH", brief="Neu."))
 
     kept = client.get(URL).json()
-    assert (kept["brand_name"], kept["brief"]) == ("Yaasa Österreich", "Neu.")
+    assert (kept["brand_name"], kept["brief"]) == ("Nordhang Österreich", "Neu.")
     markdown = brand_markdown_path(settings.data_dir).read_text(encoding="utf-8")
-    assert "Yaasa Österreich" in markdown
+    assert "Nordhang Österreich" in markdown
 
     dropped = client.patch(URL, json={"brand_name": None}).json()
-    assert (dropped["brand_name"], dropped["edited"]) == ("Yaasa GmbH", [])
+    assert (dropped["brand_name"], dropped["edited"]) == ("Nordhang GmbH", [])
 
 
 def test_text_can_be_emptied(client: TestClient) -> None:

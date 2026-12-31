@@ -21,7 +21,7 @@ from harness_api.goals import (
 )
 from harness_api.knowledge import user_memory_path
 from harness_api.main import create_app
-from harness_api.profiles import default_owner, load_profiles
+from harness_api.profiles import load_profiles
 from harness_api.workspace import prepare_workspace
 from tests.conftest import make_settings, scripted
 
@@ -552,10 +552,10 @@ def test_goal_api_validates_post_and_patch_bodies(client: TestClient) -> None:
 def test_new_agent_does_not_inherit_legacy_owner_memory(
     client: TestClient, settings: Settings
 ) -> None:
-    owner = default_owner(settings.team_file)
-    legacy = user_memory_path(settings.data_dir, owner)
+    client.put("/api/setup/name", json={"name": "Alex"})
+    legacy = user_memory_path(settings.data_dir, "Alex")
     legacy.parent.mkdir(parents=True, exist_ok=True)
-    legacy.write_text(f"# Gelernt über {owner}\n\n- Alte gemeinsame Notiz\n", encoding="utf-8")
+    legacy.write_text("# Gelernt über Alex\n\n- Alte gemeinsame Notiz\n", encoding="utf-8")
     payload = {
         "name": "Frischer Agent",
         "tagline": "Neu",

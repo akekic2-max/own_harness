@@ -11,6 +11,8 @@ type Mail = { to: string; text: string };
 type Fixtures = {
   /** Ist schon ein Schlüssel hinterlegt? Ohne beginnt die App mit der Einrichtung. */
   hasModelKey: boolean;
+  /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
+  hasName: boolean;
   model: FakeModel;
   backend: void;
   /** Die nachgestellte Mail-App: liefert, was wirklich verschickt wurde. */
@@ -20,6 +22,7 @@ type Fixtures = {
 /** Jeder Test bekommt einen frischen Agent und ein eigenes nachgestelltes KI-Modell. */
 export const test = base.extend<Fixtures>({
   hasModelKey: [true, { option: true }],
+  hasName: [true, { option: true }],
 
   model: async ({}, use) => {
     const model = new FakeModel();
@@ -29,8 +32,8 @@ export const test = base.extend<Fixtures>({
   },
 
   backend: [
-    async ({ hasModelKey, model: _model }, use, info) => {
-      const backend = await startBackend({ hasModelKey });
+    async ({ hasModelKey, hasName, model: _model }, use, info) => {
+      const backend = await startBackend({ hasModelKey, hasName });
       await use();
       await backend.stop();
       // Ohne das Protokoll des Agents ist ein Fehler auf GitHub schwer zu verstehen.

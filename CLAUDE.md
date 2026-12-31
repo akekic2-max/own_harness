@@ -13,6 +13,24 @@ gilt `AGENTS.md`.
 - Lässt sich ein Tool nicht testen, etwa weil ein API-Schlüssel oder eine Anmeldung fehlt, gilt es
   als nicht funktionierend. Claude nennt dann das Tool und was für den Test gebraucht wird.
 
+## Nichts Persönliches ins Repository
+
+Das Repository ist öffentlich, und jede Installation beginnt mit seinem Inhalt.
+
+- Hinein kommt nur, was das Projekt selbst betrifft. Nie hinein kommen Angaben über eine echte Person,
+  ihre Firma, ihre Kunden oder andere Projekte, also Namen, E-Mail-Adressen, Benutzerordner, echtes
+  Firmenwissen und Zugangsdaten.
+- Was in Chats mit Claude zur Sprache kommt, bleibt dort: persönliche Pläne und Vorlieben, eigene Geräte,
+  Konten und Abos, wörtliche Zitate, geteilte Dateien. Ins Repository kommt nur die Entscheidung für das
+  Projekt, sachlich und ohne Bezug auf die Person.
+- Das gilt für jede Datei, besonders für Markdown wie Pläne, Notizen und Anleitungen, und auch für
+  Kommentare, Tests, Beispiele, Bilder, Commits und Texte von Pull Requests.
+- Vor jedem Commit prüft Claude die Änderungen darauf. Im Zweifel bleibt eine Angabe draußen.
+- Beispiele und Tests nutzen erfundene Namen wie „Mia“ oder „Rösterei Nordhang“.
+- Was die App über eine Person wissen muss, fragt sie bei der Einrichtung und speichert es im
+  Datenordner.
+- Ausnahme ist die GitHub-Adresse des Repositorys, weil die Installation sie braucht.
+
 ## Skills nutzen
 
 - Nutze beim Bau von Tools die Skills von Matt Pocock (Plugin `mattpocock-skills`).

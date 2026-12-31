@@ -47,6 +47,7 @@ def scripted(*replies: str | AIMessage) -> ScriptedModel:
 
 def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
+        "admin_name": "Alex",
         "agent_model": "deepseek-v4.1-flash",
         "api_key": None,
         "base_url": "https://opencode.ai/inference/go/openai/v1",

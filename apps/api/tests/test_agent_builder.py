@@ -220,7 +220,7 @@ def test_create_agent_persists_workspace_and_lists_custom(
     created = response.json()
     assert created["id"].startswith("newsletter-agent-")
     assert created["name"] == "Newsletter-Agent"
-    assert created["owner"] == "Admir"
+    assert created["owner"] == "Alex"
     assert created["custom"] is True
     assert created["template"]["color"] == "#2563eb"
     assert created["template"]["tagline"] == NEW_AGENT["tagline"]
@@ -236,13 +236,13 @@ def test_create_agent_persists_workspace_and_lists_custom(
     assert (workspace / "memories" / "user" / "AGENTS.md").read_text(encoding="utf-8") == (
         "# Gedächtnis von Newsletter-Agent\n"
     )
-    assert not (tmp_path / "users" / "admir" / "user_memory.md").exists()
+    assert not (tmp_path / "users" / "alex" / "user_memory.md").exists()
 
     records = json.loads((tmp_path / "custom_agents.json").read_text(encoding="utf-8"))
     assert len(records) == 1
     assert records[0]["id"] == created["id"]
     assert records[0]["name"] == "Newsletter-Agent"
-    assert records[0]["owner"] == "Admir"
+    assert records[0]["owner"] == "Alex"
     assert records[0]["label"] == "Newsletter"
     assert records[0]["created_at"]
 

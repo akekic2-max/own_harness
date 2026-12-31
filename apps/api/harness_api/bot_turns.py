@@ -7,7 +7,7 @@ another bot. It happens only here.
 import logging
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from harness_api import oauth
@@ -177,8 +177,9 @@ class BotTurns:
         if profile is None:
             msg = "Bot nicht gefunden"
             raise RuntimeError(msg)
+        # Auch der gefragte Bot arbeitet für die Person, die gerade chattet.
         turn = await self.prepare(
-            profile,
+            replace(profile, owner=asking.owner),
             consult_message(asking.name, asking.owner, question),
             consulted_by=asking.name,
         )

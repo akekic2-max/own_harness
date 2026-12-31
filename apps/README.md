@@ -89,6 +89,10 @@ Am Ende steht der fertige Bot, auf Wunsch mit einer kurzen Tour. Unter „Einste
 Danach kommt die Einrichtung nicht wieder, auch nicht in einem neuen Fenster. Für einen Agent auf einem
 Server gibt man dort nur noch einmal Adresse und Zugangscode ein.
 
+**Dein Name:** Auf dem eigenen Gerät fragt die Einrichtung danach, auf einem Server das Skript. Die Bots
+sprechen dich damit an, und er geht mit jeder Anfrage an den gewählten KI-Anbieter. Ändern lässt er sich
+unter „Einstellungen“ → „Profil“. Mitgeliefert wird kein Name.
+
 ## Auf einem Server installieren
 
 Du brauchst einen Server mit Ubuntu oder Debian (4 GB Arbeitsspeicher reichen für den Anfang) und ein
@@ -176,7 +180,7 @@ Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:
 - `apps/api/agents/<vorlage>/instructions.md`: Anweisungen (für den Agent schreibgeschützt)
 - `apps/api/agents/<vorlage>/skills/<name>/SKILL.md`: Arbeitsabläufe
 - `apps/api/agents/<vorlage>/subagents/<name>/`: Subagents (z. B. `web-recherche`)
-- `apps/api/team.toml`: wer welchen Agent mit welcher Vorlage hat
+- `apps/api/team.toml`: mit welchen Agents und Vorlagen jede Installation beginnt
 
 Beim ersten Chat wird die Vorlage nach `~/.marketing-harness/agents/<id>/` kopiert. Dort liegen die
 Anweisungen in `instructions.md` (schreibgeschützt); was der Agent über dich gelernt hat, steht in
