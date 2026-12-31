@@ -249,7 +249,12 @@ Unter Windows öffnet sich die Oberfläche als eigene App.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
    - Reicht auch für die Einrichtung: Einzelne Fragen, etwa beim Anlegen eines Bots, stellt
      `claude_model.py`. Der Kurator braucht Werkzeuge und geht deshalb noch nicht.
-21. **ChatGPT-Abo und OpenAI** – in der Einrichtung und den Einstellungen.
+21. **Deep Agents aktuell halten** – die App lädt Deep Agents als Paket von PyPI statt aus `libs/`.
+   - Dependabot prüft montags auf neue Versionen und öffnet einen Pull Request (`.github/dependabot.yml`).
+     Er kümmert sich nur um Deep Agents.
+   - Geräte laden beim Update nur noch `apps/` herunter.
+   - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
+22. **ChatGPT-Abo und OpenAI** – in der Einrichtung und den Einstellungen.
    - Weg: „Sign in with ChatGPT“ für Open-Source-Programme. `chatgpt_login.py` meldet an und erneuert,
      `openai_models.py` bringt Anfragen in die Form, die OpenAI beim Abo verlangt. Nicht genommen:
      `_ChatOpenAICodex` aus LangChain, das nutzt eine interne Adresse, die OpenAI dafür verbietet.
