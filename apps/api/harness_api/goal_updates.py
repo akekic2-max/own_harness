@@ -7,13 +7,13 @@ and shown on the goals dashboard; the goal file itself keeps the canonical forma
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
-from harness_api.goals import Goal, list_goals
+from harness_api.goal_book import GoalBook
+from harness_api.goals import Goal
 from harness_api.store import Store
 
 GOAL_UPDATE_TOOL_NAME = "ziel_update"
@@ -83,7 +83,7 @@ def find_goal(goals: Sequence[Goal], ziel: str) -> Goal | None:
 
 def record_goal_update(
     store: Store,
-    workspace: Path,
+    goals: GoalBook,
     agent_id: str,
     *,
     ziel: str,
@@ -106,7 +106,7 @@ def record_goal_update(
     needs_user = _optional(braucht_dich)
     if needs_user is not None and len(needs_user) > NEEDS_USER_MAX_CHARS:
         return _failed(f"'braucht_dich' darf höchstens {NEEDS_USER_MAX_CHARS} Zeichen lang sein.")
-    goal = find_goal(list_goals(workspace), needle)
+    goal = find_goal(goals.of(agent_id), needle)
     if goal is None:
         return _failed(f"Unbekanntes Ziel: {needle}.")
     store.create_goal_update(
@@ -126,12 +126,12 @@ def record_goal_update(
 def build_goal_update_tool(
     agent_id: str,
     store: Store,
-    workspace: Path,
+    goals: GoalBook,
     *,
     source: str = "heartbeat",
     routine_run_at: str | None = None,
 ) -> BaseTool:
-    """Create the ziel_update tool bound to the bot, its workspace and the store."""
+    """Create the ziel_update tool bound to the bot, the goals and the store."""
 
     def ziel_update(
         ziel: str,
@@ -142,7 +142,7 @@ def build_goal_update_tool(
         """Report progress on one active goal for the person."""
         return record_goal_update(
             store,
-            workspace,
+            goals,
             agent_id,
             ziel=ziel,
             getan=getan,

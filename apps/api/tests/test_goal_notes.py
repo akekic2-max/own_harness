@@ -38,7 +38,7 @@ def add_goal_with_note(client: TestClient, tmp_path: Path) -> Path:
     """Create a goal and append a note the way a bot does."""
     body = {"title": "Newsletter", "desired_outcome": "Erschienen.", "next_step": "Entwerfen."}
     slug = client.post(GOALS, json=body).json()["slug"]
-    path = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "goals" / f"{slug}.md"
+    path = tmp_path / "ziele" / slug / "ziel.md"
     path.write_text(f"{path.read_text(encoding='utf-8')}\n## Notes\n{NOTE}\n", encoding="utf-8")
     return path
 
@@ -141,6 +141,7 @@ def dream_with(settings: Settings, tmp_path: Path, *replies: str | AIMessage) ->
     with TestClient(create_app(settings, engine)) as client:
         add_goal_with_note(client, tmp_path)
         folder = tmp_path / "agents" / "kampagnen" / "memories" / "user"
+        folder.mkdir(parents=True)
         memory = f"{MEMORY_HEADER}\n## Entscheidungen\n{RUBRICS}\n"
         (folder / "AGENTS.md").write_text(memory, encoding="utf-8")
         forget_dreaming_task(client)
@@ -224,12 +225,13 @@ def test_project_fact_left_in_the_memory_is_handed_back(settings: Settings, tmp_
         settings,
         tmp_path,
         "Rubriken gelten dauerhaft und bleiben.",
-        writes("/memories/user/goals/newsletter.md", goal),
+        writes("/ziele/newsletter/ziel.md", goal),
         writes("/memories/user/AGENTS.md", MEMORY_HEADER),
         "Verschoben.",
     )
     assert "Rubriken" not in (folder / "AGENTS.md").read_text(encoding="utf-8")
-    assert "Rubriken" in (folder / "goals" / "newsletter.md").read_text(encoding="utf-8")
+    stored = tmp_path / "ziele" / "newsletter" / "ziel.md"
+    assert "Rubriken" in stored.read_text(encoding="utf-8")
     assert not (folder / "archiv.md").exists()
 
 
@@ -255,13 +257,6 @@ def test_buffer_of_a_project_without_goal_stays(client: TestClient, tmp_path: Pa
     assert dream(client).last_status == "ok"
 
     assert BUFFER_NOTE in buffer.read_text(encoding="utf-8")
-
-
-def test_goal_named_with_underscore_can_be_edited(client: TestClient, tmp_path: Path) -> None:
-    path = add_goal_with_note(client, tmp_path)
-    path.rename(path.with_name("messestand_mai.md"))
-
-    assert client.patch(f"{GOALS}/messestand_mai", json={"status": "paused"}).status_code == 200
 
 
 @pytest.mark.parametrize(

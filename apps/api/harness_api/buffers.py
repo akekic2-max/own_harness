@@ -30,6 +30,13 @@ def delete_project_buffer(workspace: Path, slug: str) -> None:
     (projects_dir(workspace) / f"{slug}.md").unlink(missing_ok=True)
 
 
+def rename_project_buffer(workspace: Path, slug: str, new_slug: str) -> None:
+    """Keep the notes with their project when its goal gets another name."""
+    path = projects_dir(workspace) / f"{slug}.md"
+    if path.is_file():
+        path.replace(path.with_name(f"{new_slug}.md"))
+
+
 def has_notes(workspace: Path) -> bool:
     """Return whether any buffer holds a note that dreaming has not worked in yet."""
     return any(_notes(path) for path in [buffer_path(workspace), *project_buffers(workspace)])

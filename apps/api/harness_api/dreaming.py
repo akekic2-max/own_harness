@@ -10,7 +10,8 @@ from pathlib import Path
 
 from harness_api import goals as goals_module
 from harness_api.buffers import has_notes, project_buffers, project_notes, reset_project_buffer
-from harness_api.goals import list_goals
+from harness_api.goal_book import GoalBook
+from harness_api.goals import Goal
 from harness_api.routine_task import Ask, NothingToDoError, RoutineTask
 from harness_api.store import Routine, Store
 
@@ -20,9 +21,8 @@ EMPTY_BUFFER_MESSAGE = "Keine neuen Notizen – nichts zu verdichten."
 DREAMING_PROMPT = (
     "Routine Dreaming: Nutze jetzt den Skill dreaming. Verdichte /memories/user/buffer.md in "
     "/memories/user/AGENTS.md, pflege jeden Projekt-Buffer unter /memories/user/projects/ in das "
-    "passende Ziel unter /memories/user/goals/ ein und verschiebe Projektbezogenes aus AGENTS.md "
-    "dorthin. "
-    "Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
+    "passende Ziel /ziele/<slug>/ziel.md ein und verschiebe Projektbezogenes aus AGENTS.md "
+    "dorthin. Arbeite selbstständig ohne Rückfragen; es liest niemand mit."
 )
 ARCHIVE_NAME = "archiv.md"
 ARCHIVE_HEADER = "# Archiv\n\nEinträge, die beim Dreaming entfallen sind.\n"
@@ -55,9 +55,10 @@ _SAME_ENTRY_SHARE = 0.5
 class Dreaming(RoutineTask):
     """Sort the notes and make sure that none of them gets lost."""
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, goals: GoalBook) -> None:
         """Keep the store, which remembers the task of the last successful run."""
         self.store = store
+        self.goals = goals
 
     # Der nächtliche Lauf kostet einen Modellaufruf und startet deshalb nur, wenn es etwas zu tun
     # gibt. Ein geänderter Auftrag gilt auch für das vorhandene Gedächtnis: einmal neu sortieren.
@@ -74,61 +75,65 @@ class Dreaming(RoutineTask):
         self, routine: Routine, workspace: Path, message: str, ask: Ask
     ) -> tuple[str, str | None]:
         """Let the bot sort and correct once, then archive what is missing and empty the buffers."""
-        before = entries(workspace)
+
+        # Der Bot ändert die Ziele während des Laufs. Deshalb wird jedes Mal neu gelesen.
+        def goals() -> list[Goal]:
+            return self.goals.of(routine.agent_id)
+
+        before = entries(workspace, goals())
         answer, error = await ask(message)
-        lost = missing(before, kept_texts(workspace))
-        correction = follow_up(lost, project_mentions(workspace))
-        remembered = [*before, *entries(workspace)]
+        lost = missing(before, kept_texts(workspace, goals()))
+        correction = follow_up(lost, project_mentions(workspace, goals()))
+        remembered = [*before, *entries(workspace, goals())]
         if correction and not error:
             _, error = await ask(correction)
-        kept = kept_texts(workspace)
+        kept = kept_texts(workspace, goals())
         # Nach einem Fehler bleiben die Buffer stehen und kommen beim nächsten Lauf wieder dran.
         if error:
-            kept += entries(workspace)
+            kept += entries(workspace, goals())
         dropped = missing(remembered, kept)
         if dropped:
             archive(workspace, list(dict.fromkeys(dropped)), goals_module.today())
         if error:
             return answer, error
-        clear_goal_buffers(workspace, before, goals_module.today())
+        clear_goal_buffers(workspace, goals(), before, goals_module.today())
         # Erst nach einem gelungenen Lauf gilt der neue Auftrag als erledigt.
         if message != routine.prompt:
             self.store.update_routine(routine.id, prompt=message)
         return answer, None
 
 
-def entries(workspace: Path, skip: Sequence[Path] = ()) -> list[str]:
+def entries(workspace: Path, goals: list[Goal], skip: Sequence[Path] = ()) -> list[str]:
     """Return every remembered entry: bot memory, all buffers and the notes of all goals."""
     folder = workspace / "memories" / "user"
     texts = [_without_summary(_read(folder / "AGENTS.md")), _read(folder / "buffer.md")]
     texts += [_read(path) for path in project_buffers(workspace) if path not in skip]
-    texts += [goal.notes for goal in list_goals(workspace)]
+    texts += [goal.notes for goal in goals]
     found = [_ENTRY.match(line) for text in texts for line in text.splitlines()]
     return [match.group(1).strip() for match in found if match]
 
 
 # Ein erledigter Schritt aus dem Projekt-Buffer steht danach oft nur noch im Stand des Ziels. Der
 # Buffer eines Ziels zählt nicht, weil der Code ihn nach dem Lauf leert.
-def kept_texts(workspace: Path) -> list[str]:
+def kept_texts(workspace: Path, goals: list[Goal]) -> list[str]:
     """Return everything that remains after the run, including the state of the goals."""
-    goals = list_goals(workspace)
     states = [text for goal in goals for text in (goal.current_state, goal.next_step)]
-    return [*entries(workspace, skip=goal_buffers(workspace)), *states]
+    return [*entries(workspace, goals, skip=goal_buffers(workspace, goals)), *states]
 
 
-def goal_buffers(workspace: Path) -> list[Path]:
+def goal_buffers(workspace: Path, goals: list[Goal]) -> list[Path]:
     """Return the project buffers that belong to an existing goal."""
-    slugs = {goal.slug for goal in list_goals(workspace)}
+    slugs = {goal.slug for goal in goals}
     return [path for path in project_buffers(workspace) if path.stem in slugs]
 
 
 # Kam während des Laufs etwas Neues dazu, bleibt es für morgen stehen. Hat der Bot eine alte Notiz
 # nur umgestellt, enthält ein bekannter Text schon alle ihre Wörter; dann kann sie weg.
-def clear_goal_buffers(workspace: Path, before: list[str], day: str) -> None:
+def clear_goal_buffers(workspace: Path, goals: list[Goal], before: list[str], day: str) -> None:
     """Empty the buffers of all goals after their notes were worked in."""
-    known = [*before, *kept_texts(workspace)]
+    known = [*before, *kept_texts(workspace, goals)]
     known_words = [_all_words(text) for text in known]
-    for path in goal_buffers(workspace):
+    for path in goal_buffers(workspace, goals):
         left = [
             note
             for note in project_notes(path)
@@ -144,9 +149,9 @@ def missing(before: list[str], after: list[str]) -> list[str]:
 
 
 # Ob eine Zeile wirklich projektbezogen ist, entscheidet der Bot. Der Code findet nur Kandidaten.
-def project_mentions(workspace: Path) -> list[str]:
+def project_mentions(workspace: Path, goals: list[Goal]) -> list[str]:
     """Return the lines of the bot's general memory that name one of its projects."""
-    names = [goal.title for goal in list_goals(workspace)]
+    names = [goal.title for goal in goals]
     names += [path.stem for path in project_buffers(workspace)]
     name_words = _long_words(" ".join(names))
     memory = _read(workspace / "memories" / "user" / "AGENTS.md")

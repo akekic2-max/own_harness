@@ -1,10 +1,12 @@
-"""Long-term goals of a bot, stored as Markdown under `memories/user/goals/`."""
+"""What a goal is and how its Markdown file looks.
+
+Where the files are and which bots work on a goal is only known to `goal_book.py`.
+"""
 
 import re
 import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, datetime
-from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -13,8 +15,11 @@ from harness_api.berlin_time import BERLIN
 
 GOAL_STATUSES = ("active", "paused", "completed", "abandoned")
 DEFAULT_STATUS = "active"
+# Unter diesem Pfad kennt jeder Bot seine Ziele, siehe BASE_PROMPT. Wo sie wirklich liegen, weiß nur
+# `goal_book.py`.
+GOALS_PATH = "/ziele"
+GOAL_FILE = "ziel.md"
 NEW_GOAL_STATE = "Noch nicht begonnen."
-_SLUG_RE = re.compile(r"^[a-z0-9_-]+$")
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",
     "abschlusskriterium": "desired_outcome",
@@ -31,7 +36,7 @@ _LEGACY_STATUS_RE = re.compile(r"^Status:\s*(\S+)\s*$", flags=re.IGNORECASE | re
 
 @dataclass(frozen=True)
 class Goal:
-    """One long-term goal of a bot."""
+    """One long-term goal of the company."""
 
     slug: str
     title: str
@@ -144,9 +149,9 @@ def slugify(value: str, fallback: str = "ziel") -> str:
     return slug[:60].strip("-") or fallback
 
 
-def goals_dir(workspace: Path) -> Path:
-    """Return the folder holding a bot's goal files."""
-    return workspace / "memories" / "user" / "goals"
+def goal_path(slug: str) -> str:
+    """Return the path under which a bot sees a goal."""
+    return f"{GOALS_PATH}/{slug}/{GOAL_FILE}"
 
 
 def render_goal(goal: Goal) -> str:
@@ -167,148 +172,32 @@ def render_goal(goal: Goal) -> str:
     )
 
 
-def write_goal(
-    workspace: Path,
-    title: str,
-    desired_outcome: str,
-    next_step: str,
-    current_state: str | None = None,
+def new_goal(
+    slug: str, title: str, desired_outcome: str, next_step: str, current_state: str | None = None
 ) -> Goal:
-    """Create a new active goal file with a unique slug and return the goal."""
-    clean_title = " ".join(title.split())
-    clean_outcome = desired_outcome.strip()
-    clean_step = next_step.strip()
-    clean_state = (
-        current_state.strip() if current_state and current_state.strip() else NEW_GOAL_STATE
-    )
-    folder = goals_dir(workspace)
-    folder.mkdir(parents=True, exist_ok=True)
-    base = slugify(clean_title)
-    slug = base
-    counter = 2
-    while (folder / f"{slug}.md").exists():
-        slug = f"{base}-{counter}"
-        counter += 1
-    created = today()
-    goal = Goal(
+    """Return a goal that starts today."""
+    return Goal(
         slug=slug,
-        title=clean_title,
+        title=" ".join(title.split()),
         status=DEFAULT_STATUS,
-        created=created,
-        updated=created,
-        desired_outcome=clean_outcome,
-        current_state=clean_state,
-        next_step=clean_step,
-    )
-    (folder / f"{slug}.md").write_text(render_goal(goal), encoding="utf-8", newline="\n")
-    return goal
-
-
-def update_goal(
-    workspace: Path,
-    slug: str,
-    *,
-    title: str | None = None,
-    status: str | None = None,
-    desired_outcome: str | None = None,
-    current_state: str | None = None,
-    next_step: str | None = None,
-) -> Goal | None:
-    """Update only the given fields of a goal, keeping created and setting updated.
-
-    Returns None when the slug is invalid or the goal does not exist.
-    """
-    if not _SLUG_RE.fullmatch(slug):
-        return None
-    path = goals_dir(workspace) / f"{slug}.md"
-    if not path.is_file():
-        return None
-    if status is not None:
-        candidate = status.strip().lower()
-        if candidate not in GOAL_STATUSES:
-            msg = f"Invalid goal status: {status}"
-            raise ValueError(msg)
-        status = candidate
-    clean_title: str | None = None
-    if title is not None:
-        clean_title = " ".join(title.split())
-        if not clean_title:
-            msg = "title must not be empty"
-            raise ValueError(msg)
-    current = _parse_goal(slug, path.read_text(encoding="utf-8"), _mtime_date(path))
-    goal = replace(
-        current,
-        title=clean_title if clean_title is not None else current.title,
-        status=status if status is not None else current.status,
-        desired_outcome=(
-            desired_outcome.strip() if desired_outcome is not None else current.desired_outcome
-        ),
-        current_state=(
-            current_state.strip() if current_state is not None else current.current_state
-        ),
-        next_step=next_step.strip() if next_step is not None else current.next_step,
+        created=today(),
         updated=today(),
+        desired_outcome=desired_outcome.strip(),
+        current_state=(current_state or "").strip() or NEW_GOAL_STATE,
+        next_step=next_step.strip(),
     )
-    path.write_text(render_goal(goal), encoding="utf-8", newline="\n")
-    return goal
 
 
-def list_goals(workspace: Path) -> list[Goal]:
-    """Read all goal files in slug order, tolerating missing sections and unknown statuses."""
-    folder = goals_dir(workspace)
-    if not folder.is_dir():
-        return []
-    goals: list[Goal] = []
-    for path in sorted(folder.glob("*.md"), key=_path_sort_key):
-        try:
-            text = path.read_text(encoding="utf-8")
-            modified = _mtime_date(path)
-        except OSError:
-            continue
-        goals.append(_parse_goal(path.stem, text, modified))
-    return goals
+def changed_goal(goal: Goal, changes: GoalUpdate) -> Goal:
+    """Return the goal with the given fields changed, updated today."""
+    return replace(goal, **changes.model_dump(exclude_none=True), updated=today())
 
 
-def delete_goal(workspace: Path, slug: str) -> None:
-    """Delete one goal file."""
-    (goals_dir(workspace) / f"{slug}.md").unlink(missing_ok=True)
-
-
-def goal_paths(workspace: Path) -> list[str]:
-    """Return the virtual memory paths of all existing goal files, sorted."""
-    folder = goals_dir(workspace)
-    if not folder.is_dir():
-        return []
-    return [
-        f"/memories/user/goals/{path.name}"
-        for path in sorted(folder.glob("*.md"), key=_path_sort_key)
-    ]
-
-
-def migrate_goal_files(workspace: Path) -> None:
-    """Convert legacy goal files without frontmatter to the canonical format."""
-    folder = goals_dir(workspace)
-    if not folder.is_dir():
-        return
-    for path in sorted(folder.glob("*.md")):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        # Speichert der Bot gerade, ist die Datei kurz leer. Sie jetzt umzuschreiben, würde das
-        # Ziel löschen.
-        if not text.strip():
-            continue
-        if _repair_header(text) == text and _has_frontmatter(text) and _canonical_dates(text):
-            continue
-        modified = _mtime_date(path)
-        goal = _parse_goal(path.stem, text, modified)
-        path.write_text(render_goal(goal), encoding="utf-8", newline="\n")
-
-
-def normalize_goal_files(workspace: Path) -> None:
-    """Rewrite goal files whose frontmatter drifted from the spec (e.g. text after a date)."""
-    migrate_goal_files(workspace)
+# Bots bearbeiten die Datei mit Textwerkzeugen und lassen dabei auch mal Teile weg oder schreiben
+# etwas dazu. „parse_goal“ liest das trotzdem, aber beim nächsten Bot-Lauf soll es wieder stimmen.
+def is_canonical(text: str) -> bool:
+    """Return whether a goal file has the exact header the format asks for."""
+    return _repair_header(text) == text and _has_frontmatter(text) and _canonical_dates(text)
 
 
 def _canonical_dates(text: str) -> bool:
@@ -319,20 +208,6 @@ def _canonical_dates(text: str) -> bool:
         or (isinstance(meta.get(key), str) and _ISO_DATE_RE.fullmatch(str(meta.get(key)).strip()))
         for key in ("created", "updated")
     )
-
-
-def _mtime_date(path: Path) -> str:
-    """Return a file's modification date in Europe/Berlin as an ISO date string."""
-    return datetime.fromtimestamp(path.stat().st_mtime, tz=BERLIN).date().isoformat()
-
-
-def _path_sort_key(path: Path) -> tuple[str, int]:
-    """Sort goals by their base slug, with numbered collision suffixes in numeric order."""
-    stem = path.stem
-    match = re.fullmatch(r"(.+)-(\d+)", stem)
-    if match:
-        return (match.group(1), int(match.group(2)))
-    return (stem, 0)
 
 
 # Bots schreiben das Ende des Dateikopfs manchmal in die letzte Zeile: „updated: 2026-12-23---“.
@@ -399,7 +274,7 @@ def _status_or_default(value: object) -> str:
     return DEFAULT_STATUS
 
 
-def _parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
+def parse_goal(slug: str, text: str, fallback_date: str) -> Goal:
     """Parse one goal file tolerantly."""
     meta, body = _split_frontmatter(text)
     lines = body.splitlines()

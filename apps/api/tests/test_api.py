@@ -343,7 +343,7 @@ def test_library_lists_finished_drafts_but_no_internal_notes(
         "entwuerfe/herbst/plan.md",
         "entwuerfe/daten.json",
         "notizen.md",
-        "memories/user/goals/ziel.md",
+        "ziele/messe/ziel.md",
         "memories/user/entwuerfe/notiz.md",
         "skills/texten/SKILL.md",
     ):

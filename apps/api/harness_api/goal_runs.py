@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 # Zusatz für „Jetzt daran arbeiten“ und für Antworten: derselbe Auftrag, aber nur für ein Ziel.
 SINGLE_GOAL_TEMPLATE = (
     "\n\nAusnahme für diesen Lauf: Bearbeite und melde nur das Ziel „{title}“ "
-    "(/memories/user/goals/{slug}.md). Lass alle anderen Ziele unverändert."
+    "(/ziele/{slug}/ziel.md). Lass alle anderen Ziele unverändert."
 )
 APPROVAL_FIRST_MESSAGE = (
     "Entscheide zuerst über die offene Freigabe. Danach kann der Bot weiterarbeiten."

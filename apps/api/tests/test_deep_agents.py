@@ -15,7 +15,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.engine.base import McpServer, TurnRequest
 from harness_api.engine.deep_agents import DeepAgentsEngine, resolve_model_id
-from harness_api.goals import write_goal
 from harness_api.knowledge import add_document, bot_memory_path, user_memory_path
 from harness_api.main import create_app
 from harness_api.profiles import load_profiles
@@ -584,18 +583,9 @@ def test_build_agent_memory_includes_goal_files(
     settings = make_settings(tmp_path)
     profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
     workspace = prepare_workspace(tmp_path, profile)
-    write_goal(
-        workspace,
-        "Newsletter-Rhythmus",
-        "Jeden Monat erscheint ein fertiger Newsletter.",
-        "Redaktionsplan mit der Person abstimmen.",
-    )
-    write_goal(
-        workspace,
-        "Reichweite steigern",
-        "Die Öffnungsrate steigt um zehn Prozent.",
-        "Aktuelle Öffnungsraten auswerten.",
-    )
+    goals = {
+        slug: tmp_path / "ziele" / slug for slug in ("newsletter-rhythmus", "reichweite-steigern")
+    }
     captured: dict[str, object] = {}
 
     def fake_create(**kwargs: object) -> object:
@@ -604,7 +594,7 @@ def test_build_agent_memory_includes_goal_files(
 
     monkeypatch.setattr(deep_agents_module, "create_deep_agent", fake_create)
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: scripted())
-    engine.build_agent(TurnRequest(profile, workspace, "sess-1", False, "hi"), [])
+    engine.build_agent(TurnRequest(profile, workspace, "sess-1", False, "hi", goals=goals), [])
 
     assert captured["memory"] == [
         "/instructions.md",
@@ -612,6 +602,6 @@ def test_build_agent_memory_includes_goal_files(
         "/wissen/markenprofil.md",
         "/memories/user/AGENTS.md",
         "/memories/user/buffer.md",
-        "/memories/user/goals/newsletter-rhythmus.md",
-        "/memories/user/goals/reichweite-steigern.md",
+        "/ziele/newsletter-rhythmus/ziel.md",
+        "/ziele/reichweite-steigern/ziel.md",
     ]

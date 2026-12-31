@@ -4,8 +4,9 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from harness_api import goals as goals_module
+from harness_api.goal_book import GoalBook
 from harness_api.goals import Goal
-from harness_api.routine_task import Ask, NothingToDoError, RoutineTask
+from harness_api.routine_task import NothingToDoError, RoutineTask
 from harness_api.store import Routine, Store
 
 HEARTBEAT_NAME = "Heartbeat"
@@ -13,7 +14,7 @@ HEARTBEAT_KIND = "heartbeat"
 NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
 HEARTBEAT_PROMPT_TEMPLATE = (
     "Heartbeat ({heute}): Treibe deine aktiven Ziele voran. Es liest gerade niemand mit; stelle "
-    "keine Rückfragen im Chat. Für jedes Ziel mit status active in /memories/user/goals/: "
+    "keine Rückfragen im Chat. Für jedes Ziel mit status active in /ziele/<slug>/ziel.md: "
     "1) Erledige den Next step, wenn du ihn ohne die Person schaffst (interne Arbeit wie "
     "Recherche im Firmenwissen, Entwürfe, Pläne, Auswertungen). Lege Ergebnisse als Datei unter "
     "/entwuerfe/<name>.md ab (nicht unter /memories/), damit sie in deiner Bibliothek erscheinen, "
@@ -61,31 +62,22 @@ class Heartbeat(RoutineTask):
     fresh_thread = False
     reports_goals = True
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, goals: GoalBook) -> None:
         """Keep the store, which holds the person's answers about goals."""
         self.store = store
+        self.goals = goals
 
     # Der Auftrag enthält das heutige Datum. Er wird gespeichert, damit die App den aktuellen zeigt.
     def message(self, routine: Routine, workspace: Path) -> str:
         """Store and return today's task with new answers; skip without active goals."""
-        active = [goal for goal in goals_module.list_goals(workspace) if goal.status == "active"]
+        del workspace
+        active = [goal for goal in self.goals.of(routine.agent_id) if goal.status == "active"]
         if not active:
             raise NothingToDoError(NO_ACTIVE_GOALS_MESSAGE)
         prompt = heartbeat_prompt()
         if prompt != routine.prompt:
             self.store.update_routine(routine.id, prompt=prompt)
         return prompt + self.answers(routine.agent_id, active)
-
-    async def run(
-        self, routine: Routine, workspace: Path, message: str, ask: Ask
-    ) -> tuple[str, str | None]:
-        """Let the bot work, then keep its goal files in the right format."""
-        del routine
-        result = await ask(message)
-        # Der Bot schreibt manchmal eine Bemerkung hinter ein Datum. Die App könnte es dann nicht
-        # lesen.
-        goals_module.normalize_goal_files(workspace)
-        return result
 
     # Antworten, zu denen der Bot noch nichts Neues gemeldet hat, stehen im nächsten Auftrag.
     def answers(self, agent_id: str, goals: Iterable[Goal]) -> str:

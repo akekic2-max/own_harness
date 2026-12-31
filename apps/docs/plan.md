@@ -253,6 +253,12 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Er kümmert sich nur um Deep Agents.
    - Geräte laden beim Update nur noch `apps/` herunter.
    - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
+22. **Gemeinsame Unternehmensziele** – an einem Ziel können später mehrere Bots verschiedener Personen
+   arbeiten. Der Aufbau kommt in kleinen Schritten.
+   - ✅ Ablage: Ein Ziel gehört der Firma, nicht mehr einem Bot. Es liegt unter `ziele/<slug>/ziel.md` und
+     bleibt eine Datei, weil beide Engines sie so bearbeiten können (`goal_book.py`). Ersetzt den Ort aus 4d.
+   - Wer daran arbeitet, steht in der Tabelle `goal_bots`. In der Datei könnte ein Bot sich selbst eintragen.
+   - Danach: mehrere Bots je Ziel, vorschlagen und starten, selbst weiterarbeiten, Messwerte.
 
 ## Prüfung pro Schritt
 

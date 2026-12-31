@@ -330,7 +330,7 @@ def test_custom_agent_chat_uses_its_instructions(
         assert "Newsletter-Agent" in system_prompt
         assert "/wissen/organization_memory.md" in system_prompt
         assert "/memories/user/AGENTS.md" in system_prompt
-        assert "/memories/user/goals/<slug>.md" in system_prompt
+        assert "/ziele/<slug>/ziel.md" in system_prompt
         assert "completed erst, wenn die Abschlusskriterien aus Desired outcome erfüllt sind" in (
             system_prompt
         )

@@ -14,11 +14,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.engine import deep_agents as deep_agents_module
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.goals import write_goal
 from harness_api.main import create_app
 from harness_api.routines import WAITING_MESSAGE
 from harness_api.store import Store
-from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, scripted
 
 SEND = "mail_send-email"
@@ -385,13 +383,8 @@ def test_group_chat_offers_only_always_allowed_actions(
 def test_heartbeat_pauses_and_reports_that_it_waits(
     client: TestClient, app: FastAPI, settings: Settings, model: ScriptedModel, outbox: Outbox
 ) -> None:
-    profile = app.state.routines.profiles["kampagnen"]
-    write_goal(
-        prepare_workspace(settings.data_dir, profile),
-        title="Newsletter",
-        desired_outcome="Versendet",
-        next_step="Senden",
-    )
+    goal = {"title": "Newsletter", "desired_outcome": "Versendet", "next_step": "Senden"}
+    client.post("/api/agents/kampagnen/goals", json=goal)
     model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Gesendet.")])
     routine = next(
         r for r in client.get("/api/agents/kampagnen/routines").json() if r["kind"] == "heartbeat"

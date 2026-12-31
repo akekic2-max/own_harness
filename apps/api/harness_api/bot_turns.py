@@ -18,6 +18,7 @@ from harness_api.consult import ConsultBot, ConsultService, consult_message
 from harness_api.engine import AgentEngine, McpServer, TurnRequest
 from harness_api.fal_orders import APP_KEY, ORDER_TOOL, OrderBook
 from harness_api.flagging import build_flag_tool
+from harness_api.goal_book import GoalBook
 from harness_api.goal_updates import build_goal_update_tool
 from harness_api.group_chat import profile_tagline
 from harness_api.model_access import OPENCODE
@@ -49,6 +50,7 @@ class BotTurns:
         bots: Bots,
         catalog: Mapping[str, CatalogApp],
         engines: Mapping[str, AgentEngine],
+        goals: GoalBook,
     ) -> None:
         """Connect the parts; `engines` holds one engine per provider and is filled at start."""
         self.settings = settings
@@ -57,6 +59,7 @@ class BotTurns:
         self.bots = bots
         self.catalog = catalog
         self.engines = engines
+        self.goals = goals
 
     # Das Modell eines Bots: das gewählte oder, ohne gültige Wahl, das Standardmodell.
     def model_choice(self, agent_id: str) -> dict[str, str | None]:
@@ -144,9 +147,10 @@ class BotTurns:
             effort=choice["effort"],
             consult=self._consult_service(profile, person) if can_consult else None,
             consulted_by=consulted_by,
+            goals=self.goals.folders(profile.id),
             flags=build_flag_tool(profile.id, self.store),
             goal_updates=(
-                build_goal_update_tool(profile.id, self.store, workspace) if heartbeat else None
+                build_goal_update_tool(profile.id, self.store, self.goals) if heartbeat else None
             ),
             language=language,
             allowed_tools=allowed,

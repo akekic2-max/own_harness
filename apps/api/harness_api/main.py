@@ -35,6 +35,7 @@ from harness_api.engine import AgentEngine
 from harness_api.engine.claude_code import ClaudeCodeEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine, ModelFactory
 from harness_api.fal_collector import FalCollector
+from harness_api.goal_book import GoalBook
 from harness_api.goal_routes import goal_router
 from harness_api.goal_runs import GoalRuns
 from harness_api.group_conversations import GroupConversations
@@ -102,13 +103,14 @@ def create_app(
     provider_source = providers or Providers(settings)
     # Je Anbieter eine Engine. Gefüllt wird das erst beim Start der App, siehe lifespan.
     holder: dict[str, AgentEngine] = {}
+    working: Counter[str] = Counter()
+    goals = GoalBook(settings.data_dir, store, lambda agent_id: working[agent_id] > 0)
     bots = Bots(settings.data_dir, profiles, store, people)
-    turns = BotTurns(settings, store, people, bots, catalog, holder)
+    turns = BotTurns(settings, store, people, bots, catalog, holder, goals)
     conversations = Conversations(store, people, bots, turns)
     groups = GroupConversations(store, people, bots, turns)
     slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
-    working: Counter[str] = Counter()
 
     # Zählt mit, welche Bots gerade arbeiten. Daraus weiß die Oberfläche, wessen Figur wach ist.
     def tracked(engines: Mapping[str, AgentEngine]) -> dict[str, AgentEngine]:
@@ -128,7 +130,7 @@ def create_app(
         }
         return frozenset(chats | group_chats)
 
-    heartbeat = Heartbeat(store)
+    heartbeat = Heartbeat(store, goals)
     runner = RoutineRunner(
         store=store,
         settings=settings,
@@ -136,7 +138,7 @@ def create_app(
         is_answering=conversations.is_answering,
         execute_turn=conversations.run,
         is_resting=people.is_resting,
-        tasks={DREAMING_KIND: Dreaming(store), HEARTBEAT_KIND: heartbeat},
+        tasks={DREAMING_KIND: Dreaming(store, goals), HEARTBEAT_KIND: heartbeat},
     )
     goal_runs = GoalRuns(store, runner, heartbeat)
     curator_runner = CuratorRunner(
@@ -213,12 +215,13 @@ def create_app(
             conversations,
             groups,
             slack,
+            goals,
             builder_source,
             working,
         )
     )
     app.include_router(workspace_router(settings.data_dir, bots, conversations))
-    app.include_router(goal_router(settings, store, bots, builder_source, goal_runs))
+    app.include_router(goal_router(settings, store, bots, goals, builder_source, goal_runs))
     app.include_router(routine_router(settings, store, bots, conversations, runner))
     app.include_router(knowledge_router(settings.data_dir, brand_source))
     app.include_router(learned_router(settings, store, people, bots, curator_runner))
@@ -229,6 +232,7 @@ def create_app(
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
+    app.state.goals = goals
     app.state.goal_runs = goal_runs
     app.state.curator = curator_runner
     app.state.store = store

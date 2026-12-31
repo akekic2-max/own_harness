@@ -3,7 +3,7 @@ name: dreaming
 description: >-
   Verdichtet die laufenden Notizen: Allgemeines aus /memories/user/buffer.md in das
   Langzeitgedächtnis /memories/user/AGENTS.md, die Projekt-Buffer unter /memories/user/projects/ in
-  die Zieldateien unter /memories/user/goals/. Verwenden beim täglichen Dreaming-Lauf oder wenn die Person sagt
+  die Zieldateien /ziele/<slug>/ziel.md. Verwenden beim täglichen Dreaming-Lauf oder wenn die Person sagt
   "verdichte dein Gedächtnis", "räum dein Gedächtnis auf" oder "Dreaming".
 ---
 
@@ -11,7 +11,7 @@ description: >-
 
 Ziel: `/memories/user/AGENTS.md` bleibt ein kurzer, aktueller Kern mit allem, was unabhängig von
 Projekten gilt. Zu jedem Projekt gibt es einen Buffer `/memories/user/projects/<slug>.md` mit den
-laufenden Notizen. Du pflegst ihn in die gleichnamige Zieldatei `/memories/user/goals/<slug>.md` ein. Heißt das passende Ziel anders, zählt
+laufenden Notizen. Du pflegst ihn in die Zieldatei `/ziele/<slug>/ziel.md` mit demselben `<slug>` ein. Heißt das passende Ziel anders, zählt
 der Inhalt.
 
 ## Grundregeln
@@ -27,13 +27,13 @@ der Inhalt.
 - Nichts geht verloren: Schreibe eine Aussage zuerst an den neuen Ort und entferne sie erst danach
   am alten.
 - Du schreibst nur `/memories/user/AGENTS.md`, `/memories/user/buffer.md`, Dateien unter
-  `/memories/user/projects/` und bestehende Dateien unter `/memories/user/goals/`. Neue Ziele
+  `/memories/user/projects/` und bestehende Zieldateien `/ziele/<slug>/ziel.md`. Neue Ziele
   legst du nicht an. `/instructions.md`, `/skills/` und `/wissen/` änderst du nicht.
 
 ## Ablauf
 
 1. Lies `/memories/user/buffer.md`, `/memories/user/AGENTS.md` und alle Dateien unter
-   `/memories/user/projects/` und `/memories/user/goals/`. Arbeite auch dann
+   `/memories/user/projects/` sowie jede deiner Zieldateien `/ziele/<slug>/ziel.md`. Arbeite auch dann
    weiter, wenn der Buffer leer ist.
 2. Ordne jede Notiz aus allen Buffern und jeden bestehenden Eintrag aus `AGENTS.md` ein:
    - **Projektbezogen, Ziel vorhanden** → in den Abschnitt Notes dieses Ziels, auch wenn das Ziel

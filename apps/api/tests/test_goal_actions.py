@@ -182,7 +182,7 @@ def test_goal_links_only_existing_visible_files(tmp_path: Path) -> None:
     with make_client(tmp_path, scripted()) as client:
         slug = add_goal(client, "Messe")
         workspace = tmp_path / "agents" / "kampagnen"
-        (workspace / "entwuerfe").mkdir(exist_ok=True)
+        (workspace / "entwuerfe").mkdir(parents=True)
         (workspace / "entwuerfe" / "plan-märz.md").write_text("# Plan", encoding="utf-8")
         store_of(client).create_goal_update(
             "kampagnen",
@@ -242,7 +242,6 @@ def test_goal_cannot_be_deleted_while_the_bot_works_on_goals(tmp_path: Path) -> 
 
 def test_delete_goal_never_leaves_the_goal_folder(tmp_path: Path) -> None:
     with make_client(tmp_path, scripted()) as client:
-        memory = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "AGENTS.md"
         add_goal(client, "Messe")
-        assert client.delete(f"{GOALS}/..%2FAGENTS").status_code == 404
-        assert memory.is_file()
+        assert client.delete(f"{GOALS}/..%2Fmesse").status_code == 404
+        assert (tmp_path / "ziele" / "messe" / "ziel.md").is_file()

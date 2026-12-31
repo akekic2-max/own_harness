@@ -11,20 +11,22 @@ import os
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import suppress
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
 from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_paths
+from harness_api.goals import GOALS_PATH, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.model_access import CLAUDE_CODE
 from harness_api.workspace import list_skills
 
 TOOLS = "Read,Glob,Grep,Edit,Write"
 # Schreiben darf der Bot nur hier. Seine Rolle, seine Skills und das Firmenwissen bleiben fest.
-WRITABLE = ("memories", "entwuerfe")
+# Unter „ziele“ liegt nur ein Ziel, das er gerade neu anlegt. Bestehende erlaubt `command` einzeln.
+WRITABLE = ("memories", "ziele", "entwuerfe")
 # Eine Zeile kann den Inhalt einer ganzen Datei enthalten.
 LINE_LIMIT = 16 * 1024 * 1024
 # So lange darf Claude Code nach der Antwort noch den Chat speichern.
@@ -42,8 +44,8 @@ SETUP_PROMPT = """
 
 - Pfade, die mit / beginnen, liegen in deinem Ordner {workspace}. /memories/user/buffer.md ist also
   {workspace}/memories/user/buffer.md.
-- Nur /wissen/ liegt woanders: {knowledge}.
-- Schreiben kannst du nur unter /memories/ und /entwuerfe/.
+- Woanders liegt /wissen/: {knowledge}.
+{goals}- Schreiben kannst du nur unter /memories/, /ziele/ und /entwuerfe/.
 - Verbundene Apps, wissen_melden, ziel_update, frage_bot, Unteragenten und Werkzeuge für Bilder
   hast du hier nicht.
   Braucht eine Aufgabe eines davon, sag das der Person offen.
@@ -97,11 +99,16 @@ class ClaudeCodeEngine:
         parts = [
             request.profile.system_prompt(),
             SETUP_PROMPT.format(
-                workspace=workspace.as_posix(), knowledge=self.knowledge.as_posix()
+                workspace=workspace.as_posix(),
+                knowledge=self.knowledge.as_posix(),
+                goals="".join(
+                    f"- Woanders liegt {goal_path(slug)}: {folder.as_posix()}.\n"
+                    for slug, folder in request.goals.items()
+                ),
             ),
         ]
-        for path in known_paths(workspace):
-            file = self._real_path(workspace, path)
+        for path in known_paths(request):
+            file = self._real_path(request, path)
             if file.is_file():
                 text = file.read_text(encoding="utf-8")
                 parts.append(f'<datei pfad="{path}">\n{text}\n</datei>')
@@ -129,17 +136,25 @@ class ClaudeCodeEngine:
             *("--tools", TOOLS, "--permission-mode", "dontAsk"),
         ]
         # Wen ein anderer Bot fragt, der ändert dabei nichts an seinem Gedächtnis.
-        writable = [name for name in WRITABLE if name != "memories" or not request.consulted_by]
-        command += ["--allowedTools", ",".join(f"Edit(./{name}/**)" for name in writable)]
+        writable = ["entwuerfe"] if request.consulted_by else WRITABLE
+        rules = [f"Edit(./{name}/**)" for name in writable]
+        for folder in request.goals.values():
+            command += ["--add-dir", str(folder)]
+            if not request.consulted_by:
+                rules.append(f"Edit({_rule_path(folder)}/**)")
+        command += ["--allowedTools", ",".join(rules)]
         if request.effort:
             command += ["--effort", request.effort]
         return command
 
-    def _real_path(self, workspace: Path, path: str) -> Path:
+    def _real_path(self, request: TurnRequest, path: str) -> Path:
         """Translate a path from the bot's rules into one on this device."""
         if path.startswith("/wissen/"):
             return self.knowledge / path.removeprefix("/wissen/")
-        return workspace / path.lstrip("/")
+        if path.startswith(f"{GOALS_PATH}/"):
+            slug, file = path.removeprefix(f"{GOALS_PATH}/").split("/", 1)
+            return request.goals[slug] / file
+        return request.workspace / path.lstrip("/")
 
     async def _answer(
         self, program: str, request: TurnRequest, prompt: Path, language: str
@@ -228,6 +243,15 @@ class ClaudeOutput:
 def as_message(text: str) -> str:
     """Return the message so that Claude Code never takes it for a command."""
     return f"Nachricht: {text}" if text.lstrip().startswith("/") else text
+
+
+# Claude Code erwartet absolute Pfade in Regeln mit zwei Schrägstrichen und unter Windows das
+# Laufwerk als Ordner: „C:\\Daten“ wird zu „//c/Daten“. Ein falscher Pfad fällt nicht auf, der Bot
+# dürfte sein Ziel dann nur nicht mehr ändern.
+def _rule_path(folder: PurePath) -> str:
+    """Return an absolute folder the way permission rules of Claude Code spell it."""
+    drive = folder.drive.rstrip(":").lower()
+    return f"/{'/' + drive if drive else ''}{folder.as_posix().removeprefix(folder.drive)}"
 
 
 # Zwei Fehler kann die Person selbst beheben, dafür gibt es klare Sätze. Alles andere, etwa ein

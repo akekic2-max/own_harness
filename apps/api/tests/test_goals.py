@@ -1,6 +1,4 @@
-import os
 from collections.abc import Iterator
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -10,41 +8,10 @@ from langgraph.checkpoint.memory import InMemorySaver
 import harness_api.goals as goals_module
 from harness_api.config import Settings
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.goals import (
-    goal_paths,
-    goals_dir,
-    list_goals,
-    migrate_goal_files,
-    render_goal,
-    update_goal,
-    write_goal,
-)
 from harness_api.knowledge import user_memory_path
 from harness_api.main import create_app
-from harness_api.profiles import default_owner, load_profiles
-from harness_api.workspace import prepare_workspace
-from tests.conftest import make_settings, scripted
-
-LEGACY_GOAL = (
-    "# Newsletter-Rhythmus\n\n"
-    "Status: active\n\n"
-    "## Abschlusskriterium\nJeden Monat erscheint ein fertiger Newsletter.\n\n"
-    "## Aktueller Stand\nErste Ausgabe geplant.\n\n"
-    "## Nächster Schritt\nRedaktionsplan mit der Person abstimmen.\n"
-)
-
-NEWSLETTER_GOAL = (
-    "---\n"
-    "status: active\n"
-    "created: 2026-11-18\n"
-    "updated: 2026-11-18\n"
-    "---\n\n"
-    "# Newsletter-Rhythmus\n\n"
-    "## Desired outcome\nJeden Monat erscheint ein fertiger Newsletter.\n\n"
-    "## Current state\nErste Ausgabe geplant.\n\n"
-    "## Next step\nRedaktionsplan mit der Person abstimmen.\n"
-)
-
+from harness_api.profiles import default_owner
+from tests.conftest import scripted
 
 # What the API adds to a goal the bot has not worked on yet.
 NO_ACTIVITY = {
@@ -69,253 +36,6 @@ def client(settings: Settings) -> Iterator[TestClient]:
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     with TestClient(create_app(settings, engine)) as test_client:
         yield test_client
-
-
-def set_mtime(path: Path, iso_date: str) -> None:
-    timestamp = datetime.fromisoformat(f"{iso_date}T12:00:00+00:00").timestamp()
-    os.utime(path, (timestamp, timestamp))
-
-
-def test_write_goal_renders_frontmatter_and_sections(tmp_path: Path, fixed_today: str) -> None:
-    goal = write_goal(
-        tmp_path,
-        "Newsletter-Rhythmus",
-        "Jeden Monat erscheint ein fertiger Newsletter.",
-        "Redaktionsplan mit der Person abstimmen.",
-    )
-
-    assert goal.slug == "newsletter-rhythmus"
-    assert goal.title == "Newsletter-Rhythmus"
-    assert goal.status == "active"
-    assert goal.created == fixed_today
-    assert goal.updated == fixed_today
-    assert goal.desired_outcome == "Jeden Monat erscheint ein fertiger Newsletter."
-    assert goal.current_state == "Noch nicht begonnen."
-    assert goal.next_step == "Redaktionsplan mit der Person abstimmen."
-    path = goals_dir(tmp_path) / "newsletter-rhythmus.md"
-    assert path.read_text(encoding="utf-8") == (
-        "---\n"
-        "status: active\n"
-        "created: 2026-11-23\n"
-        "updated: 2026-11-23\n"
-        "---\n\n"
-        "# Newsletter-Rhythmus\n\n"
-        "## Desired outcome\nJeden Monat erscheint ein fertiger Newsletter.\n\n"
-        "## Current state\nNoch nicht begonnen.\n\n"
-        "## Next step\nRedaktionsplan mit der Person abstimmen.\n"
-    )
-    assert render_goal(goal) == path.read_text(encoding="utf-8")
-    assert list_goals(tmp_path) == [goal]
-    assert goal_paths(tmp_path) == ["/memories/user/goals/newsletter-rhythmus.md"]
-
-
-def test_write_goal_accepts_initial_current_state(tmp_path: Path, fixed_today: str) -> None:
-    goal = write_goal(
-        tmp_path,
-        "Reichweite steigern",
-        "Die Öffnungsrate steigt um zehn Prozent.",
-        "Aktuelle Öffnungsraten auswerten.",
-        "Baseline gemessen.",
-    )
-
-    assert goal.current_state == "Baseline gemessen."
-    assert list_goals(tmp_path) == [goal]
-    assert "## Current state\nBaseline gemessen.\n" in (
-        goals_dir(tmp_path) / "reichweite-steigern.md"
-    ).read_text(encoding="utf-8")
-
-
-def test_write_goal_slug_is_ascii_lowercase_and_unique(tmp_path: Path, fixed_today: str) -> None:
-    first = write_goal(tmp_path, "Übersicht stärken!", "Erstes Kriterium.", "Erster Schritt.")
-    second = write_goal(tmp_path, "Übersicht stärken!", "Zweites Kriterium.", "Zweiter Schritt.")
-    third = write_goal(tmp_path, "Übersicht stärken!", "Drittes Kriterium.", "Dritter Schritt.")
-
-    assert [first.slug, second.slug, third.slug] == [
-        "ubersicht-starken",
-        "ubersicht-starken-2",
-        "ubersicht-starken-3",
-    ]
-    assert [goal.slug for goal in list_goals(tmp_path)] == [
-        "ubersicht-starken",
-        "ubersicht-starken-2",
-        "ubersicht-starken-3",
-    ]
-    assert goal_paths(tmp_path) == [
-        "/memories/user/goals/ubersicht-starken.md",
-        "/memories/user/goals/ubersicht-starken-2.md",
-        "/memories/user/goals/ubersicht-starken-3.md",
-    ]
-    assert list_goals(tmp_path)[1].desired_outcome == "Zweites Kriterium."
-
-
-def test_list_goals_parses_frontmatter_and_tolerates_unknown_status(tmp_path: Path) -> None:
-    folder = goals_dir(tmp_path)
-    folder.mkdir(parents=True)
-    legacy = folder / "altes-ziel.md"
-    legacy.write_text("# Altes Ziel\n\nStatus: irgendwann\n", encoding="utf-8")
-    set_mtime(legacy, "2026-11-20")
-    missing_dates = folder / "ohne-datum.md"
-    missing_dates.write_text(
-        "---\nstatus: paused\n---\n\n# Ohne Datum\n\n## Desired outcome\nFertig.\n\n"
-        "## Current state\nHalb.\n\n## Next step\nWeiter.\n",
-        encoding="utf-8",
-    )
-    set_mtime(missing_dates, "2026-11-21")
-    (folder / "vollstaendig.md").write_text(NEWSLETTER_GOAL, encoding="utf-8")
-
-    goals = list_goals(tmp_path)
-
-    assert [goal.slug for goal in goals] == ["altes-ziel", "ohne-datum", "vollstaendig"]
-    old = goals[0]
-    assert old.title == "Altes Ziel"
-    assert old.status == "active"
-    assert old.created == "2026-11-20"
-    assert old.updated == "2026-11-20"
-    assert old.desired_outcome == ""
-    assert old.current_state == "Noch nicht begonnen."
-    assert old.next_step == ""
-    undated = goals[1]
-    assert undated.title == "Ohne Datum"
-    assert undated.status == "paused"
-    assert undated.created == "2026-11-21"
-    assert undated.updated == "2026-11-21"
-    assert undated.desired_outcome == "Fertig."
-    assert undated.current_state == "Halb."
-    assert undated.next_step == "Weiter."
-    complete = goals[2]
-    assert complete.title == "Newsletter-Rhythmus"
-    assert complete.status == "active"
-    assert complete.created == "2026-11-18"
-    assert complete.updated == "2026-11-18"
-    assert complete.desired_outcome == "Jeden Monat erscheint ein fertiger Newsletter."
-    assert complete.current_state == "Erste Ausgabe geplant."
-    assert complete.next_step == "Redaktionsplan mit der Person abstimmen."
-
-
-def test_migrate_leaves_a_file_alone_while_it_is_being_saved(tmp_path: Path) -> None:
-    folder = goals_dir(tmp_path)
-    folder.mkdir(parents=True)
-    path = folder / "newsletter-rhythmus.md"
-    path.touch()
-
-    migrate_goal_files(tmp_path)
-
-    assert path.read_text(encoding="utf-8") == ""
-
-
-def test_migrate_goal_files_converts_legacy_format_idempotently(tmp_path: Path) -> None:
-    folder = goals_dir(tmp_path)
-    folder.mkdir(parents=True)
-    path = folder / "newsletter-rhythmus.md"
-    path.write_text(LEGACY_GOAL, encoding="utf-8")
-    set_mtime(path, "2026-11-18")
-
-    migrate_goal_files(tmp_path)
-
-    assert path.read_text(encoding="utf-8") == NEWSLETTER_GOAL
-    migrate_goal_files(tmp_path)
-    assert path.read_text(encoding="utf-8") == NEWSLETTER_GOAL
-    goals = list_goals(tmp_path)
-    assert len(goals) == 1
-    migrated = goals[0]
-    assert migrated.slug == "newsletter-rhythmus"
-    assert migrated.status == "active"
-    assert migrated.created == "2026-11-18"
-    assert migrated.updated == "2026-11-18"
-    assert migrated.desired_outcome == "Jeden Monat erscheint ein fertiger Newsletter."
-    assert migrated.current_state == "Erste Ausgabe geplant."
-    assert migrated.next_step == "Redaktionsplan mit der Person abstimmen."
-
-
-def test_prepare_workspace_migrates_legacy_goal_files(tmp_path: Path) -> None:
-    settings = make_settings(tmp_path)
-    profile = load_profiles(settings.team_file, settings.templates_dir)["kampagnen"]
-    workspace = prepare_workspace(settings.data_dir, profile)
-    path = goals_dir(workspace) / "newsletter-rhythmus.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(LEGACY_GOAL, encoding="utf-8")
-    set_mtime(path, "2026-11-18")
-
-    prepare_workspace(settings.data_dir, profile)
-    prepare_workspace(settings.data_dir, profile)
-
-    assert path.read_text(encoding="utf-8") == NEWSLETTER_GOAL
-
-
-def test_update_goal_changes_only_given_fields(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(goals_module, "today", lambda: "2026-11-23")
-    goal = write_goal(
-        tmp_path,
-        "Newsletter-Rhythmus",
-        "Jeden Monat erscheint ein fertiger Newsletter.",
-        "Redaktionsplan abstimmen.",
-        "Noch nicht begonnen.",
-    )
-    monkeypatch.setattr(goals_module, "today", lambda: "2026-11-24")
-
-    updated = update_goal(tmp_path, goal.slug, status="paused", next_step="Plan fertigstellen.")
-
-    assert updated is not None
-    assert updated.slug == "newsletter-rhythmus"
-    assert updated.title == goal.title
-    assert updated.status == "paused"
-    assert updated.created == "2026-11-23"
-    assert updated.updated == "2026-11-24"
-    assert updated.desired_outcome == goal.desired_outcome
-    assert updated.current_state == goal.current_state
-    assert updated.next_step == "Plan fertigstellen."
-    assert list_goals(tmp_path) == [updated]
-    text = (goals_dir(tmp_path) / "newsletter-rhythmus.md").read_text(encoding="utf-8")
-    assert text.startswith("---\nstatus: paused\ncreated: 2026-11-23\nupdated: 2026-11-24\n---\n")
-
-    monkeypatch.setattr(goals_module, "today", lambda: "2026-11-25")
-    renamed = update_goal(
-        tmp_path,
-        goal.slug,
-        title="Newsletter-Rhythmus monatlich",
-        desired_outcome="Jeden Monat erscheint ein Newsletter mit klaren Abschlusskriterien.",
-        current_state="Plan steht.",
-    )
-    assert renamed is not None
-    assert renamed.title == "Newsletter-Rhythmus monatlich"
-    assert renamed.desired_outcome == (
-        "Jeden Monat erscheint ein Newsletter mit klaren Abschlusskriterien."
-    )
-    assert renamed.current_state == "Plan steht."
-    assert renamed.status == "paused"
-    assert renamed.created == "2026-11-23"
-    assert renamed.updated == "2026-11-25"
-    assert list_goals(tmp_path) == [renamed]
-
-
-def test_update_goal_rejects_invalid_status_and_unknown_slug(
-    tmp_path: Path, fixed_today: str
-) -> None:
-    goal = write_goal(
-        tmp_path,
-        "Newsletter-Rhythmus",
-        "Jeden Monat erscheint ein fertiger Newsletter.",
-        "Redaktionsplan abstimmen.",
-    )
-    path = goals_dir(tmp_path) / "newsletter-rhythmus.md"
-    before = path.read_text(encoding="utf-8")
-
-    with pytest.raises(ValueError):
-        update_goal(tmp_path, goal.slug, status="irgendwann")
-    assert path.read_text(encoding="utf-8") == before
-
-    with pytest.raises(ValueError):
-        update_goal(tmp_path, goal.slug, title="   ")
-    assert path.read_text(encoding="utf-8") == before
-
-    assert update_goal(tmp_path, "unbekannt", title="X") is None
-    assert update_goal(tmp_path, "../x", title="X") is None
-    assert update_goal(tmp_path, "../newsletter-rhythmus", title="X") is None
-    assert update_goal(tmp_path, "Newsletter-Rhythmus", title="X") is None
-    assert not (tmp_path / "memories" / "user" / "x.md").exists()
-    assert path.read_text(encoding="utf-8") == before
 
 
 def test_goals_of_a_new_agent_get_files_and_are_listed(
@@ -344,9 +64,8 @@ def test_goals_of_a_new_agent_get_files_and_are_listed(
     for goal in goals:
         assert client.post(f"/api/agents/{agent_id}/goals", json=goal).status_code == 201
 
-    workspace = tmp_path / "agents" / agent_id
-    first = workspace / "memories" / "user" / "goals" / "monatsnewsletter.md"
-    second = workspace / "memories" / "user" / "goals" / "monatsnewsletter-2.md"
+    first = tmp_path / "ziele" / "monatsnewsletter" / "ziel.md"
+    second = tmp_path / "ziele" / "monatsnewsletter-2" / "ziel.md"
     assert first.read_text(encoding="utf-8") == (
         "---\n"
         "status: active\n"
@@ -418,9 +137,7 @@ def test_goal_api_creates_patches_and_lists_goals(
         "next_step": "Aktuelle Öffnungsraten auswerten.",
         "notes": "",
     }
-    path = (
-        tmp_path / "agents" / "kampagnen" / "memories" / "user" / "goals" / "reichweite-steigern.md"
-    )
+    path = tmp_path / "ziele" / "reichweite-steigern" / "ziel.md"
     assert path.read_text(encoding="utf-8") == (
         "---\n"
         "status: active\n"

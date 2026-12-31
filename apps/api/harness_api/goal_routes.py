@@ -1,6 +1,5 @@
 """Routes for goals: show, create, change them and let the bot work on one."""
 
-import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,18 +8,11 @@ from pydantic import BaseModel, Field, field_validator
 from harness_api.access import person_of
 from harness_api.agent_builder import AgentBuilder, BuilderAnswer, GoalAssist
 from harness_api.bots import Bots
-from harness_api.buffers import delete_project_buffer, open_project_notes
+from harness_api.buffers import open_project_notes
 from harness_api.config import Settings
+from harness_api.goal_book import GoalBook
 from harness_api.goal_runs import GoalRuns
-from harness_api.goals import (
-    Goal,
-    GoalCreate,
-    GoalUpdate,
-    delete_goal,
-    list_goals,
-    update_goal,
-    write_goal,
-)
+from harness_api.goals import Goal, GoalCreate, GoalUpdate
 from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.i18n import Language, language_from, tr
 from harness_api.knowledge import read_rules
@@ -29,7 +21,6 @@ from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import GoalUpdateRecord, Store
 
 ASSIST_CONTEXT_LIMIT = 6000
-GOAL_SLUG_PATTERN = r"^[a-z0-9_-]+$"
 GOAL_STATUS_ORDER = {
     "waiting": 0,
     "active": 1,
@@ -77,13 +68,14 @@ def goal_router(
     settings: Settings,
     store: Store,
     bots: Bots,
+    goals: GoalBook,
     builder: AgentBuilder,
     runs: GoalRuns,
 ) -> APIRouter:
     """Build the routes; `runs` works on goals in the background."""
     router = APIRouter()
 
-    # Ziele liegen als Markdown-Dateien im Ordner des Bots, die Berichte dazu in der Datenbank.
+    # Die Berichte zu einem Ziel liegen in der Datenbank, das Ziel selbst verwaltet `goals`.
     def goal_dict(goal: Goal, language: Language | str = "de") -> dict[str, str]:
         return {
             "slug": goal.slug,
@@ -142,7 +134,7 @@ def goal_router(
         latest = store.latest_goal_updates()
         return [
             goal_status_dict(agent_id, workspace, goal, latest.get((agent_id, goal.slug)), language)
-            for goal in list_goals(workspace)
+            for goal in goals.of(agent_id)
         ]
 
     # Hilft beim Formulieren eines neuen Ziels. Die KI kennt dafür Anweisungen und Firmenregeln,
@@ -164,35 +156,17 @@ def goal_router(
             answers,
         )
 
-    # Speichert ein neues Ziel als Datei im Ordner des Bots.
+    # Der Bot, bei dem das Ziel angelegt wird, arbeitet daran.
     @router.post("/api/agents/{agent_id}/goals", status_code=201)
     def create_goal(request: Request, agent_id: str, body: GoalCreate) -> dict[str, str]:
-        workspace = bots.workspace(agent_id)
-        goal = write_goal(
-            workspace,
-            body.title,
-            body.desired_outcome,
-            body.next_step,
-            body.current_state,
-        )
-        return goal_dict(goal, language_from(request))
+        bots.get(agent_id)
+        return goal_dict(goals.create(agent_id, body), language_from(request))
 
     # Ändert nur die Felder, die mitgeschickt wurden.
     @router.patch("/api/agents/{agent_id}/goals/{slug}")
     def patch_goal(request: Request, agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
-        workspace = bots.workspace(agent_id)
-        try:
-            goal = update_goal(
-                workspace,
-                slug,
-                title=body.title,
-                status=body.status,
-                desired_outcome=body.desired_outcome,
-                current_state=body.current_state,
-                next_step=body.next_step,
-            )
-        except ValueError as error:
-            raise HTTPException(422, str(error)) from error
+        bots.get(agent_id)
+        goal = goals.change(agent_id, slug, body)
         if goal is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         return goal_dict(goal, language_from(request))
@@ -201,21 +175,19 @@ def goal_router(
     # bleiben in der Bibliothek. Ein laufender Bot würde das Ziel sonst wieder anlegen.
     @router.delete("/api/agents/{agent_id}/goals/{slug}", status_code=204)
     def remove_goal(agent_id: str, slug: str) -> None:
-        workspace = bots.workspace(agent_id)
-        if not any(goal.slug == slug for goal in list_goals(workspace)):
+        bots.get(agent_id)
+        if goals.get(agent_id, slug) is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         if runs.writes(agent_id, slug):
             raise HTTPException(409, "Der Bot arbeitet gerade an seinen Zielen. Lösche es danach.")
-        delete_goal(workspace, slug)
-        delete_project_buffer(workspace, slug)
-        store.delete_goal_updates(agent_id, slug)
+        goals.delete(slug)
         runs.errors.pop((agent_id, slug), None)
 
     # „Jetzt daran arbeiten“ und Antworten starten denselben Lauf für genau ein Ziel.
     def idle_active_goal(agent_id: str, slug: str) -> tuple[Path, Goal]:
         """Return the workspace and goal the bot can start on, or fail with a clear reason."""
         workspace = bots.workspace(agent_id)
-        goal = next((item for item in list_goals(workspace) if item.slug == slug), None)
+        goal = goals.get(agent_id, slug)
         if goal is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         if goal.status != "active":
@@ -251,14 +223,11 @@ def goal_router(
         store.answer_goal_update(update.id, body.answer)
         return start_goal(agent_id, workspace, goal)
 
-    # Der Verlauf eines Ziels. Der Name wird geprüft, weil er Teil eines Dateipfads ist.
+    # Der Verlauf eines Ziels.
     @router.get("/api/agents/{agent_id}/goals/{slug}/updates")
     def get_goal_updates(agent_id: str, slug: str) -> list[dict[str, object]]:
         bots.get(agent_id)
-        if not re.fullmatch(GOAL_SLUG_PATTERN, slug):
-            raise HTTPException(404, "Ziel nicht gefunden")
-        workspace = bots.workspace(agent_id)
-        if not any(goal.slug == slug for goal in list_goals(workspace)):
+        if goals.get(agent_id, slug) is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         return [goal_update_json(item) for item in store.list_goal_updates(agent_id, slug)]
 
@@ -272,7 +241,7 @@ def goal_router(
         for profile in bots.usable_by(person_of(request)):
             workspace = bots.workspace(profile.id)
             name = bots.name(profile.id)
-            for goal in list_goals(workspace):
+            for goal in goals.of(profile.id):
                 entry = goal_status_dict(
                     profile.id, workspace, goal, latest.get((profile.id, goal.slug)), language
                 )

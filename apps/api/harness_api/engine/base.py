@@ -63,8 +63,9 @@ class TurnRequest:
     sending `message`;
     `paused_tools` names the tools that turn is paused on. With `can_approve=False` nobody can
     answer a card, so tools that need one are not offered. `orders` remembers what the bot orders
-    at fal.ai. `routine_offers` lets the bot offer daily work; it is set only while the bot's owner
-    is chatting.
+    at fal.ai. `goals` maps the slug of each goal the bot works on to its real folder; the engine
+    shows it to the bot as `/ziele/<slug>/`. `routine_offers` lets the bot offer daily work; it is
+    set only while the bot's owner is chatting.
     """
 
     profile: AgentProfile
@@ -78,6 +79,7 @@ class TurnRequest:
     consult: ConsultService | None = None
     consulted_by: str | None = None
     flags: BaseTool | None = None
+    goals: Mapping[str, Path] = field(default_factory=dict)
     goal_updates: BaseTool | None = None
     language: str = "de"
     allowed_tools: frozenset[str] = frozenset()

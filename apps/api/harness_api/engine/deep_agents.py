@@ -2,15 +2,16 @@
 
 Each agent runs on its own folder: `/instructions.md` holds its fixed role, `/skills/` holds
 skills, `/subagents/<name>/` defines subagents and `/memories/user/` holds the bot's own
-memory and goals. The backend routes `/wissen/` to the shared, read-only company knowledge
-folder and everything else to the bot's workspace, where the role file, skills, subagents and
-knowledge stay read-only. The chat model comes from `chat_models.chat_model`.
+memory. The backend routes `/wissen/` to the shared, read-only company knowledge folder,
+`/ziele/<slug>/` to each goal the bot works on, and everything else to the bot's workspace, where
+the role file, skills, subagents and knowledge stay read-only. The chat model comes from
+`chat_models.chat_model`.
 """
 
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -37,7 +38,7 @@ from harness_api.consult import (
 )
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.fal_orders import ORDER_TOOL
-from harness_api.goals import goal_paths
+from harness_api.goals import GOALS_PATH, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
 from harness_api.model_access import OPENCODE, ModelRef
@@ -107,9 +108,10 @@ ACTIVITY_LABELS_EN = {
 
 
 # Gilt für jede Engine, damit ein Bot nach einem Wechsel des Modells dasselbe weiß.
-def known_paths(workspace: Path) -> list[str]:
+def known_paths(request: TurnRequest) -> list[str]:
     """Return the files a bot always has in its prompt."""
-    return [*MEMORY_PATHS, *goal_paths(workspace), *project_buffer_paths(workspace)]
+    goals = [goal_path(slug) for slug in request.goals]
+    return [*MEMORY_PATHS, *goals, *project_buffer_paths(request.workspace)]
 
 
 def activity_labels(language: str | None = "de") -> dict[str, str]:
@@ -132,13 +134,18 @@ def protected_write_permissions() -> list[FilesystemPermission]:
     ]
 
 
-def agent_backend(workspace: Path, data_dir: Path) -> CompositeBackend:
-    """Route `/wissen/` to shared storage and everything else to the bot's workspace."""
+# Nur die Ziele des Bots werden eingehängt, jedes einzeln. Von anderen Zielen erfährt er so nichts.
+def agent_backend(workspace: Path, data_dir: Path, goals: Mapping[str, Path]) -> CompositeBackend:
+    """Route knowledge and goals to shared storage and everything else to the bot's workspace."""
     ensure_knowledge(data_dir)
     return CompositeBackend(
         default=FilesystemBackend(root_dir=workspace, virtual_mode=True),
         routes={
             "/wissen/": FilesystemBackend(root_dir=data_dir / "wissen", virtual_mode=True),
+            **{
+                f"{GOALS_PATH}/{slug}/": FilesystemBackend(root_dir=folder, virtual_mode=True)
+                for slug, folder in goals.items()
+            },
         },
     )
 
@@ -216,7 +223,11 @@ class DeepAgentsEngine:
         if request.consulted_by is not None:
             permissions = [
                 *permissions,
-                FilesystemPermission(operations=["write"], paths=["/memories/**"], mode="deny"),
+                FilesystemPermission(
+                    operations=["write"],
+                    paths=["/memories/**", f"{GOALS_PATH}/**"],
+                    mode="deny",
+                ),
             ]
         consult = request.consult if request.consulted_by is None else None
         exempt = {
@@ -262,13 +273,13 @@ class DeepAgentsEngine:
         if blocked:
             unavailable = approvals.UNAVAILABLE_PROMPT.format(tools=", ".join(blocked))
             system_prompt = f"{system_prompt}\n\n{unavailable}"
-        backend = agent_backend(request.workspace, self.settings.data_dir)
+        backend = agent_backend(request.workspace, self.settings.data_dir, request.goals)
         return create_deep_agent(
             model=model,
             tools=tools,
             system_prompt=system_prompt,
             backend=backend,
-            memory=known_paths(request.workspace),
+            memory=known_paths(request),
             permissions=permissions,
             skills=["/skills/"],
             subagents=[

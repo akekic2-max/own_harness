@@ -4,7 +4,7 @@ import asyncio
 import json
 import sys
 from contextlib import aclosing
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import pytest
@@ -12,7 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.config import Settings
 from harness_api.engine import EngineEvent, TurnRequest
-from harness_api.engine.claude_code import ClaudeCodeEngine
+from harness_api.engine.claude_code import ClaudeCodeEngine, _rule_path
 from harness_api.main import make_engines
 from harness_api.profiles import load_profiles
 from harness_api.providers import ProviderInfo, Providers
@@ -165,7 +165,10 @@ def test_bot_may_only_write_memory_and_drafts(settings: Settings, claude: FakeCl
     assert {"--restricted", "--safe-mode", "--strict-mcp-config"} <= set(args)
     assert value_of(args, "--permission-mode") == "dontAsk"
     assert value_of(args, "--tools") == "Read,Glob,Grep,Edit,Write"
-    assert value_of(args, "--allowedTools") == "Edit(./memories/**),Edit(./entwuerfe/**)"
+    assert (
+        value_of(args, "--allowedTools")
+        == "Edit(./memories/**),Edit(./ziele/**),Edit(./entwuerfe/**)"
+    )
 
 
 def test_asked_by_another_bot_the_memory_stays_untouched(
@@ -272,3 +275,27 @@ def test_a_team_server_does_not_offer_the_plan(tmp_path: Path, claude: FakeClaud
     assert plan(team) is None
     assert "claude-code" not in make_engines(team, InMemorySaver())  # type: ignore[arg-type]
     assert "claude-code" in make_engines(make_settings(tmp_path), InMemorySaver())  # type: ignore[arg-type]
+
+
+def test_goals_are_found_and_changed_where_they_really_are(
+    settings: Settings, claude: FakeClaude
+) -> None:
+    folder = settings.data_dir / "ziele" / "messe"
+    folder.mkdir(parents=True)
+    (folder / "ziel.md").write_text("# Messe gut besucht", encoding="utf-8")
+
+    answer(settings, goals={"messe": folder})
+    call = claude.call()
+    assert "# Messe gut besucht" in call["prompt"]
+    assert f"/ziele/messe/ziel.md: {folder}." in call["prompt"]
+    assert str(folder) in call["args"]
+    assert f"Edit(/{folder}/**)" in value_of(call["args"], "--allowedTools")
+
+    # Wen ein anderer Bot fragt, der ändert auch keine Ziele.
+    answer(settings, goals={"messe": folder}, consulted_by="Visuals-Agent")
+    assert value_of(claude.call()["args"], "--allowedTools") == "Edit(./entwuerfe/**)"
+
+
+def test_rule_paths_follow_claude_code_on_windows_and_unix() -> None:
+    assert _rule_path(PureWindowsPath(r"C:\Daten\ziele\messe")) == "//c/Daten/ziele/messe"
+    assert _rule_path(PurePosixPath("/daten/ziele/messe")) == "//daten/ziele/messe"
