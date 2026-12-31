@@ -45,11 +45,6 @@ def click() -> None:
     subprocess.run(["open", MAC_APP] if MAC else ["gtk-launch", LINUX_ENTRY.stem], check=True)
 
 
-def close() -> None:
-    """End the window like a person who closes it."""
-    subprocess.run(["pkill", "-f", "--", _PROGRAM], check=True)
-
-
 # macOS öffnet nur Apps mit gültiger Unterschrift. Ohne die Markierung „quarantine“ fragt es nicht
 # nach.
 def check_signature() -> None:

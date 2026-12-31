@@ -195,8 +195,7 @@ def check_device(api: str, web: str) -> None:
         check_window(web)
         check_autostart(web)
     else:
-        live_window.close()
-        wait_for("Fenster ist zu", lambda: not live_window.shown())
+        wait_for("Fenster ist mit beendet", lambda: not live_window.shown())
         live_window.click()
         wait_for("Eigenes Fenster über das Symbol", live_window.shown)
     wait_for("Start nach dem Beenden", lambda: b"<html" in ask(web))

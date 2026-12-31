@@ -65,7 +65,7 @@ selbst im Hintergrund.
 
 **Mac ohne Apple-Konto:** Die App entsteht bei der Installation auf dem Gerät selbst
 (`apps/device/harness_device/mac_app.py`). Darum öffnet macOS sie ohne Warnung. Wer sie stattdessen als Datei
-weitergibt, bekommt beim Empfänger eine Warnung. Das geht nur mit einem bezahlten Entwicklerkonto bei Apple.
+weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert macOS sie beim Empfänger.
 
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
