@@ -81,9 +81,8 @@ def goal_router(
     @router.get("/api/agents/{agent_id}/goals")
     def get_goals(request: Request, agent_id: str) -> list[dict[str, object]]:
         bots.get(agent_id)
-        person, language = person_of(request), language_from(request)
-        latest = store.latest_goal_updates()
-        return [view.show(person, goal, latest, language, agent_id) for goal in goals.of(agent_id)]
+        person, language, moment = person_of(request), language_from(request), view.moment()
+        return [view.show(person, goal, moment, language, agent_id) for goal in goals.of(agent_id)]
 
     # Hilft beim Formulieren eines neuen Ziels. Die KI kennt dafür Anweisungen und Firmenregeln,
     # beide gekürzt, damit die Anfrage klein bleibt.

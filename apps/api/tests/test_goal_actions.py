@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -86,6 +87,32 @@ def test_answer_reaches_the_bot_at_once_and_ends_the_waiting(tmp_path: Path) -> 
         assert "Welches Budget?" in prompt and "5.000 Euro" in prompt
         assert "nur das Ziel „Messe“" in prompt
         assert goal(client, other)["last_update"] is None
+
+
+# Der Lauf wird genau dann fertig, wenn die Seite die Berichte gerade gelesen hat. Sie darf dann
+# nicht „fertig“ mit dem alten Bericht zeigen, sonst fragt die Oberfläche nicht mehr nach.
+@pytest.mark.parametrize("url", ["/api/goals", GOALS])
+def test_run_ending_while_the_page_loads_still_counts_as_working(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    with make_client(tmp_path, scripted("Fertig.")) as client:
+        slug = add_goal(client, "Messe")
+        app: Any = client.app
+        active = app.state.goal_runs.active
+        active.add(("kampagnen", slug))
+        read_reports = Store.latest_goal_updates
+
+        def run_ends_after_reading(store: Store) -> Any:
+            reports = read_reports(store)
+            active.clear()
+            return reports
+
+        monkeypatch.setattr(Store, "latest_goal_updates", run_ends_after_reading)
+
+        [shown] = client.get(url).json()
+
+        assert shown["working"] is True
+        assert shown["team"][0]["state"] == "working"
 
 
 def test_goal_run_leaves_the_daily_run_untouched(tmp_path: Path) -> None:

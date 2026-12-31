@@ -1,6 +1,7 @@
 """What the interface shows about a goal: its state, its bots and what it waits for."""
 
 from collections.abc import Sequence
+from typing import NamedTuple
 
 from harness_api.agent_view import AgentView
 from harness_api.bots import Bots
@@ -17,6 +18,13 @@ from harness_api.people import People, Person
 from harness_api.store import GoalUpdateRecord, Store
 
 Latest = dict[tuple[str, str], GoalUpdateRecord]
+
+
+class Moment(NamedTuple):
+    """Which bots work on which goal, and the last report of each, read together."""
+
+    working: frozenset[tuple[str, str]]
+    latest: Latest
 
 
 def goal_dict(goal: Goal, language: Language | str = "de") -> dict[str, str]:
@@ -65,6 +73,14 @@ class GoalView:
         self.worker = worker
         self.agents = agents
 
+    # Die Reihenfolge zählt: Wird ein Lauf dazwischen fertig, gilt er noch als laufend, und die
+    # Oberfläche fragt gleich noch einmal. Andersherum stünde dort „fertig“ mit dem alten Bericht.
+    # Aus demselben Grund erst diesen Moment holen und danach die Ziele lesen.
+    def moment(self) -> Moment:
+        """Return what is going on now; call it before reading the goals to show."""
+        working = frozenset(self.runs.active)
+        return Moment(working, self.store.latest_goal_updates())
+
     # Ein Bericht des Bots zu einem Ziel, wie ihn die Oberfläche braucht.
     def update(self, update: GoalUpdateRecord) -> dict[str, object]:
         """Return one report with the bot that wrote it."""
@@ -84,11 +100,12 @@ class GoalView:
         self,
         person: Person,
         goal: Goal,
-        latest: Latest,
+        moment: Moment,
         language: Language | str = "de",
         agent_id: str | None = None,
     ) -> dict[str, object]:
         """Return the goal; `agent_id` is the bot the person looks at it with."""
+        latest = moment.latest
         team = [bot for bot in self.goals.teams.bots(goal.slug) if self._exists(bot)]
         acting = agent_id or self._acting(person, goal, team, latest)
         # Fragen, Notizen und Fehler eines Bots gehen nur seine Person etwas an.
@@ -113,7 +130,7 @@ class GoalView:
             "last_update": self.update(update) if update is not None else None,
             "result_files": self._own_files(person, update),
             "results": self.goals.results(goal.slug),
-            "working": any((bot.agent_id, goal.slug) in self.runs.active for bot in team),
+            "working": any((bot.agent_id, goal.slug) in moment.working for bot in team),
             "run_error": tr(error, language) if error and mine else None,
             "started": started,
             "proposed_by": self._proposer(goal.slug),
@@ -121,7 +138,7 @@ class GoalView:
             "may_edit": self.rights.may_edit(person, self.goals.teams.bots(goal.slug)),
             "may_run": mine and agreed and started,
             "measure": measure.model_dump() if measure else None,
-            "team": [self._member(person, goal, bot, latest, language) for bot in team],
+            "team": [self._member(person, goal, bot, moment, language) for bot in team],
         }
 
     # --- Bausteine ---
@@ -163,7 +180,7 @@ class GoalView:
         person: Person,
         goal: Goal,
         bot: GoalBot,
-        latest: Latest,
+        moment: Moment,
         language: Language | str,
     ) -> dict[str, object]:
         """Return one bot of the goal with what it is doing right now."""
@@ -171,7 +188,7 @@ class GoalView:
             **self.candidate(person, bot.agent_id, language),
             "task": bot.task,
             "leads": bot.leads,
-            "state": self._state(goal, bot, latest),
+            "state": self._state(goal, bot, moment),
             "next_at": self.goals.schedule.next_at(goal.slug, bot.agent_id),
             "may_agree": self.rights.decides_for(person, bot.agent_id),
         }
@@ -187,18 +204,18 @@ class GoalView:
         return {key: shown[key] for key in public}
 
     # Die Reihenfolge zählt: Oben steht, was den Bot am meisten aufhält.
-    def _state(self, goal: Goal, bot: GoalBot, latest: Latest) -> str:
+    def _state(self, goal: Goal, bot: GoalBot, moment: Moment) -> str:
         """Return what the bot is doing for this goal in one word."""
         key = (bot.agent_id, goal.slug)
         if bot.consent == ASKED:
             return "asked"
         if bot.consent == NO:
             return "declined"
-        if key in self.runs.active:
+        if key in moment.working:
             return "working"
         if self.runs.awaits_approval(bot.agent_id):
             return "approval"
-        if awaits_answer(goal, latest.get(key)):
+        if awaits_answer(goal, moment.latest.get(key)):
             return "question"
         if key in self.runs.errors:
             return "failed"

@@ -78,15 +78,16 @@ def company_goal_router(
         if not rights.may_edit(person, goals.teams.bots(slug)):
             raise HTTPException(403, "Das darf nur ein Admin oder wem alle Bots des Ziels gehören.")
 
-    def show(request: Request, goal: Goal) -> dict[str, object]:
-        latest = store.latest_goal_updates()
-        return view.show(person_of(request), goal, latest, language_from(request))
+    def show(request: Request, slug: str) -> dict[str, object]:
+        moment = view.moment()
+        return view.show(person_of(request), goal_or_404(slug), moment, language_from(request))
 
     # Alle Ziele des Unternehmens. Zuerst, was auf die Person wartet, darin das Neueste oben. Das
     # zweite Sortieren behält die Reihenfolge des ersten bei.
     @router.get("")
     def list_goals(request: Request) -> list[dict[str, object]]:
-        entries = [show(request, goal) for goal in goals.all(bots.profiles)]
+        person, language, moment = person_of(request), language_from(request), view.moment()
+        entries = [view.show(person, goal, moment, language) for goal in goals.all(bots.profiles)]
         entries.sort(key=lambda item: str(item["updated"]), reverse=True)
         entries.sort(
             key=lambda item: 0 if item["waiting"] else STATUS_ORDER.get(str(item["status"]), 99)
@@ -104,7 +105,7 @@ def company_goal_router(
             goals.measures.set(slug, body.measure)
         if fields:
             goals.change(slug, GoalUpdate(**fields))
-        return show(request, goal_or_404(slug))
+        return show(request, slug)
 
     # Mit dem Ziel verschwinden seine Notizen, Berichte, Fragen und gemeinsamen Ergebnisse. Dateien
     # in den Bibliotheken der Bots bleiben. Ein laufender Bot würde das Ziel sonst wieder anlegen.
@@ -165,7 +166,7 @@ def company_goal_router(
             slug,
             [GoalBot(item.agent_id, " ".join(item.task.split()), item.leads) for item in body.bots],
         )
-        return show(request, goal_or_404(slug))
+        return show(request, slug)
 
     # Der Besitzer entscheidet für seinen Bot und kann es sich später anders überlegen.
     @router.put("/{slug}/bots/{agent_id}/consent")
@@ -176,6 +177,6 @@ def company_goal_router(
         if not rights.decides_for(person_of(request), agent_id):
             raise HTTPException(403, "Das darf nur, wem der Bot gehört.")
         start.answer(slug, agent_id, agreed=body.agreed)
-        return show(request, goal_or_404(slug))
+        return show(request, slug)
 
     return router
