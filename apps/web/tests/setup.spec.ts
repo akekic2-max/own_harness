@@ -54,6 +54,25 @@ test.describe("Erster Start", () => {
     await expect(sidebar(page).getByRole("button", { name: /^Newsletter-Bot/ })).toBeVisible();
   });
 
+  test("lehnt OpenAI ein Konto ab, geht es mit einem anderen weiter", async ({ page }) => {
+    const openai = new FakeOpenAI();
+    await openai.start();
+    openai.account = { clientId: "oaiapp_erstes", refused: true };
+    await page.goto("/");
+    await page.getByRole("button", { name: "Los geht’s" }).click();
+    await page.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await page.getByRole("button", { name: "ChatGPT-Abo" }).click();
+    await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
+    await expect(page.getByText(/OpenAI hat dieses Konto abgelehnt/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Von ChatGPT abmelden" }).click();
+    await expect(page.getByText(/OpenAI hat dieses Konto abgelehnt/)).toBeHidden();
+    openai.account = { clientId: "oaiapp_zweites", refused: false };
+    await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
+    await expect(page.getByLabel("Standardmodell")).toHaveValue("gpt-6.2-sol");
+    await openai.stop();
+  });
+
   test("geht auch nur mit dem ChatGPT-Abo, samt Werkzeugen des Bots", async ({ page }) => {
     const openai = new FakeOpenAI();
     await openai.start();

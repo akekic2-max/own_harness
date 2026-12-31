@@ -15,7 +15,7 @@ export function PlanSignIn(props: Props) {
 }
 
 /** Was mit dem Abo passiert, steht über dem Knopf: Mit dem Klick stimmt die Person dem zu. */
-function ChatGptSignIn({ onChanged }: Props) {
+function ChatGptSignIn({ provider, onChanged }: Props) {
   const { t } = useT();
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +40,33 @@ function ChatGptSignIn({ onChanged }: Props) {
     setWaiting(false);
   }
 
+  async function signOut() {
+    try {
+      const { confirmed } = await api.signOutOfChatGpt();
+      setError(confirmed ? null : t("onboarding.plan.onlyHere"));
+      const current = (await api.providers()).find((entry) => entry.key === provider.key);
+      if (current) onChanged(current);
+    } catch (failure) {
+      setError((failure as Error).message);
+    }
+  }
+
   return (
     <div className="w-full space-y-3">
-      <button type="button" className="btn-primary" onClick={() => void start()}>
-        {t("onboarding.plan.chatgpt")}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {provider.status !== "ready" && (
+          <button type="button" className="btn-primary" onClick={() => void start()}>
+            {t("onboarding.plan.chatgpt")}
+          </button>
+        )}
+        {/* Ein Hinweis heißt, dass es eine Anmeldung gibt, die nicht mehr gilt. Abmelden macht Platz für
+            ein anderes Konto. */}
+        {(provider.status === "ready" || provider.hint) && (
+          <button type="button" className="btn-secondary" onClick={() => void signOut()}>
+            {t("onboarding.plan.signOut")}
+          </button>
+        )}
+      </div>
       {waiting && <p className="text-sm text-fg-muted">{t("onboarding.plan.waiting")}</p>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>

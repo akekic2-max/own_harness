@@ -80,9 +80,12 @@ def setup_router(
     def finish(request: Request) -> None:
         people.finish_setup(person_of(request))
 
-    # Nach dem Verbinden zeigt die Oberfläche gleich, was der Anbieter jetzt kann.
+    # Nach dem Verbinden zeigt die Oberfläche gleich, was der Anbieter jetzt kann. Kam gerade jemand
+    # ins Team, steht das Abo nicht mehr in der Liste.
     async def current_state(request: Request, provider: str) -> dict[str, object]:
         infos = {info.key: info for info in await providers.check_all(refresh=True)}
+        if provider not in infos:
+            raise HTTPException(422, NOT_FOR_TEAMS)
         return infos[provider].public(language_from(request))
 
     # Zwischen Anfang und Ende der Anmeldung kann jemand ins Team gekommen sein.

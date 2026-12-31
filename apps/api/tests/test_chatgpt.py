@@ -4,6 +4,7 @@ import asyncio
 import json
 import stat
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
@@ -22,7 +23,7 @@ from harness_api.engine.deep_agents import describe_error
 from harness_api.main import create_app
 from harness_api.model_access import ModelAccess, ModelRef
 from harness_api.openai_models import USAGE_LIMIT
-from harness_api.plans import PlanError
+from harness_api.plans import NOT_FOR_TEAMS, PlanError
 from harness_api.providers import Providers
 from tests.conftest import make_settings, scripted
 
@@ -43,6 +44,7 @@ class FakeOpenAI:
         self.nonce = ""
         self.lifetime = 3600
         self.refusal: str | None = None
+        self.on_tokens: Callable[[], object] = lambda: None
         self.forms: list[dict[str, str]] = []
         self.transport = httpx.MockTransport(self.handle)
 
@@ -62,6 +64,8 @@ class FakeOpenAI:
             return httpx.Response(200)
         if self.refusal:
             return httpx.Response(400, json={"error": self.refusal})
+        if path.endswith("/oauth/token"):
+            self.on_tokens()
         return httpx.Response(200, json=self.tokens())
 
     def tokens(self) -> dict[str, Any]:
@@ -226,6 +230,18 @@ def test_own_server_offers_the_plan_until_someone_is_invited(
     assert person["code"]
 
 
+# Die Einladung kommt, während die Anmeldung schon bei OpenAI geprüft wird.
+def test_invitation_during_the_sign_in_is_explained(tmp_path: Path, openai: FakeOpenAI) -> None:
+    with make_client(tmp_path, openai, access_code="geheim") as client:
+        client.headers["Authorization"] = "Bearer geheim"
+        started = client.post("/api/providers/chatgpt/login", json={"port": 3000}).json()
+        openai.nonce = query_of(started["url"])["nonce"]
+        openai.on_tokens = lambda: client.post("/api/people", json={"name": "Dana"})
+        answer = {"state": started["state"], "code": "code", "client_id": "oaiapp_1"}
+        finished = client.post("/api/providers/chatgpt/login/complete", json=answer)
+    assert (finished.status_code, finished.json()["detail"]) == (422, NOT_FOR_TEAMS)
+
+
 # OpenAI lehnt System-Nachrichten und Werkzeuge ohne Gruppe hier ab.
 def test_requests_have_the_form_the_plan_accepts(tmp_path: Path) -> None:
     @tool
@@ -259,7 +275,7 @@ def test_a_chat_can_move_from_the_plan_to_an_api_key(tmp_path: Path) -> None:
 
     def call(identifier: str) -> dict[str, Any]:
         names = {"namespace": "harness", "name": "suche", "arguments": "{}"}
-        return {"type": "function_call", "call_id": identifier, **names}
+        return {"type": "function_call", "id": "fc_1", "call_id": identifier, **names}
 
     ModelAccess(make_settings(tmp_path)).save_key("openai", "schluessel")
     model = chat_model(make_settings(tmp_path), ModelRef("openai", "gpt-6.2-sol"), "s")
@@ -275,7 +291,19 @@ def test_a_chat_can_move_from_the_plan_to_an_api_key(tmp_path: Path) -> None:
     )
     kept = [item["encrypted_content"] for item in payload["input"] if item["type"] == "reasoning"]
     assert kept == ["neu"]
-    assert not any("namespace" in item for item in payload["input"])
+    assert not any({"id", "namespace"} & item.keys() for item in payload["input"])
+
+
+# Ältere Modelle lehnen die Frage nach dem verschlüsselten Nachdenken ab.
+@pytest.mark.parametrize(
+    ("name", "asks"), [("gpt-6.2-sol", True), ("gpt-4.1", False), ("gpt-5-chat-latest", False)]
+)
+def test_only_thinking_models_are_asked_for_their_thoughts(
+    tmp_path: Path, name: str, *, asks: bool
+) -> None:
+    ModelAccess(make_settings(tmp_path)).save_key("openai", "schluessel")
+    model = chat_model(make_settings(tmp_path), ModelRef("openai", name), "s")
+    assert ("include" in model._get_request_payload([HumanMessage("Hallo")])) is asks
 
 
 def test_refused_account_is_explained(tmp_path: Path, openai: FakeOpenAI) -> None:

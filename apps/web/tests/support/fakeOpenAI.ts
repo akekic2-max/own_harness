@@ -4,7 +4,6 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { OPENAI_PORT, OPENAI_URL } from "./addresses";
 import type { Reply } from "./fakeModel";
 
-const CLIENT_ID = "oaiapp_test";
 const ACCESS_TOKEN = "zugang";
 const SCOPE = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 
@@ -17,6 +16,8 @@ type PlanRequest = { store?: boolean; stream?: boolean; input: Item[]; tools?: {
  */
 export class FakeOpenAI {
   signedOut = false;
+  /** Das Konto, mit dem sich die Person anmeldet. OpenAI gibt dem Programm je Konto eine eigene Kennung. */
+  account = { clientId: "oaiapp_test", refused: false };
   private replies: Reply[] = [];
   private nonce = "";
   private keys = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -67,6 +68,7 @@ export class FakeOpenAI {
     }
     if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`) return json({}, 401);
     if (url.pathname === "/v1/models") {
+      if (this.account.refused) return json({}, 403);
       return json({ models: [{ slug: "gpt-6.2-sol", display_name: "GPT-6.2 Sol", visibility: "list" }] });
     }
     const chat = JSON.parse(body) as PlanRequest;
@@ -82,7 +84,7 @@ export class FakeOpenAI {
     back.search = new URLSearchParams({
       code: "code",
       state: query.get("state") ?? "",
-      client_id: CLIENT_ID,
+      client_id: this.account.clientId,
     }).toString();
     response.writeHead(302, { Location: back.toString() });
     response.end();
@@ -91,7 +93,7 @@ export class FakeOpenAI {
   private idToken(): string {
     const encode = (data: unknown) => Buffer.from(JSON.stringify(data)).toString("base64url");
     const expires = Math.floor(Date.now() / 1000) + 600;
-    const claims = { iss: OPENAI_URL, aud: CLIENT_ID, sub: "person", nonce: this.nonce, exp: expires };
+    const claims = { iss: OPENAI_URL, aud: this.account.clientId, sub: "person", nonce: this.nonce, exp: expires };
     const text = `${encode({ alg: "ES256", kid: "1" })}.${encode(claims)}`;
     const key = { key: this.keys.privateKey, dsaEncoding: "ieee-p1363" as const };
     return `${text}.${sign("sha256", Buffer.from(text), key).toString("base64url")}`;

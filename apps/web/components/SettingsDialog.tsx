@@ -149,36 +149,6 @@ function ProviderKey({ provider, onSaved }: { provider: Provider; onSaved: () =>
   );
 }
 
-/** An- und Abmelden beim ChatGPT-Abo. Beim Claude-Abo geht das nur in Claude Code. */
-function ChatGptPlan({ provider, onChanged }: { provider: Provider; onChanged: () => void }) {
-  const { t } = useT();
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function signOut() {
-    try {
-      const { confirmed } = await api.signOutOfChatGpt();
-      setProblem(confirmed ? null : t("onboarding.plan.onlyHere"));
-      onChanged();
-    } catch (failure) {
-      setProblem((failure as Error).message);
-    }
-  }
-
-  return (
-    <div className="mt-3 space-y-3">
-      {provider.status !== "ready" && <PlanSignIn provider={provider} onChanged={onChanged} />}
-      {/* Ein Hinweis heißt, dass es eine Anmeldung gibt, die nicht mehr gilt. Abmelden macht Platz für ein
-          anderes Konto. */}
-      {(provider.status === "ready" || provider.hint) && (
-        <button className="btn-secondary" onClick={() => void signOut()}>
-          {t("onboarding.plan.signOut")}
-        </button>
-      )}
-      {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
-    </div>
-  );
-}
-
 /** Zeigt, wo der Agent läuft, und trennt auf Wunsch die Verbindung. */
 function ConnectionTab() {
   const { t } = useT();
@@ -237,7 +207,9 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
               </div>
               {provider.hint && <Hint text={provider.hint} />}
               {me.is_admin && provider.key === "chatgpt" && (
-                <ChatGptPlan provider={provider} onChanged={onRefreshProviders} />
+                <div className="mt-3">
+                  <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                </div>
               )}
               {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
