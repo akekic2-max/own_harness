@@ -173,7 +173,7 @@ def test_answer_and_run_reject_goals_that_do_not_fit(tmp_path: Path) -> None:
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "Ja"}).status_code == 409
         ask(client, slug)
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "  "}).status_code == 422
-        client.patch(f"{GOALS}/{slug}", json={"status": "paused"})
+        client.patch(f"/api/goals/{slug}", json={"status": "paused"})
         assert client.post(f"{GOALS}/{slug}/run").status_code == 409
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "Ja"}).status_code == 409
 
@@ -211,12 +211,12 @@ def test_deleting_a_goal_removes_its_notes_but_keeps_finished_files(tmp_path: Pa
         draft.parent.mkdir(exist_ok=True)
         draft.write_text("# Plan", encoding="utf-8")
 
-        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+        assert client.delete(f"/api/goals/{slug}").status_code == 204
 
         assert [item["slug"] for item in client.get("/api/goals").json()] == [other]
         assert [path.stem for path in buffers.glob("*.md")] == [other]
         assert draft.is_file()
-        assert client.delete(f"{GOALS}/{slug}").status_code == 404
+        assert client.delete(f"/api/goals/{slug}").status_code == 404
         # Ein neues Ziel mit gleichem Namen beginnt ohne die alte Frage.
         assert add_goal(client, "Messe") == slug
         assert goal(client, slug)["last_update"] is None
@@ -229,19 +229,19 @@ def test_goal_cannot_be_deleted_while_the_bot_works_on_goals(tmp_path: Path) -> 
         runner = app.state.routines
         goal_runs = app.state.goal_runs
         goal_runs.active.add(("kampagnen", slug))
-        assert client.delete(f"{GOALS}/{slug}").status_code == 409
+        assert client.delete(f"/api/goals/{slug}").status_code == 409
         goal_runs.active.clear()
 
         for routine in store_of(client).list_routines("kampagnen"):
             runner.running.add(routine.id)
-            assert client.delete(f"{GOALS}/{slug}").status_code == 409, routine.kind
+            assert client.delete(f"/api/goals/{slug}").status_code == 409, routine.kind
             runner.running.clear()
 
-        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+        assert client.delete(f"/api/goals/{slug}").status_code == 204
 
 
 def test_delete_goal_never_leaves_the_goal_folder(tmp_path: Path) -> None:
     with make_client(tmp_path, scripted()) as client:
         add_goal(client, "Messe")
-        assert client.delete(f"{GOALS}/..%2Fmesse").status_code == 404
+        assert client.delete("/api/goals/..%2Fmesse").status_code == 404
         assert (tmp_path / "ziele" / "messe" / "ziel.md").is_file()

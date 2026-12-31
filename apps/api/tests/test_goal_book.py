@@ -57,6 +57,9 @@ class Company:
     def stored(self, slug: str) -> str:
         return (self.folder / "ziele" / slug / "ziel.md").read_text(encoding="utf-8")
 
+    def reports(self, bot: str, slug: str) -> list[str]:
+        return [item.done for item in self.store.reports_on_goal(slug) if item.agent_id == bot]
+
     def report(self, bot: str, slug: str) -> None:
         self.store.create_goal_update(bot, slug=slug, title="T", done="Getan", state="Stand")
 
@@ -84,7 +87,7 @@ def test_a_bot_does_not_see_goals_of_others(company: Company) -> None:
     assert company.goals.of("ben") == []
     assert company.goals.folders("ben") == {}
     assert company.goals.get("ben", slug) is None
-    assert company.goals.change("ben", slug, GoalUpdate(status="paused")) is None
+    assert company.goals.change("nope", GoalUpdate(status="paused")) is None
     assert company.goals.of("anna")[0].status == "active"
 
 
@@ -101,7 +104,7 @@ def test_change_touches_only_the_given_fields(
     before = company.goals.create("anna", WANTED)
     monkeypatch.setattr(goals_module, "today", lambda: "2026-11-24")
 
-    after = company.goals.change("anna", before.slug, GoalUpdate(status="paused"))
+    after = company.goals.change(before.slug, GoalUpdate(status="paused"))
 
     assert after is not None
     assert (after.status, after.created, after.updated) == ("paused", "2026-11-23", "2026-11-24")
@@ -121,7 +124,7 @@ def test_old_goal_moves_with_reports_and_notes(company: Company) -> None:
 
     assert goal.slug == "newsletter-rhythmus"
     assert company.stored(goal.slug) == NEWSLETTER_GOAL
-    assert len(company.store.list_goal_updates("anna", goal.slug)) == 1
+    assert len(company.reports("anna", goal.slug)) == 1
     assert (projects_dir(company.workspace("anna")) / f"{goal.slug}.md").is_file()
     assert not old.exists()
     kept = company.folder / "ziele-vorher" / "anna" / "newsletter-rhythmus.md"
@@ -146,9 +149,9 @@ def test_old_goals_with_the_same_name_stay_apart(company: Company) -> None:
         "Stand anna geplant.",
         "Stand ben geplant.",
     )
-    assert len(company.store.list_goal_updates("anna", "messe")) == 1
-    assert company.store.list_goal_updates("ben", "messe") == []
-    assert len(company.store.list_goal_updates("ben", "messe-2")) == 1
+    assert len(company.reports("anna", "messe")) == 1
+    assert company.reports("ben", "messe") == []
+    assert len(company.reports("ben", "messe-2")) == 1
     notes = projects_dir(company.workspace("ben")) / "messe-2.md"
     assert "Notiz ben" in notes.read_text(encoding="utf-8")
 
@@ -263,7 +266,7 @@ def test_deleted_goal_leaves_nothing_behind(company: Company) -> None:
     company.goals.delete(slug)
 
     assert company.goals.of("anna") == []
-    assert company.store.list_goal_updates("anna", slug) == []
+    assert company.reports("anna", slug) == []
     assert not (projects_dir(company.workspace("anna")) / f"{slug}.md").exists()
     assert company.goals.create("ben", WANTED).slug == slug
 

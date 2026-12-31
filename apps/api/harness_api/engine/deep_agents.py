@@ -92,6 +92,7 @@ ACTIVITY_LABELS = {
     "task": "Gibt eine Teilaufgabe ab",
     "wissen_melden": "Meldet eine Wissenslücke",
     "ziel_update": "Meldet Fortschritt zu einem Ziel",
+    "ziel_auftrag": "Gibt einem anderen Bot eine Aufgabe",
     OFFER_TOOL_NAME: "Macht dir einen Vorschlag",
 }
 ACTIVITY_LABELS_EN = {
@@ -105,6 +106,7 @@ ACTIVITY_LABELS_EN = {
     "task": "Assigns a subtask",
     "wissen_melden": "Reports a knowledge gap",
     "ziel_update": "Reports progress on a goal",
+    "ziel_auftrag": "Gives another bot a task",
     OFFER_TOOL_NAME: "Makes you a suggestion",
 }
 
@@ -248,6 +250,14 @@ class DeepAgentsEngine:
         model_id = resolve_model_id(request.model, template_model, fallback)
         model = self.build_model(model_id, request.thread_id, request.effort)
         permissions = protected_write_permissions()
+        if request.locked_goals:
+            permissions.append(
+                FilesystemPermission(
+                    operations=["write"],
+                    paths=[goal_path(slug) for slug in sorted(request.locked_goals)],
+                    mode="deny",
+                )
+            )
         if request.consulted_by is not None:
             permissions = [
                 *permissions,
@@ -276,8 +286,7 @@ class DeepAgentsEngine:
         tools: list[Any] = [*resolve_tools(config.get("tools", [])), *mcp_tools]
         if request.flags is not None:
             tools.append(request.flags)
-        if request.goal_updates is not None:
-            tools.append(request.goal_updates)
+        tools.extend(request.goal_tools)
         if consult is not None:
             tools.append(consult.tool(request.profile))
         system_prompt = request.profile.system_prompt()

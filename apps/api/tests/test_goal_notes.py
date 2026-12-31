@@ -57,7 +57,7 @@ def test_notes_are_shown_and_survive_an_edit(client: TestClient, tmp_path: Path)
     path = add_goal_with_note(client, tmp_path)
     assert client.get("/api/goals").json()[0]["notes"] == NOTE
 
-    client.patch(f"{GOALS}/newsletter", json={"status": "paused"})
+    client.patch("/api/goals/newsletter", json={"status": "paused"})
 
     assert client.get("/api/goals").json()[0]["notes"] == NOTE
     assert path.read_text(encoding="utf-8").endswith(f"## Notes\n{NOTE}\n")
@@ -304,7 +304,7 @@ def test_own_and_repeated_sections_survive_an_edit(client: TestClient, tmp_path:
     path.write_text(path.read_text(encoding="utf-8") + extra, encoding="utf-8")
 
     for status in ("paused", "active"):
-        client.patch(f"{GOALS}/newsletter", json={"status": status})
+        client.patch("/api/goals/newsletter", json={"status": status})
 
     notes = client.get(GOALS).json()[0]["notes"]
     assert notes == f"{NOTE}\n\n- Zweite Notiz\n\n### Budget\n5000 Euro"
@@ -312,7 +312,7 @@ def test_own_and_repeated_sections_survive_an_edit(client: TestClient, tmp_path:
 
 def test_impossible_date_does_not_break_the_goals(client: TestClient, tmp_path: Path) -> None:
     path = add_goal_with_note(client, tmp_path)
-    client.patch(f"{GOALS}/newsletter", json={"status": "paused"})
+    client.patch("/api/goals/newsletter", json={"status": "paused"})
     text = path.read_text(encoding="utf-8")
     path.write_text(re.sub(r"updated: .*", "updated: 2026-02-30", text), encoding="utf-8")
 

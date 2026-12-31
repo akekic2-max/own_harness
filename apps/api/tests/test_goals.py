@@ -24,6 +24,14 @@ NO_ACTIVITY = {
 }
 
 
+def plain(goal: dict[str, object]) -> dict[str, object]:
+    """Return a goal without its bots and rights, which `test_company_goals` covers."""
+    added = {"agent_id", "agent_name", "results", "started", "proposed_by", "measure", "team"}
+    return {
+        key: value for key, value in goal.items() if key not in added and not key.startswith("may_")
+    }
+
+
 @pytest.fixture
 def fixed_today(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setattr(goals_module, "today", lambda: "2026-11-23")
@@ -81,7 +89,7 @@ def test_goals_of_a_new_agent_get_files_and_are_listed(
 
     listed = client.get(f"/api/agents/{agent_id}/goals")
     assert listed.status_code == 200
-    assert listed.json() == [
+    assert [plain(goal) for goal in listed.json()] == [
         {
             "slug": "monatsnewsletter",
             "title": "Monatsnewsletter",
@@ -152,7 +160,7 @@ def test_goal_api_creates_patches_and_lists_goals(
 
     monkeypatch.setattr(goals_module, "today", lambda: "2026-11-24")
     patched = client.patch(
-        "/api/agents/kampagnen/goals/reichweite-steigern",
+        "/api/goals/reichweite-steigern",
         json={
             "status": "paused",
             "current_state": "Wartet auf Datenexport.",
@@ -172,7 +180,7 @@ def test_goal_api_creates_patches_and_lists_goals(
         "next_step": "Daten exportieren.",
         "notes": "",
     }
-    assert patched.json() == expected
+    assert plain(patched.json()) == {**expected, **NO_ACTIVITY}
     assert path.read_text(encoding="utf-8") == (
         "---\n"
         "status: paused\n"
@@ -186,7 +194,7 @@ def test_goal_api_creates_patches_and_lists_goals(
     )
     listed = client.get("/api/agents/kampagnen/goals")
     assert listed.status_code == 200
-    assert listed.json() == [{**expected, **NO_ACTIVITY}]
+    assert [plain(goal) for goal in listed.json()] == [{**expected, **NO_ACTIVITY}]
 
     default_state = client.post(
         "/api/agents/kampagnen/goals",
@@ -209,19 +217,10 @@ def test_goal_api_returns_404_for_unknown_agent_goal_and_bad_slug(
         "next_step": "Erster Schritt.",
     }
     assert client.post("/api/agents/nope/goals", json=body).status_code == 404
-    assert client.patch("/api/agents/nope/goals/ziel", json={"status": "paused"}).status_code == 404
-    assert (
-        client.patch("/api/agents/kampagnen/goals/unbekannt", json={"status": "paused"}).status_code
-        == 404
-    )
-    assert (
-        client.patch("/api/agents/kampagnen/goals/..%2Fx", json={"status": "paused"}).status_code
-        == 404
-    )
-    assert (
-        client.patch("/api/agents/kampagnen/goals/..%2F..%2Fx", json={"title": "X"}).status_code
-        == 404
-    )
+    assert client.patch("/api/goals/ziel", json={"status": "paused"}).status_code == 404
+    assert client.patch("/api/goals/unbekannt", json={"status": "paused"}).status_code == 404
+    assert client.patch("/api/goals/..%2Fx", json={"status": "paused"}).status_code == 404
+    assert client.patch("/api/goals/..%2F..%2Fx", json={"title": "X"}).status_code == 404
     assert client.get("/api/agents/kampagnen/goals").json() == []
 
 
@@ -261,9 +260,10 @@ def test_goal_api_validates_post_and_patch_bodies(client: TestClient) -> None:
         {"current_state": "x" * 1001},
     ]
     for body in bad_patch_bodies:
-        response = client.patch(f"/api/agents/kampagnen/goals/{slug}", json=body)
+        response = client.patch(f"/api/goals/{slug}", json=body)
         assert response.status_code == 422, body
-    assert client.get("/api/agents/kampagnen/goals").json() == [{**created.json(), **NO_ACTIVITY}]
+    (stored,) = client.get("/api/agents/kampagnen/goals").json()
+    assert plain(stored) == {**created.json(), **NO_ACTIVITY}
 
 
 def test_new_agent_does_not_inherit_legacy_owner_memory(

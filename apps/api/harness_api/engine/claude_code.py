@@ -18,7 +18,7 @@ from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
 from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_files
-from harness_api.goals import goal_path
+from harness_api.goals import RESULTS, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.model_access import CLAUDE_CODE
 from harness_api.workspace import list_skills
@@ -45,7 +45,7 @@ SETUP_PROMPT = """
 - Pfade, die mit / beginnen, liegen in deinem Ordner {workspace}. /memories/user/buffer.md ist also
   {workspace}/memories/user/buffer.md.
 - Woanders liegt /wissen/: {knowledge}.
-{goals}- Schreiben kannst du nur unter /memories/, /ziele/ und /entwuerfe/.
+{goals}{locked}- Schreiben kannst du nur unter /memories/, /ziele/ und /entwuerfe/.
 - Verbundene Apps, wissen_melden, ziel_update, frage_bot, Unteragenten und Werkzeuge für Bilder
   hast du hier nicht.
   Braucht eine Aufgabe eines davon, sag das der Person offen.
@@ -81,7 +81,7 @@ class ClaudeCodeEngine:
         if request.decisions is not None:
             yield EngineEvent("error", tr(APPROVAL_GONE, language))
             return
-        if request.goal_updates is not None:
+        if request.goal_tools:
             yield EngineEvent("error", tr(NO_GOAL_RUNS, language))
             return
         # Der Prompt steht in einer Datei, weil Windows die Länge eines Befehls begrenzt.
@@ -105,6 +105,10 @@ class ClaudeCodeEngine:
                 goals="".join(
                     f"- Woanders liegt {goal_path(slug)}: {folder.as_posix()}.\n"
                     for slug, folder in request.goals.items()
+                ),
+                locked="".join(
+                    f"- {goal_path(slug)} kannst du nur lesen, ein anderer Bot schreibt es.\n"
+                    for slug in sorted(request.locked_goals)
                 ),
             ),
         ]
@@ -136,10 +140,12 @@ class ClaudeCodeEngine:
         # Wen ein anderer Bot fragt, der ändert dabei nichts an Gedächtnis und Zielen.
         writable = ["entwuerfe"] if request.consulted_by else WRITABLE
         rules = [f"Edit(./{name}/**)" for name in writable]
-        for folder in request.goals.values():
+        for slug, folder in request.goals.items():
             command += ["--add-dir", str(folder)]
             if not request.consulted_by:
-                rules.append(f"Edit({_rule_path(folder)}/**)")
+                # Koordiniert ein anderer Bot, kommt dieser nur an die gemeinsamen Ergebnisse.
+                allowed = folder / RESULTS if slug in request.locked_goals else folder
+                rules.append(f"Edit({_rule_path(allowed)}/**)")
         command += ["--allowedTools", ",".join(rules)]
         if request.effort:
             command += ["--effort", request.effort]

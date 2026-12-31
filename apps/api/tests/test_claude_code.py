@@ -235,7 +235,7 @@ def test_the_chat_is_saved_before_the_answer_ends(settings: Settings, claude: Fa
 def test_goal_runs_are_refused_without_asking_claude(
     settings: Settings, claude: FakeClaude
 ) -> None:
-    [event] = answer(settings, goal_updates=object())
+    [event] = answer(settings, goal_tools=(object(),))
     assert event.kind == "error"
     assert not claude.seen.exists()
 

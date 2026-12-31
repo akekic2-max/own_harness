@@ -2,9 +2,9 @@
 
 This is the only module that knows both. Everyone else asks `GoalBook` and gets `Goal` objects.
 
-Each goal has a folder `<data_dir>/ziele/<slug>/` with the file `ziel.md`. It belongs to no bot;
-the table `goal_bots` says who works on it. A bot sees the folders of its own goals under
-`/ziele/<slug>/` (see `folders`) and edits the file there itself.
+Each goal has a folder `<data_dir>/ziele/<slug>/` with the file `ziel.md` and the shared results in
+`ergebnisse/`. It belongs to no bot; `teams` says who works on it. A bot sees the folders of its
+own goals under `/ziele/<slug>/` (see `folders`) and edits the files there itself.
 """
 
 import re
@@ -17,35 +17,40 @@ from threading import RLock
 from harness_api import goals as goal_format
 from harness_api.berlin_time import BERLIN
 from harness_api.buffers import delete_project_buffer, project_buffers, rename_project_buffer
-from harness_api.database import open_database
-from harness_api.goals import GOAL_FILE, Goal, GoalCreate, GoalUpdate
+from harness_api.goal_measure import GoalMeasures
+from harness_api.goal_schedule import GoalSchedule
+from harness_api.goal_team import YES, GoalBot, GoalTeams
+from harness_api.goals import GOAL_FILE, RESULTS, Goal, GoalCreate, GoalUpdate
 from harness_api.store import Store
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS goal_bots (
-    slug TEXT NOT NULL,
-    agent_id TEXT NOT NULL,
-    PRIMARY KEY (slug, agent_id)
-);
-"""
 _SLUG = re.compile(r"[a-z0-9_-]+")
 
 
-# Wer beteiligt ist, steht mit Absicht nicht in der Zieldatei: Die bearbeiten die Bots selbst, und
-# ein Bot könnte sich oder andere sonst hinzufügen und so fremde Ziele lesen.
 class GoalBook:
     """Read, create, change and delete goals; a bot only ever gets the goals it works on."""
 
-    def __init__(self, data_dir: Path, store: Store, is_working: Callable[[str], bool]) -> None:
-        """Use the data folder; `is_working` tells whether a bot is in the middle of a turn."""
+    def __init__(
+        self,
+        data_dir: Path,
+        store: Store,
+        is_working: Callable[[str], bool],
+        proposer: Callable[[str], str | None] = lambda _: None,
+    ) -> None:
+        """Use the data folder; `is_working` tells whether a bot is in the middle of a turn.
+
+        `proposer` returns the person who only proposes goals for this bot, or None when goals of
+        this bot start right away.
+        """
         self.data_dir = data_dir
         self.store = store
         self.is_working = is_working
+        self.proposer = proposer
+        self.teams = GoalTeams(store.path)
+        self.schedule = GoalSchedule(store.path)
+        self.measures = GoalMeasures(store.path)
         # Mehrere Anfragen der Oberfläche laufen gleichzeitig. Ohne Sperre könnten zwei davon
         # dieselbe Datei umziehen oder denselben Namen vergeben.
         self._lock = RLock()
-        with open_database(store.path) as db:
-            db.executescript(SCHEMA)
 
     # --- Lesen ---
 
@@ -61,9 +66,70 @@ class GoalBook:
         """Return one goal, or None when the bot does not work on it."""
         return next((goal for goal in self.of(agent_id) if goal.slug == slug), None)
 
+    def find(self, slug: str) -> Goal | None:
+        """Return any goal of the company, or None when there is none with this name."""
+        with self._lock:
+            known = _SLUG.fullmatch(slug) and (self._folder(slug) / GOAL_FILE).is_file()
+            return self._read(slug) if known else None
+
+    def all(self, agent_ids: Iterable[str]) -> list[Goal]:
+        """Return every goal of the company once; first take in new goal files of these bots."""
+        with self._lock:
+            for agent_id in agent_ids:
+                self._collect(agent_id)
+            paths = (self.data_dir / "ziele").glob(f"*/{GOAL_FILE}")
+            return [self._read(path.parent.name) for path in sorted(paths)]
+
+    def open_for_work(self, agent_id: str) -> list[Goal]:
+        """Return the goals a bot may work on by itself: active and started."""
+        return [
+            goal
+            for goal in self.of(agent_id)
+            if goal.status == "active" and self.teams.is_started(goal.slug)
+        ]
+
+    def led_by(self, agent_id: str) -> list[Goal]:
+        """Return the goals whose file this bot keeps up to date."""
+        return [goal for goal in self.of(agent_id) if self.leads(agent_id, goal.slug)]
+
+    def led_slugs(self, agent_id: str) -> frozenset[str]:
+        """Return the names of the goals this bot coordinates."""
+        return frozenset(goal.slug for goal in self.led_by(agent_id))
+
+    def partners(self, agent_id: str) -> set[str]:
+        """Return the bots that work on the same open goals."""
+        return {
+            bot.agent_id
+            for goal in self.open_for_work(agent_id)
+            for bot in self.teams.bots(goal.slug)
+            if bot.consent == YES and bot.agent_id != agent_id
+        }
+
+    def leads(self, agent_id: str, slug: str) -> bool:
+        """Return whether this bot coordinates the goal and so writes its file."""
+        bot = self.teams.bot(slug, agent_id)
+        return bot is not None and bot.leads
+
+    def results(self, slug: str) -> list[str]:
+        """Return the names of the shared results of a goal, newest first."""
+        files = [path for path in (self._folder(slug) / RESULTS).glob("*") if path.is_file()]
+        files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+        return [path.name for path in files if not path.name.startswith(".")]
+
+    # Der Name kommt aus dem Browser. Er zählt nur, wenn er genau so in der Liste steht. So lässt
+    # sich über „..“ nichts anderes öffnen.
+    def result_file(self, slug: str, name: str) -> Path | None:
+        """Return one shared result, or None when the goal has none with this name."""
+        if self.find(slug) is None or name not in self.results(slug):
+            return None
+        return self._folder(slug) / RESULTS / name
+
     def folders(self, agent_id: str) -> dict[str, Path]:
         """Return the real folder of each goal of a bot, by slug, for the bot's file tools."""
-        return {goal.slug: self._folder(goal.slug) for goal in self.of(agent_id)}
+        found = {goal.slug: self._folder(goal.slug) for goal in self.of(agent_id)}
+        for folder in found.values():
+            (folder / RESULTS).mkdir(exist_ok=True)
+        return found
 
     # --- Ändern ---
 
@@ -74,13 +140,13 @@ class GoalBook:
                 self._free_slug(goal_format.slugify(wanted.title)), **wanted.model_dump()
             )
             self._write(goal)
-            self._add_bot(goal.slug, agent_id)
+            self._join(goal.slug, agent_id)
             return goal
 
-    def change(self, agent_id: str, slug: str, changes: GoalUpdate) -> Goal | None:
-        """Change the given fields; return None when the bot does not work on this goal."""
+    def change(self, slug: str, changes: GoalUpdate) -> Goal | None:
+        """Change the given fields; return None when there is no such goal."""
         with self._lock:
-            current = self.get(agent_id, slug)
+            current = self.find(slug)
             if current is None:
                 return None
             goal = goal_format.changed_goal(current, changes)
@@ -92,21 +158,23 @@ class GoalBook:
     def delete(self, slug: str) -> None:
         """Delete a goal for all its bots, with its reports and their notes about it."""
         with self._lock:
-            for agent_id in self._bots(slug):
-                delete_project_buffer(self._workspace(agent_id), slug)
-                self.store.delete_goal_updates(agent_id, slug)
-            with open_database(self.store.path) as db:
-                db.execute("DELETE FROM goal_bots WHERE slug = ?", (slug,))
+            for bot in self.teams.bots(slug):
+                delete_project_buffer(self._workspace(bot.agent_id), slug)
+            self.store.delete_goal_updates(slug)
+            for part in (self.teams, self.schedule, self.measures):
+                part.forget(slug)
             shutil.rmtree(self._folder(slug), ignore_errors=True)
 
     def forget_bot(self, agent_id: str) -> None:
         """Take a deleted bot off its goals; goals nobody else works on are deleted."""
         with self._lock:
-            for slug in self._slugs(agent_id):
-                if self._bots(slug) == [agent_id]:
-                    self.delete(slug)
-            with open_database(self.store.path) as db:
-                db.execute("DELETE FROM goal_bots WHERE agent_id = ?", (agent_id,))
+            for goal in self.all([]):
+                bots = [bot.agent_id for bot in self.teams.bots(goal.slug)]
+                if bots == [agent_id]:
+                    self.delete(goal.slug)
+                elif agent_id in bots:
+                    self.teams.remove_bot(goal.slug, agent_id)
+            self.schedule.forget_bot(agent_id)
             shutil.rmtree(self._old_goals(agent_id), ignore_errors=True)
 
     # --- Ziele einsammeln, die noch im Ordner des Bots liegen ---
@@ -147,7 +215,8 @@ class GoalBook:
         kept = self._old_goals(agent_id) / path.name
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, kept)
-        self._move_in(agent_id, slug, path)
+        self._move_in(slug, path)
+        self.teams.set_bots(slug, [GoalBot(agent_id, leads=True)])
 
     # Kennt der Bot schon ein Ziel mit diesem Namen, meint er dasselbe und die neue Fassung gilt.
     def _adopt_new(self, agent_id: str, name: str, path: Path) -> None:
@@ -158,13 +227,13 @@ class GoalBook:
         if name not in self._slugs(agent_id):
             slug = self._slug_for(agent_id, name)
             self._rename_belongings(agent_id, name, slug)
-        self._move_in(agent_id, slug, path)
+            self._join(slug, agent_id)
+        self._move_in(slug, path)
 
     # Die Datei zieht unverändert um. Stimmt ihr Format nicht, berichtigt das wie immer `_read`.
-    def _move_in(self, agent_id: str, slug: str, path: Path) -> None:
+    def _move_in(self, slug: str, path: Path) -> None:
         self._folder(slug).mkdir(parents=True, exist_ok=True)
         path.replace(self._folder(slug) / GOAL_FILE)
-        self._add_bot(slug, agent_id)
 
     # Notizen gibt es auch zu Projekten ohne Ziel. Bekäme dieses Ziel deren Namen, würden seine
     # Notizen sie beim Umbenennen überschreiben.
@@ -202,7 +271,8 @@ class GoalBook:
         # Speichert ein Bot gerade, ist die Datei kurz leer. Sie jetzt zu schreiben, würde das Ziel
         # löschen.
         repairable = text.strip() and not goal_format.is_canonical(text)
-        if repairable and not any(self.is_working(bot) for bot in self._bots(slug)):
+        bots = self.teams.bots(slug)
+        if repairable and not any(self.is_working(bot.agent_id) for bot in bots):
             self._write(goal)
         return goal
 
@@ -220,20 +290,18 @@ class GoalBook:
 
     # --- Wer woran arbeitet ---
 
-    def _add_bot(self, slug: str, agent_id: str) -> None:
-        with open_database(self.store.path) as db:
-            db.execute("INSERT OR IGNORE INTO goal_bots VALUES (?, ?)", (slug, agent_id))
-
-    def _bots(self, slug: str) -> list[str]:
-        with open_database(self.store.path) as db:
-            rows = db.execute("SELECT agent_id FROM goal_bots WHERE slug = ?", (slug,)).fetchall()
-        return [row[0] for row in rows]
+    # Ein neues Ziel hat zuerst nur diesen Bot. Alte Ziele laufen hier nicht durch, denn an ihnen
+    # wurde schon gearbeitet und niemand muss sie noch einmal starten.
+    def _join(self, slug: str, agent_id: str) -> None:
+        """Make this bot the first on a new goal, and propose it when somebody must start it."""
+        self.teams.set_bots(slug, [GoalBot(agent_id, leads=True)])
+        person_id = self.proposer(agent_id)
+        if person_id is not None:
+            self.teams.propose(slug, person_id)
 
     # Fehlt die Datei, etwa weil jemand sie von Hand gelöscht hat, zählt das Ziel nicht mehr.
     def _slugs(self, agent_id: str) -> list[str]:
-        with open_database(self.store.path) as db:
-            rows = db.execute("SELECT slug FROM goal_bots WHERE agent_id = ?", (agent_id,))
-            slugs = [row[0] for row in rows.fetchall()]
+        slugs = self.teams.slugs(agent_id)
         existing = [slug for slug in slugs if (self._folder(slug) / GOAL_FILE).is_file()]
         return sorted(existing, key=_numbered)
 

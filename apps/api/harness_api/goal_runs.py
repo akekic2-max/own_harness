@@ -4,10 +4,13 @@ import asyncio
 import logging
 from pathlib import Path
 
+from harness_api.bots import Bots
+from harness_api.config import Settings
 from harness_api.dreaming import DREAMING_KIND
 from harness_api.goals import Goal, goal_path
 from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat, heartbeat_prompt
 from harness_api.routines import MESSAGE_LIMIT, RoutineRunner
+from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import Routine, Store
 
 logger = logging.getLogger(__name__)
@@ -28,8 +31,17 @@ GOAL_WAIT_SECONDS = 1.0
 class GoalRuns:
     """Start runs for single goals and remember which are going on or failed."""
 
-    def __init__(self, store: Store, runner: RoutineRunner, heartbeat: Heartbeat) -> None:
+    def __init__(
+        self,
+        store: Store,
+        runner: RoutineRunner,
+        heartbeat: Heartbeat,
+        bots: Bots,
+        settings: Settings,
+    ) -> None:
         """Connect to the runner, which allows only one run at a time in the heartbeat chat."""
+        self.bots = bots
+        self.settings = settings
         self.store = store
         self.runner = runner
         self.heartbeat = heartbeat
@@ -38,21 +50,43 @@ class GoalRuns:
 
     # Ein einzelnes Ziel sofort bearbeiten. Das läuft im selben Chat wie der tägliche Lauf, zählt
     # aber nicht als dieser: Der Lauf um 08:00 findet trotzdem statt.
-    def start(self, routine: Routine, workspace: Path, goal: Goal) -> bool:
+    def start(self, agent_id: str, goal: Goal) -> bool:
         """Work on one goal in the background; return False when that already happens."""
-        key = (routine.agent_id, goal.slug)
+        key = (agent_id, goal.slug)
         if key in self.active:
             return False
+        workspace, routine = self.bots.workspace(agent_id), self._heartbeat_of(agent_id)
         # The answer is read now: a daily run that is still going may report over it.
         message = (
             heartbeat_prompt()
             + SINGLE_GOAL_TEMPLATE.format(title=goal.title, path=goal_path(goal.slug))
-            + self.heartbeat.answers(routine.agent_id, [goal])
+            + self.heartbeat.background(agent_id, [goal])
         )
         self.errors.pop(key, None)
         self.active.add(key)
         self.runner.spawn(self._run(routine, workspace, key, message))
         return True
+
+    # Wer den täglichen Lauf seines Bots ausschaltet, will nicht, dass er von selbst arbeitet. Eine
+    # offene Freigabe geht vor, denn der Lauf würde sie nur wieder melden.
+    def may_start(self, agent_id: str) -> bool:
+        """Return whether the bot may start a run by itself right now."""
+        routine = self._heartbeat_of(agent_id)
+        return routine.enabled and not self.awaits_approval(agent_id)
+
+    def awaits_approval(self, agent_id: str) -> bool:
+        """Return whether the bot's work on goals waits for the approval of its owner."""
+        chat_id = self._heartbeat_of(agent_id).chat_id
+        return bool(chat_id) and self.runner.awaits_approval(chat_id)
+
+    def _heartbeat_of(self, agent_id: str) -> Routine:
+        """Return the bot's heartbeat routine, creating it when it is missing."""
+        settings = self.settings
+        ensure_default_routines(
+            self.store, agent_id, settings.dreaming_time, settings.heartbeat_time
+        )
+        routines = self.store.list_routines(agent_id)
+        return next(item for item in routines if item.kind == HEARTBEAT_KIND)
 
     # Der tägliche Lauf und das Dreaming schreiben in alle Ziele des Bots.
     def writes(self, agent_id: str, slug: str) -> bool:

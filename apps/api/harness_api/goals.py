@@ -19,6 +19,8 @@ DEFAULT_STATUS = "active"
 # `goal_book.py`.
 GOALS_PATH = "/ziele"
 GOAL_FILE = "ziel.md"
+# Hier liegt, was die Bots eines Ziels füreinander und für alle fertigstellen.
+RESULTS = "ergebnisse"
 NEW_GOAL_STATE = "Noch nicht begonnen."
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",

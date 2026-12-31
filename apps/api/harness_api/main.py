@@ -27,6 +27,7 @@ from harness_api.bots import Bots
 from harness_api.brand import BrandProfileBuilder
 from harness_api.chat_models import chat_model
 from harness_api.chat_routes import chat_router
+from harness_api.company_goal_routes import company_goal_router
 from harness_api.config import Settings, load_settings
 from harness_api.conversations import Conversations
 from harness_api.curator import CuratorRunner
@@ -36,8 +37,14 @@ from harness_api.engine.claude_code import ClaudeCodeEngine
 from harness_api.engine.deep_agents import DeepAgentsEngine, ModelFactory
 from harness_api.fal_collector import FalCollector
 from harness_api.goal_book import GoalBook
+from harness_api.goal_briefing import Briefing
+from harness_api.goal_check import GoalCheck
+from harness_api.goal_rights import GoalRights
 from harness_api.goal_routes import goal_router
 from harness_api.goal_runs import GoalRuns
+from harness_api.goal_team import GoalTeams
+from harness_api.goal_view import GoalView
+from harness_api.goal_worker import GoalWorker
 from harness_api.group_conversations import GroupConversations
 from harness_api.group_routes import group_router
 from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat
@@ -104,7 +111,10 @@ def create_app(
     # Je Anbieter eine Engine. Gefüllt wird das erst beim Start der App, siehe lifespan.
     holder: dict[str, AgentEngine] = {}
     working: Counter[str] = Counter()
-    goals = GoalBook(settings.data_dir, store, lambda agent_id: working[agent_id] > 0)
+    rights = GoalRights(people, GoalTeams(store.path))
+    goals = GoalBook(
+        settings.data_dir, store, lambda agent_id: working[agent_id] > 0, rights.proposer
+    )
     bots = Bots(settings.data_dir, profiles, store, people)
     turns = BotTurns(settings, store, people, bots, catalog, holder, goals)
     conversations = Conversations(store, people, bots, turns)
@@ -130,7 +140,12 @@ def create_app(
         }
         return frozenset(chats | group_chats)
 
-    heartbeat = Heartbeat(store, goals)
+    heartbeat = Heartbeat(
+        store,
+        goals,
+        Briefing(store, goals, bots.name),
+        GoalCheck(store, goals, bots, builder_source),
+    )
     runner = RoutineRunner(
         store=store,
         settings=settings,
@@ -140,7 +155,8 @@ def create_app(
         is_resting=people.is_resting,
         tasks={DREAMING_KIND: Dreaming(store, goals), HEARTBEAT_KIND: heartbeat},
     )
-    goal_runs = GoalRuns(store, runner, heartbeat)
+    goal_runs = GoalRuns(store, runner, heartbeat, bots, settings)
+    goal_worker = GoalWorker(store, goals, goal_runs, settings.goal_runs_per_day, people.is_resting)
     curator_runner = CuratorRunner(
         store=store,
         settings=settings,
@@ -170,7 +186,9 @@ def create_app(
             if settings.routines_enabled:
                 tasks.append(
                     asyncio.create_task(
-                        run_scheduler(runner, settings.routine_interval, curator=curator_runner)
+                        run_scheduler(
+                            [runner, goal_worker, curator_runner], settings.routine_interval
+                        )
                     )
                 )
             slack.start()
@@ -221,7 +239,13 @@ def create_app(
         )
     )
     app.include_router(workspace_router(settings.data_dir, bots, conversations))
-    app.include_router(goal_router(settings, store, bots, goals, builder_source, goal_runs))
+    goal_view = GoalView(store, people, bots, goals, rights, goal_runs, view)
+    app.include_router(
+        goal_router(settings, store, bots, goals, builder_source, goal_runs, goal_view)
+    )
+    app.include_router(
+        company_goal_router(store, bots, goals, rights, builder_source, goal_runs, goal_view)
+    )
     app.include_router(routine_router(settings, store, bots, conversations, runner))
     app.include_router(knowledge_router(settings.data_dir, brand_source))
     app.include_router(learned_router(settings, store, people, bots, curator_runner))
@@ -233,6 +257,7 @@ def create_app(
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
     app.state.routines = runner
     app.state.goal_runs = goal_runs
+    app.state.goal_worker = goal_worker
     app.state.curator = curator_runner
     app.state.store = store
 

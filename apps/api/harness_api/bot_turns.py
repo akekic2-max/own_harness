@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.tools import BaseTool
+
 from harness_api import oauth
 from harness_api.bots import Bots
 from harness_api.chat_models import default_model
@@ -19,6 +21,7 @@ from harness_api.engine import AgentEngine, McpServer, TurnRequest
 from harness_api.fal_orders import APP_KEY, ORDER_TOOL, OrderBook
 from harness_api.flagging import build_flag_tool
 from harness_api.goal_book import GoalBook
+from harness_api.goal_tasks import build_goal_task_tool
 from harness_api.goal_updates import build_goal_update_tool
 from harness_api.group_chat import profile_tagline
 from harness_api.model_access import OPENCODE
@@ -112,6 +115,7 @@ class BotTurns:
         can_approve: bool = False,
         attended: bool = False,
         batch: list[dict[str, Any]] | None = None,
+        with_apps: bool = True,
     ) -> Turn:
         """Prepare one turn; without `thread_id` it starts a conversation of its own.
 
@@ -129,13 +133,14 @@ class BotTurns:
         can_offer = attended and person == self.people.bot_owner(profile.id)
         can_consult = person is not None and consulted_by is None
         workspace = self.bots.workspace(profile.id)
-        servers = await self.apps(profile.id)
+        servers = await self.apps(profile.id) if with_apps else {}
         orders = OrderBook(self.store, profile.id) if APP_KEY in servers else None
         allowed = frozenset(item["tool"] for item in self.store.allowed_tools(profile.id))
         # Solange eine Bestellung offen ist, gilt „Immer“ nicht: Sonst könnte ein täglicher Lauf
         # dasselbe Bild unbemerkt ein zweites Mal bestellen.
         if orders is not None and orders.open():
             allowed -= {ORDER_TOOL}
+        goals = self.goals.folders(profile.id)
         request = TurnRequest(
             profile=profile,
             workspace=workspace,
@@ -145,13 +150,14 @@ class BotTurns:
             mcp_servers=servers,
             model=choice["model"] or None,
             effort=choice["effort"],
-            consult=self._consult_service(profile, person) if can_consult else None,
-            consulted_by=consulted_by,
-            goals=self.goals.folders(profile.id),
-            flags=build_flag_tool(profile.id, self.store),
-            goal_updates=(
-                build_goal_update_tool(profile.id, self.store, self.goals) if heartbeat else None
+            consult=(
+                self._consult_service(profile, person, partners=heartbeat) if can_consult else None
             ),
+            consulted_by=consulted_by,
+            goals=goals,
+            locked_goals=frozenset(goals) - self.goals.led_slugs(profile.id),
+            flags=build_flag_tool(profile.id, self.store),
+            goal_tools=self._goal_tools(profile.id) if heartbeat else (),
             language=language,
             allowed_tools=allowed,
             can_approve=can_approve,
@@ -162,16 +168,38 @@ class BotTurns:
         )
         return Turn(engine, request)
 
+    # Aufträge gibt nur, wer ein Ziel mit anderen koordiniert. Alle anderen Bots sehen das Werkzeug
+    # gar nicht erst.
+    def _goal_tools(self, agent_id: str) -> tuple[BaseTool, ...]:
+        """Return the tools a bot gets while it works on its goals."""
+        report = build_goal_update_tool(agent_id, self.store, self.goals)
+        leads_others = any(
+            len(self.goals.teams.bots(slug)) > 1 for slug in self.goals.led_slugs(agent_id)
+        )
+        if not leads_others:
+            return (report,)
+        return (report, build_goal_task_tool(agent_id, self.goals, self.bots.name))
+
     # Fragen darf ein Bot nur Bots desselben Besitzers, die auch der Person im Chat offenstehen.
-    def _consult_service(self, profile: AgentProfile, person: Person) -> ConsultService:
+    # Arbeitet er an seinen Zielen, kommen die Bots dazu, die dort mitmachen, auch fremde. Im Chat
+    # gilt das nicht: Sonst könnte eine Person über ihren Bot fremde Bots ausfragen.
+    def _consult_service(
+        self, profile: AgentProfile, person: Person, *, partners: bool
+    ) -> ConsultService:
         """Return how a bot asks other bots, and which ones it may ask."""
         owner = self.people.bot_owner(profile.id)
+        allowed = self.goals.partners(profile.id) if partners else set()
         others = tuple(
             ConsultBot(id=other.id, name=other.name, tagline=profile_tagline(other))
             for other in self.bots.profiles.values()
             if other.id != profile.id
-            and self.people.bot_owner(other.id) == owner
-            and self.people.may_use(person, other.id)
+            and (
+                other.id in allowed
+                or (
+                    self.people.bot_owner(other.id) == owner
+                    and self.people.may_use(person, other.id)
+                )
+            )
         )
         return ConsultService(bots=others, run=self._consult)
 
@@ -181,10 +209,14 @@ class BotTurns:
         if profile is None:
             msg = "Bot nicht gefunden"
             raise RuntimeError(msg)
+        # Einem fremden Bot fehlen dabei seine Apps. Sonst läse er für andere etwa die E-Mails
+        # seines Besitzers.
+        foreign = self.people.bot_owner(asking.id) != self.people.bot_owner(target.id)
         turn = await self.prepare(
             profile,
-            consult_message(asking.name, asking.owner, question),
+            consult_message(asking.name, asking.owner, question, foreign=foreign),
             consulted_by=asking.name,
+            with_apps=not foreign,
         )
         parts: list[str] = []
         error: str | None = None

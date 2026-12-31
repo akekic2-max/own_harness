@@ -26,6 +26,11 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Meldung nicht gefunden": "Report not found",
     "Thema nicht gefunden": "Topic not found",
     "Ziel nicht gefunden": "Goal not found",
+    "Ein Admin muss das Ziel erst starten.": "An admin has to start the goal first.",
+    "Dieser Bot arbeitet nicht an dem Ziel.": "This bot does not work on the goal.",
+    "Die KI konnte keine Bots vorschlagen. Wähle sie bitte selbst aus.": (
+        "The AI could not suggest bots. Please choose them yourself."
+    ),
     "Datei nicht gefunden": "File not found",
     "App nicht im Katalog": "App not in the catalog",
     "Kein Logo gefunden": "No logo found",

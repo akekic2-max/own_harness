@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,11 +42,14 @@ class Person:
 
     id: str
     name: str
+    # Zählt beim Vergleichen nicht. Sonst wäre jemand nach der Ernennung für einen Vergleich eine
+    # andere Person, und die eigenen Bots gehörten ihr nicht mehr.
+    appointed: bool = field(default=False, compare=False)
 
     @property
     def is_admin(self) -> bool:
-        """Whether this person set up the server."""
-        return self.id == ADMIN_ID
+        """Whether this person set up the server or was made admin."""
+        return self.id == ADMIN_ID or self.appointed
 
 
 def hash_code(code: str) -> str:
@@ -69,6 +72,8 @@ class People:
         self.admin_hash = hash_code(admin_code) if admin_code else None
         with open_database(self.path) as db:
             db.executescript(SCHEMA)
+            if "admin" not in {row[1] for row in db.execute("PRAGMA table_info(people)")}:
+                db.execute("ALTER TABLE people ADD COLUMN admin INTEGER NOT NULL DEFAULT 0")
 
     # --- Personen und Codes ---
 
@@ -78,8 +83,10 @@ class People:
         if self.admin_hash and hmac.compare_digest(given, self.admin_hash):
             return self.admin
         with open_database(self.path) as db:
-            row = db.execute("SELECT id, name FROM people WHERE code_hash = ?", (given,)).fetchone()
-        return Person(*row) if row else None
+            row = db.execute(
+                "SELECT id, name, admin FROM people WHERE code_hash = ?", (given,)
+            ).fetchone()
+        return Person(row[0], row[1], bool(row[2])) if row else None
 
     # Bilder und Downloads öffnet der Browser über eine einfache Adresse. Damit dort nie der
     # Zugangscode steht, gibt es einen abgeleiteten Schlüssel, der nur Dateien öffnet.
@@ -99,8 +106,19 @@ class People:
     def members(self) -> list[Person]:
         """Return everyone the admin invited, oldest first."""
         with open_database(self.path) as db:
-            rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
-        return [Person(*row) for row in rows]
+            rows = db.execute("SELECT id, name, admin FROM people ORDER BY created_at").fetchall()
+        return [Person(person_id, name, bool(admin)) for person_id, name, admin in rows]
+
+    # Wer den Server eingerichtet hat, steht nicht in der Tabelle und bleibt immer Admin. So kann
+    # sich niemand versehentlich selbst aussperren.
+    def set_admin(self, person_id: str, *, admin: bool) -> None:
+        """Give an invited person the rights of an admin, or take them away."""
+        with open_database(self.path) as db:
+            db.execute("UPDATE people SET admin = ? WHERE id = ?", (admin, person_id))
+
+    def name_of(self, person_id: str) -> str:
+        """Return the name of a person."""
+        return self._person(person_id).name
 
     def has_access(self, person_id: str) -> bool:
         """Whether this person's code still works."""
@@ -185,7 +203,7 @@ class People:
     def is_resting(self, agent_id: str) -> bool:
         """Whether the bot's owner is locked, so it must not start work by itself."""
         owner = self.bot_owner(agent_id)
-        return not owner.is_admin and not self.has_access(owner.id)
+        return owner.id != ADMIN_ID and not self.has_access(owner.id)
 
     def chat_person(self, chat_id: str, agent_id: str) -> Person:
         """Return whose chat this is; chats of daily runs belong to the bot's owner."""

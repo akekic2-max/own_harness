@@ -76,9 +76,11 @@ class Dreaming(RoutineTask):
     ) -> tuple[str, str | None]:
         """Let the bot sort and correct once, then archive what is missing and empty the buffers."""
 
-        # Der Bot ändert die Ziele während des Laufs. Deshalb wird jedes Mal neu gelesen.
+        # Der Bot ändert die Ziele während des Laufs. Deshalb wird jedes Mal neu gelesen. Ziele, die
+        # ein anderer Bot schreibt, zählen nicht: Ihr Buffer bleibt sonst leer, obwohl die Notizen
+        # nirgends angekommen sind.
         def goals() -> list[Goal]:
-            return self.goals.of(routine.agent_id)
+            return self.goals.led_by(routine.agent_id)
 
         before = entries(workspace, goals())
         answer, error = await ask(message)

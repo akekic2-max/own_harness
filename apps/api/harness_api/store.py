@@ -824,12 +824,11 @@ class Store:
             created_at=now,
         )
 
-    def list_goal_updates(self, agent_id: str, slug: str) -> list[GoalUpdateRecord]:
-        """Return one goal's updates, newest first."""
+    def reports_on_goal(self, slug: str) -> list[GoalUpdateRecord]:
+        """Return the updates of all bots on one goal, newest first."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT * FROM goal_updates WHERE agent_id = ? AND slug = ? ORDER BY id DESC",
-                (agent_id, slug),
+                "SELECT * FROM goal_updates WHERE slug = ? ORDER BY id DESC", (slug,)
             ).fetchall()
         return [_goal_update(row) for row in rows]
 
@@ -844,10 +843,10 @@ class Store:
                 latest[key] = _goal_update(row)
         return latest
 
-    def delete_goal_updates(self, agent_id: str, slug: str) -> None:
-        """Delete the reports, questions and answers of one goal."""
+    def delete_goal_updates(self, slug: str) -> None:
+        """Delete the reports, questions and answers of one goal, from all its bots."""
         with self._connect() as db:
-            db.execute("DELETE FROM goal_updates WHERE agent_id = ? AND slug = ?", (agent_id, slug))
+            db.execute("DELETE FROM goal_updates WHERE slug = ?", (slug,))
 
     def rename_goal_updates(self, agent_id: str, slug: str, new_slug: str) -> None:
         """Keep the reports with their goal when it gets another name."""

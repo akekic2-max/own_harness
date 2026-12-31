@@ -13,7 +13,8 @@ from harness_api.people import People, Person
 from harness_api.store import Store
 
 _FILE_PATHS = re.compile(
-    r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file)$"
+    r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file"
+    r"|goals/[^/]+/results/file)$"
 )
 _OPEN_PATHS = {"/api/health"}
 

@@ -28,7 +28,8 @@ der Inhalt.
   am alten.
 - Du schreibst nur `/memories/user/AGENTS.md`, `/memories/user/buffer.md`, Dateien unter
   `/memories/user/projects/` und bestehende Zieldateien `/ziele/<slug>/ziel.md`. Neue Ziele
-  legst du nicht an. `/instructions.md`, `/skills/` und `/wissen/` änderst du nicht.
+  legst du nicht an. Schreibt ein anderer Bot die Zieldatei, lehnt das Werkzeug deine Änderung ab: Dann
+  bleiben die Notizen im Projekt-Buffer stehen. `/instructions.md`, `/skills/` und `/wissen/` änderst du nicht.
 
 ## Ablauf
 

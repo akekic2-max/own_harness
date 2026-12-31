@@ -15,6 +15,12 @@ class NewPerson(BaseModel):
     name: str = Field(min_length=1, max_length=60)
 
 
+class AdminChoice(BaseModel):
+    """Whether a person is an admin."""
+
+    admin: bool
+
+
 class SharedWith(BaseModel):
     """Everyone who may use a bot besides its owner."""
 
@@ -38,7 +44,12 @@ def people_router(
     @router.get("")
     def list_people() -> list[dict[str, object]]:
         return [
-            {"id": item.id, "name": item.name, "active": people.has_access(item.id)}
+            {
+                "id": item.id,
+                "name": item.name,
+                "active": people.has_access(item.id),
+                "admin": item.is_admin,
+            }
             for item in people.members()
         ]
 
@@ -59,6 +70,13 @@ def people_router(
     def new_code(person_id: str) -> dict[str, str]:
         person = member_or_404(person_id)
         return {"id": person.id, "name": person.name, "code": people.new_code(person_id)}
+
+    # Ein weiterer Admin darf alles, was hier der erste darf: auch Ziele starten, Personen einladen
+    # und den KI-Anbieter ändern. Fremde Chats sieht er nicht.
+    @router.put("/{person_id}/admin", status_code=204)
+    def set_admin(person_id: str, body: AdminChoice) -> None:
+        member_or_404(person_id)
+        people.set_admin(person_id, admin=body.admin)
 
     # Sperrt den Zugang. Bots und Chats der Person bleiben erhalten.
     @router.delete("/{person_id}", status_code=204)
