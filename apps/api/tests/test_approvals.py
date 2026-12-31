@@ -385,7 +385,7 @@ def test_group_chat_offers_only_always_allowed_actions(
 def test_heartbeat_pauses_and_reports_that_it_waits(
     client: TestClient, app: FastAPI, settings: Settings, model: ScriptedModel, outbox: Outbox
 ) -> None:
-    profile = app.state.routines.profiles["kampagnen"]
+    profile = app.state.routines.bots.profiles["kampagnen"]
     write_goal(
         prepare_workspace(settings.data_dir, profile),
         title="Newsletter",

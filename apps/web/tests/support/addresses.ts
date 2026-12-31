@@ -7,8 +7,10 @@ export const BACKEND_PORT = 8123;
 export const MODEL_PORT = 8124;
 // Steht auch in catalog.json, dort findet der Agent die Mail-App.
 export const MAIL_PORT = 8125;
+export const OPENAI_PORT = 8126;
 
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 export const BACKEND_URL = `http://localhost:${BACKEND_PORT}`;
 export const MODEL_URL = `http://localhost:${MODEL_PORT}/v1`;
+export const OPENAI_URL = `http://localhost:${OPENAI_PORT}`;
 export const MAIL_URL = `http://localhost:${MAIL_PORT}`;

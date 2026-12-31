@@ -206,7 +206,7 @@ def test_bots_with_stored_suggestions_still_load(settings: Settings) -> None:
     record = {
         "id": "alt-1234",
         "name": "Alt-Agent",
-        "owner": "Admir",
+        "owner": "Alex",
         "tagline": "Alter Bot",
         "tagline_en": "Old bot",
         "suggestions": ["Schreib den Newsletter"],

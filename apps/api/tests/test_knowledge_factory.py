@@ -154,7 +154,7 @@ def test_bot_chat_reports_knowledge_flag_with_tool_and_activity_label(
                                 "thema": "Rabattstaffel",
                                 "beschreibung": "Keine Angaben zu Rabatten.",
                                 "vorschlag": "Staffel ergänzen",
-                                "quelle": "Chat mit Admir",
+                                "quelle": "Chat mit Alex",
                             },
                             "id": "w1",
                         }
@@ -186,7 +186,7 @@ def test_bot_chat_reports_knowledge_flag_with_tool_and_activity_label(
         assert flag["topic"] == "Rabattstaffel"
         assert flag["description"] == "Keine Angaben zu Rabatten."
         assert flag["suggestion"] == "Staffel ergänzen"
-        assert flag["source"] == "Chat mit Admir"
+        assert flag["source"] == "Chat mit Alex"
         assert flag["status"] == "offen"
         assert flag["curator_note"] is None and flag["resolved_at"] is None
 
@@ -389,7 +389,7 @@ def test_curator_input_contains_open_flags_and_new_chats_since_last_run(
         topic="Rabattstaffel",
         description="Keine Angaben zu Rabatten.",
         suggestion="Rabattstaffel ergänzen",
-        source="Chat mit Admir",
+        source="Chat mit Alex",
     )
     chat = store.create_chat("kampagnen")
     store.rename_chat(chat.id, "Rabatte")
@@ -430,7 +430,7 @@ def test_curator_input_contains_open_flags_and_new_chats_since_last_run(
         assert "- Thema: Rabattstaffel" in meldungen
         assert "- Beschreibung: Keine Angaben zu Rabatten." in meldungen
         assert "- Vorschlag: Rabattstaffel ergänzen" in meldungen
-        assert "- Quelle: Chat mit Admir" in meldungen
+        assert "- Quelle: Chat mit Alex" in meldungen
         assert "- Datum: " in meldungen
 
         assert "Wir geben 10 Prozent Stammkundenrabatt." in chats
@@ -500,13 +500,13 @@ def test_curator_run_writes_fachwissen_rules_protocol_and_closes_flag(tmp_path: 
     folder.mkdir(parents=True, exist_ok=True)
     old_content = "# Alt\n\n- Alte Angabe (Quelle: Dokument, 2026-12-01)\n"
     (folder / "alt.md").write_text(old_content, encoding="utf-8", newline="\n")
-    produkte = "# Produkte\n\n- Kaffee 9 Euro (Quelle: Chat mit Admir, 2026-12-20)\n"
+    produkte = "# Produkte\n\n- Kaffee 9 Euro (Quelle: Chat mit Alex, 2026-12-20)\n"
     regeln = "# Unternehmensregeln\n\n- Immer freundlich bleiben.\n- Neue Regel.\n"
     ohne = "# Ohne Protokoll\n\n- Fakt (Quelle: Chat, 2026-12-20)\n"
     protokoll = (
-        "fachwissen/produkte.md | Neues Produkt ergänzt | Chat mit Admir, 2026-12-20\n"
+        "fachwissen/produkte.md | Neues Produkt ergänzt | Chat mit Alex, 2026-12-20\n"
         "organization_memory.md | Neue Regel aufgenommen | Meldung #1\n"
-        "fachwissen/alt.md | Veraltetes Thema entfernt | Chat mit Admir, 2026-12-20\n"
+        "fachwissen/alt.md | Veraltetes Thema entfernt | Chat mit Alex, 2026-12-20\n"
     )
     summary = "Produkte ergänzt, Regel aufgenommen, altes Thema entfernt und Meldung #1 erledigt."
     model = ScriptedModel(
@@ -604,7 +604,7 @@ def test_curator_run_writes_fachwissen_rules_protocol_and_closes_flag(tmp_path: 
     assert created.action == "created"
     assert created.before is None and created.after == produkte
     assert created.reason == "Neues Produkt ergänzt"
-    assert created.source == "Chat mit Admir, 2026-12-20"
+    assert created.source == "Chat mit Alex, 2026-12-20"
     updated = changes["organization_memory.md"]
     assert updated.action == "updated"
     assert updated.before == "# Unternehmensregeln\n" and updated.after == regeln
@@ -614,7 +614,7 @@ def test_curator_run_writes_fachwissen_rules_protocol_and_closes_flag(tmp_path: 
     assert deleted.action == "deleted"
     assert deleted.before == old_content and deleted.after is None
     assert deleted.reason == "Veraltetes Thema entfernt"
-    assert deleted.source == "Chat mit Admir, 2026-12-20"
+    assert deleted.source == "Chat mit Alex, 2026-12-20"
     fallback = changes["fachwissen/ohne-protokoll.md"]
     assert fallback.reason == "ohne Angabe" and fallback.source == "ohne Angabe"
 

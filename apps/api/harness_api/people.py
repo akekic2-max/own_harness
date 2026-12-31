@@ -4,13 +4,15 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 from harness_api.database import open_database
 
 ADMIN_ID = "admin"
+# So heißt der Admin für die Bots, bis er in der Einrichtung seinen Namen sagt.
+UNNAMED = "die Person"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS people (
@@ -28,6 +30,10 @@ CREATE TABLE IF NOT EXISTS owners (
 CREATE TABLE IF NOT EXISTS finished_setups (
     person_id TEXT PRIMARY KEY
 );
+CREATE TABLE IF NOT EXISTS admin_name (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS shared_bots (
     agent_id TEXT NOT NULL,
     person_id TEXT NOT NULL,
@@ -41,7 +47,8 @@ class Person:
     """Someone who uses the bots."""
 
     id: str
-    name: str
+    # Wer jemand ist, entscheidet nur die id. Der Name kann sich während einer Antwort ändern.
+    name: str = field(compare=False)
 
     @property
     def is_admin(self) -> bool:
@@ -54,21 +61,32 @@ def hash_code(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
-# Der Admin steht nicht in der Tabelle: Name und Code kommen aus der Einrichtung des Servers. Auf
-# dem eigenen Gerät gibt es nur ihn und keinen Code.
+# Der Admin steht nicht in der Tabelle der Personen: Sein Code kommt aus der Einrichtung des
+# Servers, sein Name von dort oder aus der Oberfläche. Auf dem eigenen Gerät gibt es nur ihn und
+# keinen Code.
 #
 # Was keinen Eintrag in „owners“ hat, gehört dem Admin (Bots, Gruppen) oder dem Besitzer des Bots
 # (Chats). So gehören auch alle Daten aus der Zeit vor den Benutzern der richtigen Person.
 class People:
     """Know the people, their codes, their bots and what the admin shared with them."""
 
-    def __init__(self, path: Path, admin_name: str, admin_code: str | None) -> None:
-        """Open the tables in the harness database."""
+    def __init__(self, path: Path, admin_name: str | None, admin_code: str | None) -> None:
+        """Open the tables; `admin_name` counts until the admin enters a name themselves."""
         self.path = path
-        self.admin = Person(ADMIN_ID, admin_name)
         self.admin_hash = hash_code(admin_code) if admin_code else None
         with open_database(self.path) as db:
             db.executescript(SCHEMA)
+            row = db.execute("SELECT name FROM admin_name").fetchone()
+        name = row[0] if row else admin_name
+        self.named = bool(name)
+        self.admin = Person(ADMIN_ID, name or UNNAMED)
+
+    def name_admin(self, name: str) -> None:
+        """Save what the admin wants to be called; every bot uses it from now on."""
+        with open_database(self.path) as db:
+            db.execute("INSERT OR REPLACE INTO admin_name (id, name) VALUES (1, ?)", (name,))
+        self.named = True
+        self.admin = Person(ADMIN_ID, name)
 
     # --- Personen und Codes ---
 
@@ -101,6 +119,11 @@ class People:
         with open_database(self.path) as db:
             rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
         return [Person(*row) for row in rows]
+
+    # Davon hängt ab, ob ein Abo antworten darf.
+    def is_alone(self) -> bool:
+        """Whether nobody but the admin can use this agent right now."""
+        return all(person_id == ADMIN_ID for person_id in self._hashes())
 
     def has_access(self, person_id: str) -> bool:
         """Whether this person's code still works."""

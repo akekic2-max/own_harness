@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { Section, StatusText } from "./shared";
 import { useSubmit } from "./useSubmit";
 
 /** Was sich der Bot über seine Person gemerkt hat. Man kann es ändern oder leeren. */
 export function MemoryTab({ agent }: { agent: Agent }) {
   const { t, language } = useT();
+  // Den eigenen Namen kann man gerade erst geändert haben, die Liste der Bots kennt dann noch den alten.
+  const me = useMe();
+  const owner = agent.owned ? me.name : agent.owner;
   // Leer, bis geladen ist. Scheitert das Laden, bleibt das Feld gesperrt, sonst würde Speichern den
   // echten Text mit einem leeren überschreiben.
   const [memory, setMemory] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export function MemoryTab({ agent }: { agent: Agent }) {
   }
 
   async function clearMemory() {
-    if (!window.confirm(t("agent.memory.clearConfirm", { owner: agent.owner }))) return;
+    if (!window.confirm(t("agent.memory.clearConfirm", { owner }))) return;
     setClearing(true);
     await submit(async () => {
       await api.clearMemory(agent.id);
@@ -54,7 +58,7 @@ export function MemoryTab({ agent }: { agent: Agent }) {
           onChange={(event) => setMemory(event.target.value)}
           rows={14}
           disabled={memory === null}
-          aria-label={t("agent.memory.aria", { owner: agent.owner })}
+          aria-label={t("agent.memory.aria", { owner })}
           spellCheck={false}
           className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
         />

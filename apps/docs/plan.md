@@ -1,10 +1,9 @@
 # Plan: own_harness-Oberfläche nach dem Aufbau von Grok Bot
 
-Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
+Stand: 17.12.2026. Vorgabe: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 Der Agent läuft auf dem eigenen Gerät oder auf einem Server fürs Team (siehe `apps/README.md`).
-Unter Windows öffnet sich die Oberfläche als eigene App. Danach geplant: das ChatGPT-Abo für den
-eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
+Unter Windows öffnet sich die Oberfläche als eigene App.
 
 ## Belege
 
@@ -69,7 +68,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Umgesetzt: `knowledge.py` (Regeln, Index, Upload/Extraktion, Nutzer-Gedächtnis), API unter
      `/api/knowledge/*`, Agent-Fenster mit Gedächtnis-Tab und Verweis aufs Wissen-Fenster.
    - Später, falls Hunderte Dokumente: Volltext-/Vektorsuche als Tool.
-4d. **Memory nach PDF „Aufbau eines persistenten Agenten“ + Ziele** (Branch feat/memory-goals)
+4d. **Memory und Ziele für dauerhafte Bots** (Branch feat/memory-goals)
    - Ein Bot gehört genau einer Person; Nutzer-Memory und Ziele liegen daher **pro Bot** im
      Workspace (heute teilen sich alle Bots eines Owners `users/<owner>/user_memory.md`).
    - Rolle: `AGENTS.md` → `instructions.md` (Hauptagent und Subagenten, Vorlagen und bestehende
@@ -81,7 +80,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Abschlusskriterium, aktuellem Stand, nächstem Schritt; immer im Prompt, Agent aktualisiert sie.
    - „Neuer Bot“: höchstens zwei Rückfragen, die erste zum gewünschten Ergebnis. Ziele
      und Routinen kommen dabei nicht vor. Agent-Fenster zeigt Ziele.
-   - Umgesetzt: Zielformat nach Spezifikation (Frontmatter status/created/updated, Desired outcome,
+   - Umgesetzt: Zielformat (Frontmatter status/created/updated, Desired outcome,
      Current state, Next step), Reiter „Ziele“ mit Hinzufügen/Bearbeiten, Standardabschnitte
      „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill
      `dreaming` (verdichtet nur in `AGENTS.md`, schreibt keine Ziele), Routinen (täglich zur
@@ -99,7 +98,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      `organization_memory.md` (hinzufügen, ändern, löschen). Dokumente bleiben Originale.
    - Absicherung: Änderungsprotokoll pro Datei (Grund, Quelle, vorher/nachher) mit Rückgängig.
 4f. **Ziele: KI-Hilfe, Heartbeat, Dashboard** (Branch feat/goals-heartbeat)
-   - Zieldatei bleibt exakt nach PDF/Spezifikation (ein Next step, kein gespeicherter Plan).
+   - Zieldatei bleibt im Format aus 4d (ein Next step, kein gespeicherter Plan).
    - KI-Hilfe beim Anlegen: formuliert Desired outcome mit prüfbaren Abschlusskriterien und den
      ersten Next step, stellt bei Unklarheit Rückfragen; Nutzer prüft und speichert.
    - Heartbeat = Standard-Routine je Bot, täglich 08:00 (änderbar), nur bei aktiven Zielen; setzt
@@ -181,7 +180,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.
    - Die Marke ist eine ruhige Seite, jeder Abschnitt lässt sich dort ändern. Eigene Angaben liegen
      getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
-     Die Schriften von Yaasa
+     Einige verbreitete Schriften
      (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
 12. **Installation mit einem Befehl und Update-Knopf** – für das eigene Gerät (Windows, Mac, Linux),
    der Knopf auch für den Server.
@@ -245,15 +244,26 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Der Bot liest nur seinen Ordner und das Wissen und schreibt nur Gedächtnis und Entwürfe.
    - Nur ohne Zugangscode: Auf einem Teamserver erlaubt Anthropic es nicht.
    - Getestet: Claude Code unter Linux mit nachgestelltem Modell, auch in der App.
-   - Getestet unter Windows mit echtem Abo: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
+   - Getestet unter Windows mit dem echten Dienst: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
    - Claude Code löscht alte Chats nach einer Weile selbst. Dann bittet der Bot um einen neuen Chat.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
+   - Reicht auch für die Einrichtung: Einzelne Fragen, etwa beim Anlegen eines Bots, stellt
+     `claude_model.py`. Der Kurator braucht Werkzeuge und geht deshalb noch nicht.
 21. **Deep Agents aktuell halten** – die App lädt Deep Agents als Paket von PyPI statt aus `libs/`.
    - Dependabot prüft montags auf neue Versionen und öffnet einen Pull Request (`.github/dependabot.yml`).
      Er kümmert sich nur um Deep Agents.
    - Geräte laden beim Update nur noch `apps/` herunter.
    - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
-22. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
+22. **ChatGPT-Abo und OpenAI** – in der Einrichtung und den Einstellungen.
+   - Weg: „Sign in with ChatGPT“ für Open-Source-Programme. `chatgpt_login.py` meldet an und erneuert,
+     `openai_models.py` bringt Anfragen in die Form, die OpenAI beim Abo verlangt. Nicht genommen:
+     `_ChatOpenAICodex` aus LangChain, das nutzt eine interne Adresse, die OpenAI dafür verbietet.
+   - Läuft auf Deep Agents, darum gehen Apps, Ziele und Kurator wie mit einem Schlüssel.
+   - Auf einem Server nur, solange niemand außer dem Admin Zugang hat (`plans.py`).
+   - Getestet: der ganze Weg in der App samt Werkzeug gegen ein nachgestelltes OpenAI.
+   - Offen: Test mit echtem ChatGPT-Abo und mit echtem OpenAI-Schlüssel. Bis dahin gilt beides nach der
+     Test-Regel in `CLAUDE.md` als nicht fertig.
+23. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
    - Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.
 
 ## Prüfung pro Schritt

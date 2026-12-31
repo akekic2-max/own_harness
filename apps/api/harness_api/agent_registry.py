@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from harness_api.knowledge import ensure_bot_memory
+from harness_api.people import UNNAMED, People
 from harness_api.profiles import AgentProfile, Template, load_profiles
 from harness_api.workspace import prepare_workspace
 
@@ -89,6 +90,16 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
             )
         )
     return agents
+
+
+# Bis Ende 2026 fragte die Einrichtung auf dem eigenen Gerät nicht nach dem Namen. Wer dort schon
+# eigene Bots hat, soll seinen Namen behalten. Er steht noch bei diesen Bots.
+def earlier_owner(data_dir: Path, people: People) -> str | None:
+    """Return the name the admin's own bots were created under, if there is one."""
+    names = (
+        agent.owner for agent in load_custom_agents(data_dir) if people.bot_owner(agent.id).is_admin
+    )
+    return next((name for name in names if name not in ("", UNNAMED)), None)
 
 
 def save_custom_agents(data_dir: Path, agents: list[CustomAgent]) -> None:

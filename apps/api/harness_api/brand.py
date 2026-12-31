@@ -31,11 +31,11 @@ from pypdf import PdfReader
 
 from harness_api.agent_builder import parse_json
 from harness_api.brand_edits import apply_edits, load_edits, save_edits
-from harness_api.chat_models import chat_model, helper_model
+from harness_api.chat_models import chat_model, helper_model, is_connected
 from harness_api.config import Settings
 from harness_api.i18n import tr
 from harness_api.knowledge import document_file, document_text, list_documents
-from harness_api.model_access import ModelAccess, ModelRef
+from harness_api.model_access import ModelRef
 
 logger = logging.getLogger(__name__)
 
@@ -745,9 +745,9 @@ class BrandProfileBuilder:
         thread_id = f"brand-profile-{uuid.uuid4().hex}"
         return factory(helper.model, thread_id, None)
 
-    # Ohne Schlüssel kann keine KI die Dokumente auslesen.
-    def _has_key(self) -> bool:
-        return bool(ModelAccess(self.settings).key(helper_model(self.settings).provider))
+    # Ohne Schlüssel oder Abo kann keine KI die Dokumente auslesen.
+    def _has_model(self) -> bool:
+        return is_connected(self.settings, helper_model(self.settings).provider)
 
     def synthesize(
         self,
@@ -758,7 +758,7 @@ class BrandProfileBuilder:
         """Return profile parts from candidates and text, or the automatic fallback."""
         if not colors and not fonts and not any(text.strip() for _, text in doc_texts):
             return _fallback_parts([], [])
-        if not self._injected and not self._has_key():
+        if not self._injected and not self._has_model():
             return _fallback_parts(colors, fonts)
         prompt = _brand_prompt(colors, fonts, _text_sample(doc_texts))
         try:

@@ -19,7 +19,7 @@ sondern entscheide selbst oder notiere offene Punkte bei der Meldung.
 - `/protokoll.md` ist dein Änderungsprotokoll für diesen Lauf. Schreibe für jede geänderte,
   neue oder gelöschte Datei unter `/wissen/` genau eine Zeile im Format
   `<pfad relativ zu /wissen/> | <grund> | <quelle>`, zum Beispiel:
-  `fachwissen/produkte.md | Neuer Preis ergänzt | Chat mit Admir, Bot Kampagnen-Agent (kampagnen), 2026-12-20`
+  `fachwissen/produkte.md | Neuer Preis ergänzt | Chat „Preise 2027“, Bot Kampagnen-Agent (kampagnen), 2026-12-20`
   - Nenne in der Quelle immer jeden Bot, aus dessen Chat oder Meldung das Wissen stammt, als
     `Bot <Name> (<bot-id>)`. Beides steht in der Überschrift des Chats und bei der Meldung.
   - Bei einer Meldung nennst du auch ihre Nummer, zum Beispiel

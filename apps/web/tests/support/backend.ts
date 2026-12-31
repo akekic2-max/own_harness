@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BACKEND_PORT, BACKEND_URL, MODEL_URL, WEB_URL } from "./addresses";
+import { BACKEND_PORT, BACKEND_URL, MODEL_URL, OPENAI_URL, WEB_URL } from "./addresses";
 import { MODEL_KEY, MODEL_NAME } from "./fakeModel";
 import { startPython, type Program } from "./process";
 
@@ -9,7 +9,7 @@ import { startPython, type Program } from "./process";
  * Startet den echten Agent mit einem leeren Datenordner, der danach gelöscht wird. So beginnt jeder Test
  * gleich, und echte Bots und Chats bleiben unberührt.
  */
-export async function startBackend(options: { hasModelKey: boolean }): Promise<Program> {
+export async function startBackend(options: { hasModelKey: boolean; hasName: boolean }): Promise<Program> {
   const dataFolder = await mkdtemp(path.join(tmpdir(), "harness-test-"));
   const removeData = () => rm(dataFolder, { recursive: true, force: true });
   try {
@@ -23,11 +23,13 @@ export async function startBackend(options: { hasModelKey: boolean }): Promise<P
       HARNESS_TEAM_FILE: "team.toml",
       HARNESS_TEMPLATES_DIR: "agents",
       HARNESS_ACCESS_CODE: "",
-      HARNESS_ADMIN_NAME: "Test",
+      HARNESS_ADMIN_NAME: options.hasName ? "Test" : "",
       // Tägliche Läufe würden zu ihrer Uhrzeit mitten in einen Test platzen.
       HARNESS_ROUTINES: "off",
       OPENCODE_BASE_URL: MODEL_URL,
       OPENCODE_API_KEY: options.hasModelKey ? MODEL_KEY : "",
+      HARNESS_OPENAI_URL: `${OPENAI_URL}/v1`,
+      HARNESS_OPENAI_AUTH_URL: OPENAI_URL,
       AGENT_MODEL: MODEL_NAME,
       HARNESS_BUILDER_MODEL: MODEL_NAME,
     });
