@@ -158,6 +158,17 @@ Der Code liegt in `apps/api/harness_api/`. `main.py` setzt die Teile nur zusamme
   wenn sich Dokumente ändern.
 - **`engine/`:** die Anbindung an Deep Agents.
 
+## Deep Agents aktuell halten
+
+Die App lädt Deep Agents als fertiges Paket von PyPI, nicht aus der Kopie in `libs/`. Welche Version gilt,
+steht in `apps/api/pyproject.toml` und `uv.lock`.
+
+- **Automatisch:** Jeden Montag schaut Dependabot nach einer neuen Version und öffnet einen Pull Request
+  (`.github/dependabot.yml`). Eine Version muss mindestens drei Tage alt sein. In einem Fork schaltest du
+  Dependabot einmal ein: „Settings“ → „Advanced Security“ → „Dependabot version updates“ → „Enable“.
+- **Von Hand:** in `apps/api` `uv add "deepagents>=<version>"` ausführen, dann testen.
+- **Auf Geräten und Servern** kommt die neue Version nach dem Merge mit dem nächsten Update der Harness an.
+
 ## Agents anpassen
 
 Jeder Agent ist ein Deep-Agents-Ordner wie in `examples/deploy-gtm-agent`:

@@ -33,7 +33,7 @@ def test_unpacks_only_what_is_needed(tmp_path: Path) -> None:
         archive.writestr("own_harness-main/examples/README.md", "x")
     releases.unpack(file, tmp_path)
     assert (tmp_path / "apps/web/package.json").is_file()
-    assert (tmp_path / "libs/deepagents/README.md").is_file()
+    assert not (tmp_path / "libs").exists()
     assert not (tmp_path / "examples").exists()
 
 

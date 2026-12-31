@@ -5,7 +5,7 @@ description = "Backend of the marketing harness: agent profiles, chats and a plu
 requires-python = ">=3.12"
 dependencies = [
     "aiohttp>=3.14.5",
-    "deepagents>=0.7.53",
+    "deepagents>=0.7.58",
     "fastapi>=0.136.0",
     "httpx>=0.28.1",
     "langchain-anthropic>=1.9.1",
@@ -52,7 +52,3 @@ filterwarnings = ["error"]
 harness-api = "harness_api.main:run"
 harness-backup = "harness_api.backup:backup_command"
 harness-restore = "harness_api.backup:restore_command"
-
-[tool.uv.sources]
-# Use the Deep Agents SDK from this repository (libs/deepagents), not the PyPI release.
-deepagents = { path = "../../libs/deepagents", editable = true }

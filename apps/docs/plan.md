@@ -248,6 +248,10 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Getestet unter Windows mit echtem Abo: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
    - Claude Code löscht alte Chats nach einer Weile selbst. Dann bittet der Bot um einen neuen Chat.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
+21. **Deep Agents aktuell halten** – die App lädt Deep Agents als Paket von PyPI statt aus `libs/`.
+   - Dependabot prüft montags auf neue Versionen und öffnet einen Pull Request (`.github/dependabot.yml`).
+     Er kümmert sich nur um Deep Agents.
+   - Geräte laden beim Update nur noch `apps/` herunter.
 
 ## Prüfung pro Schritt
 
