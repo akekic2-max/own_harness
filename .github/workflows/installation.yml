@@ -39,6 +39,7 @@ jobs:
     name: Gerät (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # Zwei Macs: „latest“ hat einen Chip von Apple, der andere einen von Intel.
     strategy:
       fail-fast: false
       matrix:
@@ -71,21 +72,6 @@ jobs:
       - name: Installieren (Mac und Linux)
         if: runner.os != 'Windows'
         run: curl -fsSL "$RAW/$HARNESS_REF/apps/install-device.sh" | sh
-      - name: TEMP Mac ansehen
-        if: runner.os == 'macOS'
-        run: |
-          sw_vers; sleep 8
-          app="$HOME/Applications/Marketing Harness.app"
-          codesign -dvv /usr/bin/codesign 2>&1 | grep -i identifier
-          codesign -dvv "$app" 2>&1 | head -20
-          xattr -r "$app" | sort | uniq -c | sort -rn | head -3
-          plutil -p "$app/Contents/Info.plist" | grep -i usage
-          security find-generic-password -s "Marketing Harness Safe Storage" 2>&1 | head -3 || true
-          security dump-keychain 2>/dev/null | grep -i "safe storage" || true
-          pgrep -fl "Marketing Harness" | cut -c1-150 | head
-          osascript -e 'tell application "System Events" to get name of windows of (first process whose name contains "Harness")' || true
-          screencapture -x s.png && sips -Z 1300 -s format jpeg -s formatOptions 55 s.png --out s.jpg >/dev/null
-          echo BILDANFANG; base64 -i s.jpg | fold -w 1000; echo BILDENDE
       - name: Update, Absturz, Beenden und Starten
         run: python apps/device/tests/live_check.py
         env:
