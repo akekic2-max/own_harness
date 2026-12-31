@@ -16,6 +16,7 @@ from typing import Any
 
 from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
+from harness_api.claude_model import as_message
 from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_paths
 from harness_api.i18n import normalize_language, tr
@@ -222,12 +223,6 @@ class ClaudeOutput:
             details = data.get("result") or "; ".join(data.get("errors", []))
             return error_event(details or data.get("subtype", ""), self.language)
         return EngineEvent("done")
-
-
-# Am Anfang wäre ein „/clear“ ein Befehl an Claude Code und bliebe ohne Antwort.
-def as_message(text: str) -> str:
-    """Return the message so that Claude Code never takes it for a command."""
-    return f"Nachricht: {text}" if text.lstrip().startswith("/") else text
 
 
 # Zwei Fehler kann die Person selbst beheben, dafür gibt es klare Sätze. Alles andere, etwa ein

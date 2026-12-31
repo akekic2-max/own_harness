@@ -37,7 +37,7 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
     color: randomColor(),
     figure: randomFigure(),
     instructions: "",
-    model: { provider: providers[0]?.key ?? "opencode", model: "", effort: null },
+    model: { provider: (providers.find((p) => p.chosen) ?? providers[0])?.key ?? "opencode", model: "", effort: null },
   }));
   const [busy, setBusy] = useState<"questions" | "draft" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);

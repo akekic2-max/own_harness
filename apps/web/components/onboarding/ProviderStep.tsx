@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { api, type Provider } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { ProviderKeyForm } from "./KeyForm";
+import { PlanSignIn } from "./PlanSignIn";
 import { StepCard } from "./StepCard";
 
-/** The admin picks who delivers the AI model, enters the key and chooses the default model. */
+/** The admin picks who delivers the AI model, connects it and chooses the default model. */
 export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
   const { t } = useT();
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -19,10 +20,8 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
     api
       .providers()
       .then((all) => {
-        // Ohne Schlüssel geht nur das Chatten. Markenprofil und Kurator brauchen immer einen.
-        const list = all.filter((entry) => entry.needs_key);
-        setProviders(list);
-        choose(list[0]);
+        setProviders(all);
+        choose(all.find((entry) => !entry.needs_key) ?? all[0]);
       })
       .catch((failure: unknown) => setError((failure as Error).message));
   }, []);
@@ -47,30 +46,55 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
     }
   }
 
+  // Ein Anbieter ist jetzt verbunden, sein Eintrag in der Liste wird ersetzt.
+  function update(changed: Provider) {
+    setProviders((list) => list.map((item) => (item.key === changed.key ? changed : item)));
+    choose(changed);
+  }
+
   const provider = providers.find((entry) => entry.key === selected);
+  const plans = providers.filter((entry) => !entry.needs_key);
+  const hasClaude = plans.some((entry) => entry.key === "claude-code");
+  const introduction = hasClaude
+    ? "onboarding.provider.text"
+    : plans.length > 0
+      ? "onboarding.provider.textServer"
+      : "onboarding.provider.textTeam";
+  const groups = [
+    { title: t("onboarding.provider.plans"), entries: plans },
+    { title: t("onboarding.provider.keys"), entries: providers.filter((entry) => entry.needs_key) },
+  ].filter((group) => group.entries.length > 0);
   return (
-    <StepCard title={t("onboarding.provider.title")} text={t("onboarding.provider.text")}>
-      <div className="grid w-full gap-2 sm:grid-cols-3">
-        {providers.map((entry) => (
-          <button
-            key={entry.key}
-            type="button"
-            aria-pressed={selected === entry.key}
-            onClick={() => choose(entry)}
-            className="rounded-xl border border-stroke bg-card px-3 py-2.5 text-sm font-semibold hover:border-stroke-strong aria-pressed:border-accent"
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
-      {provider && provider.status !== "ready" && (
+    <StepCard title={t("onboarding.provider.title")} text={t(introduction)}>
+      {groups.map((group) => (
+        <fieldset key={group.title} className="w-full">
+          <legend className="text-sm font-medium">{group.title}</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {group.entries.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                aria-pressed={selected === entry.key}
+                onClick={() => choose(entry)}
+                className="rounded-xl border border-stroke bg-card px-3 py-2.5 text-sm font-semibold hover:border-stroke-strong aria-pressed:border-accent"
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {provider && !provider.needs_key && (
+        <p className="w-full text-sm text-fg-muted">{provider.description}</p>
+      )}
+      {provider && !provider.needs_key && provider.status !== "ready" && (
+        <PlanSignIn key={provider.key} provider={provider} onChanged={update} />
+      )}
+      {provider?.needs_key && provider.status !== "ready" && (
         <ProviderKeyForm
           key={provider.key}
           provider={provider}
-          onSaved={(saved) => {
-            setProviders((list) => list.map((item) => (item.key === saved.key ? saved : item)));
-            choose(saved);
-          }}
+          onSaved={update}
         />
       )}
       {provider?.status === "ready" && (

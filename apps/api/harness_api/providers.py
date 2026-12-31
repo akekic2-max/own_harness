@@ -1,11 +1,13 @@
 """The model providers: key state, model lists and the check of a new key."""
 
+import asyncio
 import time
 from dataclasses import asdict, dataclass, field
 
 import httpx
 
-from harness_api.chat_models import RECOMMENDED, USER_AGENT
+from harness_api.chat_models import RECOMMENDED, USER_AGENT, offers_chatgpt, offers_claude
+from harness_api.chatgpt_login import ChatGPTLogin, ChatGPTLoginError
 from harness_api.claude_login import (
     NO_SUBSCRIPTION,
     NOT_INSTALLED,
@@ -15,7 +17,15 @@ from harness_api.claude_login import (
 )
 from harness_api.config import DEFAULT_BASE_URL, OPENCODE_CONSOLE_URL, Settings
 from harness_api.i18n import Language, tr
-from harness_api.model_access import ANTHROPIC, CLAUDE_CODE, GEMINI, OPENCODE, ModelAccess
+from harness_api.model_access import (
+    ANTHROPIC,
+    CHATGPT,
+    CLAUDE_CODE,
+    GEMINI,
+    OPENAI,
+    OPENCODE,
+    ModelAccess,
+)
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/models"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -24,6 +34,11 @@ TIMEOUT_SECONDS = 15.0
 NETWORK_HINT = "Die Modellliste konnte nicht geladen werden. Bitte später erneut prüfen."
 # Gemini listet auch Modelle für Bilder, Sprache und Musik; die taugen nicht für einen Bot.
 GEMINI_SPECIAL = ("image", "tts", "audio", "live", "embedding", "robotics", "computer-use")
+# Dasselbe bei OpenAI, dort beginnen die Modelle für Chats mit „gpt-“.
+OPENAI_SPECIAL = (
+    *("image", "audio", "live", "realtime", "transcribe", "tts"),
+    *("search", "oss", "instruct"),
+)
 
 
 class KeyRejectedError(Exception):
@@ -65,6 +80,7 @@ class ProviderInfo:
 LABELS = {
     OPENCODE: ("OpenCode", "Modelle über die OpenCode-API mit deinem API-Schlüssel"),
     ANTHROPIC: ("Anthropic", "Claude-Modelle mit einem API-Schlüssel von Anthropic"),
+    OPENAI: ("OpenAI", "GPT-Modelle mit einem API-Schlüssel von OpenAI"),
     GEMINI: ("Gemini", "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio"),
 }
 CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
@@ -74,13 +90,6 @@ CLAUDE_MODELS = [
     Model("opus", "Claude Opus", CLAUDE_EFFORTS),
     Model("haiku", "Claude Haiku"),
 ]
-
-
-# Über das Claude-Abo darf nur fragen, wem es gehört. Auf einem Server fürs Team liefen auch die
-# Fragen der anderen darüber, und das erlaubt Anthropic nicht.
-def offers_claude_plan(settings: Settings) -> bool:
-    """Return whether this agent serves one person on their own device."""
-    return settings.access_code is None
 
 
 class Providers:
@@ -99,6 +108,7 @@ class Providers:
         self.settings = settings
         self.access = ModelAccess(settings)
         self.transport = transport
+        self.chatgpt = ChatGPTLogin(settings)
         self._cache: tuple[float, list[ProviderInfo]] | None = None
 
     async def check_all(self, refresh: bool = False) -> list[ProviderInfo]:
@@ -106,7 +116,9 @@ class Providers:
         if self._cache and not refresh and time.monotonic() - self._cache[0] < CACHE_SECONDS:
             return self._cache[1]
         result = [await self._check(key) for key in LABELS]
-        if offers_claude_plan(self.settings):
+        if offers_chatgpt(self.settings):
+            result.append(await self._check_chatgpt_plan())
+        if offers_claude(self.settings):
             result.append(await self._check_claude_plan())
         self._cache = (time.monotonic(), result)
         return result
@@ -159,13 +171,38 @@ class Providers:
             info.hint = NETWORK_HINT
         return info
 
+    # Welche Modelle das Abo enthält, sagt OpenAI je Konto.
+    async def _check_chatgpt_plan(self) -> ProviderInfo:
+        info = ProviderInfo(
+            key=CHATGPT,
+            label="ChatGPT-Abo",
+            description="GPT-Modelle über dein ChatGPT-Abo. Antworten und tägliche Läufe der Bots "
+            "zählen auf dein Limit.",
+            status="sign_in",
+            needs_key=False,
+            recommended=RECOMMENDED[CHATGPT],
+        )
+        if not self.chatgpt.exists():
+            return info
+        try:
+            token = await asyncio.to_thread(self.chatgpt.access_token)
+            headers = {"Authorization": f"Bearer {token}"}
+            url = f"{self.settings.openai_url}/models"
+            info.models = parse_chatgpt(await get_json(url, headers, self.transport))
+            info.status = "ready"
+        except (ChatGPTLoginError, KeyRejectedError):
+            return info
+        except (httpx.HTTPError, ValueError):
+            info.status, info.hint = "ready", NETWORK_HINT
+        return info
+
     # Hier gibt es keinen Schlüssel: Es zählt, ob Claude Code auf diesem Gerät angemeldet ist.
     async def _check_claude_plan(self) -> ProviderInfo:
         info = ProviderInfo(
             key=CLAUDE_CODE,
             label="Claude-Abo",
             description="Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
-            "Noch ohne Apps, Bilder, Fragen an andere Bots und tägliche Arbeit an Zielen.",
+            "Noch ohne Apps, Bilder, Fragen an andere Bots, Kurator und tägliche Arbeit an Zielen.",
             status="sign_in",
             needs_key=False,
             recommended=RECOMMENDED[CLAUDE_CODE],
@@ -193,6 +230,10 @@ class Providers:
             headers = {"x-goog-api-key": key or ""}
             payload = await get_json(f"{GEMINI_URL}?pageSize=1000", headers, self.transport)
             return parse_gemini(payload)
+        if provider == OPENAI:
+            headers = {"Authorization": f"Bearer {key}"}
+            url = f"{self.settings.openai_url}/models"
+            return parse_openai(await get_json(url, headers, self.transport))
         # Die Liste ist öffentlich und wird ohne Schlüssel geladen.
         return await fetch_models(self.access.opencode_url(), self.transport)
 
@@ -224,6 +265,28 @@ def parse_anthropic(payload: object) -> list[Model]:
     """Pick id and name from Anthropic's `/v1/models` response."""
     entries = payload.get("data", []) if isinstance(payload, dict) else []
     return [Model(entry["id"], entry.get("display_name") or entry["id"]) for entry in entries]
+
+
+def parse_openai(payload: object) -> list[Model]:
+    """Pick the chat models from OpenAI's `/models` response, newest first."""
+    entries = payload.get("data", []) if isinstance(payload, dict) else []
+    newest_first = sorted(entries, key=lambda entry: entry.get("created", 0), reverse=True)
+    names = [entry["id"] for entry in newest_first]
+    return [
+        Model(name, name)
+        for name in names
+        if name.startswith("gpt-") and not any(word in name for word in OPENAI_SPECIAL)
+    ]
+
+
+def parse_chatgpt(payload: object) -> list[Model]:
+    """Pick the models a ChatGPT plan offers, in OpenAI's own order."""
+    entries = payload.get("models", []) if isinstance(payload, dict) else []
+    return [
+        Model(entry["slug"], entry.get("display_name") or entry["slug"])
+        for entry in entries
+        if entry.get("visibility") == "list"
+    ]
 
 
 def parse_gemini(payload: object) -> list[Model]:

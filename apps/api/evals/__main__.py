@@ -18,9 +18,9 @@ from evals.report import comparison, report
 from evals.score import Score, score
 from evals.simulate import Outcome, simulate
 from evals.tasks import ROOT, Task, load_tasks
-from harness_api.chat_models import chat_model, default_model, helper_model
+from harness_api.chat_models import chat_model, default_model, helper_model, is_connected
 from harness_api.config import Settings, load_settings
-from harness_api.model_access import ModelAccess, ModelRef
+from harness_api.model_access import ModelRef
 
 logger = logging.getLogger("evals")
 
@@ -115,7 +115,7 @@ def main() -> None:
     model = arguments.modell or default_model(settings, settings.agent_model)
     judge_ref = None if arguments.ohne_richter else arguments.richter or helper_model(settings)
     for choice in filter(None, (model, judge_ref)):
-        if not ModelAccess(settings).key(choice.provider):
+        if not is_connected(settings, choice.provider):
             sys.exit(f"Für {choice.provider} ist kein API-Schlüssel hinterlegt.")
     judge_model = chat_model(settings, judge_ref, str(uuid.uuid4())) if judge_ref else None
 

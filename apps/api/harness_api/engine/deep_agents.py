@@ -27,6 +27,8 @@ from langgraph.types import Checkpointer, Command
 from harness_api import approvals, media
 from harness_api.buffers import project_buffer_paths
 from harness_api.chat_models import chat_model, provider_default
+from harness_api.chatgpt_login import ChatGPTLoginError
+from harness_api.chatgpt_model import plan_problem
 from harness_api.config import Settings
 from harness_api.consult import (
     CONSULT_TOOL_NAME,
@@ -650,6 +652,10 @@ class ConsultTracker:
 def describe_error(error: Exception, language: str | None = "de") -> str:
     """Return a short error message for the chat in the UI language; never includes credentials."""
     text = str(error)
+    if isinstance(error, ChatGPTLoginError):
+        return tr(text, language)
+    if problem := plan_problem(text):
+        return tr(problem, language)
     if "entitlementerror" in text.lower() or "subscription required" in text.lower():
         return tr(NO_SUBSCRIPTION_HINT, language)
     if any(marker in text.lower() for marker in AUTH_ERROR_MARKERS):

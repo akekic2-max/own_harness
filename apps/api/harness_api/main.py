@@ -25,7 +25,7 @@ from harness_api.app_routes import app_router
 from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
 from harness_api.brand import BrandProfileBuilder
-from harness_api.chat_models import chat_model
+from harness_api.chat_models import chat_model, offers_claude
 from harness_api.chat_routes import chat_router
 from harness_api.config import Settings, load_settings
 from harness_api.conversations import Conversations
@@ -43,12 +43,12 @@ from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat
 from harness_api.i18n import language_from, tr
 from harness_api.knowledge_routes import knowledge_router
 from harness_api.learned_routes import learned_router
-from harness_api.model_access import CLAUDE_CODE, OPENCODE
+from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
 from harness_api.model_routes import model_router
 from harness_api.people import People
 from harness_api.people_routes import people_router
 from harness_api.profiles import default_owner
-from harness_api.providers import LABELS, Providers, offers_claude_plan
+from harness_api.providers import LABELS, Providers
 from harness_api.routine_routes import routine_router
 from harness_api.routines import RoutineRunner, run_scheduler
 from harness_api.setup_routes import ModelBuilder, setup_router
@@ -66,11 +66,13 @@ logger = logging.getLogger(__name__)
 
 
 def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str, AgentEngine]:
-    """Build one Deep Agents engine per API provider, and Claude Code for the Claude plan."""
+    """Build one Deep Agents engine per provider, and Claude Code for the Claude plan."""
     engines: dict[str, AgentEngine] = {
         key: DeepAgentsEngine(settings, checkpointer, provider=key) for key in LABELS
     }
-    if offers_claude_plan(settings):
+    # Ob das ChatGPT-Abo gerade erlaubt ist, kann sich im Betrieb ändern. Das prüft chat_model.
+    engines[CHATGPT] = DeepAgentsEngine(settings, checkpointer, provider=CHATGPT)
+    if offers_claude(settings):
         engines[CLAUDE_CODE] = ClaudeCodeEngine(settings.data_dir)
     return engines
 

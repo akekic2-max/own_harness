@@ -1,4 +1,5 @@
 import { MODEL_KEY } from "./support/fakeModel";
+import { FakeOpenAI } from "./support/fakeOpenAI";
 import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
 
 test.describe("Erster Start", () => {
@@ -8,6 +9,7 @@ test.describe("Erster Start", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Los geht’s" }).click();
     await page.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await page.getByRole("button", { name: "OpenCode" }).click();
 
     // Ein falscher Schlüssel wird abgelehnt, danach kann man es gleich noch einmal versuchen.
     const key = page.getByLabel("API-Schlüssel von OpenCode");
@@ -50,6 +52,50 @@ test.describe("Erster Start", () => {
     await page.evaluate(() => localStorage.clear());
     await openApp(page);
     await expect(sidebar(page).getByRole("button", { name: /^Newsletter-Bot/ })).toBeVisible();
+  });
+
+  test("geht auch nur mit dem ChatGPT-Abo, samt Werkzeugen des Bots", async ({ page }) => {
+    const openai = new FakeOpenAI();
+    await openai.start();
+    await page.goto("/");
+    await page.getByRole("button", { name: "Los geht’s" }).click();
+    await page.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await page.getByRole("button", { name: "ChatGPT-Abo" }).click();
+    await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
+    await expect(page.getByLabel("Standardmodell")).toHaveValue("gpt-6.2-sol");
+    await page.getByRole("button", { name: "Testen und weiter" }).click();
+
+    // Beim neuen Bot ist das gewählte Abo schon eingestellt.
+    await page.getByRole("button", { name: "Bot anlegen" }).click();
+    openai.willReply(
+      JSON.stringify({ questions: ["Für wen?"] }),
+      JSON.stringify({
+        name: "Notiz-Bot",
+        tagline: "Merkt sich Notizen",
+        tagline_en: "Remembers notes",
+        instructions: "# Notiz-Bot\n\nDu merkst dir Notizen.",
+      }),
+    );
+    await page
+      .getByRole("textbox", { name: "Was soll der Bot für dich tun?" })
+      .fill("Er merkt sich alles, was ich ihm sage.");
+    await page.getByRole("button", { name: "Weiter", exact: true }).click();
+    await page.getByRole("textbox", { name: "Für wen?" }).fill("Für mich");
+    await page.getByRole("button", { name: "Entwurf erstellen" }).click();
+    await page.getByRole("button", { name: "Bot erstellen" }).click();
+    await page.getByRole("button", { name: "Fertig", exact: true }).click();
+    await page.getByRole("button", { name: "Erste Aufgabe geben" }).click();
+
+    // Der Bot liest wirklich eine Datei und bekommt ihren Inhalt zurück.
+    openai.willReply({ tool: "read_file", args: { file_path: "/instructions.md" } });
+    await send(page, "Was ist deine Aufgabe?");
+    await expect(page.getByRole("main").getByText(/Werkzeug sagt: .*Du merkst dir Notizen/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
+    await page.getByRole("button", { name: "Von ChatGPT abmelden" }).click();
+    await expect(page.getByRole("button", { name: "Mit ChatGPT fortfahren" })).toBeVisible();
+    expect(openai.signedOut).toBe(true);
+    await openai.stop();
   });
 });
 

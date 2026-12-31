@@ -8,8 +8,8 @@ deinem eigenen Gerät oder rund um die Uhr auf einem Server, den auch ein ganzes
 täglichen Routinen (Dreaming 03:00, Kurator 04:00, Heartbeat 08:00) laufen nur, solange der Agent
 läuft.
 
-Du brauchst nur einen API-Schlüssel von OpenCode, Anthropic oder Google (Gemini). Du trägst ihn beim
-ersten Start in der Oberfläche ein.
+Du brauchst nur dein ChatGPT-Abo, dein Claude-Abo oder einen API-Schlüssel von OpenCode, Anthropic,
+OpenAI oder Google (Gemini). Das verbindest du beim ersten Start in der Oberfläche.
 
 ## Auf dem eigenen Gerät installieren
 
@@ -82,8 +82,8 @@ Läuft auf Port 8000 schon ein anderes Programm, setze in `apps/api/.env` z. B. 
 und lege `apps/web/.env.local` mit `NEXT_PUBLIC_API_URL=http://localhost:8010` an.
 Unter Windows heißt der npm-Befehl in der PowerShell gegebenenfalls `npm.cmd run dev`.
 
-Beim ersten Start begrüßt die Oberfläche, fragt, wo der Agent läuft, und führt durch die Einrichtung: Anbieter
-und Schlüssel, eigener Bot, Apps.
+Beim ersten Start begrüßt die Oberfläche, fragt, wo der Agent läuft, und führt durch die Einrichtung: Abo
+oder Schlüssel, eigener Bot, Apps.
 Am Ende steht der fertige Bot, auf Wunsch mit einer kurzen Tour. Unter „Einstellungen“ →
 „Darstellung“ lässt sie sich jederzeit starten.
 Danach kommt die Einrichtung nicht wieder, auch nicht in einem neuen Fenster. Für einen Agent auf einem
@@ -411,18 +411,27 @@ schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 ## Modelle und Einstellungen
 
 Das Zahnrad unten links öffnet die Einstellungen. Unter „Modelle" trägt der Admin die
-Schlüssel für OpenCode, Anthropic und Gemini ein, und du wählst je Agent ein Modell. Wechseln geht auch
+Schlüssel für OpenCode, Anthropic, OpenAI und Gemini ein, und du wählst je Agent ein Modell. Wechseln geht auch
 direkt im Eingabefeld. Bietet OpenCode für ein Modell mehrere Stufen an, stellst du daneben den
 Denkaufwand ein.
 
+**ChatGPT-Abo statt Schlüssel:** Klick auf „Mit ChatGPT fortfahren“, melde dich bei OpenAI an und stimme
+dort der Nutzung deines Abos zu. Damit können die Bots alles, was sie auch mit einem Schlüssel können.
+Antworten und tägliche Läufe zählen auf dein Limit. Welche Modelle es gibt, bestimmt dein Abo. Die
+Anmeldung liegt in `~/.marketing-harness/chatgpt.json`, die nur der Benutzer lesen darf, unter dem der
+Agent läuft. „Von ChatGPT abmelden“ beendet sie auch bei OpenAI. Auf einem Server geht das, solange du
+ihn allein nutzt. Hat jemand anderes einen Zugangscode, antwortet das Abo nicht mehr, weil OpenAI es nur
+[für eine Person](https://openai.com/policies/sign-in-with-chatgpt-terms) erlaubt. Der Weg ist OpenAIs
+[„Sign in with ChatGPT“](https://developers.openai.com/siwc/token-sharing-open-source), noch als Vorschau.
+
 **Claude-Abo statt Schlüssel:** Ist auf dem eigenen Gerät Claude Code installiert und angemeldet, können
-Bots darüber mit deinem Claude-Abo antworten. Wähle dafür beim Bot ein Modell unter „Claude-Abo“. Die
+Bots darüber mit deinem Claude-Abo antworten. Wähle es in der Einrichtung oder beim Bot ein Modell unter „Claude-Abo“. Die
 Antworten zählen auf die Limits deines Abos. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
 Eigene Routinen und das nächtliche Dreaming laufen auch über das Abo. Verbundene Apps mit Freigaben,
 Bilder, Fragen an andere Bots, Unteragenten, das Melden von Wissenslücken und die tägliche Arbeit an
-Zielen fehlen noch. Kurator, Markenprofil und das Anlegen neuer Bots brauchen weiter einen Schlüssel. Mit Zugangscode,
-also auf einem Server fürs Team, gibt es das Abo nicht, weil Anthropic es nur für die eigene Nutzung
-erlaubt.
+Zielen fehlen noch, ebenso der Kurator. Neue Bots und das Markenprofil gehen auch nur mit dem Abo. Mit
+Zugangscode, also auf einem Server, gibt es das Claude-Abo nicht. Anthropic erlaubt es nur für die eigene
+Nutzung, und Claude Code müsste dort unter dem Benutzer des Agents angemeldet sein.
 
 Jeder Schlüssel wird beim Anbieter geprüft, bevor er in `~/.marketing-harness/providers.json` gespeichert
 wird. Diese Datei darf nur der Benutzer lesen, unter dem der Agent läuft. Ein `OPENCODE_API_KEY` in

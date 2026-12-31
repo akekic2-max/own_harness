@@ -102,6 +102,10 @@ class People:
             rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
         return [Person(*row) for row in rows]
 
+    def is_alone(self) -> bool:
+        """Whether nobody but the admin can use this agent right now."""
+        return all(person_id == ADMIN_ID for person_id in self._hashes())
+
     def has_access(self, person_id: str) -> bool:
         """Whether this person's code still works."""
         return person_id in self._hashes()

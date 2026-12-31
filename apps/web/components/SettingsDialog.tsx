@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Agent, ModelChoice, Provider } from "@/lib/api";
+import { api, type Agent, type ModelChoice, type Provider } from "@/lib/api";
 import { connection, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
@@ -11,6 +11,7 @@ import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
+import { PlanSignIn } from "./onboarding/PlanSignIn";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
 import { dialogBackdrop } from "./ui";
@@ -148,6 +149,35 @@ function ProviderKey({ provider, onSaved }: { provider: Provider; onSaved: () =>
   );
 }
 
+/** An- und Abmelden beim ChatGPT-Abo. Beim Claude-Abo geht das nur in Claude Code. */
+function ChatGptPlan({ provider, onChanged }: { provider: Provider; onChanged: () => void }) {
+  const { t } = useT();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function signOut() {
+    try {
+      const { confirmed } = await api.signOutOfChatGpt();
+      setProblem(confirmed ? null : t("onboarding.plan.onlyHere"));
+      onChanged();
+    } catch (failure) {
+      setProblem((failure as Error).message);
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-3">
+      {provider.status === "ready" ? (
+        <button className="btn-secondary" onClick={() => void signOut()}>
+          {t("onboarding.plan.signOut")}
+        </button>
+      ) : (
+        <PlanSignIn provider={provider} onChanged={onChanged} />
+      )}
+      {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
+    </div>
+  );
+}
+
 /** Zeigt, wo der Agent läuft, und trennt auf Wunsch die Verbindung. */
 function ConnectionTab() {
   const { t } = useT();
@@ -205,6 +235,9 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
                 </span>
               </div>
               {provider.hint && <Hint text={provider.hint} />}
+              {me.is_admin && provider.key === "chatgpt" && (
+                <ChatGptPlan provider={provider} onChanged={onRefreshProviders} />
+              )}
               {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
             </li>
           ))}
