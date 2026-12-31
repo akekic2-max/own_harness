@@ -9,7 +9,7 @@ import { startPython, type Program } from "./process";
  * Startet den echten Agent mit einem leeren Datenordner, der danach gelöscht wird. So beginnt jeder Test
  * gleich, und echte Bots und Chats bleiben unberührt.
  */
-export async function startBackend(options: { hasModelKey: boolean }): Promise<Program> {
+export async function startBackend(options: { hasModelKey: boolean; hasName: boolean }): Promise<Program> {
   const dataFolder = await mkdtemp(path.join(tmpdir(), "harness-test-"));
   const removeData = () => rm(dataFolder, { recursive: true, force: true });
   try {
@@ -23,7 +23,7 @@ export async function startBackend(options: { hasModelKey: boolean }): Promise<P
       HARNESS_TEAM_FILE: "team.toml",
       HARNESS_TEMPLATES_DIR: "agents",
       HARNESS_ACCESS_CODE: "",
-      HARNESS_ADMIN_NAME: "Test",
+      HARNESS_ADMIN_NAME: options.hasName ? "Test" : "",
       // Tägliche Läufe würden zu ihrer Uhrzeit mitten in einen Test platzen.
       HARNESS_ROUTINES: "off",
       OPENCODE_BASE_URL: MODEL_URL,

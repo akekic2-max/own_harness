@@ -13,9 +13,10 @@ import {
   saveConnection,
 } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { MeContext, type Me } from "@/lib/me";
+import { MeContext, type Person } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
+import { NameStep } from "./NameStep";
 import { OfflineStep } from "./OfflineStep";
 import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
@@ -28,6 +29,7 @@ type Step =
   | "welcome"
   | "offline"
   | "connect"
+  | "name"
   | "provider"
   | "wait"
   | "bot"
@@ -53,14 +55,14 @@ async function connectToThisDevice(): Promise<boolean> {
 
 /**
  * Führt vom ersten Start zum fertigen Bot: erst die Begrüßung, dann nur, was noch fehlt (Verbindung,
- * Anbieter, eigener Bot, Apps), am Ende der Bot selbst. Wer das schon hinter sich hat, kommt ohne eine
+ * Name, Anbieter, eigener Bot, Apps), am Ende der Bot selbst. Wer das schon hinter sich hat, kommt ohne eine
  * Frage in die App.
  */
-export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) => void }) {
+export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boolean) => void }) {
   const { t } = useT();
   const [step, setStep] = useState<Step>("checking");
   const [error, setError] = useState<string | null>(null);
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMe] = useState<Person | null>(null);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [existingBots, setExistingBots] = useState<Agent[]>([]);
   const [creating, setCreating] = useState(false);
@@ -86,6 +88,10 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
     const setup = await api.setup();
     const person = { ...setup.person, team: setup.team };
     setMe(person);
+    if (setup.named === false) {
+      setStep("name");
+      return;
+    }
     if (!setup.ready) {
       setStep(person.is_admin ? "provider" : "wait");
       return;
@@ -125,6 +131,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
   if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
+  if (step === "name") return <NameStep onSaved={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={async () => showBotStep(await api.agents())} />;
   }
@@ -141,7 +148,7 @@ export function Onboarding({ onReady }: { onReady: (me: Me, withTour?: boolean) 
     return (
       <div className="flex h-dvh flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <MeContext.Provider value={me}>
+          <MeContext.Provider value={{ ...me, rename: () => {} }}>
             <ToolsView agent={bot} />
           </MeContext.Provider>
         </div>

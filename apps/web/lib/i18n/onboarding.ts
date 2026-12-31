@@ -24,6 +24,11 @@ const de = {
   "offline.title": "Dein Agent antwortet gerade nicht",
   "offline.text": "Sobald er wieder da ist, geht es von selbst weiter.",
 
+  "name.title": "Wie heißt du?",
+  "name.text": "So sprechen dich deine Bots an. Der Name geht mit jeder Anfrage auch an die KI, die du für sie auswählst.",
+  "name.label": "Dein Name",
+  "name.go": "Weiter",
+
   "provider.title": "Welche KI sollen die Bots nutzen?",
   "provider.text": "Du brauchst einen API-Schlüssel des Anbieters. Er bleibt auf dem Gerät, auf dem der Agent läuft.",
   "provider.model": "Standardmodell",
@@ -96,6 +101,11 @@ const en: Record<keyof typeof de, string> = {
 
   "offline.title": "Your agent isn’t answering right now",
   "offline.text": "As soon as it is back, this continues by itself.",
+
+  "name.title": "What is your name?",
+  "name.text": "This is what your bots call you. The name also goes to the AI you choose for them, with every request.",
+  "name.label": "Your name",
+  "name.go": "Continue",
 
   "provider.title": "Which AI should the bots use?",
   "provider.text": "You need an API key from the provider. It stays on the device the agent runs on.",

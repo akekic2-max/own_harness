@@ -11,11 +11,12 @@ import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
+import { ProfileTab } from "./ProfileTab";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
 import { dialogBackdrop } from "./ui";
 
-export type SettingsTab = "models" | "display" | "data" | "connection" | "team" | "update";
+export type SettingsTab = "models" | "profile" | "display" | "data" | "connection" | "team" | "update";
 
 type Props = {
   tab: SettingsTab;
@@ -32,8 +33,8 @@ type Props = {
 };
 
 /**
- * Einstellungen mit einem Reiter je Thema. „Team“ sieht nur der Admin, und nur wenn der Agent auf
- * einem Server läuft.
+ * Einstellungen mit einem Reiter je Thema. „Profil“ und „Team“ sieht nur der Admin, „Team“ nur, wenn
+ * der Agent auf einem Server läuft.
  */
 export function SettingsDialog(props: Props) {
   const { t } = useT();
@@ -45,6 +46,9 @@ export function SettingsDialog(props: Props) {
 
   const tabs: { key: SettingsTab; label: string }[] = [
     { key: "models", label: t("common.settings.tab.models") },
+    ...(me.is_admin
+      ? [{ key: "profile" as const, label: t("common.settings.tab.profile") }]
+      : []),
     { key: "display", label: t("common.settings.tab.display") },
     { key: "data", label: t("common.settings.tab.data") },
     { key: "connection", label: t("onboarding.connection.tab") },
@@ -96,6 +100,7 @@ export function SettingsDialog(props: Props) {
             <CloseIcon />
           </button>
           {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
+          {props.tab === "profile" && <ProfileTab />}
           {props.tab === "display" && <DisplayTab onStartTour={props.onStartTour} />}
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
           {props.tab === "connection" && <ConnectionTab />}

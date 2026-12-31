@@ -138,14 +138,16 @@ class AgentProfile:
         return BASE_PROMPT.format(owner=self.owner, today=today()).strip()
 
 
-def default_owner(team_file: Path) -> str:
-    """Return the owner of the first team.toml agent, used for new agents until there is a login."""
+# Die mitgelieferte team.toml nennt niemanden, sonst hießen alle neuen Nutzer gleich. Eine eigene
+# Datei darf mit `owner` weiterhin sagen, wem die Bots gehören.
+def default_owner(team_file: Path) -> str | None:
+    """Return the owner named by the first agent of a team file, if there is one."""
     data = tomllib.loads(team_file.read_text(encoding="utf-8"))
     agents = data.get("agents", [])
     if not agents:
         msg = f"No agents in team file: {team_file}"
         raise ValueError(msg)
-    return str(agents[0]["owner"])
+    return agents[0].get("owner")
 
 
 def read_agent_json(folder: Path) -> dict[str, Any]:
@@ -174,7 +176,7 @@ def load_profiles(team_file: Path, templates_dir: Path) -> dict[str, AgentProfil
         profiles[entry["id"]] = AgentProfile(
             id=entry["id"],
             name=entry["name"],
-            owner=entry["owner"],
+            owner=entry.get("owner", ""),
             template=load_template(templates_dir, entry["template"]),
         )
     return profiles

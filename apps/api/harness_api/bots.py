@@ -1,6 +1,7 @@
 """Look up a bot: its profile, name and folder, and who may use it."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -25,10 +26,10 @@ class Bots:
         self.people = people
 
     def get(self, agent_id: str) -> AgentProfile:
-        """Return a bot's profile, or raise 404."""
+        """Return a bot's profile with its owner's current name, or raise 404."""
         if agent_id not in self.profiles:
             raise HTTPException(404, "Agent nicht gefunden")
-        return self.profiles[agent_id]
+        return replace(self.profiles[agent_id], owner=self.people.bot_owner(agent_id).name)
 
     # Der Name, den die Person ihrem Bot gegeben hat, sonst der aus der Vorlage.
     def name(self, agent_id: str) -> str:

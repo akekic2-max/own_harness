@@ -1,20 +1,17 @@
-# One agent per team member. `template` names a folder in `agents/` (kampagnen,
-# konkurrenzanalyse, visuals). Replace the example entries with your team.
+# The bots every installation starts with. `template` names a folder in `agents/` (kampagnen,
+# konkurrenzanalyse, visuals). Never put a person's name here: each installation asks for its own.
 
 [[agents]]
 id = "kampagnen"
 name = "Kampagnen-Agent"
-owner = "Admir"
 template = "kampagnen"
 
 [[agents]]
 id = "konkurrenz"
 name = "Konkurrenz-Agent"
-owner = "Admir"
 template = "konkurrenzanalyse"
 
 [[agents]]
 id = "visuals"
 name = "Visuals-Agent"
-owner = "Admir"
 template = "visuals"

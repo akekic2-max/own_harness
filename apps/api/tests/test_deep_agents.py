@@ -3,6 +3,7 @@ import json
 import shutil
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -440,11 +441,12 @@ def test_prepare_workspace_migrates_owner_memory_and_gelernt_into_bot_memory(
     tmp_path: Path,
 ) -> None:
     settings = make_settings(tmp_path)
-    profiles = load_profiles(settings.team_file, settings.templates_dir)
-    owner_memory = user_memory_path(tmp_path, "Admir")
+    loaded = load_profiles(settings.team_file, settings.templates_dir)
+    profiles = {key: replace(item, owner="Alex") for key, item in loaded.items()}
+    owner_memory = user_memory_path(tmp_path, "Alex")
     owner_memory.parent.mkdir(parents=True, exist_ok=True)
     owner_memory.write_text(
-        "# Gelernt über Admir\n\n- Mag kurze Sätze.\n- Duzt Kunden.\n", encoding="utf-8"
+        "# Gelernt über Alex\n\n- Mag kurze Sätze.\n- Duzt Kunden.\n", encoding="utf-8"
     )
     workspace = tmp_path / "agents" / "kampagnen"
     shutil.copytree(profiles["kampagnen"].template.path, workspace)
@@ -465,7 +467,7 @@ def test_prepare_workspace_migrates_owner_memory_and_gelernt_into_bot_memory(
     assert not learned.exists()
     assert (workspace / "memories" / "gelernt.migrated.md").is_file()
     assert owner_memory.read_text(encoding="utf-8") == (
-        "# Gelernt über Admir\n\n- Mag kurze Sätze.\n- Duzt Kunden.\n"
+        "# Gelernt über Alex\n\n- Mag kurze Sätze.\n- Duzt Kunden.\n"
     )
     # A bot whose workspace did not exist yet is new and starts with an empty memory.
     visuals = prepare_workspace(tmp_path, profiles["visuals"])

@@ -35,14 +35,14 @@ def test_topic_names_bots_from_recorded_sources(tmp_path: Path) -> None:
             return [(bot["id"], bot["name"]) for bot in topic["agents"]]
 
         # Was vor dem Neuanlegen galt, zählt nicht mehr.
-        record("Chat mit Admir, Bot Visuals-Agent (visuals), 2026-12-01")
-        record("Chats mit Admir, 2026-12-17", action="created")
+        record("Chat mit Alex, Bot Visuals-Agent (visuals), 2026-12-01")
+        record("Chats mit Alex, 2026-12-17", action="created")
         assert bots() == []
 
-        change = record("Chat mit Admir, Bot Kampagnen-Agent (kampagnen), 2026-12-20")
+        change = record("Chat mit Alex, Bot Kampagnen-Agent (kampagnen), 2026-12-20")
         assert bots() == [("kampagnen", "Kampagnen-Agent")]
         latest = client.get("/api/knowledge/changes").json()[0]
-        assert latest["source"] == "Chat mit Admir, Bot Kampagnen-Agent, 2026-12-20"
+        assert latest["source"] == "Chat mit Alex, Bot Kampagnen-Agent, 2026-12-20"
         assert latest["agents"] == [{"id": "kampagnen", "name": "Kampagnen-Agent"}]
 
         store.mark_knowledge_change_reverted(change)

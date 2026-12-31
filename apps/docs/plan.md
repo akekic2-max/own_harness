@@ -181,7 +181,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Offen: Arbeit an einem Ziel im Chat ändert den Stand, erscheint aber nicht im Verlauf.
    - Die Marke ist eine ruhige Seite, jeder Abschnitt lässt sich dort ändern. Eigene Angaben liegen
      getrennt vom Ausgelesenen (`brand_edits.py`), darum überschreibt „Neu auslesen“ sie nicht.
-     Die Schriften von Yaasa
+     Einige verbreitete Schriften
      (Oswald, Cooper Hewitt, Lato) sind eingebaut, andere zeigt die App als Ersatzschrift.
 12. **Installation mit einem Befehl und Update-Knopf** – für das eigene Gerät (Windows, Mac, Linux),
    der Knopf auch für den Server.

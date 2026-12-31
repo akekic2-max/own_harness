@@ -50,20 +50,20 @@ class FakeSlack:
     def event(self, **event: Any) -> None:
         self._push("events_api", {"event": {"ts": self._ts(), **event}})
 
-    def dm(self, text: str, user: str = "UADMIR", **more: Any) -> None:
+    def dm(self, text: str, user: str = "UALEX", **more: Any) -> None:
         self.event(type="message", channel_type="im", channel="D1", user=user, text=text, **more)
 
-    def mention(self, text: str, user: str = "UADMIR", **more: Any) -> None:
+    def mention(self, text: str, user: str = "UALEX", **more: Any) -> None:
         text = f"<@{BOT_USER}> {text}"
         self.event(type="app_mention", channel="C1", user=user, text=text, **more)
 
-    def channel(self, text: str, user: str = "UADMIR", **more: Any) -> None:
+    def channel(self, text: str, user: str = "UALEX", **more: Any) -> None:
         """Eine Nachricht im Kanal, die den Bot nicht erwähnt."""
         self.event(
             type="message", channel_type="channel", channel="C1", user=user, text=text, **more
         )
 
-    def click(self, card: dict[str, Any], action_id: str, user: str = "UADMIR") -> None:
+    def click(self, card: dict[str, Any], action_id: str, user: str = "UALEX") -> None:
         buttons = card["blocks"][-1]["elements"]
         action = next(item for item in buttons if item["action_id"] == action_id)
         message = {"ts": card["ts"]}
@@ -132,7 +132,7 @@ class FakeSlack:
             body = dict(await request.post()) or dict(request.query)
         if request.match_info["method"] == "oauth.v2.user.access":
             good = body["client_secret"] == "geheim" and body["code"] == "code-1"
-            answer = {"ok": True, "access_token": "xoxp-gut", "user_id": "UADMIR"}
+            answer = {"ok": True, "access_token": "xoxp-gut", "user_id": "UALEX"}
             return web.json_response(answer if good else {"ok": False, "error": "invalid_code"})
         token = body.get("token") or request.headers.get("Authorization", "")[7:]
         if token not in GOOD:

@@ -134,7 +134,7 @@ def test_consult_tool_asks_target_bot_streams_events_and_persists_consults(
     assert "Mit frage_bot" not in target_system
     target_user = str(model.prompts[1][-1].content)
     assert (
-        f"Anfrage von Kampagnen-Agent (Bot des Teams, nicht Admir): {CONSULT_QUESTION}"
+        f"Anfrage von Kampagnen-Agent (Bot des Teams, nicht Alex): {CONSULT_QUESTION}"
         in target_user
     )
     assert "Beantworte die Frage knapp und fachlich." in target_user
@@ -293,7 +293,7 @@ def test_consulted_bot_write_to_memory_buffer_is_denied(tmp_path: Path) -> None:
         workspace,
         "sess-consult",
         False,
-        consult_message("Kampagnen-Agent", "Admir", "Wie ist die Lage?"),
+        consult_message("Kampagnen-Agent", "Alex", "Wie ist die Lage?"),
         consulted_by="Kampagnen-Agent",
     )
 

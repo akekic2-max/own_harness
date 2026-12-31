@@ -225,6 +225,8 @@ export type Setup = {
   finished: boolean;
   file_token: string;
   person: { name: string; is_admin: boolean };
+  /** Whether the agent knows what to call this person. Older servers do not say. */
+  named?: boolean;
   team: boolean;
 };
 
@@ -564,6 +566,7 @@ const updateAddress = (place: UpdatePlace) =>
 export const api = {
   setup: () => request<Setup>("/api/setup"),
   finishSetup: () => request<void>("/api/setup/finished", { method: "PUT" }),
+  saveMyName: (name: string) => request<{ name: string }>("/api/setup/name", json("PUT", { name })),
   saveProviderKey: (provider: string, key: string) =>
     request<Provider>(`/api/providers/${provider}/key`, json("PUT", { key })),
   saveDefaultModel: (choice: { provider: string; model: string }) =>

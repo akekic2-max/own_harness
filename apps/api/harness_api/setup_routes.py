@@ -25,6 +25,12 @@ class ProviderKey(BaseModel):
     key: str = Field(min_length=1, max_length=500)
 
 
+class AdminName(BaseModel):
+    """What the admin wants to be called."""
+
+    name: str = Field(max_length=60)
+
+
 class DefaultModel(BaseModel):
     """The model every bot uses unless it has its own."""
 
@@ -52,9 +58,19 @@ def setup_router(
             "ready": access.key(chosen.provider) is not None,
             "finished": people.finished_setup(person),
             "file_token": people.file_token(person),
+            "named": people.named or not person.is_admin,
             "person": {"name": person.name, "is_admin": person.is_admin},
             "team": people.admin_hash is not None,
         }
+
+    # Den Namen fragt die Einrichtung ab, später ändert ihn der Admin in den Einstellungen.
+    @router.put("/api/setup/name")
+    def save_name(body: AdminName) -> dict[str, str]:
+        name = " ".join(body.name.split())
+        if not name:
+            raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+        people.name_admin(name)
+        return {"name": name}
 
     # Meldet die Oberfläche am Ende der Einrichtung, damit sie in keinem Fenster noch einmal kommt.
     @router.put("/api/setup/finished", status_code=204)

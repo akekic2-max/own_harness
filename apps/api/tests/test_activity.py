@@ -53,7 +53,7 @@ def test_only_the_answering_bot_of_a_group_works(client: TestClient, engine: Pau
 
 
 def test_foreign_bots_stay_hidden(tmp_path: Path, engine: PausingEngine) -> None:
-    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Admir")
+    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Alex")
     admin = {"Authorization": "Bearer admin-code"}
     with TestClient(create_app(settings, engine)) as client:
         code = client.post("/api/people", json={"name": "Mia"}, headers=admin).json()["code"]
