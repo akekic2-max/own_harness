@@ -9,10 +9,18 @@ from harness_api.people import People, Person
 from harness_api.profiles import AgentProfile
 
 
-class NewPerson(BaseModel):
-    """Who the admin invites."""
+class PersonName(BaseModel):
+    """What a person is called."""
 
     name: str = Field(min_length=1, max_length=60)
+
+    # Leerzeichen am Rand und doppelte dazwischen sind meist Tippfehler.
+    def cleaned(self) -> str:
+        """Return the name without extra spaces, or raise 422 if nothing is left."""
+        name = " ".join(self.name.split())
+        if not name:
+            raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+        return name
 
 
 class SharedWith(BaseModel):
@@ -44,10 +52,8 @@ def people_router(
 
     # Nur diese Antwort enthält den Zugangscode, später lässt er sich nicht mehr anzeigen.
     @router.post("", status_code=201)
-    def invite(body: NewPerson) -> dict[str, str]:
-        name = " ".join(body.name.split())
-        if not name:
-            raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+    def invite(body: PersonName) -> dict[str, str]:
+        name = body.cleaned()
         # Ohne Zugangscode ist der Agent nur auf diesem Gerät erreichbar.
         if people.admin_hash is None:
             raise HTTPException(409, "Einladen geht nur, wenn der Agent auf einem Server läuft.")

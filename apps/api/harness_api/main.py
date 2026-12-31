@@ -97,6 +97,7 @@ def create_app(
     store = Store(settings.data_dir / "harness.sqlite")
     admin_name = settings.admin_name or default_owner(settings.team_file)
     people = People(store.path, admin_name, settings.access_code)
+    # Ältere Installationen haben noch keinen gespeicherten Namen. Sie behalten den bisherigen.
     if not people.named and (earlier := earlier_owner(settings.data_dir, people)):
         people.name_admin(earlier)
     permissions = Permissions(people, store)

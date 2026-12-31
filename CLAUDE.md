@@ -13,6 +13,19 @@ gilt `AGENTS.md`.
 - Lässt sich ein Tool nicht testen, etwa weil ein API-Schlüssel oder eine Anmeldung fehlt, gilt es
   als nicht funktionierend. Claude nennt dann das Tool und was für den Test gebraucht wird.
 
+## Nichts Persönliches ins Repository
+
+Das Repository ist öffentlich, und jede Installation beginnt mit seinem Inhalt.
+
+- Hinein kommt nur, was das Projekt selbst betrifft. Nie hinein kommen Angaben über eine echte Person,
+  ihre Firma, ihre Kunden oder andere Projekte, also Namen, E-Mail-Adressen, Benutzerordner, echtes
+  Firmenwissen und Zugangsdaten.
+- Das gilt auch für Kommentare, Tests, Beispiele, Bilder, Commits und Texte von Pull Requests.
+- Beispiele und Tests nutzen erfundene Namen wie „Mia“ oder „Rösterei Nordhang“.
+- Was die App über eine Person wissen muss, fragt sie bei der Einrichtung und speichert es im
+  Datenordner.
+- Ausnahme ist die GitHub-Adresse des Repositorys, weil die Installation sie braucht.
+
 ## Skills nutzen
 
 - Nutze beim Bau von Tools die Skills von Matt Pocock (Plugin `mattpocock-skills`).

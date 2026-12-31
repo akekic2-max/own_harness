@@ -14,6 +14,7 @@ from harness_api.config import Settings
 from harness_api.i18n import language_from
 from harness_api.model_access import ModelAccess, ModelRef
 from harness_api.people import People
+from harness_api.people_routes import PersonName
 from harness_api.providers import LABELS, KeyRejectedError, Providers
 
 ModelBuilder = Callable[[Settings, ModelRef, str], BaseChatModel]
@@ -23,12 +24,6 @@ class ProviderKey(BaseModel):
     """The API key a person enters."""
 
     key: str = Field(min_length=1, max_length=500)
-
-
-class AdminName(BaseModel):
-    """What the admin wants to be called."""
-
-    name: str = Field(max_length=60)
 
 
 class DefaultModel(BaseModel):
@@ -65,10 +60,8 @@ def setup_router(
 
     # Den Namen fragt die Einrichtung ab, später ändert ihn der Admin in den Einstellungen.
     @router.put("/api/setup/name")
-    def save_name(body: AdminName) -> dict[str, str]:
-        name = " ".join(body.name.split())
-        if not name:
-            raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
+    def save_name(body: PersonName) -> dict[str, str]:
+        name = body.cleaned()
         people.name_admin(name)
         return {"name": name}
 

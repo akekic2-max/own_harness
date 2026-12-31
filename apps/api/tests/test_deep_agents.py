@@ -3,7 +3,6 @@ import json
 import shutil
 import sys
 from collections.abc import Iterator
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -441,8 +440,8 @@ def test_prepare_workspace_migrates_owner_memory_and_gelernt_into_bot_memory(
     tmp_path: Path,
 ) -> None:
     settings = make_settings(tmp_path)
-    loaded = load_profiles(settings.team_file, settings.templates_dir)
-    profiles = {key: replace(item, owner="Alex") for key, item in loaded.items()}
+    # Die Profile nennen keinen Besitzer mehr, das alte Gedächtnis wird trotzdem gefunden.
+    profiles = load_profiles(settings.team_file, settings.templates_dir)
     owner_memory = user_memory_path(tmp_path, "Alex")
     owner_memory.parent.mkdir(parents=True, exist_ok=True)
     owner_memory.write_text(
