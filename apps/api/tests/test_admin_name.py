@@ -1,8 +1,10 @@
 """The admin's name: asked for once, changeable later, and never one that came with the code."""
 
+import asyncio
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -72,6 +74,28 @@ def test_only_the_admin_changes_their_name(tmp_path: Path) -> None:
     assert refused.status_code == 403
     assert client.get("/api/setup", headers=member).json()["named"] is True
     assert client.get("/api/setup", headers=admin).json()["person"]["name"] == "Alex"
+
+
+# Liegen mehrere alte Gedächtnisse da, zählt der Name. Auch Skills und Routinen legen den Ordner an.
+@pytest.mark.parametrize("first", ["skills", "routine"])
+def test_old_memory_moves_whoever_opens_the_bot_first(tmp_path: Path, first: str) -> None:
+    for owner in ("mia", "ben"):
+        path = tmp_path / "users" / owner / "user_memory.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(f"- Notiz von {owner}\n", encoding="utf-8")
+    make_client(tmp_path).get("/api/agents/kampagnen/skills")
+    memory = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "AGENTS.md"
+    memory.unlink()
+    client = make_client(tmp_path, admin_name="Mia")
+    if first == "skills":
+        assert client.get("/api/agents/kampagnen/skills").status_code == 200
+    else:
+        state = client.app.state
+        routine = state.store.create_routine(
+            "kampagnen", name="Test", kind="custom", prompt="Hallo", time="08:00"
+        )
+        asyncio.run(state.routines.run_routine(routine))
+    assert "Notiz von mia" in memory.read_text(encoding="utf-8")
 
 
 # Was der Anbieter des Modells wirklich bekommt, auch beim Bot, den ein anderer Bot fragt.

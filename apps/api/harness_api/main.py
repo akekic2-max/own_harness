@@ -137,8 +137,7 @@ def create_app(
     heartbeat = Heartbeat(store)
     runner = RoutineRunner(
         store=store,
-        settings=settings,
-        profiles=profiles,
+        bots=bots,
         is_answering=conversations.is_answering,
         execute_turn=conversations.run,
         is_resting=people.is_resting,
@@ -205,7 +204,7 @@ def create_app(
     app.include_router(setup_router(settings, provider_source, people, setup_model))
     app.include_router(update_router(Updates(update_files())))
     app.include_router(people_router(people, profiles, bots.name))
-    app.include_router(skill_router(settings.data_dir, store, profiles, builder_source, bots.name))
+    app.include_router(skill_router(bots, store, builder_source))
     view = AgentView(settings.data_dir, store, people, profiles, turns, builder_source)
     app.include_router(
         agent_router(

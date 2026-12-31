@@ -28,7 +28,7 @@ export function NameStep({ onSaved }: { onSaved: () => Promise<void> }) {
   return (
     <StepCard title={t("onboarding.name.title")} text={t("onboarding.name.text")}>
       <form onSubmit={(event) => void save(event)} className="w-full space-y-3">
-        <Field label={t("onboarding.name.label")} value={name} onChange={setName} />
+        <Field label={t("onboarding.name.label")} value={name} maxLength={60} onChange={setName} />
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary">
           {t("onboarding.name.go")}

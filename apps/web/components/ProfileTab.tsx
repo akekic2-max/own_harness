@@ -27,7 +27,7 @@ export function ProfileTab() {
   return (
     <form onSubmit={save} className="space-y-4">
       <h3 className="text-lg font-semibold">{t("common.settings.tab.profile")}</h3>
-      <Field label={t("onboarding.name.label")} value={name} onChange={setName} />
+      <Field label={t("onboarding.name.label")} value={name} maxLength={60} onChange={setName} />
       <p className="text-sm text-fg-muted">{t("onboarding.name.text")}</p>
       <button type="submit" disabled={saving} className="btn-primary">
         {t(saving ? "agent.common.saving" : "agent.common.save")}
