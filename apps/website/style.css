@@ -1,0 +1,173 @@
+/* Schrift und Grundwerte. Die Schrift liegt bei, damit nichts von fremden Servern geladen wird. */
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(schrift/figtree.woff2) format("woff2"); }
+:root { --rand: clamp(1.25rem, 3.8vw, 6rem); --luft: clamp(3.2rem, 6.4vw, 7rem); --tinte: #17181b; --blau: #1d49e0; color-scheme: light; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #131739; color: var(--tinte); font: clamp(1.0625rem, 1.35vw, 1.3rem)/1.5 Figtree, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+h1, h2, h3, p, dl, dd, figure { margin: 0; }
+h1, h2 { font-weight: 680; letter-spacing: -.038em; line-height: 1.04; text-wrap: balance; }
+h1 { font-size: clamp(2.45rem, 5.9vw, 7rem); }
+h2 { font-size: clamp(2rem, 4.3vw, 4.6rem); }
+h3 { font-size: 1.45em; font-weight: 650; letter-spacing: -.015em; line-height: 1.16; }
+p { max-width: 38em; text-wrap: pretty; }
+a { color: inherit; }
+img { display: block; max-width: 100%; height: auto; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blau); outline-offset: 3px; }
+.nacht :focus-visible { outline-color: #ffb98a; }
+
+/* Tagesverlauf: Jeder Abschnitt beginnt mit der Farbe, mit der der vorige aufhört.
+   So passt der Verlauf auch, wenn ein Text länger oder kürzer wird. */
+.start { background: linear-gradient(#c6e0ff, #eaf5ff); }
+.problem { background: linear-gradient(#eaf5ff, #fff8ea); }
+.kampagnen { background: linear-gradient(#fff8ea, #ffe9c4); }
+.konkurrenz { background: linear-gradient(#ffe9c4, #ffc79e); }
+.visuals { background: linear-gradient(#ffc79e, #e8a58f); }
+.freigabe { --daemmerung: clamp(13rem, 20vw, 22rem); background: linear-gradient(#e8a58f, #39386e var(--daemmerung), #131739); }
+.profil, .anfangen { background: #131739; }
+.fragen { --daemmerung: clamp(11rem, 18vw, 20rem); background: linear-gradient(#131739, #39386e calc(var(--daemmerung) * .4), #ffb98a var(--daemmerung), #ffe3bd); }
+
+/* Aufbau der Abschnitte */
+section { position: relative; padding: var(--luft) var(--rand); overflow-x: clip; }
+.zwei { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(1.5rem, 4vw, 5rem); align-items: center; }
+.zwei > * { min-width: 0; }
+.problem { grid-template-columns: 6fr 5fr; align-items: end; }
+.konkurrenz, .freigabe { grid-template-columns: 6fr 5fr; }
+.visuals { grid-template-columns: 5fr 7fr; }
+.fragen { align-items: start; padding-top: calc(var(--daemmerung) + 1rem); }
+.freigabe { padding-top: var(--daemmerung); }
+.text > * + * { margin-top: 1.1em; }
+.text > .wer + h2 { margin-top: .3em; }
+.wer { font-size: 1.25em; font-weight: 600; opacity: .72; }
+.nacht { color: #fff; }
+.nacht .text p { color: #d5d8ee; }
+
+/* Knöpfe */
+.knopf { display: inline-block; padding: .8em 1.25em; border-radius: .9rem; background: var(--tinte); color: #fff; font-weight: 600; line-height: 1.2; text-decoration: none; transition: translate .2s, background .2s; }
+.knopf:hover { translate: 0 -2px; background: #33363d; }
+.knopf.leise { background: #e9eaee; color: var(--tinte); }
+.knopf.leise:hover { background: #dcdee4; }
+.knopf.hell { background: #ffb98a; color: var(--tinte); }
+.knopf.hell:hover { background: #ffcba7; }
+
+/* Erster Anblick */
+.start { position: relative; z-index: 1; overflow-x: clip; min-height: min(100svh, 66vw); }
+.menue { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem var(--rand); position: relative; z-index: 4; font-size: 1.05rem; }
+.menue a { text-decoration: none; }
+.menue .wege a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.menue .knopf { font-size: 1rem; }
+.marke { display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; font-weight: 650; }
+.marke img { width: 2rem; }
+.wege { display: flex; gap: 2.2rem; }
+.versprechen { position: relative; z-index: 3; max-width: min(78vw, 82rem); margin: clamp(1.5rem, 3.4vw, 5rem) auto 0; padding: 0 1rem; text-align: center; }
+.versprechen p { max-width: 33em; margin: 1.3em auto 1.5em; font-size: clamp(1.12rem, 1.6vw, 1.6rem); text-wrap: balance; }
+.versprechen .fuer { margin: 0 auto .9em; font-weight: 600; opacity: .75; }
+.wahl-start { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1rem 1.6rem; font-weight: 600; }
+
+/* Die Bots im ersten Anblick: außen das Wegrollen beim Scrollen, innen Auftritt und Schweben */
+.figur { position: absolute; left: var(--x); bottom: var(--y); width: var(--b); margin-left: calc(var(--b) / -2); z-index: 2; pointer-events: none; }
+.figur img { width: 100%; rotate: var(--d); filter: drop-shadow(0 1.6vw 1.6vw #0f172a24); }
+.links { --seite: -1; }
+.rechts { --seite: 1; }
+.links.gross { --x: 7%; --y: 1.5vw; --b: 25vw; --d: 9deg; }
+.links.klein { --x: 22%; --y: .8vw; --b: 9.5vw; --d: -7deg; }
+.rechts.klein { --x: 79%; --y: .8vw; --b: 10.5vw; --d: 7deg; }
+.rechts.gross { --x: 93%; --y: 1.5vw; --b: 24vw; --d: -8deg; }
+
+/* Karten mit den Ergebnissen der Bots */
+.schau { position: relative; }
+.karte { padding: 1.7em 1.8em; border-radius: 1.6rem; background: #fff; color: var(--tinte); box-shadow: 0 1.6rem 3.4rem -1.8rem #14182a70; }
+.notiz { margin-bottom: .5em; font-size: .8em; color: #5d606a; }
+table { width: 100%; margin-top: .8em; border-collapse: collapse; font-size: .95em; line-height: 1.35; }
+th, td { padding: .6em .8em .6em 0; border-top: 1px solid #e3e5ea; text-align: left; vertical-align: top; }
+th { font-weight: 650; white-space: nowrap; }
+.quelle { color: var(--blau); text-decoration: underline; }
+.zwischen { margin: 1.3em 0 .5em; font-size: .95em; font-weight: 650; }
+.betreffe { display: grid; gap: .5em; }
+.betreffe button { padding: .7em 1em; border-radius: .8rem; background: #eef0f4; font-size: .95em; text-align: left; transition: background .2s, box-shadow .2s; }
+.betreffe button:hover { background: #e4e8f1; }
+.betreffe button[aria-pressed=true] { background: #dfe8ff; box-shadow: inset 0 0 0 2px var(--blau); }
+.rat { margin-top: 1.1em; font-size: .95em; font-weight: 600; color: #146c37; }
+.antworten { display: flex; flex-wrap: wrap; gap: .6em; margin-top: 1.1em; }
+.folge { min-height: 1.5em; margin-top: 1em; font-size: .95em; }
+.farben { display: flex; gap: .6rem; margin: .6rem 0 1.2rem; }
+.farben i { flex: 1; height: 3.4rem; border-radius: .8rem; background: var(--blau); }
+.farben i:nth-child(2) { background: #ffd84d; }
+.farben i:nth-child(3) { background: #f3b4e4; }
+.farben i:nth-child(4) { background: var(--tinte); }
+
+/* Wo welcher Bot bei seiner Karte sitzt */
+.kampagnen .schau { width: min(34rem, 94%); margin: auto; }
+.kampagnen .bot { position: absolute; right: -13%; top: -19%; width: 32%; }
+.konkurrenz .schau { width: min(37rem, 96%); margin: auto; }
+.konkurrenz .bot { width: 34%; margin: -3% 0 0 -4%; }
+.visuals .bot { position: absolute; right: -3%; top: -24%; width: 21%; }
+.profil .schau { width: min(32rem, 100%); margin: auto; }
+.reihe { display: flex; justify-content: center; margin-top: 1.2rem; }
+.reihe img { width: 19%; }
+
+/* Bildideen */
+.bildideen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.bildideen svg { display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 1.4rem; }
+.bildideen figcaption { margin-top: .6em; font-size: .95rem; font-weight: 600; }
+
+/* Anfangen: drei Schritte und der Befehl */
+.anfangen ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; margin: 2.6rem 0 0; padding: 0; list-style: none; counter-reset: schritt; }
+.anfangen li { padding: 1.7em; border-radius: 1.6rem; background: #ffffff14; counter-increment: schritt; }
+.anfangen li::before { content: counter(schritt); display: block; margin-bottom: .5em; font-size: 2.6rem; font-weight: 680; line-height: 1; color: #ffb98a; }
+.befehl { margin-top: 1.4rem; padding: 1.7em; border-radius: 1.6rem; background: #ffffff14; }
+.system { display: inline-flex; gap: .3rem; margin: 1rem 0; padding: .3rem; border-radius: .9rem; background: #0b0e27; }
+.system button { padding: .55em 1em; border-radius: .7rem; background: none; font-weight: 600; font-size: .95em; }
+.system button[aria-pressed=true] { background: #fff; color: var(--tinte); }
+.zeile p { color: #d5d8ee; }
+.zeile code { display: block; margin: .8rem 0 1.1rem; padding: 1.1em 1.2em; border-radius: .9rem; background: #0b0e27; font: .88em/1.6 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere; }
+#kopiert { margin-left: 1em; }
+
+/* Fragen */
+dl { display: grid; gap: 2.2em; }
+dt { font-size: 1.2em; font-weight: 650; line-height: 1.25; }
+dd { max-width: 38em; margin-top: .5em; }
+
+/* Bewegung: nur wenn die Person sie nicht abgeschaltet hat. script.js gibt .auf die Klasse .da, sobald es im Bild ist. */
+.bewegt .auf { opacity: 0; translate: 0 2.4rem; transition: opacity .7s, translate .9s cubic-bezier(.2, .8, .2, 1), scale .9s cubic-bezier(.3, 1.6, .5, 1); }
+.bewegt .auf.da { opacity: 1; translate: none; }
+.bewegt .bot.auf { translate: 0 30%; scale: .4; transition-delay: .35s; }
+.bewegt .bot.auf.da { translate: none; scale: 1; }
+.bewegt .nacheinander :is(tr, li, .zwischen, .betreffe, .rat, .farben i), .bewegt .reihe img { opacity: 0; translate: 0 1rem; transition: opacity .5s, translate .6s cubic-bezier(.2, .8, .2, 1); transition-delay: calc(.3s + var(--nr, 0) * .13s); }
+.bewegt .da :is(tr, li, .zwischen, .betreffe, .rat, .farben i), .bewegt .reihe.da img { opacity: 1; translate: none; }
+.bewegt .bot.da { animation: schweben 5s 1.4s ease-in-out infinite; }
+.bewegt .figur img { animation: auftritt 1.1s cubic-bezier(.2, 1.3, .4, 1) backwards, schweben 6s 1.1s ease-in-out infinite; }
+.bewegt .figur.klein img { animation-delay: .25s, 1.6s; }
+@keyframes auftritt { from { translate: calc(var(--seite) * 60vw) 0; rotate: calc(var(--seite) * 140deg); } }
+@keyframes schweben { 50% { transform: translateY(-4%) rotate(2deg); } }
+
+/* Beim Weiterscrollen rollen die Bots zur Seite hinaus. Ältere Browser lassen sie einfach stehen. */
+@supports (animation-timeline: scroll()) {
+  .bewegt .figur { animation: wegrollen linear both; animation-timeline: scroll(); animation-range: 0 90vh; }
+  @keyframes wegrollen { to { transform: translate(calc(var(--seite) * 22vw), 12vh) rotate(calc(var(--seite) * 50deg)); } }
+}
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .knopf { transition: none; } }
+
+/* Handy */
+@media (max-width: 760px) {
+  .zwei { grid-template-columns: minmax(0, 1fr); }
+  .wege, .menue .knopf, .links.klein { display: none; }
+  .start { min-height: 46rem; }
+  .versprechen { max-width: none; margin-top: 1.2rem; }
+  .wahl-start { flex-direction: column; }
+  .links.gross { --x: 14%; --y: 4vw; --b: 48vw; }
+  .rechts.klein { --x: 50%; --y: 2vw; --b: 27vw; }
+  .rechts.gross { --x: 87%; --y: 4vw; --b: 46vw; }
+  .karte { padding: 1.4em 1.3em; }
+  table { font-size: .84em; }
+  .vergleich { font-size: .8em; }
+  .vergleich :is(th, td) { padding-right: .5em; white-space: nowrap; }
+  .kampagnen .schau { margin-top: 5rem; }
+  .kampagnen .bot { right: -9%; }
+  .visuals .schau { margin-top: 4rem; }
+  .bildideen { gap: .5rem; }
+  .bildideen svg { border-radius: .8rem; }
+  .anfangen ol { grid-template-columns: 1fr; }
+  #kopiert { display: block; margin: .8em 0 0; }
+}

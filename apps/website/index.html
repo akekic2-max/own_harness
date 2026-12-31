@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marketing Harness: KI-Bots für kleine Marketingteams</title>
+  <meta name="description" content="Drei KI-Bots planen Kampagnen, vergleichen Wettbewerber und entwerfen Bilder. Dein Team prüft und entscheidet, was rausgeht.">
+  <link rel="icon" href="bilder/blau.webp">
+  <link rel="preload" href="schrift/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <!-- Nur mit dieser Klasse startet die Seite verdeckt. Ohne Skript oder mit reduzierter Bewegung ist alles sofort da. -->
+  <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("bewegt");</script>
+</head>
+<body>
+
+<!-- Die Zeichnung der Leuchte gibt es nur einmal. Die drei Bildideen zeigen davon verschiedene Ausschnitte. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="leuchte">
+      <rect width="900" height="1200" fill="#1d49e0"/>
+      <rect x="70" y="120" width="300" height="380" rx="14" fill="#8fb2ff"/>
+      <rect x="212" y="120" width="16" height="380" fill="#1d49e0"/>
+      <path d="M596 470L330 850H800L668 440z" fill="#7c9fff"/>
+      <rect y="850" width="900" height="34" fill="#fff"/>
+      <rect x="90" y="884" width="34" height="316" fill="#dfe6fb"/>
+      <rect x="776" y="884" width="34" height="316" fill="#dfe6fb"/>
+      <rect x="130" y="816" width="170" height="34" rx="6" fill="#f3b4e4"/>
+      <rect x="146" y="784" width="140" height="32" rx="6" fill="#fff"/>
+      <path d="M790 838V560L640 420" fill="none" stroke="#17181b" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="790" cy="560" r="17" fill="#ffd84d"/>
+      <rect x="722" y="828" width="136" height="22" rx="11" fill="#17181b"/>
+      <g transform="rotate(-22 632 420)">
+        <path d="M590 372h84l58 104H532z" fill="#17181b"/>
+        <ellipse cx="632" cy="476" rx="100" ry="17" fill="#ffeeb0"/>
+      </g>
+    </g>
+  </defs>
+</svg>
+
+<!-- Erster Anblick: Versprechen in der Mitte, Bots links und rechts -->
+<header class="start" id="start">
+  <nav class="menue" aria-label="Hauptmenü">
+    <a class="marke" href="#start"><img src="bilder/blau.webp" alt="" width="960" height="960">Marketing Harness</a>
+    <span class="wege"><a href="#beispiel">Beispiel</a><a href="#anfangen">So fängst du an</a><a href="#fragen">Fragen</a></span>
+    <a class="knopf" href="#anfangen">Ersten Bot einrichten</a>
+  </nav>
+  <div class="versprechen">
+    <p class="fuer">KI-Bots für Marketingteams</p>
+    <h1>Mehr Kampagnen mit dem Team, das du schon hast</h1>
+    <p>Drei Bots schreiben Kampagnenpläne und Texte, vergleichen Wettbewerber und entwerfen Bilder. Dein Team prüft die Entwürfe und entscheidet, was rausgeht.</p>
+    <div class="wahl-start"><a class="knopf" href="#anfangen">Ersten Bot einrichten</a><a href="#beispiel">An einem Beispiel ansehen</a></div>
+  </div>
+  <span class="figur links gross"><img src="bilder/blau.webp" alt="" width="960" height="960"></span>
+  <span class="figur links klein"><img src="bilder/orange.webp" alt="" width="800" height="800"></span>
+  <span class="figur rechts klein"><img src="bilder/gruen.webp" alt="" width="960" height="960"></span>
+  <span class="figur rechts gross"><img src="bilder/pink.webp" alt="" width="960" height="960"></span>
+</header>
+
+<main>
+
+<!-- Das Problem: hier beginnt das Beispiel, das sich durch die ganze Seite zieht -->
+<section class="problem zwei" id="beispiel">
+  <h2 class="auf">Der Produktstart ist im Mai, und die Kampagne steht noch auf der Liste</h2>
+  <div class="text auf">
+    <p>Bis zum Start braucht es einen Zeitplan, Texte für LinkedIn und den Newsletter, passende Bilder und einen Blick darauf, was die Konkurrenz gerade anbietet. In einem kleinen Team landet das alles bei denselben zwei Leuten, die nebenbei noch das Tagesgeschäft machen.</p>
+    <p>Meistens geht dann der Newsletter raus, und der Rest bleibt liegen. An diesem Rest arbeiten die Bots.</p>
+  </div>
+</section>
+
+<!-- Kampagnen-Bot: der Plan füllt sich Zeile für Zeile, der Betreff lässt sich auswählen -->
+<section class="kampagnen zwei">
+  <div class="text auf">
+    <p class="wer">Kampagnen-Bot</p>
+    <h2>Aus zwei Sätzen wird ein Plan mit Texten für jeden Kanal</h2>
+    <p>Du schreibst ihm, was ansteht: „Im Mai kommt unsere neue Schreibtischleuchte. Wir wollen Bestandskunden über LinkedIn und den Newsletter erreichen.“ Wenn ihm etwas Wichtiges fehlt, zum Beispiel das Ziel, fragt er nach.</p>
+    <p>Dann bekommst du einen Wochenplan von der Vorbereitung bis nach dem Start. Für jeden Kanal liegen eine Überschrift und ein Kurztext in zwei Varianten dabei.</p>
+  </div>
+  <div class="schau">
+    <div class="karte auf nacheinander">
+      <p class="notiz">Vom Kampagnen-Bot, Beispiel</p>
+      <h3>Kampagnenplan für den Produktstart im Mai</h3>
+      <table>
+        <tr><th scope="row">Woche 1</th><td>Texte und Bilder abstimmen</td></tr>
+        <tr><th scope="row">Woche 2</th><td>Ankündigung auf LinkedIn</td></tr>
+        <tr><th scope="row">Woche 3</th><td>Newsletter an Bestandskunden</td></tr>
+        <tr><th scope="row">Woche 4</th><td>Zahlen prüfen, nachfassen</td></tr>
+      </table>
+      <p class="zwischen" id="betreff-frage">Welchen Betreff nimmst du?</p>
+      <div class="betreffe" role="group" aria-labelledby="betreff-frage">
+        <button type="button" aria-pressed="true">Unsere neue Leuchte ist da</button>
+        <button type="button" aria-pressed="false">Mehr Licht auf Ihrem Schreibtisch</button>
+      </div>
+    </div>
+    <img class="bot auf" src="bilder/blau.webp" alt="" width="960" height="960" loading="lazy">
+  </div>
+</section>
+
+<!-- Konkurrenz-Bot: Vergleich mit Quellen, danach die Empfehlung -->
+<section class="konkurrenz zwei">
+  <div class="schau">
+    <div class="karte auf nacheinander">
+      <p class="notiz">Vom Konkurrenz-Bot, Beispiel</p>
+      <h3>Drei Schreibtischleuchten im Vergleich</h3>
+      <table class="vergleich">
+        <tr><th scope="col">Anbieter</th><th scope="col">Preis</th><th scope="col">Kampagne</th><th scope="col">Quelle</th></tr>
+        <tr><td>A</td><td>89 €</td><td>Gratis Versand</td><td class="quelle">Preisseite</td></tr>
+        <tr><td>B</td><td>129 €</td><td>Keine gefunden</td><td class="quelle">Preisseite</td></tr>
+        <tr><td>C</td><td>149 €</td><td>5 Jahre Garantie</td><td class="quelle">Preisseite</td></tr>
+      </table>
+      <p class="rat">Empfehlung 1 von 3: Nennt die Garantie schon in der Ankündigung.</p>
+    </div>
+    <img class="bot auf" src="bilder/gruen.webp" alt="" width="960" height="960" loading="lazy">
+  </div>
+  <div class="text auf">
+    <p class="wer">Konkurrenz-Bot</p>
+    <h2>Du kennst die Preise der Konkurrenz, bevor du deinen eigenen ankündigst</h2>
+    <p>Der Bot sieht sich drei bis fünf Wettbewerber an und stellt Angebot, Preise, Kanäle und aktuelle Kampagnen in einer Tabelle nebeneinander. Zu jeder Angabe gehört ein Link, damit du sie selbst nachprüfen kannst.</p>
+    <p>Am Ende stehen drei Empfehlungen für dein eigenes Marketing.</p>
+  </div>
+</section>
+
+<!-- Visuals-Bot: alle drei Bilder beginnen weit weg, dann fährt die Kamera heran (script.js) -->
+<section class="visuals zwei">
+  <div class="text auf">
+    <p class="wer">Visuals-Bot</p>
+    <h2>Für jeden Beitrag liegen drei Bildideen bereit</h2>
+    <p>Zum Produktstart schlägt der Bot dasselbe Motiv aus der Nähe, aus mittlerer Entfernung und von weit weg vor. Eure Farben und euer Bildstil sind die Vorgabe, und das Format passt zum Kanal.</p>
+    <p>Gefällt dir eine Idee, erstellt er das Bild. Vorher siehst du, was es kostet, und gibst es frei.</p>
+  </div>
+  <div class="schau">
+    <div class="bildideen auf">
+      <figure><svg viewBox="470 330 330 440" role="img" aria-label="Schreibtischleuchte aus der Nähe"><use href="#leuchte"/></svg><figcaption>Nah</figcaption></figure>
+      <figure><svg viewBox="320 330 570 760" role="img" aria-label="Schreibtischleuchte auf dem Tisch"><use href="#leuchte"/></svg><figcaption>Mittel</figcaption></figure>
+      <figure><svg viewBox="0 0 900 1200" role="img" aria-label="Schreibtischleuchte im Zimmer"><use href="#leuchte"/></svg><figcaption>Weit</figcaption></figure>
+    </div>
+    <img class="bot auf" src="bilder/pink.webp" alt="" width="960" height="960" loading="lazy">
+  </div>
+</section>
+
+<!-- Freigabe: die Knöpfe lassen sich ausprobieren, verschickt wird nichts -->
+<section class="freigabe zwei nacht">
+  <div class="text auf">
+    <h2>Bevor ein Bot etwas verschickt, fragt er dich</h2>
+    <p>Du kannst einen Bot mit Programmen wie Mailchimp, Canva oder Notion verbinden. Will er dort etwas senden oder ändern, siehst du genau, was er vorhat. Du erlaubst es, änderst den Text oder lehnst ab. Was er immer darf, kannst du ihm dauerhaft erlauben.</p>
+  </div>
+  <div class="karte auf">
+    <p class="notiz">Wartet auf dich, Beispiel zum Ausprobieren</p>
+    <h3>Newsletter „<span id="betreff">Unsere neue Leuchte ist da</span>“ an Bestandskunden senden?</h3>
+    <div class="antworten">
+      <button type="button" class="knopf" data-folge="Der Bot verschickt den Newsletter jetzt.">Erlauben</button>
+      <button type="button" class="knopf leise" data-folge="Du änderst den Text, und der Bot verschickt deine Fassung.">Bearbeiten</button>
+      <button type="button" class="knopf leise" data-folge="Der Newsletter bleibt hier. Der Bot versucht es nicht noch einmal.">Ablehnen</button>
+    </div>
+    <p class="folge" role="status"></p>
+  </div>
+</section>
+
+<!-- Marke: ein Profil, das alle Bots lesen -->
+<section class="profil zwei nacht">
+  <div class="schau">
+    <div class="karte auf nacheinander">
+      <p class="notiz">Markenprofil, Beispiel</p>
+      <div class="farben" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <table>
+        <tr><th scope="row">Schrift</th><td>Figtree, Überschriften halbfett</td></tr>
+        <tr><th scope="row">Tonalität</th><td>Freundlich, sachlich, kurze Sätze</td></tr>
+        <tr><th scope="row">Regel</th><td>Wir siezen unsere Kunden</td></tr>
+        <tr><th scope="row">Regel</th><td>Preise immer mit Mehrwertsteuer</td></tr>
+      </table>
+    </div>
+    <div class="reihe auf">
+      <img src="bilder/blau.webp" alt="" width="960" height="960" loading="lazy">
+      <img src="bilder/gruen.webp" alt="" width="960" height="960" loading="lazy">
+      <img src="bilder/pink.webp" alt="" width="960" height="960" loading="lazy">
+      <img src="bilder/orange.webp" alt="" width="800" height="800" loading="lazy">
+      <img src="bilder/cyan.webp" alt="" width="800" height="800" loading="lazy">
+    </div>
+  </div>
+  <div class="text auf">
+    <h2>Du erklärst deine Marke einmal, und alle Bots arbeiten damit</h2>
+    <p>Lade hoch, was es bei euch schon gibt: das Markenhandbuch, die Preisliste, die Produktbeschreibung. Daraus entsteht ein Markenprofil mit Farben, Schriften und Tonalität, das jeder Bot bei jeder Aufgabe vor sich hat. Auch die Bots deiner Kolleginnen und Kollegen lesen dasselbe Profil.</p>
+    <p>Feste Regeln schreibst du dazu, etwa „Wir siezen unsere Kunden“. Und wenn du einem Bot im Chat sagst, dass dir seine Betreffzeilen zu lang sind, merkt er sich das für die nächste Aufgabe.</p>
+  </div>
+</section>
+
+<!-- Anfangen: Hierher führen alle Knöpfe. Die Befehle sind dieselben wie in apps/README.md. -->
+<section class="anfangen nacht" id="anfangen">
+  <h2 class="auf">In drei Schritten zum ersten Entwurf</h2>
+  <ol class="auf nacheinander">
+    <li>Du installierst die Harness mit einem Befehl auf Windows, Mac oder Linux. Das dauert ein paar Minuten und braucht keine Adminrechte.</li>
+    <li>Du trägst den Schlüssel deines KI-Anbieters ein und lädst eure Unterlagen hoch. Es geht mit OpenCode, Anthropic oder Google.</li>
+    <li>Du schreibst dem Kampagnen-Bot in ein, zwei Sätzen, was als Nächstes ansteht.</li>
+  </ol>
+  <div class="befehl auf">
+    <h3>Der Befehl für Schritt 1</h3>
+    <div class="system" role="group" aria-label="Betriebssystem">
+      <button type="button" aria-pressed="true" data-system="windows">Windows</button>
+      <button type="button" aria-pressed="false" data-system="unix">Mac und Linux</button>
+    </div>
+    <div class="zeile" data-fuer="windows">
+      <p>Öffne die PowerShell, füge den Befehl ein und drücke Enter.</p>
+      <code tabindex="0">powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"</code>
+    </div>
+    <div class="zeile" data-fuer="unix">
+      <p>Öffne das Terminal, füge den Befehl ein und drücke Enter.</p>
+      <code tabindex="0">curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh</code>
+    </div>
+    <button type="button" class="knopf hell" id="kopieren">Befehl kopieren</button>
+    <span role="status" id="kopiert"></span>
+  </div>
+</section>
+
+<!-- Fragen und letzter Aufruf -->
+<section class="fragen zwei" id="fragen">
+  <div class="text auf">
+    <h2>Welche Kampagne liegt bei euch am längsten?</h2>
+    <p>Richte den ersten Bot ein und gib ihm genau diese.</p>
+    <p><a class="knopf" href="#anfangen">Ersten Bot einrichten</a></p>
+  </div>
+  <dl class="auf">
+    <div><dt>Wir haben schon ChatGPT. Wozu brauchen wir das?</dt><dd>Für einzelne Fragen reicht ChatGPT gut. Die Marketing Harness ist für die laufende Arbeit eines Teams gebaut: Alle Bots nutzen dieselben Unterlagen und Regeln, jeder hat eine feste Aufgabe, und ihr betreibt das Ganze auf einem eigenen Gerät oder Server.</dd></div>
+    <div><dt>Muss ich programmieren können?</dt><dd>Für deinen eigenen Computer kopierst du einen Befehl in ein Fenster, danach führt dich die Einrichtung durch den Rest. Wenn das ganze Team auf einem Server arbeiten soll, hilft jemand, der sich mit Servern auskennt.</dd></div>
+    <div><dt>Wo liegen unsere Daten?</dt><dd>Chats, Dokumente und Ergebnisse liegen auf deinem Gerät oder deinem Server. Was ein Bot für eine Aufgabe braucht, geht an den KI-Anbieter, den du auswählst, und an die Programme, die du verbindest.</dd></div>
+    <div><dt>Können wir eigene Bots anlegen?</dt><dd>Ja. Du beschreibst in ein paar Sätzen, was der Bot tun soll, beantwortest höchstens zwei Rückfragen und prüfst den Entwurf.</dd></div>
+  </dl>
+</section>
+
+</main>
+<script src="script.js"></script>
+</body>
+</html>

@@ -253,6 +253,8 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Er kümmert sich nur um Deep Agents.
    - Geräte laden beim Update nur noch `apps/` herunter.
    - Offen: Dependabot in den Einstellungen des Forks einschalten und den ersten Pull Request abwarten.
+22. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
+   - Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.
 
 ## Prüfung pro Schritt
 
