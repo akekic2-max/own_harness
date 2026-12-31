@@ -19,6 +19,7 @@ import jwt
 from harness_api.config import Settings
 from harness_api.model_access import write_private
 from harness_api.oauth import CLIENT_NAME, expiring, pkce_pair, token_values
+from harness_api.plans import PlanError
 
 # Mit dieser Kennung meldet sich ein Programm zum ersten Mal an und bekommt dabei eine eigene.
 NEW_CLIENT = "dynamic_agent_client"
@@ -38,23 +39,19 @@ SIGN_IN_AGAIN = (
     "Du bist nicht mehr bei ChatGPT angemeldet. Bitte melde dich in den Einstellungen unter "
     "„Modelle“ neu an."
 )
+REFUSED = (
+    "OpenAI hat dieses Konto abgelehnt. Melde dich noch einmal an. Klappt es dann nicht, darf es "
+    "sein Abo nicht in anderen Programmen nutzen."
+)
 CANCELLED = "Die Anmeldung bei ChatGPT wurde abgebrochen."
 NOT_SHARED = (
     "Du hast der Nutzung deines ChatGPT-Abos nicht zugestimmt. Melde dich noch einmal an und setz "
     "dabei den Haken."
 )
-NOT_FOR_TEAMS = (
-    "Das ChatGPT-Abo darf nur eine Person nutzen. In einem Team brauchen die Bots einen "
-    "API-Schlüssel."
-)
 FAILED = "Die Anmeldung bei ChatGPT hat nicht geklappt. Bitte versuche es noch einmal."
 
 # Jeder Token zum Erneuern gilt nur einmal. Darum erneuert immer nur eine Antwort zur selben Zeit.
 _renewing = threading.Lock()
-
-
-class ChatGPTLoginError(Exception):
-    """The sign-in failed or ended; the message is shown to the person."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +64,7 @@ class PendingSignIn:
     redirect_uri: str
 
 
+# Alles rund um die Anmeldung liegt hier, damit kein anderer Teil die Zugangsdaten anfasst.
 class ChatGPTLogin:
     """Start and finish the sign-in and keep its tokens fresh."""
 
@@ -98,11 +96,8 @@ class ChatGPTLogin:
         # Oberfläche.
         redirect_uri = f"http://127.0.0.1:{port}/auth/callback"
         self._pending[state] = PendingSignIn(client_id, verifier, nonce, redirect_uri)
-        known = {"id_token_hint": saved["id_token"]} if "id_token" in saved else {}
         query = {
-            "client_id": client_id,
-            **({"agent_name_hint": CLIENT_NAME} if client_id == NEW_CLIENT else known),
-            "ext_agent_host_id": saved["host_id"],
+            **self._who_asks(saved),
             "response_type": "code",
             "redirect_uri": redirect_uri,
             "scope": SCOPES,
@@ -114,21 +109,28 @@ class ChatGPTLogin:
         }
         return {"url": f"{self.issuer}/api/accounts/authorize?{urlencode(query)}", "state": state}
 
+    # Beim ersten Mal nennt sich das Programm nur beim Namen. Danach weist es sich mit der Kennung
+    # aus, die OpenAI ihm für dieses Konto gegeben hat.
+    @staticmethod
+    def _who_asks(saved: dict[str, Any]) -> dict[str, str]:
+        host = {"ext_agent_host_id": saved["host_id"]}
+        if "client_id" not in saved:
+            return {**host, "client_id": NEW_CLIENT, "agent_name_hint": CLIENT_NAME}
+        return {**host, "client_id": saved["client_id"], "id_token_hint": saved["id_token"]}
+
+    # Gespeichert wird erst, wenn alles zusammenpasst: Anmeldung, Ausweis und Zustimmung.
     def finish(self, state: str, code: str, client_id: str) -> None:
         """Trade the code for tokens and save them.
 
         Raises:
-            ChatGPTLoginError: The person cancelled, did not agree or the answer does not fit.
+            PlanError: The person cancelled, did not agree or the answer does not fit.
             httpx.HTTPError: OpenAI cannot be reached.
 
         """
         pending = self._pending.pop(state, None)
         if pending is None or not code:
-            raise ChatGPTLoginError(CANCELLED)
-        is_new = pending.client_id == NEW_CLIENT
-        issued = client_id if is_new else pending.client_id
-        if not issued or issued == NEW_CLIENT or client_id not in ("", issued):
-            raise ChatGPTLoginError(FAILED)
+            raise PlanError(CANCELLED)
+        issued = issued_client(pending.client_id, client_id)
         response = self._token_request(
             grant_type="authorization_code",
             client_id=issued,
@@ -138,24 +140,26 @@ class ChatGPTLogin:
         )
         tokens = response.json() if response.is_success else {}
         if not tokens.get("refresh_token") or not self._is_ours(tokens, issued, pending.nonce):
-            raise ChatGPTLoginError(FAILED)
+            raise PlanError(FAILED)
         if PLAN_SCOPE not in tokens.get("scope", "").split():
-            raise ChatGPTLoginError(NOT_SHARED)
+            raise PlanError(NOT_SHARED)
         login = {"client_id": issued, "id_token": tokens["id_token"], **token_values(tokens)}
-        self._write({"host_id": self._read()["host_id"], **login})
+        # Eine Erneuerung, die gerade läuft, darf die neue Anmeldung nicht überschreiben.
+        with _renewing:
+            self._write({"host_id": self._read()["host_id"], **login})
 
     def access_token(self) -> str:
         """Return a valid access token, renewed if it is about to expire.
 
         Raises:
-            ChatGPTLoginError: The person has to sign in again.
+            PlanError: The person has to sign in again.
             httpx.HTTPError: OpenAI cannot be reached.
 
         """
         with _renewing:
             saved = self._read()
             if "access_token" not in saved:
-                raise ChatGPTLoginError(SIGN_IN_AGAIN)
+                raise PlanError(SIGN_IN_AGAIN)
             if not expiring(saved):
                 return saved["access_token"]
             response = self._token_request(
@@ -167,7 +171,7 @@ class ChatGPTLogin:
                 for name in ("access_token", "refresh_token", "expires_at"):
                     saved.pop(name, None)
                 self._write(saved)
-                raise ChatGPTLoginError(SIGN_IN_AGAIN)
+                raise PlanError(SIGN_IN_AGAIN)
             response.raise_for_status()
             renewed = token_values(response.json(), keep_refresh=saved["refresh_token"])
             self._write({**saved, **renewed})
@@ -194,6 +198,7 @@ class ChatGPTLogin:
             return False
         return response.is_success
 
+    # Erste Anmeldung und Erneuern gehen an dieselbe Adresse.
     def _token_request(self, **form: str) -> httpx.Response:
         """Ask for tokens; the caller handles a refusal."""
         with self._http() as http:
@@ -238,6 +243,17 @@ class ChatGPTLogin:
         write_private(self.path, json.dumps(data, indent=2))
 
 
+# Eine neue Kennung zählt nur bei der ersten Anmeldung. Kommt später eine andere, gehört die Antwort
+# nicht zu dieser Anmeldung.
+def issued_client(asked_as: str, answered: str) -> str:
+    """Return the client id OpenAI issued, or raise if the answer does not fit."""
+    issued = answered if asked_as == NEW_CLIENT else asked_as
+    if issued in ("", NEW_CLIENT) or answered not in ("", issued):
+        raise PlanError(FAILED)
+    return issued
+
+
+# Am Kürzel des Fehlers hängt, ob sich die Person neu anmelden muss.
 def error_code(response: httpx.Response) -> str | None:
     """Return OpenAI's name for an error, which comes as text or inside an object."""
     if response.is_success:

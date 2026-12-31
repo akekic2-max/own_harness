@@ -261,9 +261,13 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die Anmeldung bei ChatGPT hat nicht geklappt. Bitte versuche es noch einmal.": (
         "The ChatGPT sign-in did not work. Please try again."
     ),
-    "Das ChatGPT-Abo darf nur eine Person nutzen. In einem Team brauchen die Bots einen "
-    "API-Schlüssel.": (
-        "Only one person may use the ChatGPT plan. In a team, the bots need an API key."
+    "Ein Abo darf nur eine Person nutzen. In einem Team brauchen die Bots einen API-Schlüssel.": (
+        "Only one person may use a plan. In a team, the bots need an API key."
+    ),
+    "OpenAI hat dieses Konto abgelehnt. Melde dich noch einmal an. Klappt es dann nicht, darf es "
+    "sein Abo nicht in anderen Programmen nutzen.": (
+        "OpenAI refused this account. Sign in again. If that does not help, it may not use its "
+        "plan in other apps."
     ),
     "Das Limit deines ChatGPT-Abos ist gerade erreicht. Wie viel übrig ist, steht in "
     "ChatGPT in den Einstellungen unter „Nutzung“.": (

@@ -116,7 +116,7 @@ def main() -> None:
     judge_ref = None if arguments.ohne_richter else arguments.richter or helper_model(settings)
     for choice in filter(None, (model, judge_ref)):
         if not is_connected(settings, choice.provider):
-            sys.exit(f"Für {choice.provider} ist kein API-Schlüssel hinterlegt.")
+            sys.exit(f"Für {choice.provider} ist weder ein API-Schlüssel noch ein Abo verbunden.")
     judge_model = chat_model(settings, judge_ref, str(uuid.uuid4())) if judge_ref else None
 
     if arguments.richter_pruefen:

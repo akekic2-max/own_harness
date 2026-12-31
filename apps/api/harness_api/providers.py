@@ -6,8 +6,8 @@ from dataclasses import asdict, dataclass, field
 
 import httpx
 
-from harness_api.chat_models import RECOMMENDED, USER_AGENT, offers_chatgpt, offers_claude
-from harness_api.chatgpt_login import ChatGPTLogin, ChatGPTLoginError
+from harness_api.chat_models import RECOMMENDED, USER_AGENT
+from harness_api.chatgpt_login import REFUSED, ChatGPTLogin
 from harness_api.claude_login import (
     NO_SUBSCRIPTION,
     NOT_INSTALLED,
@@ -26,6 +26,7 @@ from harness_api.model_access import (
     OPENCODE,
     ModelAccess,
 )
+from harness_api.plans import PlanError, offered_plans
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/models"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -116,10 +117,8 @@ class Providers:
         if self._cache and not refresh and time.monotonic() - self._cache[0] < CACHE_SECONDS:
             return self._cache[1]
         result = [await self._check(key) for key in LABELS]
-        if offers_chatgpt(self.settings):
-            result.append(await self._check_chatgpt_plan())
-        if offers_claude(self.settings):
-            result.append(await self._check_claude_plan())
+        checks = {CHATGPT: self._check_chatgpt_plan, CLAUDE_CODE: self._check_claude_plan}
+        result += [await checks[plan]() for plan in offered_plans(self.settings)]
         self._cache = (time.monotonic(), result)
         return result
 
@@ -190,8 +189,10 @@ class Providers:
             url = f"{self.settings.openai_url}/models"
             info.models = parse_chatgpt(await get_json(url, headers, self.transport))
             info.status = "ready"
-        except (ChatGPTLoginError, KeyRejectedError):
-            return info
+        except PlanError as error:
+            info.hint = str(error)
+        except KeyRejectedError:
+            info.hint = REFUSED
         except (httpx.HTTPError, ValueError):
             info.status, info.hint = "ready", NETWORK_HINT
         return info
@@ -267,6 +268,7 @@ def parse_anthropic(payload: object) -> list[Model]:
     return [Model(entry["id"], entry.get("display_name") or entry["id"]) for entry in entries]
 
 
+# Mit einem Schlüssel nennt OpenAI alle Modelle, auch die für Bilder und Sprache.
 def parse_openai(payload: object) -> list[Model]:
     """Pick the chat models from OpenAI's `/models` response, newest first."""
     entries = payload.get("data", []) if isinstance(payload, dict) else []
@@ -279,6 +281,7 @@ def parse_openai(payload: object) -> list[Model]:
     ]
 
 
+# Mit dem Abo antwortet dieselbe Adresse anders und nennt nur, was das Abo enthält.
 def parse_chatgpt(payload: object) -> list[Model]:
     """Pick the models a ChatGPT plan offers, in OpenAI's own order."""
     entries = payload.get("models", []) if isinstance(payload, dict) else []

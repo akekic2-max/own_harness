@@ -25,7 +25,7 @@ from harness_api.app_routes import app_router
 from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
 from harness_api.brand import BrandProfileBuilder
-from harness_api.chat_models import chat_model, offers_claude
+from harness_api.chat_models import chat_model
 from harness_api.chat_routes import chat_router
 from harness_api.config import Settings, load_settings
 from harness_api.conversations import Conversations
@@ -47,6 +47,7 @@ from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
 from harness_api.model_routes import model_router
 from harness_api.people import People
 from harness_api.people_routes import people_router
+from harness_api.plans import offered_plans
 from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
 from harness_api.routine_routes import routine_router
@@ -72,7 +73,7 @@ def make_engines(settings: Settings, checkpointer: AsyncSqliteSaver) -> dict[str
     }
     # Ob das ChatGPT-Abo gerade erlaubt ist, kann sich im Betrieb ändern. Das prüft chat_model.
     engines[CHATGPT] = DeepAgentsEngine(settings, checkpointer, provider=CHATGPT)
-    if offers_claude(settings):
+    if CLAUDE_CODE in offered_plans(settings):
         engines[CLAUDE_CODE] = ClaudeCodeEngine(settings.data_dir)
     return engines
 

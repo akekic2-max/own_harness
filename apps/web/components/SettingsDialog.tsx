@@ -166,12 +166,13 @@ function ChatGptPlan({ provider, onChanged }: { provider: Provider; onChanged: (
 
   return (
     <div className="mt-3 space-y-3">
-      {provider.status === "ready" ? (
+      {provider.status !== "ready" && <PlanSignIn provider={provider} onChanged={onChanged} />}
+      {/* Ein Hinweis heißt, dass es eine Anmeldung gibt, die nicht mehr gilt. Abmelden macht Platz für ein
+          anderes Konto. */}
+      {(provider.status === "ready" || provider.hint) && (
         <button className="btn-secondary" onClick={() => void signOut()}>
           {t("onboarding.plan.signOut")}
         </button>
-      ) : (
-        <PlanSignIn provider={provider} onChanged={onChanged} />
       )}
       {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
     </div>

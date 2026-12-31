@@ -4,7 +4,6 @@ Whole chats run through `engine/claude_code.py`. Here there are no files and no 
 """
 
 import json
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,7 +13,13 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
+from harness_api.claude_login import (
+    ISOLATED,
+    NOT_INSTALLED,
+    NOT_SIGNED_IN,
+    claude_environment,
+    find_claude,
+)
 
 ANSWER_SECONDS = 300.0
 NO_TOOLS = (
@@ -23,6 +28,7 @@ NO_TOOLS = (
 )
 
 
+# Sieht für die Hilfsaufgaben aus wie jedes andere Modell, darum müssen sie das Abo nicht kennen.
 class ClaudeCodeModel(BaseChatModel):
     """Answers text with text, billed to the person's Claude plan."""
 
@@ -32,6 +38,8 @@ class ClaudeCodeModel(BaseChatModel):
     def _llm_type(self) -> str:
         return "claude-code"
 
+    # Claude Code nutzt nur seine eigenen Werkzeuge. Wer andere braucht, etwa der Kurator, bekommt
+    # statt eines Absturzes einen klaren Satz.
     def bind_tools(self, *_: Any, **__: Any) -> Any:  # noqa: ANN401
         """Refuse tools with a sentence the person can read."""
         raise RuntimeError(NO_TOOLS)
@@ -52,12 +60,12 @@ class ClaudeCodeModel(BaseChatModel):
                     program,
                     *("-p", "--model", self.model, "--output-format", "json"),
                     *("--system-prompt-file", str(prompt), "--tools", ""),
-                    *("--restricted", "--safe-mode", "--strict-mcp-config"),
+                    *ISOLATED,
                     "--no-session-persistence",
                 ],
                 input=as_message("\n\n".join(question)),
                 cwd=folder,
-                env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"},
+                env=claude_environment(),
                 capture_output=True,
                 encoding="utf-8",
                 errors="replace",

@@ -102,6 +102,7 @@ class People:
             rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
         return [Person(*row) for row in rows]
 
+    # Davon hängt ab, ob ein Abo antworten darf.
     def is_alone(self) -> bool:
         """Whether nobody but the admin can use this agent right now."""
         return all(person_id == ADMIN_ID for person_id in self._hashes())

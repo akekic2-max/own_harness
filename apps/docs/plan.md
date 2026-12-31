@@ -251,10 +251,10 @@ Unter Windows öffnet sich die Oberfläche als eigene App.
      `claude_model.py`. Der Kurator braucht Werkzeuge und geht deshalb noch nicht.
 21. **ChatGPT-Abo und OpenAI** – in der Einrichtung und den Einstellungen.
    - Weg: „Sign in with ChatGPT“ für Open-Source-Programme. `chatgpt_login.py` meldet an und erneuert,
-     `chatgpt_model.py` bringt Anfragen in die Form, die OpenAI beim Abo verlangt. Nicht genommen:
+     `openai_models.py` bringt Anfragen in die Form, die OpenAI beim Abo verlangt. Nicht genommen:
      `_ChatOpenAICodex` aus LangChain, das nutzt eine interne Adresse, die OpenAI dafür verbietet.
    - Läuft auf Deep Agents, darum gehen Apps, Ziele und Kurator wie mit einem Schlüssel.
-   - Auf einem Server nur, solange niemand außer dem Admin Zugang hat.
+   - Auf einem Server nur, solange niemand außer dem Admin Zugang hat (`plans.py`).
    - Getestet: der ganze Weg in der App samt Werkzeug gegen ein nachgestelltes OpenAI.
    - Offen: Test mit echtem ChatGPT-Abo und mit echtem OpenAI-Schlüssel. Bis dahin gilt beides nach der
      Test-Regel in `CLAUDE.md` als nicht fertig.

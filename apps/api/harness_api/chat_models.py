@@ -5,8 +5,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
-from harness_api.chatgpt_login import NOT_FOR_TEAMS, ChatGPTLogin, ChatGPTLoginError
-from harness_api.chatgpt_model import plan_model
+from harness_api.chatgpt_login import ChatGPTLogin
 from harness_api.claude_model import ClaudeCodeModel
 from harness_api.config import Settings
 from harness_api.model_access import (
@@ -20,7 +19,8 @@ from harness_api.model_access import (
     ModelAccess,
     ModelRef,
 )
-from harness_api.people import People
+from harness_api.openai_models import key_model, plan_model
+from harness_api.plans import NOT_FOR_TEAMS, PlanError, offered_plans
 
 USER_AGENT = "marketing-harness/0.1"
 # Ohne Angabe bricht Claude lange Antworten nach 4096 Tokens ab.
@@ -33,27 +33,6 @@ RECOMMENDED = {
     GEMINI: "gemini-flash-latest",
     OPENAI: "gpt-6.2-sol",
 }
-
-
-# Über ein Abo darf nur fragen, wem es gehört. Claude Code läuft unter der Anmeldung am eigenen
-# Gerät, auf einem Server gibt es die nicht.
-def offers_claude(settings: Settings) -> bool:
-    """Return whether this agent serves one person on their own device."""
-    return settings.access_code is None
-
-
-# OpenAI erlaubt auch einen eigenen Server, solange ihn sonst niemand nutzt. Mit der ersten
-# Einladung ins Team endet das, darum wird vor jeder Antwort neu nachgesehen.
-def offers_chatgpt(settings: Settings) -> bool:
-    """Return whether nobody else could ask on this person's ChatGPT plan."""
-    people = People(settings.data_dir / "harness.sqlite", "", settings.access_code)
-    return people.is_alone()
-
-
-def offered_plans(settings: Settings) -> list[str]:
-    """Return the plans this agent may use."""
-    checks = {CHATGPT: offers_chatgpt, CLAUDE_CODE: offers_claude}
-    return [plan for plan in PLANS if checks[plan](settings)]
 
 
 # Claude Code sagt erst beim Antworten, ob die Anmeldung noch gilt. Hier zählt nur, dass es zur Wahl
@@ -97,11 +76,11 @@ def chat_model(
     settings: Settings, choice: ModelRef, thread_id: str, effort: str | None = None
 ) -> BaseChatModel:
     """Build a chat model with the provider's saved key or the person's plan."""
+    if choice.provider in PLANS and choice.provider not in offered_plans(settings):
+        raise PlanError(NOT_FOR_TEAMS)
     if choice.provider == CLAUDE_CODE:
         return ClaudeCodeModel(model=choice.model)
     if choice.provider == CHATGPT:
-        if not offers_chatgpt(settings):
-            raise ChatGPTLoginError(NOT_FOR_TEAMS)
         login = ChatGPTLogin(settings)
         return plan_model(settings.openai_url, choice.model, login.access_token)
     access = ModelAccess(settings)
@@ -116,13 +95,7 @@ def chat_model(
     if choice.provider == GEMINI:
         return ChatGoogleGenerativeAI(model=choice.model, google_api_key=key, streaming=True)
     if choice.provider == OPENAI:
-        return ChatOpenAI(
-            model=choice.model,
-            base_url=settings.openai_url,
-            api_key=key,
-            streaming=True,
-            use_responses_api=True,
-        )
+        return key_model(settings.openai_url, choice.model, key)
     options = {"reasoning_effort": effort} if effort else {}
     return ChatOpenAI(
         model=choice.model,

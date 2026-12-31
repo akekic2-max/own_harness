@@ -2,10 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { api, type Provider } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { ProviderKeyForm } from "./KeyForm";
 import { PlanSignIn } from "./PlanSignIn";
 import { StepCard } from "./StepCard";
+
+/** Welche Abos zur Wahl stehen, hängt davon ab, wo der Agent läuft und wer ihn nutzt. Der Text sagt warum. */
+function introduction(plans: Provider[]): MessageKey {
+  if (plans.some((entry) => entry.key === "claude-code")) return "onboarding.provider.text";
+  return plans.length > 0 ? "onboarding.provider.textServer" : "onboarding.provider.textTeam";
+}
 
 /** The admin picks who delivers the AI model, connects it and chooses the default model. */
 export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
@@ -54,18 +60,13 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
 
   const provider = providers.find((entry) => entry.key === selected);
   const plans = providers.filter((entry) => !entry.needs_key);
-  const hasClaude = plans.some((entry) => entry.key === "claude-code");
-  const introduction = hasClaude
-    ? "onboarding.provider.text"
-    : plans.length > 0
-      ? "onboarding.provider.textServer"
-      : "onboarding.provider.textTeam";
+  // Abos zuerst, denn wer eines hat, braucht nichts weiter.
   const groups = [
     { title: t("onboarding.provider.plans"), entries: plans },
     { title: t("onboarding.provider.keys"), entries: providers.filter((entry) => entry.needs_key) },
   ].filter((group) => group.entries.length > 0);
   return (
-    <StepCard title={t("onboarding.provider.title")} text={t(introduction)}>
+    <StepCard title={t("onboarding.provider.title")} text={t(introduction(plans))}>
       {groups.map((group) => (
         <fieldset key={group.title} className="w-full">
           <legend className="text-sm font-medium">{group.title}</legend>
@@ -85,7 +86,10 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
         </fieldset>
       ))}
       {provider && !provider.needs_key && (
-        <p className="w-full text-sm text-fg-muted">{provider.description}</p>
+        <div className="w-full space-y-2 text-sm">
+          <p className="text-fg-muted">{provider.description}</p>
+          {provider.hint && <p>{provider.hint}</p>}
+        </div>
       )}
       {provider && !provider.needs_key && provider.status !== "ready" && (
         <PlanSignIn key={provider.key} provider={provider} onChanged={update} />

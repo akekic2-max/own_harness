@@ -72,19 +72,20 @@ function ClaudeSignIn({ provider, onChanged }: Props) {
 
   return (
     <div className="w-full space-y-3">
-      <p className="text-sm">{provider.hint}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className="btn-primary" disabled={checking} onClick={() => void check()}>
           {t(checking ? "common.settings.providers.checking" : "common.settings.providers.refresh")}
         </button>
-        <a
-          href={CLAUDE_GUIDE}
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm font-medium text-accent hover:underline"
-        >
-          {t("onboarding.plan.claudeGuide")}
-        </a>
+        {provider.status === "missing" && (
+          <a
+            href={CLAUDE_GUIDE}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-accent hover:underline"
+          >
+            {t("onboarding.plan.claudeGuide")}
+          </a>
+        )}
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>

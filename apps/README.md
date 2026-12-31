@@ -425,7 +425,7 @@ ihn allein nutzt. Hat jemand anderes einen Zugangscode, antwortet das Abo nicht 
 [„Sign in with ChatGPT“](https://developers.openai.com/siwc/token-sharing-open-source), noch als Vorschau.
 
 **Claude-Abo statt Schlüssel:** Ist auf dem eigenen Gerät Claude Code installiert und angemeldet, können
-Bots darüber mit deinem Claude-Abo antworten. Wähle es in der Einrichtung oder beim Bot ein Modell unter „Claude-Abo“. Die
+Bots darüber mit deinem Claude-Abo antworten. Wähle dafür das Claude-Abo in der Einrichtung oder später beim Bot. Die
 Antworten zählen auf die Limits deines Abos. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
 Eigene Routinen und das nächtliche Dreaming laufen auch über das Abo. Verbundene Apps mit Freigaben,
 Bilder, Fragen an andere Bots, Unteragenten, das Melden von Wissenslücken und die tägliche Arbeit an

@@ -1,5 +1,6 @@
 """The ChatGPT plan: sign-in, renewal and the form in which OpenAI accepts requests."""
 
+import asyncio
 import json
 import stat
 import time
@@ -16,11 +17,12 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_core.tools import tool
 
 from harness_api.chat_models import chat_model
-from harness_api.chatgpt_login import SIGN_IN_AGAIN, ChatGPTLogin, ChatGPTLoginError
-from harness_api.chatgpt_model import USAGE_LIMIT
+from harness_api.chatgpt_login import REFUSED, SIGN_IN_AGAIN, ChatGPTLogin
 from harness_api.engine.deep_agents import describe_error
 from harness_api.main import create_app
-from harness_api.model_access import ModelRef
+from harness_api.model_access import ModelAccess, ModelRef
+from harness_api.openai_models import USAGE_LIMIT
+from harness_api.plans import PlanError
 from harness_api.providers import Providers
 from tests.conftest import make_settings, scripted
 
@@ -136,7 +138,7 @@ def test_ended_login_asks_to_sign_in_again(login: ChatGPTLogin, openai: FakeOpen
     openai.lifetime = 60
     sign_in(login, openai)
     openai.refusal = "invalid_grant"
-    with pytest.raises(ChatGPTLoginError) as failure:
+    with pytest.raises(PlanError) as failure:
         login.access_token()
     assert describe_error(failure.value) == SIGN_IN_AGAIN
     assert login.exists()
@@ -161,7 +163,7 @@ def test_unfitting_answers_are_not_saved(
     openai.nonce = "" if problem == "nonce" else query_of(started["url"])["nonce"]
     openai.scope = "openid" if problem == "scope" else PLAN_SCOPES
     state = "fremd" if problem == "state" else started["state"]
-    with pytest.raises(ChatGPTLoginError):
+    with pytest.raises(PlanError):
         login.finish(state, "code", "oaiapp_2" if problem == "client" else "oaiapp_1")
     assert not login.exists()
 
@@ -217,8 +219,10 @@ def test_own_server_offers_the_plan_until_someone_is_invited(
         started = client.post("/api/providers/chatgpt/login", json={"port": 3000})
         saved = client.put("/api/setup/model", json={"provider": "chatgpt", "model": "x"})
         assert (started.status_code, saved.status_code) == (422, 422)
-        with pytest.raises(ChatGPTLoginError):
+        with pytest.raises(PlanError):
             chat_model(settings, ModelRef("chatgpt", "x"), "s")
+        with pytest.raises(PlanError):
+            chat_model(settings, ModelRef("claude-code", "x"), "s")
     assert person["code"]
 
 
@@ -246,6 +250,46 @@ def test_requests_have_the_form_the_plan_accepts(tmp_path: Path) -> None:
     assert (group["type"], [item["name"] for item in group["tools"]]) == ("namespace", ["suche"])
     [earlier] = [item for item in payload["input"] if item.get("type") == "function_call"]
     assert earlier["namespace"] == group["name"]
+
+
+# Das verschlüsselte Nachdenken des einen Kontos kann das andere nicht lesen.
+def test_a_chat_can_move_from_the_plan_to_an_api_key(tmp_path: Path) -> None:
+    def thought(text: str) -> dict[str, Any]:
+        return {"type": "reasoning", "summary": [], "encrypted_content": text}
+
+    def call(identifier: str) -> dict[str, Any]:
+        names = {"namespace": "harness", "name": "suche", "arguments": "{}"}
+        return {"type": "function_call", "call_id": identifier, **names}
+
+    ModelAccess(make_settings(tmp_path)).save_key("openai", "schluessel")
+    model = chat_model(make_settings(tmp_path), ModelRef("openai", "gpt-6.2-sol"), "s")
+    payload = model._get_request_payload(
+        [
+            HumanMessage("Erste Frage"),
+            AIMessage([thought("alt"), call("1")]),
+            ToolMessage("499 Euro", tool_call_id="1"),
+            HumanMessage("Zweite Frage"),
+            AIMessage([thought("neu"), call("2")]),
+            ToolMessage("599 Euro", tool_call_id="2"),
+        ]
+    )
+    kept = [item["encrypted_content"] for item in payload["input"] if item["type"] == "reasoning"]
+    assert kept == ["neu"]
+    assert not any("namespace" in item for item in payload["input"])
+
+
+def test_refused_account_is_explained(tmp_path: Path, openai: FakeOpenAI) -> None:
+    settings = make_settings(tmp_path)
+    providers = Providers(settings, httpx.MockTransport(lambda _: httpx.Response(403, json={})))
+    providers.chatgpt.transport = openai.transport
+    sign_in(providers.chatgpt, openai)
+    infos = {info.key: info for info in asyncio.run(providers.check_all())}
+    assert (infos["chatgpt"].status, infos["chatgpt"].hint) == ("sign_in", REFUSED)
+
+
+def test_login_ended_at_openai_is_not_called_a_missing_key() -> None:
+    error = RuntimeError("Error code: 401 - unauthorized")
+    assert describe_error(error, "de", "chatgpt") == SIGN_IN_AGAIN
 
 
 def test_reached_limit_is_explained() -> None:
