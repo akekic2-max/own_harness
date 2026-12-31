@@ -1,23 +1,25 @@
-// Bewegung: Was ins Bild kommt, erscheint einmal. Die Reihenfolge innerhalb einer Karte steht in --nr.
+// Bewegung: Was ins Bild kommt, erscheint. Liegt es wieder unter dem Bild, beginnt es beim nächsten Mal von vorn. Die Reihenfolge innerhalb einer Karte steht in --nr.
 const bewegt = document.documentElement.classList.contains("bewegt");
 
 if (bewegt) {
-  for (const gruppe of document.querySelectorAll(".nacheinander, .reihe")) {
+  for (const gruppe of document.querySelectorAll(".nacheinander")) {
     gruppe
-      .querySelectorAll("tr, li, .zwischen, .betreffe, .rat, .farben i, img")
+      .querySelectorAll("tr, li, .zwischen, .betreffe, .rat, .farben i")
       .forEach((teil, nr) => teil.style.setProperty("--nr", nr));
   }
 
   const beobachter = new IntersectionObserver(
     (eintraege) => {
-      for (const { isIntersecting, target } of eintraege) {
-        if (!isIntersecting) continue;
-        target.classList.add("da");
-        if (target.matches(".bildideen")) heranfahren(target);
-        beobachter.unobserve(target);
+      for (const { isIntersecting, boundingClientRect, target } of eintraege) {
+        if (isIntersecting && !target.classList.contains("da")) {
+          target.classList.add("da");
+          if (target.matches(".bildideen")) heranfahren(target);
+        } else if (!isIntersecting && boundingClientRect.top > innerHeight) {
+          target.classList.remove("da");
+        }
       }
     },
-    { rootMargin: "0px 0px -12% 0px" },
+    { threshold: [0, 0.12] },
   );
   document.querySelectorAll(".auf").forEach((teil) => beobachter.observe(teil));
 }
@@ -27,7 +29,7 @@ function heranfahren(bilder) {
   const weit = [0, 0, 900, 1200];
   const fahrten = [...bilder.querySelectorAll("svg")].map((bild) => ({
     bild,
-    ziel: bild.getAttribute("viewBox").split(" ").map(Number),
+    ziel: (bild.dataset.ziel ??= bild.getAttribute("viewBox")).split(" ").map(Number),
   }));
   const dauer = 1600;
   const beginn = performance.now() + 500;

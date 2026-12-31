@@ -37,7 +37,9 @@
   </defs>
 </svg>
 
-<!-- Erster Anblick: Versprechen in der Mitte, Bots links und rechts -->
+<!-- Erster Anblick: Versprechen in der Mitte, Bots links und rechts.
+     Jedes Bild mit der Klasse „halt“ ist eine Station. Mit Bewegung reist dort je Farbe ein einziger Bot
+     vorbei (reise.js), ohne Bewegung stehen einfach die Bilder da. -->
 <header class="start" id="start">
   <nav class="menue" aria-label="Hauptmenü">
     <a class="marke" href="#start"><img src="bilder/blau.webp" alt="" width="960" height="960">Marketing Harness</a>
@@ -50,10 +52,10 @@
     <p>Drei Bots schreiben Kampagnenpläne und Texte, vergleichen Wettbewerber und entwerfen Bilder. Dein Team prüft die Entwürfe und entscheidet, was rausgeht.</p>
     <div class="wahl-start"><a class="knopf" href="#anfangen">Ersten Bot einrichten</a><a href="#beispiel">An einem Beispiel ansehen</a></div>
   </div>
-  <span class="figur links gross"><img src="bilder/blau.webp" alt="" width="960" height="960"></span>
-  <span class="figur links klein"><img src="bilder/orange.webp" alt="" width="800" height="800"></span>
-  <span class="figur rechts klein"><img src="bilder/gruen.webp" alt="" width="960" height="960"></span>
-  <span class="figur rechts gross"><img src="bilder/pink.webp" alt="" width="960" height="960"></span>
+  <img class="halt figur links gross" data-bot="blau" src="bilder/blau.webp" alt="" width="960" height="960">
+  <img class="halt figur links klein" data-bot="orange" src="bilder/orange.webp" alt="" width="800" height="800">
+  <img class="halt figur rechts klein" data-bot="gruen" src="bilder/gruen.webp" alt="" width="960" height="960">
+  <img class="halt figur rechts gross" data-bot="pink" src="bilder/pink.webp" alt="" width="960" height="960">
 </header>
 
 <main>
@@ -91,7 +93,7 @@
         <button type="button" aria-pressed="false">Mehr Licht auf Ihrem Schreibtisch</button>
       </div>
     </div>
-    <img class="bot auf" src="bilder/blau.webp" alt="" width="960" height="960" loading="lazy">
+    <img class="halt bot" data-bot="blau" src="bilder/blau.webp" alt="" width="960" height="960">
   </div>
 </section>
 
@@ -109,7 +111,7 @@
       </table>
       <p class="rat">Empfehlung 1 von 3: Nennt die Garantie schon in der Ankündigung.</p>
     </div>
-    <img class="bot auf" src="bilder/gruen.webp" alt="" width="960" height="960" loading="lazy">
+    <img class="halt bot" data-bot="gruen" src="bilder/gruen.webp" alt="" width="960" height="960">
   </div>
   <div class="text auf">
     <p class="wer">Konkurrenz-Bot</p>
@@ -133,7 +135,7 @@
       <figure><svg viewBox="320 330 570 760" role="img" aria-label="Schreibtischleuchte auf dem Tisch"><use href="#leuchte"/></svg><figcaption>Mittel</figcaption></figure>
       <figure><svg viewBox="0 0 900 1200" role="img" aria-label="Schreibtischleuchte im Zimmer"><use href="#leuchte"/></svg><figcaption>Weit</figcaption></figure>
     </div>
-    <img class="bot auf" src="bilder/pink.webp" alt="" width="960" height="960" loading="lazy">
+    <img class="halt bot" data-bot="pink" src="bilder/pink.webp" alt="" width="960" height="960">
   </div>
 </section>
 
@@ -143,6 +145,7 @@
     <h2>Bevor ein Bot etwas verschickt, fragt er dich</h2>
     <p>Du kannst einen Bot mit Programmen wie Mailchimp, Canva oder Notion verbinden. Will er dort etwas senden oder ändern, siehst du genau, was er vorhat. Du erlaubst es, änderst den Text oder lehnst ab. Was er immer darf, kannst du ihm dauerhaft erlauben.</p>
   </div>
+  <div class="schau">
   <div class="karte auf">
     <p class="notiz">Wartet auf dich, Beispiel zum Ausprobieren</p>
     <h3>Newsletter „<span id="betreff">Unsere neue Leuchte ist da</span>“ an Bestandskunden senden?</h3>
@@ -152,6 +155,8 @@
       <button type="button" class="knopf leise" data-folge="Der Newsletter bleibt hier. Der Bot versucht es nicht noch einmal.">Ablehnen</button>
     </div>
     <p class="folge" role="status"></p>
+  </div>
+  <img class="halt bot" data-bot="orange" src="bilder/orange.webp" alt="" width="800" height="800">
   </div>
 </section>
 
@@ -168,12 +173,12 @@
         <tr><th scope="row">Regel</th><td>Preise immer mit Mehrwertsteuer</td></tr>
       </table>
     </div>
-    <div class="reihe auf">
-      <img src="bilder/blau.webp" alt="" width="960" height="960" loading="lazy">
-      <img src="bilder/gruen.webp" alt="" width="960" height="960" loading="lazy">
-      <img src="bilder/pink.webp" alt="" width="960" height="960" loading="lazy">
-      <img src="bilder/orange.webp" alt="" width="800" height="800" loading="lazy">
-      <img src="bilder/cyan.webp" alt="" width="800" height="800" loading="lazy">
+    <div class="reihe">
+      <img class="halt" data-bot="blau" src="bilder/blau.webp" alt="" width="960" height="960">
+      <img class="halt" data-bot="gruen" src="bilder/gruen.webp" alt="" width="960" height="960">
+      <img class="halt" data-bot="pink" src="bilder/pink.webp" alt="" width="960" height="960">
+      <img class="halt" data-bot="orange" src="bilder/orange.webp" alt="" width="800" height="800">
+      <img class="halt" data-bot="cyan" src="bilder/cyan.webp" alt="" width="800" height="800">
     </div>
   </div>
   <div class="text auf">
@@ -217,6 +222,13 @@
     <p>Richte den ersten Bot ein und gib ihm genau diese.</p>
     <p><a class="knopf" href="#anfangen">Ersten Bot einrichten</a></p>
   </div>
+  <div class="reihe schluss">
+    <img class="halt" data-bot="blau" src="bilder/blau.webp" alt="" width="960" height="960">
+    <img class="halt" data-bot="gruen" src="bilder/gruen.webp" alt="" width="960" height="960">
+    <img class="halt" data-bot="pink" src="bilder/pink.webp" alt="" width="960" height="960">
+    <img class="halt" data-bot="orange" src="bilder/orange.webp" alt="" width="800" height="800">
+    <img class="halt" data-bot="cyan" src="bilder/cyan.webp" alt="" width="800" height="800">
+  </div>
   <dl class="auf">
     <div><dt>Wir haben schon ChatGPT. Wozu brauchen wir das?</dt><dd>Für einzelne Fragen reicht ChatGPT gut. Die Marketing Harness ist für die laufende Arbeit eines Teams gebaut: Alle Bots nutzen dieselben Unterlagen und Regeln, jeder hat eine feste Aufgabe, und ihr betreibt das Ganze auf einem eigenen Gerät oder Server.</dd></div>
     <div><dt>Muss ich programmieren können?</dt><dd>Für deinen eigenen Computer kopierst du einen Befehl in ein Fenster, danach führt dich die Einrichtung durch den Rest. Wenn das ganze Team auf einem Server arbeiten soll, hilft jemand, der sich mit Servern auskennt.</dd></div>
@@ -227,5 +239,6 @@
 
 </main>
 <script src="script.js"></script>
+<script src="reise.js"></script>
 </body>
 </html>

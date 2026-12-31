@@ -460,7 +460,7 @@ Alle Agents laufen auf Deep Agents (`create_deep_agent`), außer mit dem Claude-
 
 ## Website
 
-Die Landingpage liegt in `apps/website/`: eine HTML-Seite mit einer CSS- und einer JavaScript-Datei, ohne
+Die Landingpage liegt in `apps/website/`: eine HTML-Seite mit CSS und JavaScript, ohne
 Build. Texte änderst du direkt in `index.html`. Zum Ansehen:
 
 ```bash
