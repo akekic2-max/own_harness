@@ -64,11 +64,18 @@ def main() -> None:
             server.should_exit = True
 
 
+# Sonst würde das Team in ein fremdes Programm angelegt, das zufällig auf dem Port antwortet.
 def _check_ports() -> None:
+    """Stop with a clear message when a port is taken."""
     for port in (API_PORT, WEB_PORT, MAIL_PORT):
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", port)) == 0:
-                sys.exit(f"Port {port} ist belegt. Läuft die Probierfassung schon?")
+        if _is_open(port):
+            sys.exit(f"Port {port} ist belegt. Läuft die Probierfassung schon?")
+
+
+def _is_open(port: int) -> bool:
+    """Return whether a program answers on this port."""
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
 # Übernommen wird nur der Schlüssel für die KI. Bots, Chats, Ziele und Apps bleiben, wo sie sind.
@@ -171,14 +178,15 @@ def _wait_for(port: int, seconds: float = 60) -> None:
     """Wait until a program answers on this port."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", port)) == 0:
-                return
+        if _is_open(port):
+            return
         time.sleep(0.2)
     sys.exit(f"Auf Port {port} startet nichts. Steht oben eine Fehlermeldung?")
 
 
+# Die Codes stehen nur hier, damit sie in keinem Protokoll landen.
 def _explain(codes: dict[str, str]) -> None:
+    """Show how to open the app as each person."""
     print("\nDie Probierfassung läuft. Öffne jede Person in einem eigenen Tab, wähle")
     print(f"„Auf einem Server“ und gib die Adresse {API_URL} und den Code ein:\n")
     for name, code in codes.items():

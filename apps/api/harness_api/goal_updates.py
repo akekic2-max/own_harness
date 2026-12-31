@@ -1,4 +1,4 @@
-"""Progress reports for goals: the `ziel_update` tool used by the daily heartbeat.
+"""Progress reports for goals: the `ziel_update` tool used by the runs on goals.
 
 Bots report per active goal what they did, the current state and whether they need a
 decision or information from the person. Reports are stored in the `goal_updates` table

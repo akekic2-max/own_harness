@@ -15,7 +15,7 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   const [all, setAll] = useState(false);
 
   // Der letzte Schritt ist schon da. Schlägt das Nachladen fehl, bleibt wenigstens er stehen.
-  // Neu geladen wird nach jedem neuen Schritt und sobald eine Frage beantwortet ist.
+  // Neu geladen wird nach jedem neuen Schritt, bei neuem Status und sobald eine Frage beantwortet ist.
   const latestId = goal.last_update?.id;
   const latestAnswer = goal.last_update?.answer;
   useEffect(() => {
@@ -27,7 +27,7 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
     return () => {
       active = false;
     };
-  }, [goal.slug, latestId, latestAnswer]);
+  }, [goal.slug, goal.status, latestId, latestAnswer]);
 
   // Bei mehreren Bots gehört zu jedem Schritt, wer ihn getan hat.
   const several = goal.team.length > 1;

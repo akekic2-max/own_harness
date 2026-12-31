@@ -1,18 +1,21 @@
 "use client";
 
-import type { DashboardGoal, GoalBot } from "@/lib/api";
+import type { DashboardGoal, GoalBot, GoalBotState } from "@/lib/api";
 import { formatDay, formatTimestamp } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { Avatar } from "../Avatar";
 
 // Gelb heißt: Hier geht es erst weiter, wenn eine Person etwas tut.
-const STATE_COLOR: Record<GoalBot["state"], string> = {
+const STATE_COLOR: Record<GoalBotState, string> = {
   asked: "text-warning",
   approval: "text-warning",
   question: "text-warning",
+  failed: "text-danger",
   working: "text-success",
   declined: "text-fg-subtle",
+  off: "text-fg-muted",
+  limit: "text-fg-muted",
   planned: "text-fg-muted",
   idle: "text-fg-muted",
 };
@@ -62,8 +65,9 @@ export function GoalTeam({
             </div>
             <div className="flex flex-col items-end text-sm">
               <State bot={bot} />
-              {/* Über den eigenen Bot entscheidet man jederzeit neu. Die Anfrage selbst steht oben. */}
-              {bot.may_agree && goal.team.length > 1 && bot.state !== "asked" && (
+              {/* Über den eigenen Bot entscheidet man jederzeit neu. Die Anfrage selbst steht oben. Ein
+                  Admin, dessen Bot allein arbeitet, pausiert stattdessen das Ziel. */}
+              {bot.may_agree && (goal.team.length > 1 || !goal.may_start) && bot.state !== "asked" && (
                 <button
                   type="button"
                   onClick={() => onAgree(bot, bot.state === "declined")}
@@ -83,8 +87,7 @@ export function GoalTeam({
 /** What the bot is doing, in a few words. */
 function State({ bot }: { bot: GoalBot }) {
   const { t, locale } = useT();
-  // Auf einen Termin, der schon da ist, wartet der Bot höchstens noch eine halbe Minute. Steht er
-  // länger dort, ist das Tageslimit erreicht oder ein anderer Lauf geht noch.
+  // Auf einen Termin, der schon da ist, wartet der Bot höchstens noch eine halbe Minute.
   const due = bot.next_at !== null && new Date(bot.next_at).getTime() <= Date.now();
   const text =
     bot.state === "planned" && due

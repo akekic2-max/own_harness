@@ -88,7 +88,7 @@ const de = {
 
   "consent.title": "Soll {name} an diesem Ziel mitarbeiten?",
   "consent.task": "Aufgabe: {text}",
-  "consent.text": "Die anderen sehen seine Berichte und Ergebnisse zu diesem Ziel. Deine Chats und sein Gedächtnis bleiben bei dir. Freigaben entscheidest weiter du.",
+  "consent.text": "Die anderen sehen seine Berichte und Ergebnisse zu diesem Ziel und deine Antworten auf seine Fragen dazu. Deine Chats und sein Gedächtnis bleiben bei dir. Freigaben entscheidest weiter du.",
   "consent.yes": "Mitarbeiten lassen",
   "consent.no": "Ablehnen",
 
@@ -104,6 +104,9 @@ const de = {
   "team.state.question": "Wartet auf eine Antwort von {name}",
   "team.state.planned": "Macht weiter: {when}",
   "team.state.soon": "Fängt gleich an",
+  "team.state.failed": "Der letzte Lauf hat nicht geklappt",
+  "team.state.off": "Arbeitet nicht von selbst weiter",
+  "team.state.limit": "Für heute fertig, macht morgen weiter",
   "team.state.idle": "Macht beim täglichen Lauf weiter",
 
   "results.title": "Gemeinsame Ergebnisse",
@@ -215,7 +218,7 @@ const en: Record<keyof typeof de, string> = {
 
   "consent.title": "Should {name} take part in this goal?",
   "consent.task": "Task: {text}",
-  "consent.text": "The others see its reports and results for this goal. Your chats and its memory stay with you. You still decide on approvals.",
+  "consent.text": "The others see its reports and results for this goal and your answers to its questions about it. Your chats and its memory stay with you. You still decide on approvals.",
   "consent.yes": "Let it take part",
   "consent.no": "Decline",
 
@@ -231,6 +234,9 @@ const en: Record<keyof typeof de, string> = {
   "team.state.question": "Waiting for an answer from {name}",
   "team.state.planned": "Continues: {when}",
   "team.state.soon": "Starts in a moment",
+  "team.state.failed": "The last run did not work",
+  "team.state.off": "Does not continue by itself",
+  "team.state.limit": "Done for today, continues tomorrow",
   "team.state.idle": "Continues with the daily run",
 
   "results.title": "Shared results",

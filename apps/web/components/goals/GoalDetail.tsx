@@ -81,7 +81,6 @@ export function GoalDetail({
 
   const agent = actingBot(goal);
   const asked = askedBot(goal);
-  const several = goal.team.length > 1;
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
   const hasNotes = Boolean(goal.notes || goal.open_notes);
@@ -97,9 +96,7 @@ export function GoalDetail({
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-sm text-fg-muted">
             {goal.started
-              ? several
-                ? goal.team.map((bot) => bot.name).join(", ")
-                : goal.agent_name
+              ? goal.team.map((bot) => bot.name).join(", ")
               : t("goals.row.proposed", { name: goal.proposed_by ?? "" })}{" "}
             · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
@@ -176,7 +173,7 @@ export function GoalDetail({
         )}
       </div>
 
-      {goal.started && !choosing && (goal.may_start || several) && (
+      {goal.started && !choosing && (
         <div className="mt-10">
           <GoalTeam
             goal={goal}

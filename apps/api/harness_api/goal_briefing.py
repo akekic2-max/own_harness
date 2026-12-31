@@ -5,12 +5,11 @@ from collections.abc import Callable
 from harness_api.goal_book import GoalBook
 from harness_api.goal_measure import Measure
 from harness_api.goal_team import YES, GoalBot
-from harness_api.goals import RESULTS, Goal, goal_path
+from harness_api.goals import CHECKED, Goal, goal_path, results_path
 from harness_api.store import Store
 
 # So viele Berichte der anderen reichen, um den Anschluss zu finden. Mehr macht jeden Lauf teurer.
 REPORT_LIMIT = 6
-CHECKED = "check"
 
 LEADER_RULES = (
     "Du koordinierst dieses Ziel. Nur du schreibst {path}: Halte dort den gemeinsamen Stand fest, "
@@ -72,7 +71,7 @@ class Briefing:
         parts = [
             "Daran arbeiten mehrere Bots:\n" + "\n".join(lines),
             rules,
-            SHARED_RULES.format(folder=path.removesuffix("ziel.md") + f"{RESULTS}/"),
+            SHARED_RULES.format(folder=results_path(goal.slug)),
             f"Deine Aufgabe: {own}" if own else "",
             self._reports(agent_id, goal.slug),
         ]

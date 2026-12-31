@@ -115,7 +115,7 @@ class BotTurns:
         can_approve: bool = False,
         attended: bool = False,
         batch: list[dict[str, Any]] | None = None,
-        with_apps: bool = True,
+        foreign: bool = False,
     ) -> Turn:
         """Prepare one turn; without `thread_id` it starts a conversation of its own.
 
@@ -133,7 +133,7 @@ class BotTurns:
         can_offer = attended and person == self.people.bot_owner(profile.id)
         can_consult = person is not None and consulted_by is None
         workspace = self.bots.workspace(profile.id)
-        servers = await self.apps(profile.id) if with_apps else {}
+        servers = await self.apps(profile.id) if not foreign else {}
         orders = OrderBook(self.store, profile.id) if APP_KEY in servers else None
         allowed = frozenset(item["tool"] for item in self.store.allowed_tools(profile.id))
         # Solange eine Bestellung offen ist, gilt „Immer“ nicht: Sonst könnte ein täglicher Lauf
@@ -154,6 +154,7 @@ class BotTurns:
                 self._consult_service(profile, person, partners=heartbeat) if can_consult else None
             ),
             consulted_by=consulted_by,
+            foreign=foreign,
             goals=goals,
             locked_goals=frozenset(goals) - self.goals.led_slugs(profile.id),
             flags=build_flag_tool(profile.id, self.store),
@@ -209,15 +210,15 @@ class BotTurns:
         if profile is None:
             msg = "Bot nicht gefunden"
             raise RuntimeError(msg)
-        # Einem fremden Bot fehlen dabei seine Apps. Sonst läse er für andere etwa die E-Mails
-        # seines Besitzers.
+        # Einem fremden Bot fehlen dabei Apps, Gedächtnis und eigene Dateien. Sonst läse er für
+        # andere etwa die E-Mails seines Besitzers.
         foreign = self.people.bot_owner(asking.id) != self.people.bot_owner(target.id)
         # Auch der gefragte Bot arbeitet für die Person, die gerade chattet.
         turn = await self.prepare(
             replace(profile, owner=asking.owner),
             consult_message(asking.name, asking.owner, question, foreign=foreign),
             consulted_by=asking.name,
-            with_apps=not foreign,
+            foreign=foreign,
         )
         parts: list[str] = []
         error: str | None = None

@@ -9,6 +9,7 @@ from harness_api.goal_book import GoalBook
 from harness_api.goal_rights import GoalRights
 from harness_api.goal_runs import GoalRuns
 from harness_api.goal_team import ASKED, NO, YES, GoalBot
+from harness_api.goal_worker import GoalWorker
 from harness_api.goals import Goal
 from harness_api.i18n import Language, tr
 from harness_api.library import mentioned_files
@@ -51,6 +52,7 @@ class GoalView:
         goals: GoalBook,
         rights: GoalRights,
         runs: GoalRuns,
+        worker: GoalWorker,
         agents: AgentView,
     ) -> None:
         """Use these sources; `agents` knows how a bot looks."""
@@ -60,6 +62,7 @@ class GoalView:
         self.goals = goals
         self.rights = rights
         self.runs = runs
+        self.worker = worker
         self.agents = agents
 
     # Ein Bericht des Bots zu einem Ziel, wie ihn die Oberfläche braucht.
@@ -88,9 +91,10 @@ class GoalView:
         """Return the goal; `agent_id` is the bot the person looks at it with."""
         team = [bot for bot in self.goals.teams.bots(goal.slug) if self._exists(bot)]
         acting = agent_id or self._acting(person, goal, team, latest)
-        usable = bool(acting) and self.people.may_use(person, acting)
+        # Fragen, Notizen und Fehler eines Bots gehen nur seine Person etwas an.
+        mine = bool(acting) and self.rights.decides_for(person, acting)
         update = latest.get((acting, goal.slug))
-        waiting = usable and awaits_answer(goal, update)
+        waiting = mine and awaits_answer(goal, update)
         # Ohne eigene Frage zählt das Neueste vom ganzen Ziel, egal welcher Bot es gemeldet hat.
         if not waiting and agent_id is None:
             update = self._newest([bot.agent_id for bot in team], goal.slug, latest)
@@ -103,19 +107,19 @@ class GoalView:
             "agent_id": acting,
             "agent_name": self.bots.name(acting) if acting else "",
             "open_notes": (
-                open_project_notes(self.bots.workspace(acting), goal.slug) if usable else ""
+                open_project_notes(self.bots.workspace(acting), goal.slug) if mine else ""
             ),
             "waiting": waiting,
             "last_update": self.update(update) if update is not None else None,
             "result_files": self._own_files(person, update),
             "results": self.goals.results(goal.slug),
             "working": any((bot.agent_id, goal.slug) in self.runs.active for bot in team),
-            "run_error": tr(error, language) if error and usable else None,
+            "run_error": tr(error, language) if error and mine else None,
             "started": started,
             "proposed_by": self._proposer(goal.slug),
             "may_start": self.rights.may_start(person),
-            "may_edit": self.rights.may_edit(person, goal.slug),
-            "may_run": usable and agreed and started,
+            "may_edit": self.rights.may_edit(person, self.goals.teams.bots(goal.slug)),
+            "may_run": mine and agreed and started,
             "measure": measure.model_dump() if measure else None,
             "team": [self._member(person, goal, bot, latest, language) for bot in team],
         }
@@ -133,7 +137,7 @@ class GoalView:
         own = [
             bot.agent_id
             for bot in team
-            if bot.consent == YES and self.people.may_use(person, bot.agent_id)
+            if bot.consent == YES and self.rights.decides_for(person, bot.agent_id)
         ]
         asking = [item for item in own if awaits_answer(goal, latest.get((item, goal.slug)))]
         everyone = [bot.agent_id for bot in team]
@@ -169,7 +173,7 @@ class GoalView:
             "leads": bot.leads,
             "state": self._state(goal, bot, latest),
             "next_at": self.goals.schedule.next_at(goal.slug, bot.agent_id),
-            "may_agree": self.rights.may_agree(person, bot.agent_id),
+            "may_agree": self.rights.decides_for(person, bot.agent_id),
         }
 
     # Von fremden Bots sieht man nur, was man zum Auswählen braucht: Name, Aussehen, Fachgebiet und
@@ -196,4 +200,8 @@ class GoalView:
             return "approval"
         if awaits_answer(goal, latest.get(key)):
             return "question"
-        return "planned" if self.goals.schedule.next_at(goal.slug, bot.agent_id) else "idle"
+        if key in self.runs.errors:
+            return "failed"
+        if self.goals.schedule.next_at(goal.slug, bot.agent_id) is None:
+            return "idle"
+        return self.worker.blocked(goal.slug, bot.agent_id) or "planned"

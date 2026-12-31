@@ -88,18 +88,17 @@ class Heartbeat(RoutineTask):
             self.store.update_routine(routine.id, prompt=prompt)
         return prompt + self._skipped(routine.agent_id) + self.background(routine.agent_id, active)
 
-    # Die Prüfung hängt hier, weil jeder Lauf an Zielen hier durchkommt: der tägliche, der auf
-    # Knopfdruck und der von selbst gestartete. Was die Person selbst auf „erreicht“ setzt, prüft
-    # niemand nach.
+    # Die Prüfung hängt hier, weil jeder Lauf an Zielen hier beginnt: der tägliche, der auf
+    # Knopfdruck und der von selbst gestartete. Geht einer nach einer Freigabe weiter, prüft
+    # `Conversations.decide`. Was die Person selbst oder im Chat mit dem Bot auf „erreicht“ setzt,
+    # prüft niemand nach.
     async def run(
         self, routine: Routine, workspace: Path, message: str, ask: Ask
     ) -> tuple[str, str | None]:
         """Let the bot work, then check every goal it calls reached."""
-        before = [goal.slug for goal in self.goals.open_for_work(routine.agent_id)]
+        check = self.check.watch(routine.agent_id)
         result = await super().run(routine, workspace, message, ask)
-        for slug in before:
-            if self.goals.leads(routine.agent_id, slug):
-                await self.check.review(routine.agent_id, slug)
+        await check()
         return result
 
     # Ein vorgeschlagenes Ziel sieht der Bot schon, es hat aber noch niemand gestartet.

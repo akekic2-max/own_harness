@@ -78,8 +78,10 @@ export type Instructions = {
 
 export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
 
-/** „check“ ist die Prüfung, ob ein gemeldetes Ziel wirklich erreicht ist. */
-export type GoalUpdateSource = "heartbeat" | "chat" | "check";
+/**
+ * „check“ ist die Prüfung, ob ein gemeldetes Ziel wirklich erreicht ist, „unchecked“ ihr Ausfall.
+ */
+export type GoalUpdateSource = "heartbeat" | "chat" | "check" | "unchecked";
 
 /** What a person sets to measure a goal. */
 export type GoalMeasureInput = { unit: string; start: number; target: number };
@@ -96,11 +98,24 @@ export type BotCard = Pick<
   "id" | "name" | "owner" | "owned" | "avatar_url" | "figure" | "template"
 >;
 
+/** „off“ und „limit“: Der Bot wäre dran, darf aber heute oder überhaupt nicht von selbst anfangen. */
+export type GoalBotState =
+  | "asked"
+  | "declined"
+  | "working"
+  | "approval"
+  | "question"
+  | "failed"
+  | "off"
+  | "limit"
+  | "planned"
+  | "idle";
+
 /** A bot on a goal and what it is doing for it right now. */
 export type GoalBot = BotCard & {
   task: string;
   leads: boolean;
-  state: "asked" | "declined" | "working" | "approval" | "question" | "planned" | "idle";
+  state: GoalBotState;
   next_at: string | null;
   /** Whether the person decides if this bot takes part. */
   may_agree: boolean;

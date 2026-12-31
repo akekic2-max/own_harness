@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -10,8 +11,7 @@ from pydantic import BaseModel, Field
 from harness_api.agent_builder import AgentBuilder
 from harness_api.bots import Bots
 from harness_api.goal_book import GoalBook
-from harness_api.goal_briefing import CHECKED
-from harness_api.goals import Goal, GoalUpdate
+from harness_api.goals import CHECKED, UNCHECKED, Goal, GoalUpdate
 from harness_api.library import mentioned_files
 from harness_api.store import Store
 
@@ -22,6 +22,7 @@ REPORT_LIMIT = 10
 FILE_LIMIT = 4
 FILE_CHARS = 5000
 CHECK_ERROR = "Die Prüfung des Ziels hat nicht geklappt."
+NOT_CHECKED = "Die Prüfung ist ausgefallen. Dass das Ziel erreicht ist, sagt bisher nur der Bot."
 CHECK_SYSTEM = (
     "Du prüfst, ob ein Ziel erreicht ist. Ein Bot behauptet das. Vergleiche nur, was verlangt war, "
     "mit den Berichten, Dateien und dem Messwert. Glaube Behauptungen nicht, die durch nichts "
@@ -52,8 +53,24 @@ class GoalCheck:
         self.bots = bots
         self.builder = builder
 
-    # Fällt die Prüfung aus, etwa ohne Guthaben, gilt das Wort des Bots. Sonst käme kein Ziel mehr
-    # zum Ende, nur weil ein Hilfsmodell fehlt.
+    # Geprüft wird nur, was in diesem Lauf auf „erreicht“ gesprungen ist. Deshalb merkt sich das
+    # hier vor dem Lauf, welche Ziele noch offen sind.
+    def watch(self, agent_id: str) -> Callable[[], Awaitable[None]]:
+        """Remember the open goals before a run; the result checks them after it."""
+        before = [
+            goal.slug
+            for goal in self.goals.open_for_work(agent_id)
+            if self.goals.leads(agent_id, goal.slug)
+        ]
+
+        async def check() -> None:
+            for slug in before:
+                await self.review(agent_id, slug)
+
+        return check
+
+    # Fällt die Prüfung aus, etwa ohne Guthaben, gilt das Wort des Bots, und der Verlauf sagt das.
+    # Sonst käme kein Ziel mehr zum Ende, nur weil ein Hilfsmodell fehlt.
     async def review(self, agent_id: str, slug: str) -> None:
         """Check a completed goal; when something is missing, the bot has to continue."""
         goal = self.goals.find(slug)
@@ -64,19 +81,20 @@ class GoalCheck:
             verdict = await asyncio.to_thread(self._ask, evidence)
         except Exception:  # noqa: BLE001 - see above
             logger.warning("Could not check goal %s", slug, exc_info=True)
+            self._note(agent_id, goal, NOT_CHECKED, goal.current_state, UNCHECKED)
             return
         if verdict.erreicht:
             return
         self.goals.change(slug, GoalUpdate(status="active"))
-        self.store.create_goal_update(
-            agent_id,
-            slug=slug,
-            title=goal.title,
-            done=f"Prüfung: Das Ziel ist noch nicht erreicht. {verdict.grund}",
-            state=verdict.grund,
-            source=CHECKED,
-        )
+        done = f"Prüfung: Das Ziel ist noch nicht erreicht. {verdict.grund}"
+        self._note(agent_id, goal, done, verdict.grund, CHECKED)
         self.goals.schedule.plan(slug, agent_id, datetime.now(UTC))
+
+    def _note(self, agent_id: str, goal: Goal, done: str, state: str, source: str) -> None:
+        """Write the outcome of the check into the history of the goal."""
+        self.store.create_goal_update(
+            agent_id, slug=goal.slug, title=goal.title, done=done, state=state, source=source
+        )
 
     def _ask(self, evidence: str) -> Verdict:
         messages = [SystemMessage(content=CHECK_SYSTEM), HumanMessage(content=evidence)]

@@ -225,6 +225,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Der Zugangscode stimmt nicht.": "The access code is not correct.",
     "Das darf nur der Admin.": "Only the admin can do this.",
     "Das darf nur, wem der Bot gehört.": "Only the bot's owner can do this.",
+    "Das darf nur ein Admin.": "Only an admin can do this.",
+    "Das darf nur ein Admin oder wem alle Bots des Ziels gehören.": (
+        "Only an admin or the owner of all bots of the goal can do this."
+    ),
     "Person nicht gefunden": "Person not found",
     "Einladen geht nur, wenn der Agent auf einem Server läuft.": (
         "You can only invite people when the agent runs on a server."

@@ -6,6 +6,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from harness_api.agent_builder import AgentBuilder
+from harness_api.goal_team import TASK_MAX_CHARS
 from harness_api.goals import Goal
 from harness_api.group_chat import profile_tagline
 from harness_api.profiles import AgentProfile
@@ -25,7 +26,7 @@ class SuggestedBot(BaseModel):
     """One bot the helper model proposes."""
 
     id: str
-    aufgabe: str = Field(default="", max_length=600)
+    aufgabe: str = Field(default="", max_length=TASK_MAX_CHARS)
     koordiniert: bool = False
 
 

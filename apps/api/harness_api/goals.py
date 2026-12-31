@@ -21,6 +21,8 @@ GOALS_PATH = "/ziele"
 GOAL_FILE = "ziel.md"
 # Hier liegt, was die Bots eines Ziels füreinander und für alle fertigstellen.
 RESULTS = "ergebnisse"
+# Woher ein Bericht kommt: aus einem Lauf, von der Prüfung oder weil die Prüfung ausgefallen ist.
+WORKED, CHECKED, UNCHECKED = "heartbeat", "check", "unchecked"
 NEW_GOAL_STATE = "Noch nicht begonnen."
 _SECTION_KEYS = {
     "desired outcome": "desired_outcome",
@@ -154,6 +156,11 @@ def slugify(value: str, fallback: str = "ziel") -> str:
 def goal_path(slug: str) -> str:
     """Return the path under which a bot sees a goal."""
     return f"{GOALS_PATH}/{slug}/{GOAL_FILE}"
+
+
+def results_path(slug: str) -> str:
+    """Return the folder a bot sees for the shared results of a goal."""
+    return f"{GOALS_PATH}/{slug}/{RESULTS}/"
 
 
 def render_goal(goal: Goal) -> str:

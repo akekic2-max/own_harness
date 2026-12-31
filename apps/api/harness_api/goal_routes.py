@@ -12,7 +12,9 @@ from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.goal_book import GoalBook
 from harness_api.goal_measure import MeasureInput
+from harness_api.goal_rights import GoalRights
 from harness_api.goal_runs import GoalRuns
+from harness_api.goal_team import ASKED, YES
 from harness_api.goal_view import GoalView, awaits_answer, goal_dict
 from harness_api.goals import Goal, GoalCreate
 from harness_api.i18n import language_from
@@ -67,6 +69,7 @@ def goal_router(
     store: Store,
     bots: Bots,
     goals: GoalBook,
+    rights: GoalRights,
     builder: AgentBuilder,
     runs: GoalRuns,
     view: GoalView,
@@ -102,11 +105,18 @@ def goal_router(
         )
 
     # Der Bot, bei dem das Ziel angelegt wird, arbeitet als erster daran. Bei Mitgliedern ist es
-    # zuerst ein Vorschlag, den ein Admin startet.
+    # zuerst ein Vorschlag, den ein Admin startet. Gehört der Bot jemand anderem, etwa weil er nur
+    # freigeschaltet ist, wird dessen Person gefragt.
     @router.post("/api/agents/{agent_id}/goals", status_code=201)
     def create_goal(request: Request, agent_id: str, body: NewGoal) -> dict[str, str]:
         bots.get(agent_id)
-        goal = goals.create(agent_id, GoalCreate(**body.model_dump(exclude={"measure"})))
+        person = person_of(request)
+        goal = goals.create(
+            agent_id,
+            GoalCreate(**body.model_dump(exclude={"measure"})),
+            proposed_by=None if rights.may_start(person) else person.id,
+            consent=YES if rights.decides_for(person, agent_id) else ASKED,
+        )
         goals.measures.set(goal.slug, body.measure)
         return goal_dict(goal, language_from(request))
 

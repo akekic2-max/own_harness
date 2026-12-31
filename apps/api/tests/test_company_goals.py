@@ -289,7 +289,7 @@ def test_a_bot_starts_by_itself_only_so_often_a_day(team: Team) -> None:
     messages = team.admin("GET", f"/chats/{chat['id']}/messages").json()
     assert len([item for item in messages if item["role"] == "user"]) == 4
     # Der Termin bleibt stehen und gilt am nächsten Tag.
-    assert team.state("kampagnen") == "planned"
+    assert team.state("kampagnen") == "limit"
 
 
 def test_a_paused_goal_and_a_locked_person_stay_quiet(team: Team, mia: Caller) -> None:
@@ -343,3 +343,143 @@ def test_a_proven_goal_is_done_and_a_broken_check_does_not_block(team: Team, ver
     finish(team, verdict)
 
     assert team.goal(team.admin)["status"] == "completed"
+
+
+# --- Wer für welchen Bot entscheidet ---
+
+
+def test_a_shared_bot_is_not_steered_by_those_who_only_use_it(team: Team, mia: Caller) -> None:
+    team.admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
+
+    assert mia("POST", "/agents/kampagnen/goals", json=GOAL).status_code == 201
+
+    goal = team.goal(mia)
+    assert (goal["started"], goal["proposed_by"], goal["may_edit"]) == (False, "Mia", False)
+    assert goal["team"][0]["state"] == "asked"
+    team.choose("kampagnen", leads="kampagnen")
+    assert team.state("kampagnen") == "planned"
+    goal = team.goal(mia)
+    assert (goal["may_run"], goal["waiting"], goal["open_notes"]) == (False, False, "")
+    for path in ("run", "answer"):
+        url = f"/agents/kampagnen/goals/{SLUG}/{path}"
+        assert mia("POST", url, json={"answer": "Ja"}).status_code == 403
+    assert mia("PATCH", f"/goals/{SLUG}", json={"status": "abandoned"}).status_code == 403
+    assert mia("DELETE", f"/goals/{SLUG}").status_code == 403
+
+
+def test_another_bot_stands_in_when_the_coordinating_one_drops_out(
+    team: Team, mia: Caller, ben: Caller
+) -> None:
+    texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+
+    def leader() -> str:
+        return next(bot["id"] for bot in team.goal(team.admin)["team"] if bot["leads"])
+
+    team.choose(texter, zahlen, leads=zahlen)
+    assert leader() == texter
+    team.agree(ben, zahlen)
+    assert leader() == zahlen
+    team.agree(ben, zahlen, agreed=False)
+    assert leader() == texter
+    assert team.app.state.goal_worker.goals.leads(texter, SLUG)
+
+
+def test_only_the_coordinating_bot_replaces_the_goal(team: Team, mia: Caller, ben: Caller) -> None:
+    texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, zahlen, leads=texter)
+    team.agree(ben, zahlen)
+    own = team.folder / "agents" / zahlen / "ziele"
+    own.mkdir(parents=True, exist_ok=True)
+    (own / f"{SLUG}.md").write_text("# Übernommen\n\n## Next step\nNichts\n", encoding="utf-8")
+
+    assert team.goal(team.admin)["title"] == GOAL["title"]
+    assert not (own / f"{SLUG}.md").exists()
+    assert (team.folder / "ziele-vorher" / zahlen / f"{SLUG}.md").is_file()
+
+
+def test_a_waiting_run_does_not_start_after_the_owner_took_the_bot_back(
+    team: Team, mia: Caller
+) -> None:
+    texter = team.bot(mia, "Texter")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, leads=texter)
+    team.scripts["Texter"] = scripted("Darf nicht laufen.")
+    runs = team.app.state.goal_runs
+    goal = team.app.state.goal_worker.goals.find(SLUG)
+    routine = runs._heartbeat_of(texter)
+    assert runs.runner.reserve(routine.id)
+
+    async def start() -> None:
+        runs.start(texter, goal)
+
+    team.client.portal.call(start)
+    team.agree(mia, texter, agreed=False)
+    runs.runner.release(routine.id)
+    team.tick()
+
+    assert team.scripts["Texter"].prompts == []
+
+
+def test_a_foreign_bot_answers_without_its_memory(team: Team, mia: Caller, ben: Caller) -> None:
+    texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, zahlen, leads=texter)
+    team.agree(ben, zahlen)
+    memory = team.folder / "agents" / zahlen / "memories" / "user" / "AGENTS.md"
+    memory.parent.mkdir(parents=True, exist_ok=True)
+    memory.write_text("# Gedächtnis\n\n- Geheim: Ben sucht eine neue Stelle\n", encoding="utf-8")
+    team.app.state.goal_worker.goals.schedule.plan(SLUG, zahlen, None)
+    team.scripts |= {
+        "Texter": scripted(
+            call("frage_bot", bot="Zahlen", frage="Was weißt du?"), report(), "Fertig."
+        ),
+        "Zahlen": scripted(
+            call("read_file", file_path="/memories/user/AGENTS.md"),
+            call("grep", pattern="Geheim", path="/"),
+            "Nichts Privates.",
+        ),
+    }
+
+    team.tick()
+
+    seen = team.prompts("Zahlen")
+    assert "Was weißt du?" in seen
+    assert "neue Stelle" not in seen
+    assert "permission denied" in seen.lower()
+
+
+def test_an_appointed_admin_keeps_private_chats_and_an_own_name(team: Team, mia: Caller) -> None:
+    texter = team.bot(mia, "Texter")
+    chat = mia.new_chat(texter)
+    team.admin("PUT", f"/people/{mia.id}/admin", json={"admin": True})
+
+    assert chat in team.app.state.curator.private_chats()
+    assert mia("PUT", "/setup/name", json={"name": "Mia M."}).status_code == 200
+    assert team.admin("GET", "/setup").json()["person"]["name"] == "Anna"
+    assert mia("GET", "/setup").json()["person"]["name"] == "Mia M."
+
+
+# --- Was die Zielseite über stehende Arbeit sagt ---
+
+
+def test_the_page_says_why_a_bot_does_not_continue(team: Team, mia: Caller) -> None:
+    texter = team.bot(mia, "Texter")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, leads=texter)
+    (routine,) = (
+        item
+        for item in mia("GET", f"/agents/{texter}/routines").json()
+        if item["kind"] == "heartbeat"
+    )
+    url = f"/agents/{texter}/routines/{routine['id']}"
+    assert mia("PATCH", url, json={"enabled": False}).status_code == 200
+    assert team.state(texter) == "off"
+    mia("PATCH", url, json={"enabled": True})
+    team.app.state.goal_worker.runs_per_day = 0
+    assert team.state(texter) == "limit"
+    team.app.state.goal_runs.errors[texter, SLUG] = "Kein Guthaben"
+    assert team.state(texter) == "failed"
+    assert team.goal(team.admin)["run_error"] is None
+    assert team.goal(mia)["run_error"] == "Kein Guthaben"

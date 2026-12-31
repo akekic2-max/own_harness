@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_api.database import open_database
+from harness_api.goals import UNCHECKED
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
@@ -832,10 +833,14 @@ class Store:
             ).fetchall()
         return [_goal_update(row) for row in rows]
 
+    # Fiel die Prüfung aus, steht das im Verlauf. Als letzter Stand zählt weiter der Bericht des
+    # Bots, sonst wären seine Dateien und sein Ergebnis nicht mehr zu sehen.
     def latest_goal_updates(self) -> dict[tuple[str, str], GoalUpdateRecord]:
         """Return the newest update per agent and goal slug."""
         with self._connect() as db:
-            rows = db.execute("SELECT * FROM goal_updates ORDER BY id DESC").fetchall()
+            rows = db.execute(
+                "SELECT * FROM goal_updates WHERE source != ? ORDER BY id DESC", (UNCHECKED,)
+            ).fetchall()
         latest: dict[tuple[str, str], GoalUpdateRecord] = {}
         for row in rows:
             key = (row["agent_id"], row["slug"])

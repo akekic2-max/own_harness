@@ -5,6 +5,8 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { tint } from "../ui";
 
+// Wer zustimmt, soll vorher wissen, was andere danach sehen. Darum steht das hier und nicht nur in
+// einer Anleitung.
 /** Asks the owner whether their bot takes part, and says what the others get to see. */
 export function ConsentCard({
   bot,

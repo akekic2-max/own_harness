@@ -138,7 +138,8 @@ ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
 - **Freischalten:** Der Admin kann einen Bot für weitere Personen freischalten. Alle haben eigene Chats,
-  teilen sich aber Gedächtnis, Dateien und verbundene Apps des Bots. Ändern oder löschen kann ihn
+  teilen sich aber Gedächtnis, Dateien und verbundene Apps des Bots. Ziele können sie mit ihm nur
+  vorschlagen. Ändern oder löschen kann ihn
   nur der Besitzer.
 - **Weitere Admins:** Unter „Team“ macht ein Admin andere Personen zum Admin. Wer den Server eingerichtet
   hat, bleibt es immer.
@@ -148,7 +149,8 @@ ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang
   Läufe ihrer Bots ruhen bis zu einem neuen Code. Wem ein Bot freigeschaltet ist, kann ihn weiter
   nutzen.
 
-Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage.
+Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage. Wer was mit einem Ziel
+darf, steht in `goal_rights.py`.
 
 ## Aufbau des Agents
 
@@ -166,10 +168,11 @@ Der Code liegt in `apps/api/harness_api/`. `main.py` setzt die Teile nur zusamme
   daran arbeiten.
   Darin stecken `goal_team.py` (wer arbeitet mit, hat die Person zugestimmt), `goal_schedule.py` (wann geht es
   weiter) und `goal_measure.py` (der Messwert). Diese drei kennen einander nicht.
+- **`goal_start.py`:** was beim Auswählen, Starten und Zustimmen passiert.
 - **`goal_rights.py`:** wer ein Ziel starten, ändern und für einen Bot zustimmen darf. Soll das anders sein,
   reicht eine Änderung hier.
 - **`goal_worker.py`:** lässt Bots von selbst weiterarbeiten, höchstens so oft am Tag wie eingestellt.
-  **`goal_briefing.py`** schreibt ihnen den Auftrag, **`goal_tasks.py`** ist das Werkzeug, mit dem ein Bot
+  **`goal_briefing.py`** sagt ihnen, was die anderen tun, **`goal_tasks.py`** ist das Werkzeug, mit dem ein Bot
   Arbeit verteilt, **`goal_check.py`** prüft, ob ein gemeldetes Ziel erreicht ist.
 - **`engine/`:** die Anbindung an Deep Agents.
 
@@ -296,11 +299,12 @@ abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe für e
   jederzeit wieder herausnehmen. Freigaben und Fragen gehen immer an die Person, der der Bot gehört.
 - **Gemeinsam arbeiten:** Ein Bot koordiniert. Nur er ändert Stand und nächsten Schritt und verteilt
   Aufgaben. Die anderen melden, was sie getan haben. Fertige Dateien liegen unter „Gemeinsame Ergebnisse“.
-  Alle Beteiligten lesen diese Berichte, aber nicht das Gedächtnis oder die Chats der anderen Bots.
+  Alle Beteiligten lesen diese Berichte, aber nicht das Gedächtnis oder die Chats der anderen Bots. Fragt ein
+  Bot dabei den Bot einer anderen Person, antwortet dieser ohne Apps, Gedächtnis und eigene Dateien.
 - **Von selbst weitermachen:** Ein Bot legt fest, wann er weiterarbeitet, höchstens viermal am Tag je Ziel
   (`HARNESS_GOAL_RUNS_PER_DAY`), dazu kommt der tägliche Lauf. Braucht er dich, hält er an und fragt.
 - **Prüfung:** Meldet ein Bot ein Ziel als erreicht, vergleicht ein zweites Modell das mit Berichten und Dateien.
-  Fehlt etwas, geht die Arbeit weiter.
+  Fehlt etwas, geht die Arbeit weiter. Fällt die Prüfung aus, steht das im Verlauf.
 - **Messwert:** Auf Wunsch hat ein Ziel einen Wert heute und einen Zielwert. Die Bots tragen den aktuellen Wert
   ein, die Zielseite zeigt den Fortschritt.
 - **Antworten:** Hat der Bot eine Frage, antwortest du direkt am Ziel. Er macht danach sofort weiter.

@@ -7,7 +7,7 @@ every answer, even if it fails or the person leaves.
 
 import asyncio
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import aclosing
 from dataclasses import replace
 from typing import Any
@@ -18,6 +18,7 @@ from harness_api.answer_events import apply_event, media_item
 from harness_api.approvals import Decision, card_changes
 from harness_api.bot_turns import BotTurns, Turn
 from harness_api.bots import Bots
+from harness_api.goal_check import GoalCheck
 from harness_api.heartbeat import HEARTBEAT_KIND
 from harness_api.people import People, Person
 from harness_api.sse import sse
@@ -29,12 +30,17 @@ HISTORY_LIMIT = 12_000
 class Conversations:
     """Runs the answers in all chats."""
 
-    def __init__(self, store: Store, people: People, bots: Bots, turns: BotTurns) -> None:
-        """Connect the chats with the bots that answer in them."""
+    def __init__(
+        self, store: Store, people: People, bots: Bots, turns: BotTurns, check: GoalCheck
+    ) -> None:
+        """Connect the chats with the bots that answer in them; `check` looks at their goals."""
         self.store = store
         self.people = people
         self.bots = bots
         self.turns = turns
+        self.check = check
+        # Ohne diese Liste könnte Python eine laufende Prüfung mittendrin wegräumen.
+        self._checks: set[asyncio.Task[None]] = set()
         self._busy: set[str] = set()
 
     def get(self, chat_id: str) -> Chat:
@@ -121,7 +127,8 @@ class Conversations:
             item.kind == HEARTBEAT_KIND and item.chat_id == chat_id
             for item in self.store.list_routines(chat.agent_id)
         )
-        return await self._start(
+        check = self.check.watch(chat.agent_id) if heartbeat else None
+        answer = await self._start(
             chat,
             "",
             [],
@@ -130,6 +137,18 @@ class Conversations:
             heartbeat=heartbeat,
             attended=attended,
         )
+        return self._then(answer, check) if check else answer
+
+    # Die Person soll auf die Prüfung nicht warten, darum läuft sie nach der Antwort für sich.
+    async def _then(
+        self, answer: AsyncIterator[str], check: Callable[[], Awaitable[None]]
+    ) -> AsyncIterator[str]:
+        """Pass on the answer, then check the goals in the background."""
+        async for event in answer:
+            yield event
+        task = asyncio.ensure_future(check())
+        self._checks.add(task)
+        task.add_done_callback(self._checks.discard)
 
     # Nach einer Freigabe geht das nicht, weil die Aktion schon ausgeführt sein kann und sonst
     # doppelt liefe.

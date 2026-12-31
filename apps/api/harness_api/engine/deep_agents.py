@@ -118,6 +118,8 @@ ACTIVITY_LABELS_EN = {
 def known_paths(request: TurnRequest) -> list[str]:
     """Return the files a bot always has in its prompt."""
     goals = [goal_path(slug) for slug in request.goals]
+    if request.foreign:
+        return [*(path for path in MEMORY_PATHS if not path.startswith("/memories/")), *goals]
     return [*MEMORY_PATHS, *goals, *project_buffer_paths(request.workspace)]
 
 
@@ -138,6 +140,17 @@ def protected_write_permissions() -> list[FilesystemPermission]:
     """Deny agents and subagents writes to instructions, skills, subagents and knowledge."""
     return [
         FilesystemPermission(operations=["write"], paths=PROTECTED_PATHS, mode="deny"),
+    ]
+
+
+# Fragt der Bot einer anderen Person, reicht eine Bitte um Diskretion im Auftrag nicht. Die erste
+# passende Regel gilt, darum stehen die Ausnahmen vor dem Verbot.
+def _shared_reads_only() -> list[FilesystemPermission]:
+    """Let a bot read only what everyone in the company may read, and its own skills."""
+    shared = ["/wissen", "/wissen/**", GOALS_PATH, f"{GOALS_PATH}/**", "/skills", "/skills/**"]
+    return [
+        FilesystemPermission(operations=["read"], paths=shared, mode="allow"),
+        FilesystemPermission(operations=["read"], paths=["/", "/**"], mode="deny"),
     ]
 
 
@@ -270,6 +283,8 @@ class DeepAgentsEngine:
                     mode="deny",
                 ),
             ]
+        if request.foreign:
+            permissions = [*permissions, *_shared_reads_only()]
         consult = request.consult if request.consulted_by is None else None
         exempt = {
             f"{key}_{name}"

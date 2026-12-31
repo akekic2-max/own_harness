@@ -9,7 +9,8 @@ export const actingBot = (goal: DashboardGoal) =>
 
 /** The person's own bot that is asked to take part, if there is one. */
 export const askedBot = (goal: DashboardGoal) =>
-  goal.team.find((bot) => bot.state === "asked" && bot.may_agree);
+  // Vor dem Start steht noch nicht fest, welche Bots gebraucht werden.
+  goal.started ? goal.team.find((bot) => bot.state === "asked" && bot.may_agree) : undefined;
 
 /** Whether the person can start this proposed goal. */
 export const canStart = (goal: DashboardGoal) => !goal.started && goal.may_start;

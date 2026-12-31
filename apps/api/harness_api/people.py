@@ -52,10 +52,17 @@ class Person:
     name: str = field(compare=False)
     appointed: bool = field(default=False, compare=False)
 
+    # Ernannte Admins haben dieselben Rechte. Einiges gehört aber nur der Person, die den Server
+    # eingerichtet hat, etwa alles ohne eigenen Besitzer.
+    @property
+    def is_host(self) -> bool:
+        """Whether this person set up the server."""
+        return self.id == ADMIN_ID
+
     @property
     def is_admin(self) -> bool:
         """Whether this person set up the server or was made admin."""
-        return self.id == ADMIN_ID or self.appointed
+        return self.is_host or self.appointed
 
 
 def hash_code(code: str) -> str:
@@ -91,6 +98,15 @@ class People:
             db.execute("INSERT OR REPLACE INTO admin_name (id, name) VALUES (1, ?)", (name,))
         self.named = True
         self.admin = Person(ADMIN_ID, name)
+
+    # Der Name der Person, die den Server eingerichtet hat, steht woanders als die der anderen.
+    def rename(self, person: Person, name: str) -> None:
+        """Save what a person wants to be called."""
+        if person.is_host:
+            self.name_admin(name)
+            return
+        with open_database(self.path) as db:
+            db.execute("UPDATE people SET name = ? WHERE id = ?", (name, person.id))
 
     # --- Personen und Codes ---
 

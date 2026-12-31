@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Literal
 
 from harness_api.berlin_time import to_berlin
 from harness_api.goal_book import GoalBook
@@ -51,12 +52,19 @@ class GoalWorker:
         if goal is None or self._asks(agent_id, slug):
             self.goals.schedule.plan(slug, agent_id, None)
             return
-        day = to_berlin(now).date()
-        used_up = self.goals.schedule.runs_on(slug, agent_id, day) >= self.runs_per_day
-        if used_up or self.is_resting(agent_id) or not self.runs.may_start(agent_id):
+        if self.runs.awaits_approval(agent_id) or self.blocked(slug, agent_id):
             return
         if self.runs.start(agent_id, goal):
-            self.goals.schedule.count_run(slug, agent_id, day)
+            self.goals.schedule.count_run(slug, agent_id, to_berlin(now).date())
+
+    # Die Zielseite zeigt das auch an. Sonst stünde dort „Fängt gleich an“, und nichts passiert.
+    def blocked(self, slug: str, agent_id: str) -> Literal["off", "limit"] | None:
+        """Return why the bot does not continue by itself, although it is planned."""
+        if self.is_resting(agent_id) or not self.runs.works_daily(agent_id):
+            return "off"
+        today = to_berlin(self.now()).date()
+        used = self.goals.schedule.runs_on(slug, agent_id, today)
+        return "limit" if used >= self.runs_per_day else None
 
     def _asks(self, agent_id: str, slug: str) -> bool:
         """Return whether the bot still waits for an answer to its last question."""

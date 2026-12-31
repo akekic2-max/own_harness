@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing
 from typing import Any
@@ -399,6 +400,33 @@ def test_heartbeat_pauses_and_reports_that_it_waits(
     assert pending["chat_id"] == result.chat_id
     assert text(events(decide(client, pending["chat_id"], pending, "approved"))) == "Gesendet."
     assert outbox.ran == [(SEND, {"to": "a"})]
+
+
+# Nach einer Freigabe geht der Lauf im Chat weiter. Auch dann zählt ein Ziel erst nach der Prüfung
+# als erreicht. Hier fehlt der Schlüssel für das prüfende Modell, darum steht der Ausfall im Verlauf.
+def test_a_goal_reached_after_an_approval_is_checked_too(
+    client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
+) -> None:
+    goal = {"title": "Newsletter", "desired_outcome": "Versendet", "next_step": "Senden"}
+    client.post("/api/agents/kampagnen/goals", json=goal)
+    path = "/ziele/newsletter/ziel.md"
+    done = call("edit_file", "c2", file_path=path, old_string="active", new_string="completed")
+    replies = [asks(call(SEND, "c1", to="a")), asks(done), AIMessage(content="Gesendet.")]
+    model.replies = iter(replies)
+    routines = client.get("/api/agents/kampagnen/routines").json()
+    routine = next(item for item in routines if item["kind"] == "heartbeat")
+    assert client.portal is not None
+    client.portal.call(app.state.routines.run_routine, app.state.store.get_routine(routine["id"]))
+
+    (pending,) = client.get("/api/approvals").json()
+    decide(client, pending["chat_id"], pending, "approved")
+
+    deadline = time.monotonic() + 10
+    while not (updates := client.get("/api/goals/newsletter/updates").json()):
+        assert time.monotonic() < deadline, "goal was not checked"
+        time.sleep(0.05)
+    assert [item["source"] for item in updates] == ["unchecked"]
+    assert client.get("/api/goals").json()[0]["status"] == "completed"
 
 
 def test_catalog_exempts_only_named_tools(settings: Settings, client: TestClient) -> None:

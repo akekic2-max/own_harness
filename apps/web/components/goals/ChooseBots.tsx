@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { StatusLine } from "./StatusLine";
 
+// Der Vorschlag der KI füllt nur die Auswahl. Gespeichert und gefragt wird erst mit dem Knopf unten.
 /** The admin chooses the bots of a goal, says what each one does and starts the goal. */
 export function ChooseBots({
   goal,

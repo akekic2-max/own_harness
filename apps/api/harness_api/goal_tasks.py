@@ -8,10 +8,9 @@ from langchain_core.tools import BaseTool, StructuredTool
 from pydantic import BaseModel, Field
 
 from harness_api.goal_book import GoalBook
-from harness_api.goal_team import YES, GoalBot
+from harness_api.goal_team import TASK_MAX_CHARS, YES, GoalBot
 
 GOAL_TASK_TOOL_NAME = "ziel_auftrag"
-TASK_MAX_CHARS = 600
 TASK_DESCRIPTION = (
     "Gib einem anderen Bot, der am selben Ziel arbeitet, seine nächste Aufgabe. Das geht nur bei "
     "Zielen, die du koordinierst. 'ziel' ist der Slug des Ziels, 'bot' der Name oder die ID des "
@@ -26,7 +25,7 @@ class GoalTaskArgs(BaseModel):
 
     ziel: str = Field(description="Slug des Ziels, das du koordinierst.")
     bot: str = Field(description="Name oder ID des Bots, der die Aufgabe bekommt.")
-    aufgabe: str = Field(description="Was er liefern soll, höchstens 600 Zeichen.")
+    aufgabe: str = Field(description=f"Was er liefern soll, höchstens {TASK_MAX_CHARS} Zeichen.")
 
 
 # Ein Auftrag ändert nur Aufgabe und Termin des anderen Bots. Was der Bot dabei darf, bestimmen

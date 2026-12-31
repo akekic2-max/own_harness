@@ -42,7 +42,7 @@ from harness_api.goal_check import GoalCheck
 from harness_api.goal_rights import GoalRights
 from harness_api.goal_routes import goal_router
 from harness_api.goal_runs import GoalRuns
-from harness_api.goal_team import GoalTeams
+from harness_api.goal_start import GoalStart
 from harness_api.goal_view import GoalView
 from harness_api.goal_worker import GoalWorker
 from harness_api.group_conversations import GroupConversations
@@ -117,13 +117,14 @@ def create_app(
     # Je Anbieter eine Engine. Gefüllt wird das erst beim Start der App, siehe lifespan.
     holder: dict[str, AgentEngine] = {}
     working: Counter[str] = Counter()
-    rights = GoalRights(people, GoalTeams(store.path))
+    rights = GoalRights(people)
     goals = GoalBook(
         settings.data_dir, store, lambda agent_id: working[agent_id] > 0, rights.proposer
     )
     bots = Bots(settings.data_dir, profiles, store, people)
     turns = BotTurns(settings, store, people, bots, catalog, holder, goals)
-    conversations = Conversations(store, people, bots, turns)
+    goal_check = GoalCheck(store, goals, bots, builder_source)
+    conversations = Conversations(store, people, bots, turns, goal_check)
     groups = GroupConversations(store, people, bots, turns)
     slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
@@ -139,10 +140,10 @@ def create_app(
         chats = {
             chat.id
             for chat in store.list_all_chats()
-            if not people.chat_person(chat.id, chat.agent_id).is_admin
+            if not people.chat_person(chat.id, chat.agent_id).is_host
         }
         group_chats = {
-            group.id for group in store.list_groups() if not people.group_owner(group.id).is_admin
+            group.id for group in store.list_groups() if not people.group_owner(group.id).is_host
         }
         return frozenset(chats | group_chats)
 
@@ -150,7 +151,7 @@ def create_app(
         store,
         goals,
         Briefing(store, goals, bots.name),
-        GoalCheck(store, goals, bots, builder_source),
+        goal_check,
     )
     runner = RoutineRunner(
         store=store,
@@ -244,12 +245,21 @@ def create_app(
         )
     )
     app.include_router(workspace_router(settings.data_dir, bots, conversations))
-    goal_view = GoalView(store, people, bots, goals, rights, goal_runs, view)
+    goal_view = GoalView(store, people, bots, goals, rights, goal_runs, goal_worker, view)
     app.include_router(
-        goal_router(settings, store, bots, goals, builder_source, goal_runs, goal_view)
+        goal_router(settings, store, bots, goals, rights, builder_source, goal_runs, goal_view)
     )
     app.include_router(
-        company_goal_router(store, bots, goals, rights, builder_source, goal_runs, goal_view)
+        company_goal_router(
+            store,
+            bots,
+            goals,
+            rights,
+            GoalStart(goals, rights),
+            builder_source,
+            goal_runs,
+            goal_view,
+        )
     )
     app.include_router(routine_router(settings, store, bots, conversations, runner))
     app.include_router(knowledge_router(settings.data_dir, brand_source))

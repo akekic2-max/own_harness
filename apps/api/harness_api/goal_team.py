@@ -4,7 +4,7 @@ Only stores and answers this; what follows from it is decided elsewhere. People 
 ids here, so this module knows nothing about either.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from harness_api.database import open_database
@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS goal_proposals (
 );
 """
 ASKED, YES, NO = "asked", "yes", "no"
+TASK_MAX_CHARS = 600
 
 
 @dataclass(frozen=True)
@@ -50,15 +51,21 @@ class GoalTeams:
 
     # --- Bots eines Ziels ---
 
+    # Wer koordinieren soll, kann das erst, wenn seine Person zugestimmt hat. Bis dahin und nach
+    # einer Absage springt der erste Bot mit einem Ja ein. Sonst dürfte niemand die Zieldatei
+    # schreiben und der Stand bliebe stehen. Alle anderen Module sehen nur das Ergebnis.
     def bots(self, slug: str) -> list[GoalBot]:
-        """Return all bots of a goal, the coordinating one first."""
+        """Return all bots of a goal, the coordinating one first; exactly one coordinates."""
         with open_database(self.path) as db:
             rows = db.execute(
                 "SELECT agent_id, task, leads, consent FROM goal_bots WHERE slug = ? "
                 "ORDER BY leads DESC, rowid",
                 (slug,),
             ).fetchall()
-        return [GoalBot(agent_id, task, bool(leads), ok) for agent_id, task, leads, ok in rows]
+        team = [GoalBot(agent_id, task, bool(leads), ok) for agent_id, task, leads, ok in rows]
+        leader = next((item for item in team if item.consent == YES), next(iter(team), None))
+        team.sort(key=lambda item: item is not leader)
+        return [replace(item, leads=item is leader) for item in team]
 
     def bot(self, slug: str, agent_id: str) -> GoalBot | None:
         """Return one bot of a goal, or None when it is not part of it."""

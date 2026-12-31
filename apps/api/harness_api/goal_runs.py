@@ -1,4 +1,4 @@
-"""Work on one goal right away, outside the daily heartbeat."""
+"""Run the bot for one goal, besides the daily heartbeat for all its goals."""
 
 import asyncio
 import logging
@@ -15,7 +15,7 @@ from harness_api.store import Routine, Store
 
 logger = logging.getLogger(__name__)
 
-# Zusatz für „Jetzt daran arbeiten“ und für Antworten: derselbe Auftrag, aber nur für ein Ziel.
+# Zusatz für einen einzelnen Lauf: derselbe Auftrag, aber nur für ein Ziel.
 SINGLE_GOAL_TEMPLATE = (
     "\n\nAusnahme für diesen Lauf: Bearbeite und melde nur das Ziel „{title}“ "
     "({path}). Lass alle anderen Ziele unverändert."
@@ -26,8 +26,8 @@ APPROVAL_FIRST_MESSAGE = (
 GOAL_WAIT_SECONDS = 1.0
 
 
-# „Jetzt daran arbeiten“ und Antworten der Person starten hier. Das gehört nicht zu den Routinen,
-# weil es nach keinem Zeitplan läuft. Es nutzt aber den Chat des Heartbeats.
+# Hier starten „Jetzt daran arbeiten“, Antworten der Person und die Läufe, die ein Bot sich selbst
+# vornimmt (`goal_worker`). Alle nutzen den Chat des Heartbeats, damit der Bot weiß, was war.
 class GoalRuns:
     """Start runs for single goals and remember which are going on or failed."""
 
@@ -67,12 +67,14 @@ class GoalRuns:
         self.runner.spawn(self._run(routine, workspace, key, message))
         return True
 
-    # Wer den täglichen Lauf seines Bots ausschaltet, will nicht, dass er von selbst arbeitet. Eine
-    # offene Freigabe geht vor, denn der Lauf würde sie nur wieder melden.
-    def may_start(self, agent_id: str) -> bool:
-        """Return whether the bot may start a run by itself right now."""
-        routine = self._heartbeat_of(agent_id)
-        return routine.enabled and not self.awaits_approval(agent_id)
+    def forget(self, slug: str) -> None:
+        """Drop the failures of a deleted goal."""
+        self.errors = {key: text for key, text in self.errors.items() if key[1] != slug}
+
+    # Wer den täglichen Lauf seines Bots ausschaltet, will nicht, dass er von selbst arbeitet.
+    def works_daily(self, agent_id: str) -> bool:
+        """Return whether the owner lets the bot work on its goals by itself."""
+        return self._heartbeat_of(agent_id).enabled
 
     def awaits_approval(self, agent_id: str) -> bool:
         """Return whether the bot's work on goals waits for the approval of its owner."""
@@ -105,7 +107,7 @@ class GoalRuns:
             while self.runner.is_running(routine) or not self.runner.reserve(routine.id):
                 await asyncio.sleep(GOAL_WAIT_SECONDS)
             try:
-                error = await self._turn(routine, workspace, message)
+                error = await self._turn(routine, workspace, key, message)
             finally:
                 self.runner.release(routine.id)
         except Exception as failure:  # noqa: BLE001 - shown at the goal instead of raised
@@ -116,8 +118,15 @@ class GoalRuns:
         if error:
             self.errors[key] = error[:MESSAGE_LIMIT]
 
-    async def _turn(self, routine: Routine, workspace: Path, message: str) -> str | None:
+    async def _turn(
+        self, routine: Routine, workspace: Path, key: tuple[str, str], message: str
+    ) -> str | None:
         """Run one goal turn in the heartbeat chat and return its error, if any."""
+        # Während der Lauf gewartet hat, kann die Person ihren Bot herausgenommen oder das Ziel
+        # pausiert haben.
+        agent_id, slug = key
+        if slug not in {goal.slug for goal in self.heartbeat.goals.open_for_work(agent_id)}:
+            return None
         current = self.store.get_routine(routine.id) or routine
         # Eine neue Nachricht würde offene Freigabe-Karten verwerfen, deshalb haben sie Vorrang.
         if current.chat_id and self.runner.awaits_approval(current.chat_id):

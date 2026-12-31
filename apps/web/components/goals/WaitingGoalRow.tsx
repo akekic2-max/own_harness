@@ -19,13 +19,8 @@ export function WaitingGoalRow({
   onOpen: () => void;
 }) {
   const { t } = useT();
-  const asked = askedBot(goal);
-  const agent = goal.waiting ? actingBot(goal) : (asked ?? actingBot(goal));
-  const [who, what] = goal.waiting
-    ? [t("goals.row.asks", { name: goal.agent_name }), questionLine(goal.last_update?.needs_user ?? "")]
-    : asked
-      ? [t("goals.row.request"), t("goals.consent.title", { name: asked.name })]
-      : [`${t("goals.row.proposed", { name: goal.proposed_by ?? "" })}:`, t("goals.row.start")];
+  const [who, what] = reason(goal, t);
+  const agent = (!goal.waiting && askedBot(goal)) || actingBot(goal);
   return (
     <li
       style={agent && tint(agent.template.color)}
@@ -43,4 +38,15 @@ export function WaitingGoalRow({
       </button>
     </li>
   );
+}
+
+/** Who wants something from the person, and what. */
+function reason(goal: DashboardGoal, t: ReturnType<typeof useT>["t"]): [string, string] {
+  if (goal.waiting) {
+    const question = questionLine(goal.last_update?.needs_user ?? "");
+    return [t("goals.row.asks", { name: goal.agent_name }), question];
+  }
+  const asked = askedBot(goal);
+  if (asked) return [t("goals.row.request"), t("goals.consent.title", { name: asked.name })];
+  return [`${t("goals.row.proposed", { name: goal.proposed_by ?? "" })}:`, t("goals.row.start")];
 }
