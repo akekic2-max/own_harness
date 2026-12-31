@@ -1,5 +1,6 @@
 """Routes of the onboarding: is the agent ready, provider key and default model."""
 
+import asyncio
 import uuid
 from collections.abc import Callable
 
@@ -9,12 +10,16 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from pydantic import BaseModel, Field
 
 from harness_api.access import person_of
-from harness_api.chat_models import chat_model, default_model
+from harness_api.chat_models import chat_model, default_model, is_connected
 from harness_api.config import Settings
 from harness_api.i18n import language_from
-from harness_api.model_access import ModelAccess, ModelRef
+from harness_api.model_access import CHATGPT, ModelAccess, ModelRef
+from harness_api.openai_models import plan_problem
 from harness_api.people import People
+from harness_api.plans import NOT_FOR_TEAMS, PlanError, offered_plans
 from harness_api.providers import LABELS, KeyRejectedError, Providers
+
+UNREACHABLE = "Der Anbieter ist gerade nicht erreichbar. Bitte später erneut versuchen."
 
 ModelBuilder = Callable[[Settings, ModelRef, str], BaseChatModel]
 
@@ -23,6 +28,20 @@ class ProviderKey(BaseModel):
     """The API key a person enters."""
 
     key: str = Field(min_length=1, max_length=500)
+
+
+class SignInStart(BaseModel):
+    """Where the interface waits for the person to come back: its own port on their device."""
+
+    port: int = Field(ge=1, le=65535)
+
+
+class SignInResult(BaseModel):
+    """What OpenAI sent back; an empty code means the person cancelled."""
+
+    state: str = Field(max_length=200)
+    code: str = Field(default="", max_length=4000)
+    client_id: str = Field(default="", max_length=200)
 
 
 class DefaultModel(BaseModel):
@@ -49,7 +68,7 @@ def setup_router(
         person = person_of(request)
         chosen = default_model(settings, settings.agent_model)
         return {
-            "ready": access.key(chosen.provider) is not None,
+            "ready": is_connected(settings, chosen.provider),
             "finished": people.finished_setup(person),
             "file_token": people.file_token(person),
             "person": {"name": person.name, "is_admin": person.is_admin},
@@ -60,6 +79,19 @@ def setup_router(
     @router.put("/api/setup/finished", status_code=204)
     def finish(request: Request) -> None:
         people.finish_setup(person_of(request))
+
+    # Nach dem Verbinden zeigt die Oberfläche gleich, was der Anbieter jetzt kann. Kam gerade jemand
+    # ins Team, steht das Abo nicht mehr in der Liste.
+    async def current_state(request: Request, provider: str) -> dict[str, object]:
+        infos = {info.key: info for info in await providers.check_all(refresh=True)}
+        if provider not in infos:
+            raise HTTPException(422, NOT_FOR_TEAMS)
+        return infos[provider].public(language_from(request))
+
+    # Zwischen Anfang und Ende der Anmeldung kann jemand ins Team gekommen sein.
+    def require_chatgpt() -> None:
+        if CHATGPT not in offered_plans(settings):
+            raise HTTPException(422, NOT_FOR_TEAMS)
 
     # Gespeichert wird erst, wenn der Anbieter den Schlüssel angenommen hat.
     @router.put("/api/providers/{provider}/key")
@@ -73,23 +105,45 @@ def setup_router(
                 422, "Dieser Schlüssel wurde abgelehnt. Bitte prüfe, ob er vollständig ist."
             ) from error
         except (httpx.HTTPError, ValueError) as error:
-            raise HTTPException(
-                502, "Der Anbieter ist gerade nicht erreichbar. Bitte später erneut versuchen."
-            ) from error
-        infos = {info.key: info for info in await providers.check_all()}
-        return infos[provider].public(language_from(request))
+            raise HTTPException(502, UNREACHABLE) from error
+        return await current_state(request, provider)
+
+    # Mit einem Abo meldet sich die Person im Browser an. Die Antwort von OpenAI kommt bei der
+    # Oberfläche an, und die reicht sie hierher weiter.
+    @router.post(f"/api/providers/{CHATGPT}/login")
+    def start_sign_in(body: SignInStart) -> dict[str, str]:
+        require_chatgpt()
+        return providers.chatgpt.start(body.port)
+
+    @router.post(f"/api/providers/{CHATGPT}/login/complete")
+    async def finish_sign_in(request: Request, body: SignInResult) -> dict[str, object]:
+        require_chatgpt()
+        try:
+            await asyncio.to_thread(providers.chatgpt.finish, body.state, body.code, body.client_id)
+        except PlanError as error:
+            raise HTTPException(422, str(error)) from error
+        except (httpx.HTTPError, ValueError) as error:
+            raise HTTPException(502, UNREACHABLE) from error
+        return await current_state(request, CHATGPT)
+
+    # Meldet ab und sagt, ob OpenAI das bestätigt hat.
+    @router.delete(f"/api/providers/{CHATGPT}/login")
+    async def sign_out() -> dict[str, bool]:
+        confirmed = await asyncio.to_thread(providers.chatgpt.sign_out)
+        await providers.check_all(refresh=True)
+        return {"confirmed": confirmed}
 
     # Ein gültiger Schlüssel heißt noch nicht, dass das Modell antwortet, etwa ohne Guthaben.
     # Deshalb stellt die Einrichtung dem gewählten Modell eine echte, kurze Frage.
     @router.put("/api/setup/model", status_code=204)
     async def save_model(body: DefaultModel) -> None:
-        if body.provider not in LABELS:
+        if body.provider not in [*LABELS, *offered_plans(settings)]:
             raise HTTPException(422, "Unbekannter Anbieter")
         choice = ModelRef(body.provider, body.model)
         try:
             await build_model(settings, choice, str(uuid.uuid4())).ainvoke("Antworte nur mit: OK")
         except Exception as error:  # noqa: BLE001 - any provider error is shown to the person
-            text = str(error)[:300]
+            text = plan_problem(str(error)) or str(error)[:300]
             raise HTTPException(422, f"Das Modell hat nicht geantwortet: {text}") from error
         access.save_default_model(choice)
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
-from harness_api.chat_models import provider_default
+from harness_api.chat_models import default_model, provider_default
 from harness_api.config import Settings
 from harness_api.i18n import language_from
 from harness_api.providers import Providers
@@ -50,11 +50,15 @@ def model_router(
     """Build the routes."""
     router = APIRouter()
 
-    # Anbieter mit ihren Modellen und ob ein Schlüssel hinterlegt ist.
+    # Anbieter mit ihren Modellen, ob sie verbunden sind und welcher für neue Bots gilt.
     @router.get("/api/providers")
     async def list_providers(request: Request, refresh: bool = False) -> list[dict[str, object]]:
         language = language_from(request)
-        return [p.public(language) for p in await providers.check_all(refresh)]
+        chosen = default_model(settings, settings.agent_model).provider
+        return [
+            {**info.public(language), "chosen": info.key == chosen}
+            for info in await providers.check_all(refresh)
+        ]
 
     # Wählt Modell und Denkaufwand. Passt der bisherige Denkaufwand nicht zum neuen Modell, fällt
     # er still auf den Standard zurück. Nur ein ausdrücklich gewählter wird abgelehnt.

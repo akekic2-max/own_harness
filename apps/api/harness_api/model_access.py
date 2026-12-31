@@ -11,7 +11,11 @@ from harness_api.config import Settings
 OPENCODE = "opencode"
 ANTHROPIC = "anthropic"
 GEMINI = "gemini"
+OPENAI = "openai"
+# Hier zählt ein Abo statt eines Schlüssels.
 CLAUDE_CODE = "claude-code"
+CHATGPT = "chatgpt"
+PLANS = (CHATGPT, CLAUDE_CODE)
 
 
 @dataclass(frozen=True)

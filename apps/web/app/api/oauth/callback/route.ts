@@ -13,7 +13,8 @@ const PAGE = `<!doctype html><html lang="de"><meta charset="utf-8"><title>Market
 export function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const state = params.get("state");
-  if (state) putResult({ state, code: params.get("code") ?? "" });
+  const client_id = params.get("client_id") ?? undefined;
+  if (state) putResult({ state, code: params.get("code") ?? "", client_id });
   return new Response(PAGE, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
