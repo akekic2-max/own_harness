@@ -70,6 +70,7 @@ test.describe("Erster Start", () => {
     openai.account = { clientId: "oaiapp_zweites", refused: false };
     await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
     await expect(page.getByLabel("Standardmodell")).toHaveValue("gpt-6.2-sol");
+    await expect(page.getByRole("button", { name: "Von ChatGPT abmelden" })).toBeVisible();
     await openai.stop();
   });
 

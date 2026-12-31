@@ -91,7 +91,9 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
           {provider.hint && <p>{provider.hint}</p>}
         </div>
       )}
-      {provider && !provider.needs_key && provider.status !== "ready" && (
+      {/* Ob ein ChatGPT-Konto sein Abo nutzen darf, zeigt sich manchmal erst beim Test. Darum bleibt das
+          Abmelden sichtbar. */}
+      {provider && !provider.needs_key && (provider.status !== "ready" || provider.key === "chatgpt") && (
         <PlanSignIn key={provider.key} provider={provider} onChanged={update} />
       )}
       {provider?.needs_key && provider.status !== "ready" && (
