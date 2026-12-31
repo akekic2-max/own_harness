@@ -83,7 +83,7 @@ jobs:
           security find-generic-password -s "Marketing Harness Safe Storage" 2>&1 | head -3 || true
           security dump-keychain 2>/dev/null | grep -i "safe storage" || true
           pgrep -fl "Marketing Harness" | cut -c1-150 | head
-          osascript -e 'tell application "System Events" to get {name, unix id} of every process whose background only is false'
+          osascript -e 'tell application "System Events" to get name of windows of (first process whose name contains "Harness")' || true
           screencapture -x s.png && sips -Z 1300 -s format jpeg -s formatOptions 55 s.png --out s.jpg >/dev/null
           echo BILDANFANG; base64 -i s.jpg | fold -w 1000; echo BILDENDE
       - name: Update, Absturz, Beenden und Starten
@@ -115,7 +115,7 @@ jobs:
       - name: Update über den Knopf
         run: |
           code="$(sudo sed -n 's/^HARNESS_ACCESS_CODE=//p' /etc/marketing-harness.env)"
-          sudo python3 apps/device/tests/live_check.py --api http://127.0.0.1:8000 --code "$code"
+          sudo python3 apps/device/tests/live_check.py --api http://127.0.0.1:8000 --code="$code"
       - name: Protokolle
         if: failure()
         run: sudo journalctl -u 'marketing-harness*' -n 100 --no-pager
