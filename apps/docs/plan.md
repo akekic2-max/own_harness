@@ -1,6 +1,6 @@
 # Plan: own_harness-Oberfläche nach dem Aufbau von Grok Bot
 
-Stand: 17.12.2026. Vorgabe des Nutzers: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
+Stand: 17.12.2026. Vorgabe: Backend bleibt Deep Agents (seit Schritt 20 wahlweise Claude Code); die UI wird wie Grok Bot aufgebaut.
 Nur Struktur übernehmen, keine Logos, Namen oder Assets von xAI.
 Der Agent läuft auf dem eigenen Gerät oder auf einem Server fürs Team (siehe `apps/README.md`).
 Unter Windows öffnet sich die Oberfläche als eigene App. Danach geplant: das ChatGPT-Abo für den
@@ -69,7 +69,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Umgesetzt: `knowledge.py` (Regeln, Index, Upload/Extraktion, Nutzer-Gedächtnis), API unter
      `/api/knowledge/*`, Agent-Fenster mit Gedächtnis-Tab und Verweis aufs Wissen-Fenster.
    - Später, falls Hunderte Dokumente: Volltext-/Vektorsuche als Tool.
-4d. **Memory nach PDF „Aufbau eines persistenten Agenten“ + Ziele** (Branch feat/memory-goals)
+4d. **Memory und Ziele für dauerhafte Bots** (Branch feat/memory-goals)
    - Ein Bot gehört genau einer Person; Nutzer-Memory und Ziele liegen daher **pro Bot** im
      Workspace (heute teilen sich alle Bots eines Owners `users/<owner>/user_memory.md`).
    - Rolle: `AGENTS.md` → `instructions.md` (Hauptagent und Subagenten, Vorlagen und bestehende
@@ -81,7 +81,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      Abschlusskriterium, aktuellem Stand, nächstem Schritt; immer im Prompt, Agent aktualisiert sie.
    - „Neuer Bot“: höchstens zwei Rückfragen, die erste zum gewünschten Ergebnis. Ziele
      und Routinen kommen dabei nicht vor. Agent-Fenster zeigt Ziele.
-   - Umgesetzt: Zielformat nach Spezifikation (Frontmatter status/created/updated, Desired outcome,
+   - Umgesetzt: Zielformat (Frontmatter status/created/updated, Desired outcome,
      Current state, Next step), Reiter „Ziele“ mit Hinzufügen/Bearbeiten, Standardabschnitte
      „Ziele“ und „Memory Buffer“ in neuen `instructions.md`, `buffer.md`, zentraler Skill
      `dreaming` (verdichtet nur in `AGENTS.md`, schreibt keine Ziele), Routinen (täglich zur
@@ -99,7 +99,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
      `organization_memory.md` (hinzufügen, ändern, löschen). Dokumente bleiben Originale.
    - Absicherung: Änderungsprotokoll pro Datei (Grund, Quelle, vorher/nachher) mit Rückgängig.
 4f. **Ziele: KI-Hilfe, Heartbeat, Dashboard** (Branch feat/goals-heartbeat)
-   - Zieldatei bleibt exakt nach PDF/Spezifikation (ein Next step, kein gespeicherter Plan).
+   - Zieldatei bleibt im Format aus 4d (ein Next step, kein gespeicherter Plan).
    - KI-Hilfe beim Anlegen: formuliert Desired outcome mit prüfbaren Abschlusskriterien und den
      ersten Next step, stellt bei Unklarheit Rückfragen; Nutzer prüft und speichert.
    - Heartbeat = Standard-Routine je Bot, täglich 08:00 (änderbar), nur bei aktiven Zielen; setzt
@@ -245,7 +245,7 @@ eigenen Agent einer Person (auf einem Teamserver erlaubt OpenAI es nicht).
    - Der Bot liest nur seinen Ordner und das Wissen und schreibt nur Gedächtnis und Entwürfe.
    - Nur ohne Zugangscode: Auf einem Teamserver erlaubt Anthropic es nicht.
    - Getestet: Claude Code unter Linux mit nachgestelltem Modell, auch in der App.
-   - Getestet unter Windows mit echtem Abo: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
+   - Getestet unter Windows mit dem echten Dienst: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
    - Claude Code löscht alte Chats nach einer Weile selbst. Dann bittet der Bot um einen neuen Chat.
    - Danach: Apps mit Freigaben, Ziele, Fragen an andere Bots, Unteragenten und Bilder.
 
