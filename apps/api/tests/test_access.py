@@ -52,7 +52,7 @@ def model() -> ScriptedModel:
 
 @pytest.fixture
 def client(tmp_path: Path, model: ScriptedModel) -> Iterator[TestClient]:
-    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Admir")
+    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Alex")
     engine = DeepAgentsEngine(settings, InMemorySaver(), model_factory=lambda *_: model)
     with TestClient(create_app(settings, engine)) as test_client:
         yield test_client
@@ -236,7 +236,7 @@ def test_shared_bot_knows_who_it_talks_to_and_hides_other_bots(
     admin: Caller, mia: Caller, model: ScriptedModel
 ) -> None:
     admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
-    for person, name, sees_team in [(admin, "Admir", True), (mia, "Mia", False)]:
+    for person, name, sees_team in [(admin, "Alex", True), (mia, "Mia", False)]:
         chat = person.new_chat("kampagnen")
         person("POST", f"/chats/{chat}/messages", json={"content": "Hallo"})
         prompt = str(model.prompts[-1][0].content)
@@ -266,7 +266,7 @@ def test_admin_sees_name_and_owner_of_every_bot(admin: Caller, mia: Caller) -> N
     bot = mia.new_bot()
     listed = {item["id"]: item for item in admin("GET", "/people/bots").json()}
     assert (listed[bot]["name"], listed[bot]["owner"]) == ("Texter", "Mia")
-    assert listed["kampagnen"]["owner"] == "Admir"
+    assert listed["kampagnen"]["owner"] == "Alex"
 
 
 def test_private_chats_do_not_reach_the_shared_knowledge(admin: Caller, mia: Caller) -> None:

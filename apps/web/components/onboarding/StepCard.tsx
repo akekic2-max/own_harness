@@ -19,6 +19,7 @@ export function Field(props: {
   value: string;
   placeholder?: string;
   secret?: boolean;
+  maxLength?: number;
   onChange: (value: string) => void;
 }) {
   return (
@@ -29,6 +30,7 @@ export function Field(props: {
         autoComplete="off"
         spellCheck={false}
         required
+        maxLength={props.maxLength}
         value={props.value}
         placeholder={props.placeholder}
         onChange={(event) => props.onChange(event.target.value)}

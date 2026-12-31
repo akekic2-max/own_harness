@@ -47,6 +47,7 @@ def scripted(*replies: str | AIMessage) -> ScriptedModel:
 
 def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
     values: dict[str, Any] = {
+        "admin_name": "Alex",
         "agent_model": "deepseek-v4.1-flash",
         "api_key": None,
         "base_url": "https://opencode.ai/inference/go/openai/v1",
@@ -65,6 +66,7 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
 def no_claude(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("harness_api.providers.find_claude", lambda: None)
     monkeypatch.setattr("harness_api.engine.claude_code.find_claude", lambda: None)
+    monkeypatch.setattr("harness_api.claude_model.find_claude", lambda: None)
 
 
 @pytest.fixture

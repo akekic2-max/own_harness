@@ -7,11 +7,9 @@ from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
 from harness_api.berlin_time import BERLIN, parse_time, to_berlin
-from harness_api.config import Settings
-from harness_api.profiles import AgentProfile
+from harness_api.bots import Bots
 from harness_api.routine_task import Ask, NothingToDoError, RoutineTask
 from harness_api.store import Chat, Routine, Store
-from harness_api.workspace import prepare_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -68,15 +66,14 @@ class RoutineRunner:
     def __init__(
         self,
         store: Store,
-        settings: Settings,
-        profiles: Mapping[str, AgentProfile],
+        bots: Bots,
         is_answering: Callable[[str], bool],
         execute_turn: TurnRunner,
         tasks: Mapping[str, RoutineTask],
         now: Callable[[], datetime] | None = None,
         is_resting: Callable[[str], bool] = lambda _: False,
     ) -> None:
-        """Connect the runner to the store, profiles and turn executor.
+        """Connect the runner to the store, bots and turn executor.
 
         `is_answering` tells whether a bot answers in a chat right now, `is_resting` tells which
         bots must not start their scheduled runs. `tasks` holds the special tasks by routine kind;
@@ -85,8 +82,7 @@ class RoutineRunner:
         self.tasks = tasks
         self.is_resting = is_resting
         self.store = store
-        self.settings = settings
-        self.profiles = profiles
+        self.bots = bots
         self.is_answering = is_answering
         self.execute_turn = execute_turn
         self.now = now or (lambda: datetime.now(UTC))
@@ -168,10 +164,9 @@ class RoutineRunner:
 
     async def _run(self, routine: Routine) -> Routine:
         """Execute one routine through its own chat and record the outcome."""
-        profile = self.profiles.get(routine.agent_id)
-        if profile is None:
+        if routine.agent_id not in self.bots.profiles:
             return self._record(routine, "error", "Agent nicht gefunden")
-        workspace = prepare_workspace(self.settings.data_dir, profile)
+        workspace = self.bots.workspace(routine.agent_id)
         task = self.tasks.get(routine.kind) or RoutineTask()
         try:
             message = task.message(routine, workspace)

@@ -3,5 +3,4 @@
 [[agents]]
 id = "kampagnen"
 name = "Kampagnen-Bot"
-owner = "Anna"
 template = "kampagnen"

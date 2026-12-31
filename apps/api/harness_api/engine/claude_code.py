@@ -7,7 +7,6 @@ goal runs and questions to other bots are not connected yet.
 
 import asyncio
 import json
-import os
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import suppress
@@ -15,7 +14,14 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from harness_api.chat_models import RECOMMENDED
-from harness_api.claude_login import NOT_INSTALLED, NOT_SIGNED_IN, find_claude
+from harness_api.claude_login import (
+    ISOLATED,
+    NOT_INSTALLED,
+    NOT_SIGNED_IN,
+    claude_environment,
+    find_claude,
+)
+from harness_api.claude_model import as_message
 from harness_api.engine.base import EngineEvent, TurnRequest
 from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_files
 from harness_api.goals import RESULTS, goal_path
@@ -132,9 +138,7 @@ class ClaudeCodeEngine:
             *("--output-format", "stream-json", "--verbose", "--include-partial-messages"),
             *("--system-prompt-file", str(prompt), "--system-prompt-snapshot", "off"),
             *("--add-dir", str(self.knowledge)),
-            # Die eigenen Einstellungen, Skills und Apps der Person aus Claude Code gehören nicht
-            # in den Bot. Was nicht ausdrücklich erlaubt ist, wird abgelehnt.
-            *("--restricted", "--safe-mode", "--strict-mcp-config"),
+            *ISOLATED,
             *("--tools", TOOLS, "--permission-mode", "dontAsk"),
         ]
         # Wen ein anderer Bot fragt, der ändert dabei nichts an Gedächtnis und Zielen.
@@ -158,7 +162,7 @@ class ClaudeCodeEngine:
         process = await asyncio.create_subprocess_exec(
             *self.command(program, request, prompt),
             cwd=request.workspace,
-            env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"},
+            env=claude_environment(),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
@@ -232,12 +236,6 @@ class ClaudeOutput:
             details = data.get("result") or "; ".join(data.get("errors", []))
             return error_event(details or data.get("subtype", ""), self.language)
         return EngineEvent("done")
-
-
-# Am Anfang wäre ein „/clear“ ein Befehl an Claude Code und bliebe ohne Antwort.
-def as_message(text: str) -> str:
-    """Return the message so that Claude Code never takes it for a command."""
-    return f"Nachricht: {text}" if text.lstrip().startswith("/") else text
 
 
 # Claude Code erwartet absolute Pfade in Regeln mit zwei Schrägstrichen und unter Windows das

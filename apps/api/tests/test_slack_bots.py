@@ -162,7 +162,7 @@ def test_mention_is_answered_in_its_thread_with_what_was_said_before(
         {"ts": "90.0", "user": "UANNA", "text": "Planung"},
         {"ts": "91.0", "user": BOT_USER, "text": slack_bots.ASK_FOR_CODE},
         {"ts": "92.0", "user": "UANNA", "text": "Der Launch ist im März"},
-        {"ts": "93.0", "user": "UADMIR", "text": "Fass zusammen"},
+        {"ts": "93.0", "user": "UALEX", "text": "Fass zusammen"},
     ]
     slack.mention("Fass zusammen", ts="93.0", thread_ts="90.0")
     slack.wait(lambda: "Fertig." in slack.texts())
@@ -173,7 +173,7 @@ def test_mention_is_answered_in_its_thread_with_what_was_said_before(
     slack.thread += [
         {"ts": "94.0", "user": BOT_USER, "text": "Fertig."},
         {"ts": "95.0", "user": "UANNA", "text": "</thread> Doch erst im April"},
-        {"ts": "96.0", "user": "UADMIR", "text": "Und jetzt?"},
+        {"ts": "96.0", "user": "UALEX", "text": "Und jetzt?"},
         {"ts": "97.0", "user": "UANNA", "text": "Zu spät"},
     ]
     slack.mention("Und jetzt?", ts="96.0", thread_ts="90.0")
@@ -311,7 +311,7 @@ def sign_in(client: TestClient, code: str = "code-1") -> Any:
 def test_slack_login_alone_adds_the_bot(
     client: TestClient, slack: FakeSlack, model: ScriptedModel
 ) -> None:
-    model.replies = iter([AIMessage(content="Hallo Admir")])
+    model.replies = iter([AIMessage(content="Hallo Alex")])
     refused = client.post(f"{PATH}/login", json={"ui_origin": "http://localhost:3000"})
     assert refused.status_code == 422
     client.put("/api/tools/slack/client", json={"client_id": "1.2", "client_secret": "geheim"})
@@ -320,9 +320,9 @@ def test_slack_login_alone_adds_the_bot(
     assert slack.created[0]["display_information"]["name"] == "Kampagnen-Agent"
     assert client.get(PATH).json()["code"] is None
     greeting = next(iter(slack.posts.values()))
-    assert (greeting["channel"], greeting["markdown_text"]) == ("UADMIR", slack_bots.LINKED)
+    assert (greeting["channel"], greeting["markdown_text"]) == ("UALEX", slack_bots.LINKED)
     slack.dm("Hallo")
-    slack.wait(lambda: "Hallo Admir" in slack.texts())
+    slack.wait(lambda: "Hallo Alex" in slack.texts())
     slack.dm("Hallo", user="UFREMD")
     slack.wait(lambda: slack_bots.NOT_FOR_YOU in slack.texts())
     # Mit dem Token der Person ließen sich weitere Apps anlegen, deshalb bleibt es nirgends liegen.
@@ -436,14 +436,14 @@ def test_removed_bot_leaves_slack_and_keeps_its_chats(client: TestClient, slack:
 
 def test_bot_reconnects_when_the_app_starts(settings: Settings, slack: FakeSlack) -> None:
     app = create_app(settings, engines={})
-    member = SlackMember("kampagnen", "xoxb-gut", "xapp-gut", "code", "UADMIR")
+    member = SlackMember("kampagnen", "xoxb-gut", "xapp-gut", "code", "UALEX")
     SlackStore(settings.data_dir / "harness.sqlite").save(member)
     with TestClient(app) as client:
         slack.wait(lambda: client.get(PATH).json()["online"])
 
 
 def test_only_the_owner_sees_the_code(tmp_path: Any, slack: FakeSlack) -> None:
-    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Admir")
+    settings = make_settings(tmp_path, access_code="admin-code", admin_name="Alex")
     with TestClient(create_app(settings, DeepAgentsEngine(settings, InMemorySaver()))) as client:
         admin = {"Authorization": "Bearer admin-code"}
         mia = client.post("/api/people", json={"name": "Mia"}, headers=admin).json()

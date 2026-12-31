@@ -20,7 +20,7 @@ from evals.tasks import ROOT as EVALS
 from harness_api.chat_models import default_model
 from harness_api.config import API_ROOT, Settings, load_settings
 from harness_api.main import create_app
-from harness_api.model_access import CLAUDE_CODE, ModelAccess, write_private
+from harness_api.model_access import PLANS, ModelAccess, write_private
 from probe.seed import ADMIN, MAIL_APP, seed
 
 FOLDER = Path.home() / ".marketing-harness-probe"
@@ -91,11 +91,11 @@ def _prepare(real: Settings) -> Settings:
         admin_name=ADMIN,
     )
     chosen = default_model(settings, settings.agent_model).provider
-    if chosen == CLAUDE_CODE or not ModelAccess(settings).key(chosen):
+    if chosen in PLANS or not ModelAccess(settings).key(chosen):
         sys.exit(
-            "Die Probierfassung braucht einen API-Schlüssel von OpenCode, Anthropic oder Google "
-            "als Standard. Trag ihn in deiner Harness unter Einstellungen, Modelle ein. "
-            "Ein Claude-Abo reicht für Ziele nicht."
+            "Die Probierfassung braucht ein Standardmodell mit API-Schlüssel. Trag beides in "
+            "deiner Harness unter Einstellungen, Modelle ein. Ein Abo gilt nur für eine Person "
+            "allein und geht deshalb mit dem erfundenen Team nicht."
         )
     if new:
         prepare_company(EVALS / "firma", FOLDER)

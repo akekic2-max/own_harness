@@ -1,6 +1,7 @@
 import { markAnswering } from "./answering";
 import { connection, fileUrl, LOCAL_URL } from "./connection";
 import { translate } from "./i18n";
+import type { OAuthResult } from "./oauthInbox";
 import { loadPreferences } from "./preferences";
 
 /**
@@ -252,11 +253,13 @@ export type Provider = {
   label: string;
   description: string;
   status: "ready" | "login" | "sign_in" | "missing";
-  /** False for the Claude plan: there the person signs in to Claude Code. */
+  /** False for a plan: there the person signs in to ChatGPT or Claude Code. */
   needs_key: boolean;
   hint: string;
   models: ProviderModel[];
   recommended: string;
+  /** Whether bots without their own model use it; only the list of all providers says so. */
+  chosen?: boolean;
 };
 
 /** What the agent says about itself and the person when the interface starts. */
@@ -267,6 +270,8 @@ export type Setup = {
   finished: boolean;
   file_token: string;
   person: { name: string; is_admin: boolean };
+  /** Whether the agent knows what to call this person. Older servers do not say. */
+  named?: boolean;
   team: boolean;
 };
 
@@ -608,8 +613,20 @@ const goalPath = (slug: string, rest = "") => `/api/goals/${encodeURIComponent(s
 export const api = {
   setup: () => request<Setup>("/api/setup"),
   finishSetup: () => request<void>("/api/setup/finished", { method: "PUT" }),
+  saveMyName: (name: string) => request<{ name: string }>("/api/setup/name", json("PUT", { name })),
   saveProviderKey: (provider: string, key: string) =>
     request<Provider>(`/api/providers/${provider}/key`, json("PUT", { key })),
+  /** OpenAI sends the person back to the port this interface runs on. */
+  startChatGptLogin: () =>
+    request<{ url: string; state: string }>(
+      "/api/providers/chatgpt/login",
+      json("POST", { port: Number(window.location.port || 80) }),
+    ),
+  completeChatGptLogin: (result: OAuthResult) =>
+    request<Provider>("/api/providers/chatgpt/login/complete", json("POST", result)),
+  /** `confirmed` is false when only this device forgot the login. */
+  signOutOfChatGpt: () =>
+    request<{ confirmed: boolean }>("/api/providers/chatgpt/login", { method: "DELETE" }),
   saveDefaultModel: (choice: { provider: string; model: string }) =>
     request<void>("/api/setup/model", json("PUT", choice)),
   updateStatus: (place: UpdatePlace) =>

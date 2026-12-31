@@ -1,10 +1,11 @@
 import { api } from "./api";
+import type { OAuthResult } from "./oauthInbox";
 
 const POLL_MS = 1000;
 const LIMIT_MS = 5 * 60_000;
 
 type Login = { url?: string; state?: string };
-type Complete = (result: { state: string; code: string }) => Promise<void>;
+type Complete = (result: OAuthResult) => Promise<void>;
 
 /**
  * Meldet sich in einem eigenen Fenster bei einer App an. Das Fenster geht sofort auf, sonst
@@ -30,7 +31,7 @@ async function finishAppLogin(state: string, complete: Complete): Promise<boolea
   const end = Date.now() + LIMIT_MS;
   while (Date.now() < end) {
     const response = await fetch(`/api/oauth/result?state=${encodeURIComponent(state)}`);
-    const result = (await response.json()) as { state: string; code: string } | null;
+    const result = (await response.json()) as OAuthResult | null;
     if (result) {
       await complete(result);
       return true;

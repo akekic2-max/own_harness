@@ -13,6 +13,8 @@ type Fixtures = {
   hasModelKey: boolean;
   /** Mit Zugangscode läuft der Agent wie auf einem Server, auf dem mehrere Personen arbeiten. */
   accessCode: string;
+  /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
+  hasName: boolean;
   model: FakeModel;
   backend: void;
   /** Die nachgestellte Mail-App: liefert, was wirklich verschickt wurde. */
@@ -23,6 +25,7 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   hasModelKey: [true, { option: true }],
   accessCode: ["", { option: true }],
+  hasName: [true, { option: true }],
 
   model: async ({}, use) => {
     const model = new FakeModel();
@@ -32,8 +35,8 @@ export const test = base.extend<Fixtures>({
   },
 
   backend: [
-    async ({ hasModelKey, accessCode, model: _model }, use, info) => {
-      const backend = await startBackend({ hasModelKey, accessCode });
+    async ({ hasModelKey, hasName, accessCode, model: _model }, use, info) => {
+      const backend = await startBackend({ hasModelKey, hasName, accessCode });
       await use();
       await backend.stop();
       // Ohne das Protokoll des Agents ist ein Fehler auf GitHub schwer zu verstehen.

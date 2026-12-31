@@ -80,6 +80,17 @@ def user_memory_path(data_dir: Path, owner: str) -> Path:
     return data_dir / "users" / owner_slug(owner) / "user_memory.md"
 
 
+# Das alte Gedächtnis liegt unter dem Namen, den die Person damals hatte. Der kann sich geändert
+# haben. Gibt es nur ein solches Gedächtnis, ist es trotzdem ihres.
+def legacy_user_memory(data_dir: Path, owner: str) -> Path | None:
+    """Return the owner's legacy memory file, also when it was saved under an earlier name."""
+    path = user_memory_path(data_dir, owner)
+    if path.is_file():
+        return path
+    others = list((data_dir / "users").glob("*/user_memory.md"))
+    return others[0] if len(others) == 1 else None
+
+
 def bot_memory_header(name: str) -> str:
     """Return the header line of a bot's own learned memory."""
     return f"{BOT_MEMORY_PREFIX}{name}\n"
@@ -147,8 +158,8 @@ def migrate_bot_memory(data_dir: Path, workspace: Path, owner: str, name: str) -
     if not path.exists():
         header = bot_memory_header(name)
         content = header
-        legacy = user_memory_path(data_dir, owner)
-        if legacy.is_file():
+        legacy = legacy_user_memory(data_dir, owner)
+        if legacy:
             body = _without_header(legacy.read_text(encoding="utf-8"), USER_MEMORY_PREFIX)
             if body:
                 content = f"{header}\n{body}\n"

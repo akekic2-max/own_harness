@@ -8,6 +8,7 @@ import { Field } from "./StepCard";
 const PROVIDER_KEY_PAGES: Record<string, string> = {
   opencode: "https://opencode.ai/auth",
   anthropic: "https://platform.claude.com/settings/keys",
+  openai: "https://platform.openai.com/api-keys",
   gemini: "https://aistudio.google.com/apikey",
 };
 

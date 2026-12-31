@@ -30,6 +30,7 @@ from langgraph.types import Checkpointer, Command
 from harness_api import approvals, media
 from harness_api.buffers import project_buffer_paths
 from harness_api.chat_models import chat_model, provider_default
+from harness_api.chatgpt_login import SIGN_IN_AGAIN
 from harness_api.config import Settings
 from harness_api.consult import (
     CONSULT_TOOL_NAME,
@@ -43,7 +44,9 @@ from harness_api.fal_orders import ORDER_TOOL
 from harness_api.goals import GOALS_PATH, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
-from harness_api.model_access import OPENCODE, ModelRef
+from harness_api.model_access import CHATGPT, OPENCODE, ModelRef
+from harness_api.openai_models import plan_problem
+from harness_api.plans import PlanError
 from harness_api.routine_offer import OFFER_TOOL_NAME
 from harness_api.workspace import SubagentInfo, list_subagents
 
@@ -472,7 +475,7 @@ class DeepAgentsEngine:
             for card in cards:
                 yield EngineEvent("approval", data=card)
         except Exception as error:  # noqa: BLE001 - shown to the user instead of crashing the stream
-            yield EngineEvent("error", describe_error(error, language))
+            yield EngineEvent("error", describe_error(error, language, self.provider))
             return
         finally:
             for task in pending:
@@ -696,11 +699,15 @@ class ConsultTracker:
         return events
 
 
-def describe_error(error: Exception, language: str | None = "de") -> str:
+def describe_error(error: Exception, language: str | None = "de", provider: str = OPENCODE) -> str:
     """Return a short error message for the chat in the UI language; never includes credentials."""
     text = str(error)
+    if isinstance(error, PlanError):
+        return tr(text, language)
+    if problem := plan_problem(text):
+        return tr(problem, language)
     if "entitlementerror" in text.lower() or "subscription required" in text.lower():
         return tr(NO_SUBSCRIPTION_HINT, language)
     if any(marker in text.lower() for marker in AUTH_ERROR_MARKERS):
-        return tr(API_KEY_HINT, language)
+        return tr(SIGN_IN_AGAIN if provider == CHATGPT else API_KEY_HINT, language)
     return tr(f"Der Agent ist auf einen Fehler gestoßen: {text}", language)

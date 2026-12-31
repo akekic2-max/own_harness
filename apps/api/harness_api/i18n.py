@@ -245,12 +245,54 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die neue Version ist nicht gestartet. Die bisherige läuft weiter.": (
         "The new version did not start. The previous one keeps running."
     ),
+    # Plans
+    "GPT-Modelle mit einem API-Schlüssel von OpenAI": "GPT models with an API key from OpenAI",
+    "ChatGPT-Abo": "ChatGPT plan",
+    "GPT-Modelle über dein ChatGPT-Abo. Antworten und tägliche Läufe der Bots zählen auf dein "
+    "Limit.": (
+        "GPT models on your ChatGPT plan. Answers and daily runs of the bots count towards your "
+        "limit."
+    ),
+    "Du bist nicht mehr bei ChatGPT angemeldet. Bitte melde dich in den Einstellungen unter "
+    "„Modelle“ neu an.": (
+        "You are no longer signed in to ChatGPT. Please sign in again in the settings under "
+        "“Models”."
+    ),
+    "Die Anmeldung bei ChatGPT wurde abgebrochen.": "The ChatGPT sign-in was cancelled.",
+    "Du hast der Nutzung deines ChatGPT-Abos nicht zugestimmt. Melde dich noch einmal an und setz "
+    "dabei den Haken.": (
+        "You did not agree to the use of your ChatGPT plan. Sign in again and tick the box."
+    ),
+    "Die Anmeldung bei ChatGPT hat nicht geklappt. Bitte versuche es noch einmal.": (
+        "The ChatGPT sign-in did not work. Please try again."
+    ),
+    "Ein Abo darf nur eine Person nutzen. In einem Team brauchen die Bots einen API-Schlüssel.": (
+        "Only one person may use a plan. In a team, the bots need an API key."
+    ),
+    "OpenAI hat dieses Konto abgelehnt. Melde dich noch einmal an. Klappt es dann nicht, darf es "
+    "sein Abo nicht in anderen Programmen nutzen.": (
+        "OpenAI refused this account. Sign in again. If that does not help, it may not use its "
+        "plan in other apps."
+    ),
+    "Das Limit deines ChatGPT-Abos ist gerade erreicht. Wie viel übrig ist, steht in "
+    "ChatGPT in den Einstellungen unter „Nutzung“.": (
+        "You have reached the limit of your ChatGPT plan for now. ChatGPT shows what is left in "
+        "its settings under “Usage”."
+    ),
+    "Mit diesem ChatGPT-Konto dürfen andere Programme das Abo nicht nutzen.": (
+        "Other apps may not use the plan of this ChatGPT account."
+    ),
+    "Mit dem Claude-Abo geht das noch nicht. Dafür braucht es das ChatGPT-Abo oder einen "
+    "API-Schlüssel.": (
+        "This does not work with the Claude plan yet. It needs the ChatGPT plan or an API key."
+    ),
     # Claude Code
     "Claude-Abo": "Claude plan",
     "Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
-    "Noch ohne Apps, Bilder, Fragen an andere Bots und tägliche Arbeit an Zielen.": (
+    "Noch ohne Apps, Bilder, Fragen an andere Bots, Kurator und tägliche Arbeit an Zielen.": (
         "Claude models on your plan, with Claude Code on this device. "
-        "Without apps, images, questions to other bots and daily work on goals for now."
+        "Without apps, images, questions to other bots, the curator and daily work on goals for "
+        "now."
     ),
     "Claude Code ist auf diesem Gerät nicht installiert. Die Anleitung steht auf "
     "code.claude.com/docs.": (

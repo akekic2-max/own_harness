@@ -7,7 +7,7 @@ another bot. It happens only here.
 import logging
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from langchain_core.tools import BaseTool
@@ -212,8 +212,9 @@ class BotTurns:
         # Einem fremden Bot fehlen dabei seine Apps. Sonst läse er für andere etwa die E-Mails
         # seines Besitzers.
         foreign = self.people.bot_owner(asking.id) != self.people.bot_owner(target.id)
+        # Auch der gefragte Bot arbeitet für die Person, die gerade chattet.
         turn = await self.prepare(
-            profile,
+            replace(profile, owner=asking.owner),
             consult_message(asking.name, asking.owner, question, foreign=foreign),
             consulted_by=asking.name,
             with_apps=not foreign,
