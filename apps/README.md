@@ -131,12 +131,14 @@ Auf einem Server können mehrere Personen arbeiten. Wer ihn einrichtet, ist Admi
 Einstellungen unter „Team“ weitere Personen ein. Jede bekommt einen eigenen Zugangscode und legt beim
 ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang zum Tailscale-Netz.
 
-- **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats, Ziele und Freigaben. Der Admin sieht
+- **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
 - **Freischalten:** Der Admin kann einen Bot für weitere Personen freischalten. Alle haben eigene Chats,
-  teilen sich aber Gedächtnis, Ziele, Dateien und verbundene Apps des Bots. Ändern oder löschen kann ihn
+  teilen sich aber Gedächtnis, Dateien und verbundene Apps des Bots. Ändern oder löschen kann ihn
   nur der Besitzer.
-- **Gemeinsam:** Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
+- **Weitere Admins:** Unter „Team“ macht ein Admin andere Personen zum Admin. Wer den Server eingerichtet
+  hat, bleibt es immer.
+- **Gemeinsam:** Ziele, Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
   ändert der Admin, ebenso den KI-Anbieter.
 - **Sperren:** Der Code gilt sofort nicht mehr, Bots und Chats bleiben erhalten. Die täglichen
   Läufe ihrer Bots ruhen bis zu einem neuen Code. Wem ein Bot freigeschaltet ist, kann ihn weiter
@@ -158,6 +160,13 @@ Der Code liegt in `apps/api/harness_api/`. `main.py` setzt die Teile nur zusamme
   wenn sich Dokumente ändern.
 - **`goal_book.py`:** verwaltet alle Ziele der Firma. Nur dieses Modul weiß, wo sie liegen und welche Bots
   daran arbeiten.
+  Darin stecken `goal_team.py` (wer arbeitet mit, hat die Person zugestimmt), `goal_schedule.py` (wann geht es
+  weiter) und `goal_measure.py` (der Messwert). Diese drei kennen einander nicht.
+- **`goal_rights.py`:** wer ein Ziel starten, ändern und für einen Bot zustimmen darf. Soll das anders sein,
+  reicht eine Änderung hier.
+- **`goal_worker.py`:** lässt Bots von selbst weiterarbeiten, höchstens so oft am Tag wie eingestellt.
+  **`goal_briefing.py`** schreibt ihnen den Auftrag, **`goal_tasks.py`** ist das Werkzeug, mit dem ein Bot
+  Arbeit verteilt, **`goal_check.py`** prüft, ob ein gemeldetes Ziel erreicht ist.
 - **`engine/`:** die Anbindung an Deep Agents.
 
 ## Deep Agents aktuell halten
@@ -270,13 +279,26 @@ Einstellungen unter „Daten“ zurück.
 
 ## Ziele
 
-„Ziele“ in der Leiste ganz links zeigt, woran die Bots arbeiten. Oben steht, was deine Antwort braucht,
-darunter was läuft und was abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe
-für einen Bot.
+„Ziele“ in der Leiste ganz links zeigt, woran die Bots der Firma arbeiten. Ziele gehören der ganzen Firma, alle
+Personen sehen sie. Oben steht, was auf dich wartet, darunter was läuft, was vorgeschlagen und was
+abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe für einen Bot.
 
 - **Neues Ziel:** In einem Satz beschreiben, was besser werden soll. Nennst du nur eine Aufgabe, fragt
   die KI nach dem Zweck. Sie fragt auch sonst bei Bedarf nach und macht einen Vorschlag,
   den du prüfst und speicherst.
+- **Vorschlagen und starten:** Jede Person kann ein Ziel vorschlagen. Ein Admin wählt die Bots aus, auf Wunsch
+  schlägt die KI passende vor, und startet es. Legt ein Admin das Ziel mit einem eigenen Bot an, läuft es sofort.
+- **Zustimmen:** Gehört ein Bot jemand anderem, arbeitet er erst mit, wenn diese Person zustimmt. Sie kann ihn
+  jederzeit wieder herausnehmen. Freigaben und Fragen gehen immer an die Person, der der Bot gehört.
+- **Gemeinsam arbeiten:** Ein Bot koordiniert. Nur er ändert Stand und nächsten Schritt und verteilt
+  Aufgaben. Die anderen melden, was sie getan haben. Fertige Dateien liegen unter „Gemeinsame Ergebnisse“.
+  Alle Beteiligten lesen diese Berichte, aber nicht das Gedächtnis oder die Chats der anderen Bots.
+- **Von selbst weitermachen:** Ein Bot legt fest, wann er weiterarbeitet, höchstens viermal am Tag je Ziel
+  (`HARNESS_GOAL_RUNS_PER_DAY`), dazu kommt der tägliche Lauf. Braucht er dich, hält er an und fragt.
+- **Prüfung:** Meldet ein Bot ein Ziel als erreicht, vergleicht ein zweites Modell das mit Berichten und Dateien.
+  Fehlt etwas, geht die Arbeit weiter.
+- **Messwert:** Auf Wunsch hat ein Ziel einen Wert heute und einen Zielwert. Die Bots tragen den aktuellen Wert
+  ein, die Zielseite zeigt den Fortschritt.
 - **Antworten:** Hat der Bot eine Frage, antwortest du direkt am Ziel. Er macht danach sofort weiter.
 - **Jetzt daran arbeiten:** startet den Bot sofort für dieses eine Ziel. Der tägliche Lauf um 08:00
   findet trotzdem statt.
@@ -285,10 +307,11 @@ für einen Bot.
   allgemeines Gedächtnis (`AGENTS.md`) enthält nur, was unabhängig von Projekten gilt. Gibt es zu
   einem Projekt noch kein Ziel, fragt der Bot, ob er eines anlegen soll.
 - **Ablage:** Jedes Ziel liegt einmal für die ganze Firma unter `<Datenordner>/ziele/<ziel>/ziel.md`. Welche
-  Bots daran arbeiten, steht in der Datenbank. Ein Bot sieht nur seine eigenen Ziele. Ziele aus älteren
+  Bots daran arbeiten, steht in der Datenbank, gemeinsame Dateien im Ordner `ergebnisse/` daneben. Ein Bot liest
+  nur Ziele, an denen er mitarbeitet. Ziele aus älteren
   Versionen ziehen von selbst um, die alten Dateien bleiben unter `ziele-vorher/`, bis der Bot gelöscht wird.
-- **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten und
-  offenen Fragen. Fertige Dateien bleiben in der Bibliothek. Solange der Bot an seinen Zielen arbeitet,
+- **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten,
+  offenen Fragen und gemeinsamen Ergebnissen. Dateien in der Bibliothek eines Bots bleiben. Solange ein Bot daran arbeitet,
   ist Löschen gesperrt.
 - **Offene Freigabe:** Wartet im Heartbeat-Chat noch eine Freigabe-Karte, entscheidest du zuerst
   darüber. Deine Antwort bleibt gespeichert.
@@ -470,6 +493,23 @@ jedem Pull Request.
 
 `.github/workflows/installation.yml` führt die Installationsbefehle und den Update-Knopf auf frischen
 Rechnern mit Windows, Mac und Linux wirklich aus.
+
+## Mit erfundenem Team ausprobieren
+
+`apps/api/probe/` startet die echte App mit drei erfundenen Personen, ihren Bots, einer erfundenen Firma und einem
+vorgeschlagenen Ziel. So lässt sich der ganze Ablauf gemeinsamer Ziele auf einem Gerät durchspielen.
+
+```bash
+cd apps/api
+uv run --env-file .env python -m probe          # ohne .env die Option weglassen
+uv run --env-file .env python -m probe --neu    # von vorn beginnen
+```
+
+Der Befehl zeigt für jede Person eine Adresse und einen Zugangscode. Jede öffnest du in einem eigenen Tab. Eine
+Harness auf demselben Gerät kann weiterlaufen, denn Ports und Ordner (`~/.marketing-harness-probe`) sind andere.
+Übernommen wird nur der hinterlegte KI-Schlüssel, die Antworten kosten also wie sonst auch. Ein Claude-Abo
+reicht nicht. Die App „Testpost“ tut nur so, als würde sie E-Mails verschicken, und fragt trotzdem um Freigabe.
+Personen, Bots und Ziel stehen in `probe/seed.py`.
 
 ## Bots evaluieren
 
