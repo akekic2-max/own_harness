@@ -5,23 +5,26 @@ from pathlib import Path
 
 import psutil
 
+from harness_device import mac_app
 from harness_device.places import HOME, KEEPER_LOCK, WINDOWS
 
 _lock = None
 
 
-# Alles, was die Harness startet, liegt in ihrem Ordner. Daran ist es sicherer zu erkennen als an
-# den Ports: Die können sich geändert haben oder einem anderen Programm gehören. Der Befehl selbst
-# läuft auch von dort, er und seine Aufrufer zählen deshalb nicht mit.
+# Alles, was die Harness startet, liegt in ihrem Ordner, nur die Mac-App im Programme-Ordner. Daran
+# ist es sicherer zu erkennen als an den Ports: Die können sich geändert haben oder einem anderen
+# Programm gehören. Der Befehl selbst läuft auch von dort, er und seine Aufrufer zählen deshalb
+# nicht mit.
 def running() -> list[psutil.Process]:
     """Return the running programs of this installation."""
     myself = psutil.Process()
     own = {myself.pid, *(parent.pid for parent in myself.parents())}
-    home = HOME.resolve()
+    places = (HOME.resolve(), mac_app.INSTALLED.resolve())
     return [
         process
         for process in psutil.process_iter(["exe", "cmdline"])
-        if process.pid not in own and Path(process.info["exe"] or "").is_relative_to(home)
+        if process.pid not in own
+        and any(Path(process.info["exe"] or "").is_relative_to(place) for place in places)
     ]
 
 

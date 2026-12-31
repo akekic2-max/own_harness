@@ -56,8 +56,8 @@ def install() -> None:
     window.show(url)
 
 
-# Das macht das Symbol im Startmenü. Nach dem Einschalten des Geräts startet die Harness vielleicht
-# gerade erst, dann wartet das Fenster auf sie. Kommt sie nicht, zeigt es das auch.
+# Das macht das Symbol unter Windows und Linux. Nach dem Einschalten des Geräts startet die Harness
+# vielleicht gerade erst, dann wartet das Fenster auf sie. Kommt sie nicht, zeigt es das auch.
 def open_app() -> None:
     """Open the interface in its own window; start the harness first if it is stopped."""
     if not services.answering():

@@ -1,15 +1,15 @@
-"""The icon of the app in the Start menu and on the desktop (Windows only)."""
+"""The icon the person clicks to open the app, on every system."""
 
 import logging
 import os
 import subprocess
 from pathlib import Path
 
-from harness_device.places import APP, WINDOWS
+from harness_device import linux_menu, mac_app
+from harness_device.places import APP, MAC, WINDOWS
 from harness_device.registry import read_text
 from harness_device.window import OPEN_ARGUMENTS, OPEN_PROGRAM
 
-_NAME = "Marketing Harness"
 # Hier merkt sich Windows, wo Startmenü und Desktop liegen. Mit OneDrive ist das oft ein anderer
 # Ordner als sonst.
 _FOLDERS = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
@@ -28,30 +28,43 @@ $link.Save()
 log = logging.getLogger("harness")
 
 
-# Ohne Symbol läuft die Harness trotzdem. Ein Fehler wird deshalb nur gemeldet und hält nichts auf.
+# Auf dem Mac ist die App selbst das Symbol. Sie muss zur Version passen, darum richtet versions.py
+# sie ein. Ohne Symbol läuft die Harness trotzdem. Ein Fehler wird deshalb nur gemeldet und hält
+# nichts auf.
 def add(*places: str) -> None:
-    """Put the icon in these places."""
-    for place in places if WINDOWS else ():
+    """Put the icon in these places on Windows, or in the app menu on Linux."""
+    if MAC:
+        return
+    if not WINDOWS:
+        linux_menu.add()
+        return
+    for place in places:
         try:
             _write(_link(place))
         except (OSError, subprocess.SubprocessError) as error:
             log.warning("Symbol ließ sich nicht anlegen (%s): %s", place, error)
 
 
-# Wer von einer Version ohne eigenes Fenster kommt, hat noch keinen Eintrag im Startmenü.
+# Wer von einer Version ohne eigenes Fenster kommt, hat noch keinen Eintrag im Startmenü. Unter
+# Linux wird er jedes Mal neu geschrieben, das ist einfacher als nachzusehen.
 def add_missing() -> None:
     """Put the icon in the Start menu if it is not there yet."""
-    if WINDOWS and not _link(START_MENU).exists():
+    if not WINDOWS or not _link(START_MENU).exists():
         add(START_MENU)
 
 
 def remove() -> None:
     """Remove the icon everywhere."""
-    for place in (START_MENU, DESKTOP) if WINDOWS else ():
-        try:
-            _link(place).unlink(missing_ok=True)
-        except OSError as error:
-            log.warning("Symbol ließ sich nicht löschen (%s): %s", place, error)
+    try:
+        if MAC:
+            mac_app.remove()
+        elif WINDOWS:
+            for place in (START_MENU, DESKTOP):
+                _link(place).unlink(missing_ok=True)
+        else:
+            linux_menu.remove()
+    except OSError as error:
+        log.warning("Symbol ließ sich nicht löschen: %s", error)
 
 
 def _link(place: str) -> Path:
@@ -60,7 +73,7 @@ def _link(place: str) -> Path:
     folder = read_text(winreg.HKEY_CURRENT_USER, _FOLDERS, place)
     if folder is None:
         raise FileNotFoundError(place)
-    return Path(folder) / f"{_NAME}.lnk"
+    return Path(folder) / f"{mac_app.NAME}.lnk"
 
 
 # Das Ziel ist immer derselbe Ordner, egal welche Version läuft. So funktioniert auch eine Kopie des

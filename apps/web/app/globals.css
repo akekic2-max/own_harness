@@ -180,6 +180,11 @@
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
+  /* Auf dem Mac liegen die Fensterknöpfe oben links. Leiste und Liste rücken darum etwas nach unten. In
+     schmalen Fenstern beginnen dort die Tabs, sie rücken nach rechts. */
+  --mac-buttons-width: 0px;
+  --mac-buttons-height: 0px;
+
   /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
   --tabs-height: max(2.25rem, var(--titlebar-height));
 }

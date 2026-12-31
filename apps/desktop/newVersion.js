@@ -36,12 +36,11 @@ function otherInstalledVersion() {
 const programIn = (folder) => join(folder, relative(ownVersion, process.execPath));
 
 // Die letzten drei Angaben sind der Ordner des Fensters, der Befehl zum Öffnen und die Adresse, siehe
-// apps/device/harness_device/window.py.
+// apps/device/harness_device/window.py. Auf dem Mac liegt die App immer am selben Ort und findet beides selbst,
+// siehe macApp.js.
 function restartWith(folder) {
   const desktop = join(folder, "apps/desktop");
-  app.relaunch({
-    execPath: programIn(folder),
-    args: [...process.argv.slice(1, -3), desktop, ...process.argv.slice(-2)],
-  });
+  const args = [...process.argv.slice(1, -3), desktop, ...process.argv.slice(-2)];
+  app.relaunch(process.platform === "darwin" ? { args: [] } : { execPath: programIn(folder), args });
   app.quit();
 }

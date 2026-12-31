@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -26,6 +27,7 @@ UPDATE_STATUS = HOME / "update-status.json"
 STOP_REQUEST = HOME / "stop-request"
 
 WINDOWS = os.name == "nt"
+MAC = sys.platform == "darwin"
 
 
 def script(venv: Path, name: str) -> Path:

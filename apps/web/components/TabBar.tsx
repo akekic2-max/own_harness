@@ -57,7 +57,7 @@ export function TabBar(props: Props) {
   return (
     <nav
       aria-label={t("common.tabs.label")}
-      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-end gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-4"
+      className="relative z-1 -mb-px flex h-[calc(var(--tabs-height)+1px)] shrink-0 items-end gap-1 pr-[calc(0.5rem+var(--window-buttons))] pl-[calc(1rem+var(--mac-buttons-width))] md:pl-4"
     >
       <ul ref={list} className="flex h-8 min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
         {tabs.map((tab) => {
