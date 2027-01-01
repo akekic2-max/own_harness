@@ -22,7 +22,7 @@ export function AreaNav(props: {
   const { current, waitingGoals, pendingApprovals, onOpen } = props;
   const item = (area: NavArea) => ({ current: area === current, onClick: () => onOpen(area) });
   return (
-    <nav aria-label={t("common.sidebar.areas")} className="space-y-0.5 max-md:pointer-coarse:hidden">
+    <nav aria-label={t("common.sidebar.areas")} className="max-md:pointer-coarse:hidden">
       <AreaRow {...item("chats")} icon={<ChatIcon />} label={t("common.sidebar.chats")} />
       <AreaRow
         {...item("approvals")}
@@ -63,7 +63,7 @@ export function AreaRow(props: {
       onClick={props.onClick}
       aria-current={props.current ? "page" : undefined}
       aria-label={count > 0 ? `${props.label}, ${props.countLabel}` : props.label}
-      className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium hover:bg-hover aria-[current=page]:bg-picked-area [&>svg]:size-5"
+      className="flex h-9.5 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium hover:bg-hover aria-[current=page]:bg-picked-area aria-[current=page]:font-semibold [&>svg]:size-5"
     >
       {props.icon}
       <span className="flex-1">{props.label}</span>

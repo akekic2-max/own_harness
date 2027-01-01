@@ -104,18 +104,19 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
       figure={bot.figure}
       color={bot.color}
       working={busy === "draft"}
-      className="h-20 w-20 shrink-0"
+      className="h-21 w-21 shrink-0"
     />
   );
   return (
     <OverlayWindow
       label={t("agent.new.title")}
       onClose={onClose}
-      width="max-w-[52rem]"
+      // Im letzten Schritt führt „Zurück“ weiter, davor bricht das Kreuz ab.
+      closable={step < 3}
       scrollKey={`${step}-${current}`}
     >
-      <div className="relative">
-        {step > 1 && (
+      <div className="relative flex flex-1 flex-col">
+        {step === 2 && (
           <BackButton onClick={goBack} disabled={busy !== null} className="mb-5">
             {t("agent.new.back")}
           </BackButton>
@@ -155,6 +156,7 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
             busy={busy === "questions" ? null : busy}
             error={error}
             onChange={(patch) => setBot((old) => ({ ...old, ...patch }))}
+            onBack={goBack}
             onCreate={createAgent}
             onRedraft={() => void loadDraft()}
           />

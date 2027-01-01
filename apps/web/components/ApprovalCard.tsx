@@ -134,18 +134,20 @@ type ButtonProps = {
 /** Die Entscheidung. „Erlauben“ steht ganz rechts. */
 export function ApprovalButtons({ approval, disabled, onDecide, onForm }: ButtonProps) {
   const { t } = useT();
+  const secondary = "btn-secondary btn-large";
+  const primary = "btn-primary btn-large";
   const button = { type: "button", disabled } as const;
   return (
     <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:*:flex-1">
       {approval.args.length > 0 && (
-        <button {...button} onClick={() => onForm("edit")} className="btn-secondary">
+        <button {...button} onClick={() => onForm("edit")} className={secondary}>
           {t("chat.approval.edit")}
         </button>
       )}
-      <button {...button} onClick={() => onDecide({ decision: "rejected" })} className="btn-secondary">
+      <button {...button} onClick={() => onDecide({ decision: "rejected" })} className={secondary}>
         {t("chat.approval.reject")}
       </button>
-      <button {...button} onClick={() => onDecide({ decision: "approved" })} className="btn-primary">
+      <button {...button} onClick={() => onDecide({ decision: "approved" })} className={primary}>
         {t("chat.approval.allow")}
       </button>
     </div>

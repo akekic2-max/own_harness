@@ -8,6 +8,7 @@ import { currentPc, isAgentElsewhere, usesOtherPc } from "@/lib/pcs";
 import { useMe } from "@/lib/me";
 import { useUpdate } from "@/lib/useUpdate";
 import { RefreshIcon } from "./Icons";
+import { settingsHeading } from "./ui";
 
 /**
  * Updates für dieses Gerät und, wenn die Bots auf einem anderen PC oder Server laufen, auch für diesen. Auf dem Handy ist
@@ -18,7 +19,7 @@ export function UpdateTab() {
   const me = useMe();
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold">{t("common.settings.tab.update")}</h3>
+      <h3 className={settingsHeading}>{t("common.settings.tab.update")}</h3>
       {!isOpenedRemotely() && <UpdateCard place="device" />}
       {(me.team || isAgentElsewhere()) && me.is_admin && <UpdateCard place="server" />}
     </div>

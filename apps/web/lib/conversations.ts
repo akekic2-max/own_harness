@@ -30,13 +30,17 @@ export function listConversations(
     key: group.id,
     kind: "group",
     group,
-    members: agents.filter((agent) => group.members.includes(agent.id)),
+    members: groupMembers(group, agents),
     updatedAt: group.updated_at,
   }));
   return [...groupChats, ...bots].sort((a, b) =>
     (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
   );
 }
+
+/** Die Bots einer Gruppe in der Reihenfolge, in der sie dazukamen. */
+export const groupMembers = (group: Group, agents: Agent[]): Agent[] =>
+  group.members.flatMap((id) => agents.find((agent) => agent.id === id) ?? []);
 
 /** Eine Nachricht als eine Zeile ohne die Zeichen, mit denen Bots Text gestalten. */
 export function oneLine(content: string): string {

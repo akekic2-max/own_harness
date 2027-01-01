@@ -8,7 +8,7 @@ import { formatDate } from "./shared";
 export function Entry({ text }: { text: string }) {
   const { body, source } = splitSource(text);
   return (
-    <div className="prose-quiet-code max-w-[46rem] wrap-anywhere">
+    <div className="prose-quiet-code wrap-anywhere">
       <Markdown text={body} />
       {source && <SourceLine source={source} />}
     </div>

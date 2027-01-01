@@ -253,6 +253,9 @@ export type AgentDraft = {
   instructions: string;
 };
 
+/** Was sich an einem Bot ändern lässt. Die Kurzbeschreibung nur bei einem eigenen. */
+export type AgentPatch = { name?: string; tagline?: string; figure?: string };
+
 export type NewAgentPayload = {
   name: string;
   tagline: string;
@@ -385,6 +388,8 @@ export type Message = {
   media?: MediaItem[] | null;
   consults?: Consult[] | null;
   approvals?: Approval[] | null;
+  /** Fehlt bei einer Nachricht, die gerade erst geschrieben wurde. */
+  created_at?: string;
 };
 
 export type GroupLastMessage = {
@@ -803,7 +808,7 @@ export const api = {
     request<Provider[]>(`/api/providers${refresh ? "?refresh=true" : ""}`),
   setModel: (agentId: string, choice: ModelChoice) =>
     request<ModelChoice>(`/api/agents/${agentId}/model`, json("PUT", choice)),
-  updateAgent: (agentId: string, patch: { name?: string; figure?: string }) =>
+  updateAgent: (agentId: string, patch: AgentPatch) =>
     request<Agent>(`/api/agents/${agentId}`, json("PATCH", patch)),
   uploadAvatar: async (agentId: string, file: File) =>
     request<Agent>(

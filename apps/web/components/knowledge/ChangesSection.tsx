@@ -4,18 +4,20 @@ import { useMemo } from "react";
 import { api, type Agent, type FachwissenEntry, type KnowledgeChange } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { formatRelative } from "@/lib/dates";
+import { formatDay, formatRelative } from "@/lib/dates";
+import { ListRow } from "../ListRow";
 import { BotIcon } from "./BotIcon";
 import { ChangeDetails } from "./ChangeDetails";
-import { ListRow, ListSection } from "./ListSection";
+import { ListSection } from "./ListSection";
+import { RevertButton } from "./RevertButton";
 import { TopicText } from "./TopicText";
 import { groupChanges, type ChangedItem } from "./groupChanges";
 import { useLoaded } from "./useLoaded";
 
-const ACTIONS: Record<KnowledgeChange["action"], { label: MessageKey; color: string }> = {
-  created: { label: "knowledge.curator.action.created", color: "text-success" },
-  updated: { label: "knowledge.curator.action.updated", color: "text-fg" },
-  deleted: { label: "knowledge.curator.action.deleted", color: "text-danger" },
+const ACTIONS: Record<KnowledgeChange["action"], MessageKey> = {
+  created: "knowledge.curator.action.created",
+  updated: "knowledge.curator.action.updated",
+  deleted: "knowledge.curator.action.deleted",
 };
 
 const loadTopics = () => api.fachwissen();
@@ -44,7 +46,6 @@ export function ChangesSection({ version, ...props }: Props) {
   return (
     <ListSection
       title={t("knowledge.curator.changes")}
-      hint={t("knowledge.learned.changesHint")}
       items={items}
       error={
         (topics.error && t("knowledge.fachwissen.loadError", { error: topics.error })) ||
@@ -68,34 +69,33 @@ function ItemRow({ item, agents, onChanged }: Omit<Props, "version"> & { item: C
   const title = item.title ?? t("knowledge.rules.title");
   const latest = item.changes[0];
   const bots = item.agents.map((bot) => bot.name).join(", ");
-  const parts = [latest && <ActionLabel key="action" change={latest} />, bots].filter(Boolean);
+  const date = formatDay(item.date, locale);
   return (
     <ListRow
-      icon={<BotIcon agent={agents.find((agent) => item.agents.some((bot) => bot.id === agent.id))} />}
-      title={title}
-      line={
-        <>
-          {parts[0]}
-          {parts[1] && " · "}
-          {parts[1]}
-        </>
+      icon={
+        <BotIcon agent={agents.find((agent) => item.agents.some((bot) => bot.id === agent.id))} size={48} />
       }
-      meta={formatRelative(item.date, locale)}
+      title={title}
+      line={bots ? t("knowledge.learned.from", { name: bots, date }) : date}
+      meta={latest && t(actionOf(latest))}
+      action={latest && !latest.reverted_at && <RevertButton change={latest} title={title} onChanged={onChanged} />}
     >
       {() => (
         <div className="space-y-4">
           {item.topic && <TopicText topic={item.topic} />}
           {item.changes.length > 0 && (
             <ul>
-              {item.changes.map((change) => (
+              {item.changes.map((change, index) => (
                 <ListRow
                   key={change.id}
                   title={change.reason}
-                  line={<ActionLabel change={change} />}
+                  line={t(actionOf(change))}
                   meta={formatRelative(change.created_at, locale)}
                   startOpen={!item.topic && item.changes.length === 1}
                 >
-                  {() => <ChangeDetails change={change} title={title} onChanged={onChanged} />}
+                  {() => (
+                    <ChangeDetails change={change} title={title} canRevert={index > 0} onChanged={onChanged} />
+                  )}
                 </ListRow>
               ))}
             </ul>
@@ -106,9 +106,5 @@ function ItemRow({ item, agents, onChanged }: Omit<Props, "version"> & { item: C
   );
 }
 
-function ActionLabel({ change }: { change: KnowledgeChange }) {
-  const { t } = useT();
-  if (change.reverted_at) return <span>{t("knowledge.curator.reverted")}</span>;
-  const { label, color } = ACTIONS[change.action];
-  return <span className={`font-medium ${color}`}>{t(label)}</span>;
-}
+const actionOf = (change: KnowledgeChange): MessageKey =>
+  change.reverted_at ? "knowledge.curator.reverted" : ACTIONS[change.action];

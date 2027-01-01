@@ -5,8 +5,9 @@ import { useT } from "@/lib/i18n";
 import { RenamableRow, roomForActions } from "./EditableRow";
 import { ClockIcon, PlusIcon } from "./Icons";
 import { useFloatingMenu } from "./useFloatingMenu";
+import { tabAction } from "./ui";
 
-/** Knopf „Verlauf“ oben im Chat. Er zeigt alle Chats mit diesem Bot. */
+/** Knopf „Verlauf“, am Computer neben den Tabs und auf dem Handy oben im Chat. Er zeigt alle Chats mit diesem Bot. */
 export function ChatHistory(props: {
   chats: Chat[];
   chatId: string | null;
@@ -24,11 +25,11 @@ export function ChatHistory(props: {
         type="button"
         onClick={() => (open ? close() : show())}
         aria-expanded={open}
-        className="btn-secondary max-sm:px-2.5 flex items-center gap-2"
+        className={`${tabAction} max-md:h-10 max-md:px-2.5 max-md:text-fg`}
       >
         <ClockIcon className="h-5 w-5" />
-        {/* Auf dem Handy reicht das Symbol, sonst bliebe für den Namen des Bots zu wenig Platz. */}
-        <span className="max-sm:sr-only">{t("common.chat.history")}</span>
+        {/* In schmalen Fenstern reicht das Symbol, sonst bliebe für Namen und Tabs zu wenig Platz. */}
+        <span className="max-lg:sr-only">{t("common.chat.history")}</span>
       </button>
       {position && (
         <div

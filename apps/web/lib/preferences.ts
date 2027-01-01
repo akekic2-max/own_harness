@@ -8,9 +8,9 @@ export type Preferences = {
   width: "normal" | "wide";
   sendKey: "enter" | "ctrl-enter";
   panelOpen: boolean;
-  panelWidth: number;
-  /** Breite der Vorschau rechts neben dem Chat. */
-  previewWidth: number;
+  groupWidth: number;
+  /** Breite der Vorschau und der Bibliothek rechts neben dem Chat. */
+  sideWidth: number;
   language: "de" | "en";
 };
 
@@ -20,8 +20,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   width: "normal",
   sendKey: "enter",
   panelOpen: true,
-  panelWidth: 320,
-  previewWidth: 560,
+  groupWidth: 300,
+  sideWidth: 652,
   language: "de",
 };
 

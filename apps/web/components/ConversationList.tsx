@@ -39,7 +39,7 @@ export function ConversationList(props: Props) {
   }, [props.revealKey]);
 
   const rows = (items: Conversation[]) => (
-    <ul className="space-y-0.5">
+    <ul>
       {items.map((item) =>
         item.kind === "bot" ? (
           <BotRow key={item.key} {...props} item={item} />
@@ -50,7 +50,7 @@ export function ConversationList(props: Props) {
     </ul>
   );
   return (
-    <div ref={root} className="space-y-5">
+    <div ref={root}>
       {waiting.length > 0 && (
         <section>
           <h2 className={sectionHeading}>{t("common.sidebar.waitingChats")}</h2>
@@ -83,7 +83,7 @@ function BotRow({ item, ...props }: Props & { item: Conversation & { kind: "bot"
       onDelete={agent.owned ? () => props.onDeleteAgent(agent) : undefined}
     >
       <Row
-        figure={<Avatar agent={agent} size="list" />}
+        figure={<Avatar agent={agent} size={44} />}
         name={agent.name}
         line={working ? t("common.agent.working") : (waitingFor ?? (lastText || agentTask(agent)))}
         strong={!working && waitingFor !== null}
@@ -146,22 +146,22 @@ function Row(props: {
       onClick={props.onSelect}
       onDoubleClick={props.onDoubleClick}
       aria-current={props.current ? "page" : undefined}
-      className="flex h-17 min-w-0 md:h-15 flex-1 items-center gap-3 rounded-xl px-3 text-left hover:bg-hover aria-[current=page]:bg-picked"
+      className="flex h-17 min-w-0 md:h-15 flex-1 items-center gap-2.75 rounded-xl pr-3 pl-2.25 text-left hover:bg-hover aria-[current=page]:bg-picked"
     >
       {props.figure}
       <span className={`min-w-0 flex-1 ${roomForActions}`}>
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-base leading-tight font-semibold">
+          <span className="min-w-0 flex-1 truncate text-[1.03125rem] leading-[1.3] font-semibold">
             {props.name}
           </span>
           {/* Die Zeit macht den Knöpfen Platz. */}
           {props.updatedAt && (
-            <time dateTime={props.updatedAt} className="shrink-0 text-xs text-fg-muted row-active:hidden">
+            <time dateTime={props.updatedAt} className="shrink-0 text-[0.875rem] text-fg-muted row-active:hidden">
               {formatShort(props.updatedAt, locale)}
             </time>
           )}
         </span>
-        <span className={`block truncate text-sm ${props.strong ? "" : "text-fg-muted"}`}>
+        <span className={`block truncate text-sm leading-[1.3] ${props.strong ? "" : "text-fg-muted"}`}>
           {props.line}
         </span>
       </span>

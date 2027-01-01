@@ -4,15 +4,19 @@ import { useState } from "react";
 import { api, type Agent, type Flag, type FlagKind } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { formatRelative } from "@/lib/dates";
+import { questionCard } from "../ui";
+import { ListRow } from "../ListRow";
 import { BotIcon } from "./BotIcon";
-import { ListRow, ListSection, quietButton } from "./ListSection";
+import { ListSection } from "./ListSection";
 import { useLoaded } from "./useLoaded";
+import { StatusText } from "../StatusText";
+import { useSubmit } from "../useSubmit";
 
 /** Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. */
-const KINDS: Record<FlagKind, { label: MessageKey; color: string }> = {
-  fehlt: { label: "knowledge.flags.kind.missing", color: "text-warning" },
-  falsch: { label: "knowledge.flags.kind.wrong", color: "text-danger" },
-  widerspruch: { label: "knowledge.flags.kind.contradiction", color: "text-danger" },
+const KINDS: Record<FlagKind, MessageKey> = {
+  fehlt: "knowledge.flags.kind.missing",
+  falsch: "knowledge.flags.kind.wrong",
+  widerspruch: "knowledge.flags.kind.contradiction",
 };
 
 const loadOpen = () => api.knowledgeFlags("offen");
@@ -23,40 +27,74 @@ const loadClosed = async () => {
 const when = (flag: Flag) => flag.resolved_at ?? flag.created_at;
 
 type Props = { agents: Agent[]; version: number; onChanged: () => void };
+type RowProps = Omit<Props, "version"> & { flag: Flag };
 
-/** What bots found missing or wrong. Closed reports only appear when someone asks for them. */
-export function FlagsSection(props: Props) {
+/** Was den Bots fehlt oder sich widerspricht, je eine Karte oben auf der Seite. */
+export function OpenFlags({ version, ...props }: Props) {
   const { t } = useT();
-  const [showClosed, setShowClosed] = useState(false);
-  const open = useLoaded(loadOpen, props.version);
+  const open = useLoaded(loadOpen, version);
+  if (!open.error && !open.data?.length) return null;
   return (
-    <>
-      <ListSection
-        title={t("knowledge.learned.missing")}
-        hint={t("knowledge.flags.hint")}
-        items={open.data}
-        error={open.error && t("knowledge.flags.loadError", { error: open.error })}
-        onRetry={open.retry}
-        empty={t("knowledge.flags.empty.open")}
-        footer={
-          !showClosed && (
-            <button type="button" onClick={() => setShowClosed(true)} className={quietButton}>
-              {t("knowledge.flags.showClosed")}
-            </button>
-          )
-        }
-      >
-        {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
-      </ListSection>
-      {showClosed && <ClosedFlags {...props} />}
-    </>
+    <ListSection
+      items={open.data}
+      error={open.error && t("knowledge.flags.loadError", { error: open.error })}
+      onRetry={open.retry}
+      empty=""
+      firstRows={2}
+    >
+      {(flag) => <FlagCard key={flag.id} flag={flag} {...props} />}
+    </ListSection>
   );
 }
 
-/** Erledigte und verworfene Meldungen in einer Liste, die neueste zuerst. */
-function ClosedFlags(props: Props) {
+/** Eine offene Meldung. Woher sie stammt und was der Bot vorschlägt, kommt auf Wunsch dazu. */
+function FlagCard({ flag, agents, onChanged }: RowProps) {
   const { t } = useT();
-  const closed = useLoaded(loadClosed, props.version);
+  const [showSource, setShowSource] = useState(false);
+  const details = detailsOf(flag).filter((entry) => entry.key !== "description");
+  return (
+    <li className={`mb-2 last:mb-0 ${questionCard}`}>
+      <BotIcon agent={agents.find((entry) => entry.id === flag.agent_id)} size={84} />
+      <div className="min-w-0 flex-1">
+        <p>{t(KINDS[flag.kind], { name: flag.agent_name })}</p>
+        <h2 className="mt-0.5 mb-1.5 max-w-170 text-question font-semibold wrap-anywhere">{flag.topic}</h2>
+        <p className="wrap-anywhere whitespace-pre-wrap">{flag.description}</p>
+        {showSource && <Details entries={details} />}
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          {details.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSource(!showSource)}
+              aria-expanded={showSource}
+              className="btn-secondary"
+            >
+              {t(showSource ? "knowledge.flags.hideSource" : "knowledge.flags.showSource")}
+            </button>
+          )}
+          <FlagAction flag={flag} onChanged={onChanged} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Erledigte und verworfene Meldungen in einer Liste, die neueste zuerst. Sie erscheint erst auf Wunsch. */
+export function ClosedFlags({ version, ...props }: Props) {
+  const { t } = useT();
+  const [shown, setShown] = useState(false);
+  if (!shown) {
+    return (
+      <button type="button" onClick={() => setShown(true)} className="btn-quiet -ml-3 self-start">
+        {t("knowledge.flags.showClosed")}
+      </button>
+    );
+  }
+  return <ClosedList version={version} {...props} />;
+}
+
+function ClosedList({ version, ...props }: Props) {
+  const { t } = useT();
+  const closed = useLoaded(loadClosed, version);
   return (
     <ListSection
       title={t("knowledge.flags.closed")}
@@ -65,47 +103,27 @@ function ClosedFlags(props: Props) {
       onRetry={closed.retry}
       empty={t("knowledge.flags.empty.closed")}
     >
-      {(flag) => <FlagRow key={flag.id} flag={flag} {...props} />}
+      {(flag) => <ClosedRow key={flag.id} flag={flag} {...props} />}
     </ListSection>
   );
 }
 
-/** Eine Meldung. Aufgeklappt stehen Beschreibung, Vorschlag und Quelle da. */
-function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
+/** Eine abgeschlossene Meldung. Aufgeklappt stehen Beschreibung, Vorschlag und Quelle da. */
+function ClosedRow({ flag, agents, onChanged }: RowProps) {
   const { t, locale } = useT();
-  const kind = KINDS[flag.kind];
-  const state = {
-    offen: { label: t(kind.label), color: kind.color },
-    erledigt: { label: t("knowledge.flags.filter.done"), color: "text-success" },
-    verworfen: { label: t("knowledge.flags.filter.discarded"), color: "" },
-  }[flag.status];
-  const details = [
-    { label: t("knowledge.flags.description"), text: flag.description },
-    { label: t("knowledge.flags.suggestion"), text: flag.suggestion },
-    { label: t("knowledge.flags.sourceLabel"), text: flag.source },
-    { label: t("knowledge.flags.curatorNote"), text: flag.curator_note },
-  ].filter((entry) => entry.text);
   return (
     <ListRow
-      icon={<BotIcon agent={agents.find((entry) => entry.id === flag.agent_id)} />}
+      icon={<BotIcon agent={agents.find((entry) => entry.id === flag.agent_id)} size={48} />}
       title={flag.topic}
-      line={
-        <>
-          <span className={`font-medium ${state.color}`}>{state.label}</span> · {flag.agent_name}
-        </>
-      }
-      meta={formatRelative(when(flag), locale)}
+      line={t(KINDS[flag.kind], { name: flag.agent_name })}
+      meta={[
+        t(flag.status === "erledigt" ? "knowledge.flags.filter.done" : "knowledge.flags.filter.discarded"),
+        formatRelative(when(flag), locale),
+      ].join(", ")}
     >
       {() => (
         <div className="space-y-4">
-          <dl className="max-w-[46rem] space-y-3">
-            {details.map((entry) => (
-              <div key={entry.label}>
-                <dt className="text-xs text-fg-subtle">{entry.label}</dt>
-                <dd className="leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.text}</dd>
-              </div>
-            ))}
-          </dl>
+          <Details entries={detailsOf(flag)} />
           {flag.status !== "erledigt" && <FlagAction flag={flag} onChanged={onChanged} />}
         </div>
       )}
@@ -113,33 +131,54 @@ function FlagRow({ flag, agents, onChanged }: Props & { flag: Flag }) {
   );
 }
 
+type Detail = { key: "description" | "suggestion" | "sourceLabel" | "curatorNote"; text: string };
+
+/** Was zu einer Meldung bekannt ist. Leere Angaben fallen heraus. */
+const detailsOf = (flag: Flag): Detail[] =>
+  (
+    [
+      { key: "description", text: flag.description },
+      { key: "suggestion", text: flag.suggestion },
+      { key: "sourceLabel", text: flag.source },
+      { key: "curatorNote", text: flag.curator_note },
+    ] as const
+  ).flatMap(({ key, text }) => (text ? [{ key, text }] : []));
+
+function Details({ entries }: { entries: Detail[] }) {
+  const { t } = useT();
+  return (
+    <dl className="mt-3 max-w-[46rem] space-y-3">
+      {entries.map(({ key, text }) => (
+        <div key={key}>
+          <dt className="text-sm text-fg-muted">{t(`knowledge.flags.${key}`)}</dt>
+          <dd className="wrap-anywhere whitespace-pre-wrap">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Verwirft eine offene Meldung oder öffnet eine verworfene wieder. */
 function FlagAction({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
   const { t } = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { saving, hint, submit } = useSubmit();
   const isOpen = flag.status === "offen";
-  async function change() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.updateFlag(flag.id, isOpen ? "verworfen" : "offen");
-      onChanged();
-    } catch (failure) {
-      setError((failure as Error).message);
-      setBusy(false);
-    }
-  }
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" onClick={() => void change()} disabled={busy} className="btn-secondary">
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          void submit(async () => {
+            await api.updateFlag(flag.id, isOpen ? "verworfen" : "offen");
+            onChanged();
+          })
+        }
+        disabled={saving}
+        className={isOpen ? "btn-quiet text-fg!" : "btn-secondary"}
+      >
         {t(isOpen ? "knowledge.flags.dismiss" : "knowledge.flags.reopen")}
       </button>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </div>
+      <StatusText hint={hint} />
+    </>
   );
 }

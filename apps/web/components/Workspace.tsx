@@ -19,7 +19,7 @@ import { needsPerson } from "@/components/goals/groups";
 import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
-import { PanelIcon } from "@/components/Icons";
+import { BotIcon, PanelIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
@@ -27,13 +27,13 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsWindow, type SettingsTab } from "@/components/SettingsWindow";
 import { Sidebar } from "@/components/Sidebar";
 import { SidebarFooter } from "@/components/SidebarFooter";
-import { PREVIEW_SIZE, SidePane } from "@/components/SidePane";
-import { TabBar } from "@/components/TabBar";
+import { WORK_SIZE, SidePane } from "@/components/SidePane";
+import { TabAction, TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatSurface, iconButton, withoutTabs } from "@/components/ui";
+import { chatSurface, withoutTabs } from "@/components/ui";
 import { api, type Message } from "@/lib/api";
-import { actionTitle, hasPreview } from "@/lib/approvals";
+import { hasPreview, waitingLine } from "@/lib/approvals";
 import { agentTask, listConversations } from "@/lib/conversations";
 import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
@@ -247,16 +247,18 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const waitingBots = new Map([
     // Ziele beantwortet man am Computer, auf dem Handy gibt es sie nicht.
     ...(handheld ? [] : waitingGoals).map((id) => [id, t("common.sidebar.asksGoal")] as const),
-    ...approvals.open.map((item) => [item.agent_id, actionTitle(item)] as const),
+    ...approvals.open.map((item) => [item.agent_id, waitingLine(item)] as const),
   ]);
 
+  // Ein neuer Chat ist ruhig und leer: nur der Bot und gleich darunter das Eingabefeld.
+  const emptyChat = !phone && !activeGroup && !toolsOpen && !ws.loading && ws.messages.length === 0;
   // Was rechts neben dem Chat steht: die Vorschau einer Freigabe, sonst die Bibliothek. Auf dem Handy liegt beides
   // über dem Chat und kommt darum erst, wenn man es antippt.
   const previewable = (wide || phone) && !toolsOpen ? openApprovals(ws.messages) : [];
   const chosen =
     previewable.find((item) => item.id === chosenApproval) ?? (phone ? undefined : previewable[0]);
   const preview = chosen?.id === closedPreview ? undefined : chosen;
-  const showLibrary = phone ? libraryOpen : !toolsOpen && !preview && panelOpen;
+  const showLibrary = phone ? libraryOpen : !toolsOpen && !preview && panelOpen && !emptyChat;
   function closePreview() {
     if (phone) return setChosenApproval(null);
     setClosedPreview(preview?.id ?? null);
@@ -277,6 +279,18 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     setLibraryOpen(false);
     if (!phone) update({ panelOpen: false });
   };
+  // Am Computer steht der Verlauf neben den Tabs, auf dem Handy im Kopf des Chats.
+  const history = (
+    <ChatHistory
+      chats={ws.chats}
+      chatId={ws.chatId}
+      onNew={() => openPlace(chatPlace(agent.id))}
+      onSelect={openChat}
+      onRename={(id, title) => void ws.renameChat(id, title)}
+      onDelete={deleteChat}
+    />
+  );
+
   const phoneArea = area === "approvals" || area === "settings" ? area : "chats";
   const showBottomBar = phoneArea !== "chats" || (homeOpen && !area && !newGroupOpen && !tourOpen);
 
@@ -320,6 +334,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         showArea("settings");
       }}
       onOpenSettings={() => showArea("settings")}
+      inSettings={area === "settings"}
     />
   );
 
@@ -399,7 +414,35 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               }}
               onClose={(tab) => tabs.close((item) => item.key === tab.key)}
               onNew={() => tabs.add(chatPlace(agent.id))}
-            />
+            >
+              {activeGroup ? (
+                <TabAction
+                  icon={<BotIcon className="h-5 w-5" />}
+                  text={t("common.tabs.bots")}
+                  label={t("chat.group.toggleBots")}
+                  expanded={groupPanelOpen}
+                  onClick={() => setGroupPanelOpen((open) => !open)}
+                />
+              ) : (
+                <>
+                  <TabAction
+                    icon={<BotIcon className="h-5 w-5" />}
+                    text={t("common.tabs.bot")}
+                    label={t("common.agent.editAria", { name: agent.name })}
+                    onClick={() => showArea("agent")}
+                  />
+                  {history}
+                  {!showLibrary && !preview && !emptyChat && (
+                    <TabAction
+                      icon={<PanelIcon className="h-5 w-5" />}
+                      text={t("common.tabs.library")}
+                      label={t("common.agent.toggleDetails")}
+                      onClick={() => update({ panelOpen: true })}
+                    />
+                  )}
+                </>
+              )}
+            </TabBar>
           ) : (
             // Hält den oberen Rand frei. Im App-Fenster liegen dort die Fensterknöpfe.
             <div className="h-(--tabs-height) shrink-0 max-md:hidden" />
@@ -430,35 +473,17 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                     </div>
                   ) : (
                     <ChatHeader
-                      figure={<Avatar agent={agent} size="list" />}
+                      figure={<Avatar agent={agent} size={44} />}
                       title={agent.name}
                       text={agentTask(agent)}
                       openLabel={t("common.agent.editAria", { name: agent.name })}
                       onOpen={() => showArea("agent")}
                       onBack={() => setHomeOpen(true)}
                     >
-                      <ChatHistory
-                        chats={ws.chats}
-                        chatId={ws.chatId}
-                        onNew={() => openPlace(chatPlace(agent.id))}
-                        onSelect={openChat}
-                        onRename={(id, title) => void ws.renameChat(id, title)}
-                        onDelete={deleteChat}
-                      />
-                      {!showLibrary && !preview && (
-                        <button
-                          type="button"
-                          aria-label={t("common.agent.toggleDetails")}
-                          title={t("common.agent.toggleDetails")}
-                          onClick={() => update({ panelOpen: true })}
-                          className={`max-md:hidden ${iconButton}`}
-                        >
-                          <PanelIcon className="h-5 w-5" />
-                        </button>
-                      )}
+                      {history}
                     </ChatHeader>
                   )}
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className={`min-h-0 overflow-y-auto ${emptyChat ? "mt-auto" : "flex-1"}`}>
                     {toolsOpen ? (
                       <ToolsView agent={agent} agents={ws.agents} onSelectAgent={selectAgent} />
                     ) : (
@@ -484,6 +509,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                     )}
                   </div>
                   {!toolsOpen && (
+                    <div className={emptyChat ? "mx-auto mb-auto w-full max-w-[45rem]" : ""}>
                     <Composer
                       key={draftKey}
                       draftKey={draftKey}
@@ -498,6 +524,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                       providers={providers}
                       onModelChange={(choice) => void ws.setModel(choice)}
                     />
+                    </div>
                   )}
                 </>
               )}
@@ -505,9 +532,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             {!activeGroup && preview && !phone && (
               <SidePane
                 label={t("chat.approval.preview", { action: preview.action })}
-                size={PREVIEW_SIZE}
-                width={prefs.previewWidth}
-                onResize={(previewWidth) => update({ previewWidth })}
+                size={WORK_SIZE}
+                width={prefs.sideWidth}
+                onResize={(sideWidth) => update({ sideWidth })}
               >
                 {previewContent}
               </SidePane>
@@ -517,16 +544,17 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                 agent={agent}
                 libraryTick={ws.libraryTick}
                 onClose={closeLibrary}
-                width={prefs.panelWidth}
-                onResize={(panelWidth) => update({ panelWidth })}
+                width={prefs.sideWidth}
+                onResize={(sideWidth) => update({ sideWidth })}
               />
             )}
             {activeGroup && groupPanelOpen && (
               <GroupMembersPanel
                 group={activeGroup}
                 agents={ws.agents}
-                width={prefs.panelWidth}
-                onResize={(panelWidth) => update({ panelWidth })}
+                waitingIds={new Set(waitingBots.keys())}
+                width={prefs.groupWidth}
+                onResize={(groupWidth) => update({ groupWidth })}
                 onClose={() => setGroupPanelOpen(false)}
                 onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
                 onRename={(title) => renameGroup(activeGroup.id, title)}
@@ -558,8 +586,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             agent={agent}
             providers={providers}
             onClose={closeArea}
-            onRename={(name) => ws.updateAgent(agent.id, { name })}
-            onFigureChange={(figure) => ws.updateAgent(agent.id, { figure })}
+            onSave={(patch) => ws.updateAgent(agent.id, patch)}
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
@@ -595,8 +622,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             decided={approvals.decided}
             runs={approvals.runs}
             loadFailed={approvals.loadFailed}
-            previewWidth={prefs.previewWidth}
-            onResizePreview={(previewWidth) => update({ previewWidth })}
+            sideWidth={prefs.sideWidth}
+            onResizePreview={(sideWidth) => update({ sideWidth })}
             onDecide={(item, decision) => void approvals.decide(item, decision)}
             onOpenChat={(agentId, chatId) => {
               showChatArea();

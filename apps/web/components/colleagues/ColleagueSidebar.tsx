@@ -55,7 +55,7 @@ export function ColleagueSidebar(props: {
                 onClick={() => props.onOpenChat(bot.id)}
                 className="flex h-15 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-hover"
               >
-                <Avatar agent={bot} size="list" />
+                <Avatar agent={bot} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate text-base leading-tight font-semibold">{bot.name}</span>
                   <span className="block truncate text-sm text-fg-muted">{bot.template.tagline}</span>

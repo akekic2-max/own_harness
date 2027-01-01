@@ -28,7 +28,7 @@ export function PcLocked() {
       <button type="button" className="btn-secondary" onClick={() => setAdding(true)}>
         {t("pcs.add")}
       </button>
-      {adding && <AddPcDialog onClose={() => setAdding(false)} />}
+      {adding && <AddPcDialog again={currentPc()} onClose={() => setAdding(false)} />}
     </Notice>
   );
 }

@@ -71,14 +71,14 @@ test("Die Vorschau wird mit der Maus breiter und behält ihre Breite", async ({
     await page.mouse.up();
   };
   const start = await width();
-  await drag(-100);
-  expect(await width()).toBe(start + 100);
+  await drag(-40);
+  expect(await width()).toBe(start + 40);
   await drag(160);
-  expect(await width()).toBe(start - 60);
+  expect(await width()).toBe(start - 120);
 
   await page.reload();
   await expect(mail).toBeVisible();
-  expect(await width()).toBe(start - 60);
+  expect(await width()).toBe(start - 120);
 
   await edge.dblclick();
   expect(await width()).toBe(start);
@@ -112,6 +112,7 @@ test("Eine E-Mail in der Vorschau lädt nichts aus dem Internet", async ({
   await expect(frame.getByRole("heading", { name: "Angebot" })).toBeVisible();
   expect(outgoing).toEqual([]);
   // Was die Gestaltung nicht zeigt, steht im genauen Inhalt.
-  await card(page).getByRole("button", { name: "Genauer Inhalt" }).click();
+  await page.getByRole("button", { name: "Weitere Möglichkeiten" }).click();
+  await page.getByRole("button", { name: "Genauen Inhalt zeigen" }).click();
   await expect(card(page)).toContainText("https://example.com/pixel.png");
 });

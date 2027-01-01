@@ -7,6 +7,9 @@ import { useT } from "@/lib/i18n";
 /** This fixed role arrives translated by the backend, so both languages count. */
 const GRADIENT_ROLES = ["Verlauf", "Gradient"];
 
+// Die erste Farbe ist die wichtigste und bekommt den meisten Platz.
+const WIDTHS = [2, 1.3];
+
 /** Ein Klick auf eine Farbe kopiert ihren Wert. Kurz danach steht dort „Kopiert“. */
 function useCopyColor(color: BrandColor) {
   const { t } = useT();
@@ -28,7 +31,7 @@ function useCopyColor(color: BrandColor) {
   const name = color.name || color.hex;
   return {
     name,
-    label: copied ? t("knowledge.brand.copied") : color.hex,
+    copied: copied ? t("knowledge.brand.copied") : null,
     button: {
       type: "button" as const,
       onClick: () => void copy(),
@@ -45,16 +48,16 @@ function useCopyColor(color: BrandColor) {
   };
 }
 
-/** Colours with a role of their own are shown large, gradient and other colours small below. */
+/** Farben mit eigener Aufgabe teilen sich ein breites Band, Verläufe und andere Farben sind Punkte darunter. */
 export function BrandColors({ colors }: { colors: BrandColor[] }) {
   const withRole = colors.filter((color) => color.role && !GRADIENT_ROLES.includes(color.role));
   const main = withRole.length > 0 ? withRole : colors;
   const side = colors.filter((color) => !main.includes(color));
   return (
     <>
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
+      <ul className="grid grid-cols-2 overflow-hidden rounded-3xl md:flex">
         {main.map((color, index) => (
-          <li key={index}>
+          <li key={index} className="h-28 min-w-0 basis-0 md:h-49" style={{ flexGrow: WIDTHS[index] ?? 1 }}>
             <MainColor color={color} />
           </li>
         ))}
@@ -72,33 +75,43 @@ export function BrandColors({ colors }: { colors: BrandColor[] }) {
   );
 }
 
-/** Eine wichtige Farbe als Fläche, darunter Name, Rolle und Wert. */
+/** Eine wichtige Farbe als Feld im Band, unten stehen Name und Rolle. */
 function MainColor({ color }: { color: BrandColor }) {
-  const { name, label, button } = useCopyColor(color);
+  const { name, copied, button } = useCopyColor(color);
   return (
-    <button {...button} className="group block w-full text-left">
-      <span
-        className="block h-16 rounded-2xl border border-stroke group-hover:opacity-90"
-        style={{ backgroundColor: color.hex }}
-      />
-      <span className="mt-2 block truncate text-sm font-semibold">{name}</span>
-      {color.role && <span className="block truncate text-xs text-fg-muted">{color.role}</span>}
-      <span className="block font-mono text-xs text-fg-subtle">{label}</span>
+    <button
+      {...button}
+      className={`flex h-full w-full flex-col justify-end px-4.5 py-4 text-left focus-visible:-outline-offset-4 ${
+        isDark(color.hex) ? "text-white" : "text-[#14161a]"
+      }`}
+      style={{ backgroundColor: color.hex }}
+    >
+      <span className="block w-full truncate text-row leading-[1.4] font-bold">{name}</span>
+      <span className="block w-full truncate text-sm leading-[1.4]">{copied ?? color.role ?? color.hex}</span>
     </button>
   );
 }
 
 /** Eine Nebenfarbe als kleiner Punkt. */
 function SideColor({ color }: { color: BrandColor }) {
-  const { name, label, button } = useCopyColor(color);
+  const { name, copied, button } = useCopyColor(color);
   return (
-    <button {...button} className="flex items-center gap-2 text-xs text-fg-muted hover:text-fg">
+    <button {...button} className="flex items-center gap-2 text-sm text-fg-muted hover:text-fg">
       <span
         className="h-6 w-6 rounded-full border border-stroke"
         style={{ backgroundColor: color.hex }}
       />
       {name !== color.hex && <span className="text-fg">{name}</span>}
-      <span className="font-mono">{label}</span>
+      <span>{copied ?? color.hex}</span>
     </button>
   );
+}
+
+/** Ob weiße Schrift auf der Farbe besser zu lesen ist als dunkle, nach der Formel der WCAG. */
+function isDark(hex: string): boolean {
+  const [red, green, blue] = [1, 3, 5].map((at) => {
+    const part = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.18;
 }

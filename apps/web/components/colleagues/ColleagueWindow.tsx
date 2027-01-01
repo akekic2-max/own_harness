@@ -9,6 +9,7 @@ import { isClosed } from "../goals/groups";
 import { LockIcon } from "../Icons";
 import { Initial } from "../Initial";
 import { OverlayWindow } from "../OverlayWindow";
+import { listHeading, listRow } from "../ui";
 
 /** Der Workspace einer anderen Person: ihre Bots und die Ziele, bei denen diese dabei sind. */
 export function ColleagueWindow(props: {
@@ -29,17 +30,17 @@ export function ColleagueWindow(props: {
           <p className="mt-1 text-fg-muted">{t("common.workspaces.private", { name })}</p>
         </div>
       </header>
-      <h2 className="text-lg font-semibold">{t("common.workspaces.botsTitle")}</h2>
+      <h2 className={listHeading}>{t("common.workspaces.botsTitle")}</h2>
       {bots.length === 0 && (
         <p className="mt-2 text-fg-muted">{t("common.workspaces.noBots", { name })}</p>
       )}
-      <ul className="mt-2">
+      <ul>
         {bots.map((bot) => (
-          <li key={bot.id} className="flex items-center gap-4 py-3">
-            <Avatar agent={bot} size="lg" />
+          <li key={bot.id} className={listRow}>
+            <Avatar agent={bot} size={54} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-semibold">{bot.name}</span>
-              <span className="block truncate text-sm text-fg-muted">{bot.template.tagline}</span>
+              <span className="block truncate text-row font-semibold">{bot.name}</span>
+              <span className="block truncate text-fg-muted">{bot.template.tagline}</span>
             </span>
             {bot.usable ? (
               <button
@@ -89,8 +90,8 @@ function GoalsOf({ workspace, onOpen }: { workspace: TeamWorkspace; onOpen: (slu
       goal.team.some((bot) => ids.has(bot.id) && bot.state !== "declined" && bot.state !== "asked"),
   );
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold">{t("common.workspaces.goals", { name: workspace.name })}</h2>
+    <section>
+      <h2 className={listHeading}>{t("common.workspaces.goals", { name: workspace.name })}</h2>
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {t("goals.error", { error })}
@@ -98,7 +99,7 @@ function GoalsOf({ workspace, onOpen }: { workspace: TeamWorkspace; onOpen: (slu
       )}
       {!goals && !error && <p className="mt-2 text-fg-muted">{t("goals.loading")}</p>}
       {shown?.length === 0 && <p className="mt-2 text-fg-muted">{t("common.workspaces.noGoals")}</p>}
-      <ul className="mt-2">
+      <ul>
         {shown?.map((goal) => <GoalRow key={goal.slug} goal={goal} onOpen={() => onOpen(goal.slug)} />)}
       </ul>
     </section>

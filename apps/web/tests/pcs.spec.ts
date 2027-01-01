@@ -120,6 +120,7 @@ test("Ein neuer Zugangscode sperrt den anderen PC aus, ein zweites Fenster zieht
   // Auch von hier aus lässt sich der Code für einen dritten PC zeigen.
   await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
   await page.getByRole("button", { name: "Geräte", exact: true }).click();
+  await expect(page.getByText("Der Code hier gilt für Werkstatt-PC.")).toBeVisible();
   await page.getByRole("button", { name: "Code anzeigen" }).click();
   await expect(page.getByText(/^\d{6}$/)).toBeVisible();
 
@@ -128,8 +129,16 @@ test("Ein neuer Zugangscode sperrt den anderen PC aus, ein zweites Fenster zieht
   await expect(locked).toBeVisible({ timeout: 30_000 });
   await page.reload();
   await expect(locked).toBeVisible();
-  await page.getByRole("button", { name: "Zu diesem PC wechseln" }).click();
-  await expect(menuButton(page)).toContainText("Dieser PC");
+
+  // Der PC ist schon gewählt und behält seinen Namen. Es fehlt nur der neue Code.
+  await page.getByRole("button", { name: "PC hinzufügen" }).click();
+  const dialog = page.getByRole("dialog", { name: "PC hinzufügen" });
+  await expect(dialog.getByLabel("Name")).toHaveValue("Werkstatt-PC");
+  await dialog.getByLabel("Code vom anderen PC").fill(await otherPc.code());
+  await dialog.getByRole("button", { name: "Verbinden", exact: true }).click();
+  await expect(menuButton(page)).toContainText("Werkstatt-PC");
+  await expect(locked).toBeHidden();
+
 });
 
 test.describe("Hier fehlt noch die Einrichtung", () => {

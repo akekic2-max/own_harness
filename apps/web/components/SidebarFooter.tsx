@@ -11,12 +11,10 @@ import { WorkspaceList } from "./colleagues/WorkspaceList";
 import { SettingsIcon } from "./Icons";
 import { AddPcDialog } from "./pcs/AddPcDialog";
 import { PcSection } from "./pcs/PcSection";
-import { iconButton } from "./ui";
 
 /**
  * Der Fuß der linken Spalte: links das Menü am Namen, rechts die Einstellungen. Er ist im eigenen und in einem
- * fremden Workspace derselbe. Die Einstellungen sind nur ein Symbol, damit Name und PC Platz haben. Auf dem
- * Handy fehlt er, dort gibt es die Leiste unten.
+ * fremden Workspace derselbe. Auf dem Handy fehlt er, dort gibt es die Leiste unten.
  */
 export function SidebarFooter(props: {
   colleagues: ReturnType<typeof useColleagues>;
@@ -24,6 +22,8 @@ export function SidebarFooter(props: {
   onVisit: (id: string | null) => void;
   onInvite: () => void;
   onOpenSettings: () => void;
+  /** Ob gerade die Einstellungen offen sind. */
+  inSettings: boolean;
 }) {
   const { t } = useT();
   const me = useMe();
@@ -39,7 +39,11 @@ export function SidebarFooter(props: {
     ? t("common.workspaces.menu", { name, text: subline })
     : t("pcs.menu", { name, pc });
   return (
-    <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
+    <footer
+      className={`mb-2 hidden h-12 items-center justify-between gap-1 rounded-full pr-1 md:flex ${
+        props.inSettings ? "bg-picked-area" : ""
+      }`}
+    >
       <AccountMenu name={name} subline={subline} label={label}>
         {!onlyServer && <PcSection onAdd={() => setAddingPc(true)} />}
         {me.team && (
@@ -57,10 +61,12 @@ export function SidebarFooter(props: {
         type="button"
         onClick={props.onOpenSettings}
         aria-label={t("common.settings.title")}
-        title={t("common.settings.title")}
-        className={iconButton}
+        aria-current={props.inSettings ? "page" : undefined}
+        className="flex h-8.5 shrink-0 items-center gap-2 rounded-full px-2 text-base font-medium hover:bg-hover"
       >
         <SettingsIcon className="h-5 w-5" />
+        {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
+        <span className="hidden lg:inline">{t("common.settings.title")}</span>
       </button>
       {addingPc && <AddPcDialog onClose={() => setAddingPc(false)} />}
     </footer>

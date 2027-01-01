@@ -35,15 +35,15 @@ export function Sidebar(props: Props) {
   const chats = needle ? props.chats.filter((chat) => matches(chat.title)) : [];
 
   return (
-    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.75rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.75rem+var(--mac-buttons-height))]">
+    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.875rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.875rem+var(--mac-buttons-height))]">
       <div className="flex items-center gap-2 pb-2.5">
         <SearchField value={query} onChange={setQuery} />
         <AddMenu onNewAgent={props.onNewAgent} onNewGroup={props.onNewGroup} />
       </div>
       {/* In niedrigen Fenstern scrollen Bereiche und Chats zusammen. So bleibt von beiden genug zu sehen. */}
-      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pt-0.5 pb-3 max-md:pb-(--bottom-bar-height) [scrollbar-width:none]">
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-3 max-md:pb-(--bottom-bar-height) [scrollbar-width:none]">
         <AreaNav {...props} />
-        <nav aria-label={t("common.sidebar.chats")} className="space-y-5">
+        <nav aria-label={t("common.sidebar.chats")}>
           <ConversationList {...props} items={items} />
           {chats.length > 0 && (
             <section>
@@ -92,8 +92,8 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
   }, []);
 
   return (
-    <label className="group flex h-10 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full bg-picked px-3.5 text-base focus-within:ring-2 focus-within:ring-(--ring)">
-      <SearchIcon className="h-5 w-5 shrink-0 text-fg-muted" />
+    <label className="group flex h-10 min-w-0 flex-1 cursor-text items-center gap-2.25 rounded-full bg-picked px-3.5 text-base focus-within:ring-2 focus-within:ring-(--ring)">
+      <SearchIcon className="h-4.5 w-4.5 shrink-0 text-fg-muted" />
       <input
         ref={input}
         value={value}

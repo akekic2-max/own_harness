@@ -7,29 +7,20 @@ import { figureOf } from "@/lib/creature";
 import { useIsWorking } from "@/lib/useActivity";
 import { Creature } from "./Creature";
 
-type Size = "xs" | "sm" | "md" | "list" | "lg" | "xl" | "2xl";
-
-const SIZES: Record<Size, string> = {
-  xs: "h-5 w-5",
-  sm: "h-7 w-7",
-  md: "h-9 w-9",
-  list: "h-11 w-11",
-  lg: "h-12 w-12",
-  xl: "h-20 w-20",
-  "2xl": "h-[96px] w-[96px]",
-};
+/** Kantenlänge in Pixeln bei normaler Schriftgröße. Mit großer Schrift wachsen die Figuren mit. */
+const square = (size: number) => ({ width: `${size / 16}rem`, height: `${size / 16}rem` });
 
 /** Was ein Bild braucht. So passt auch ein fremder Bot, von dem nicht mehr bekannt ist. */
 type BotLook = Pick<Agent, "id" | "avatar_url" | "figure" | "template">;
 
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */
-export function Avatar({ agent, size = "md" }: { agent: BotLook; size?: Size }) {
+export function Avatar({ agent, size = 36 }: { agent: BotLook; size?: number }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [agent.avatar_url]);
   const working = useIsWorking(agent.id);
   const image = agent.avatar_url && !failed ? agent.avatar_url : null;
   return (
-    <span aria-hidden className={`${SIZES[size]} relative inline-block shrink-0`}>
+    <span aria-hidden style={square(size)} className="relative inline-block shrink-0">
       {image ? (
         <img
           src={fileUrl(image)}
@@ -45,7 +36,8 @@ export function Avatar({ agent, size = "md" }: { agent: BotLook; size?: Size }) 
           className="h-full w-full"
         />
       )}
-      {working && <WorkingDots />}
+      {/* Eine Figur blickt bei der Arbeit nachdenklich. Ein hochgeladenes Bild kann das nicht, darum die Punkte. */}
+      {working && image && <WorkingDots />}
     </span>
   );
 }
@@ -73,32 +65,27 @@ function WorkingDots() {
 /** Overlapping avatars of a group's members, with a "+N" bubble when there are more than `max`. */
 export function AvatarStack({
   agents,
-  size = "xs",
+  size = 20,
   max = 4,
 }: {
   agents: BotLook[];
-  size?: Size;
+  size?: number;
   max?: number;
 }) {
   if (agents.length === 0) return null;
   const shown = agents.slice(0, max);
   const extra = agents.length - shown.length;
-  const bubble =
-    size === "xs"
-      ? "h-5 w-5 text-2xs"
-      : size === "sm"
-        ? "h-7 w-7 text-2xs"
-        : "h-9 w-9 text-xs";
   return (
     <span className="flex shrink-0 items-center">
       {shown.map((agent, index) => (
-        <span key={agent.id} className={index > 0 ? (size === "lg" ? "-ml-4" : "-ml-1") : ""}>
+        <span key={agent.id} className={`flex ${index > 0 ? (size > 40 ? "-ml-4" : "-ml-1") : ""}`}>
           <Avatar agent={agent} size={size} />
         </span>
       ))}
       {extra > 0 && (
         <span
-          className={`${bubble} ml-0.5 inline-flex items-center justify-center rounded-full bg-active font-medium text-fg-muted`}
+          style={square(Math.min(size, 36))}
+          className="ml-0.5 inline-flex items-center justify-center rounded-full bg-active text-xs font-medium text-fg-muted"
         >
           +{extra}
         </span>
@@ -108,18 +95,19 @@ export function AvatarStack({
 }
 
 /** Zwei Figuren versetzt auf dem Platz von einer. So fluchten Gruppen in Listen mit einzelnen Bots. */
-export function AvatarPair({ agents }: { agents: Agent[] }) {
+export function AvatarPair({ agents, size = 44 }: { agents: Agent[]; size?: number }) {
+  const part = (size * 29) / 44;
   const [first, second] = agents;
   return (
-    <span aria-hidden className="relative h-11 w-11 shrink-0">
+    <span aria-hidden style={square(size)} className="relative shrink-0">
       {first && (
         <span className="absolute top-0 left-0 flex">
-          <Avatar agent={first} size="sm" />
+          <Avatar agent={first} size={part} />
         </span>
       )}
       {second && (
         <span className="absolute right-0 bottom-0 flex">
-          <Avatar agent={second} size="sm" />
+          <Avatar agent={second} size={part} />
         </span>
       )}
     </span>

@@ -6,14 +6,17 @@ import { signIn } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
+import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { KeyForm } from "./onboarding/KeyForm";
 import { OwnAppForm } from "./OwnAppForm";
+import { PageTitle } from "./PageTitle";
 import { SlackMember } from "./SlackMember";
+import { formField, listHeading, listRow, twoColumns } from "./ui";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
- * steht nichts zu einzelnen Apps. Nur Slack hat oben einen eigenen Kasten, weil ein Bot dort auch
+ * steht nichts zu einzelnen Apps. Nur Slack hat darunter einen eigenen Abschnitt, weil ein Bot dort auch
  * Mitglied werden kann.
  */
 export function ToolsView({
@@ -22,8 +25,7 @@ export function ToolsView({
   onSelectAgent,
 }: {
   agent: Agent;
-  /** Zur Wahl oben, denn jeder Bot hat seine eigenen Apps. */
-  /** Fehlt beides, gibt es keine Auswahl, etwa bei der Einrichtung des ersten Bots. */
+  /** Zur Wahl oben, denn jeder Bot hat seine eigenen Apps. Fehlt beides, gibt es keine Auswahl, etwa bei der Einrichtung des ersten Bots. */
   agents?: Agent[];
   onSelectAgent?: (id: string) => void;
 }) {
@@ -156,22 +158,19 @@ export function ToolsView({
   );
 
   return (
-    <div className="mx-auto w-full max-w-[64rem] animate-fade px-5 py-8 sm:px-11">
-      <h1 className="text-3xl leading-tight font-bold">
-        {t("common.tools.title", { name: agent.name })}
-      </h1>
-      <p className="mt-2 max-w-[42rem] text-fg-muted">{t("common.tools.description")}</p>
+    <div className="mx-auto flex min-h-full w-full max-w-[80rem] animate-fade flex-col px-5 pt-4 pb-16 md:px-11 md:pt-8 md:pb-5.5">
+      <PageTitle title={t("common.sidebar.apps")} />
       {agents.length > 1 && (
-        <ul className="-mx-3 mt-5 flex flex-wrap gap-1">
+        <ul className="-ml-2 mb-5 flex gap-2 overflow-x-auto [scrollbar-width:none]">
           {agents.map((bot) => (
-            <li key={bot.id}>
+            <li key={bot.id} className="shrink-0">
               <button
                 type="button"
                 onClick={() => onSelectAgent?.(bot.id)}
                 aria-current={bot.id === agent.id ? "page" : undefined}
-                className="flex w-34 flex-col items-center gap-1.5 rounded-xl px-2 py-2.5 text-sm font-medium text-fg-muted hover:bg-hover aria-[current=page]:bg-card aria-[current=page]:text-fg"
+                className="flex w-26 flex-col items-center gap-1 rounded-2xl px-1.5 pt-2.5 pb-2 font-semibold hover:bg-hover aria-[current=page]:bg-card"
               >
-                <Avatar agent={bot} size="list" />
+                <Avatar agent={bot} size={56} />
                 <span className="max-w-full truncate">{bot.name}</span>
               </button>
             </li>
@@ -179,15 +178,15 @@ export function ToolsView({
         </ul>
       )}
       {!agent.owned && (
-        <p className="mt-4 text-sm">{t("onboarding.apps.shared", { name: agent.owner })}</p>
+        <p className="mb-4 text-fg-muted">{t("onboarding.apps.shared", { name: agent.owner })}</p>
       )}
       {error && (
-        <p role="alert" className="mt-4 text-sm text-danger">
+        <p role="alert" className="mb-4 text-sm text-danger">
           {error}
         </p>
       )}
       {connections.length > 0 && (
-        <AppList title={t("common.tools.connected")}>
+        <AppList title={t("common.tools.connected", { name: agent.name })}>
           {custom.map((c) => (
             <AppCard
               key={c.key}
@@ -222,9 +221,9 @@ export function ToolsView({
 /** Apps mit gemeinsamer Überschrift, in breiten Fenstern zu zweit nebeneinander. */
 function AppList({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
-      <h2 className="mb-2 text-xl font-semibold">{title}</h2>
-      <div className="grid items-start gap-x-10 gap-y-1 xl:grid-cols-2">{children}</div>
+    <section className="first-of-type:[&>h2]:mt-0">
+      <h2 className={listHeading}>{title}</h2>
+      <div className={`items-start ${twoColumns}`}>{children}</div>
     </section>
   );
 }
@@ -243,7 +242,7 @@ function UrlForm(props: {
         event.preventDefault();
         props.onSubmit();
       }}
-      className="mt-8 flex gap-2"
+      className="mt-auto flex items-center gap-2.5 pt-6"
     >
       <input
         type="url"
@@ -253,11 +252,11 @@ function UrlForm(props: {
         aria-label={t("common.tools.urlAria")}
         value={props.url}
         onChange={(e) => props.onChange(e.target.value)}
-        className="focus-field h-11 min-w-0 flex-1 rounded-full border border-transparent bg-field px-5"
+        className={`h-12 min-w-0 flex-1 rounded-full! ${formField}`}
       />
-      <Button type="submit">
+      <button type="submit" className="btn-secondary btn-large">
         {props.busy ? t("common.tools.connecting") : t("common.tools.connect")}
-      </Button>
+      </button>
     </form>
   );
 }
@@ -277,12 +276,12 @@ function AppCard(props: {
 }) {
   const { t } = useT();
   return (
-    <div role="group" aria-label={props.name} className="py-2.5">
-      <div className="flex items-center gap-3.5">
+    <div role="group" aria-label={props.name} className="min-w-0">
+      <div className={listRow}>
         <AppIcon name={props.name} src={props.icon} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold">{props.name}</h3>
-          <p className="line-clamp-2 text-sm text-fg-muted" title={props.description}>
+          <h3 className="truncate text-row font-semibold">{props.name}</h3>
+          <p className="truncate text-fg-muted" title={props.description}>
             {props.description}
           </p>
         </div>
@@ -290,9 +289,9 @@ function AppCard(props: {
           <div className="flex shrink-0 items-center">{props.children}</div>
         )}
       </div>
-      {!props.readOnly && props.form && <div className="mt-3">{props.form}</div>}
+      {!props.readOnly && props.form && <div className="mt-1 mb-4">{props.form}</div>}
       {props.allowed && props.allowed.length > 0 && (
-        <div className="mt-2 pl-15">
+        <div className="mb-3 pl-15.5">
           <p className="text-xs font-medium text-fg-muted">{t("common.tools.allowed")}</p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {props.allowed.map((item) => (
@@ -317,39 +316,15 @@ function AppCard(props: {
   );
 }
 
-/** Das Logo der App. Lässt es sich nicht laden, steht der Anfangsbuchstabe da. */
-export function AppIcon({ name, src }: { name: string; src?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) {
-    return (
-      <img
-        src={src}
-        alt=""
-        onError={() => setFailed(true)}
-        className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain p-1.5 ring-1 ring-stroke"
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-active text-base font-semibold text-fg-muted"
-    >
-      {name.charAt(0)}
-    </span>
-  );
-}
-
 /** Knopf in der Zeile einer App. */
 function Button(props: {
   children: React.ReactNode;
-  onClick?: () => void;
-  type?: "button" | "submit";
+  onClick: () => void;
   quiet?: boolean;
 }) {
   return (
     <button
-      type={props.type ?? "button"}
+      type="button"
       onClick={props.onClick}
       className={`whitespace-nowrap ${props.quiet ? "btn-quiet" : "btn-secondary"}`}
     >

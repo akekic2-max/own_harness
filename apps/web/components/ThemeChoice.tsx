@@ -1,41 +1,41 @@
 "use client";
 
+import type { Figure } from "@/lib/creature";
 import type { Preferences } from "@/lib/preferences";
 import { useT } from "@/lib/i18n";
+import { Creature } from "./Creature";
+import { settingsHeading } from "./ui";
 
 type Theme = Preferences["theme"];
-
-// Zum Bild „Wie System“ gehören beide: links hell, rechts dunkel.
-const LOOKS: Record<Theme, ("light" | "dark")[]> = {
-  light: ["light"],
-  dark: ["dark"],
-  system: ["light", "dark"],
-};
 
 /** Auswahl zwischen hell und dunkel. Jede Möglichkeit zeigt ein kleines Bild der App. */
 export function ThemeChoice(props: { theme: Theme; onChange: (theme: Theme) => void }) {
   const { t } = useT();
   return (
-    <fieldset>
-      <legend className="mb-3 text-xl font-semibold">{t("common.settings.theme")}</legend>
-      <div className="grid max-w-2xl grid-cols-3 gap-3">
+    <fieldset className="mb-5.5">
+      <legend className={`mb-2.5 ${settingsHeading}`}>{t("common.settings.theme")}</legend>
+      <div className="grid grid-cols-3 gap-3 p-px md:gap-4.5">
         {(["light", "dark", "system"] as const).map((theme) => (
           <button
             key={theme}
             type="button"
             onClick={() => props.onChange(theme)}
             aria-pressed={props.theme === theme}
-            className="group text-sm font-semibold"
+            className="group min-w-0 font-medium aria-pressed:font-semibold md:text-md"
           >
             <span
               aria-hidden
-              className="flex h-24 overflow-hidden rounded-xl ring-1 ring-stroke group-hover:ring-stroke-strong group-aria-pressed:ring-2 group-aria-pressed:ring-fg sm:h-30"
+              className="relative block rounded-[1.375rem] p-1 ring-1 ring-active group-hover:ring-stroke-strong group-aria-pressed:ring-3 group-aria-pressed:ring-fg"
             >
-              {LOOKS[theme].map((look) => (
-                <MiniApp key={look} look={look} />
-              ))}
+              <MiniApp look={theme === "dark" ? "dark" : "light"} />
+              {/* „Wie System“ zeigt beide: Über dem hellen Bild liegt rechts ein schräges Stück vom dunklen. */}
+              {theme === "system" && (
+                <span className="absolute inset-1 [clip-path:polygon(55%_0,100%_0,100%_100%,35%_100%)]">
+                  <MiniApp look="dark" />
+                </span>
+              )}
             </span>
-            <span className="mt-2 block">{t(`common.settings.theme.${theme}`)}</span>
+            <span className="mt-2.25 block">{t(`common.settings.theme.${theme}`)}</span>
           </button>
         ))}
       </div>
@@ -43,25 +43,39 @@ export function ThemeChoice(props: { theme: Theme; onChange: (theme: Theme) => v
   );
 }
 
-// Dieselben Farben wie in globals.css. Sie stehen hier fest, weil das Bild unabhängig vom gewählten Design ist.
+// Die Farben stehen hier fest, weil das Bild unabhängig vom gewählten Design ist.
 const COLORS = {
-  light: { chrome: "#e9ecf1", pane: "#ffffff", line: "#cfd4de", own: "#14161a" },
-  dark: { chrome: "#14161a", pane: "#1e2126", line: "#3d434d", own: "#434a57" },
+  light: { chrome: "#e9ecf1", pane: "#ffffff", text: "#14161a" },
+  dark: { chrome: "#15171b", pane: "#24272d", text: "#eef0f4" },
 };
 
-/** Die App ganz klein: links die Spalte, daneben ein Chat. */
+const BOTS: { figure: Figure; color: string }[] = [
+  { figure: { shape: "mountain", face: "happy" }, color: "#2563eb" },
+  { figure: { shape: "egg", face: "beaming" }, color: "#d97706" },
+  { figure: { shape: "cushion", face: "friendly" }, color: "#16a34a" },
+];
+
+/** Die App ganz klein: links drei Bots, daneben ein Chat. */
 function MiniApp({ look }: { look: "light" | "dark" }) {
-  const { chrome, pane, line, own } = COLORS[look];
+  const { chrome, pane, text } = COLORS[look];
+  const quiet = { backgroundColor: text, opacity: 1 / 3 };
   return (
-    <span style={{ backgroundColor: chrome }} className="flex min-w-0 flex-1 gap-1.5 p-2">
-      <span className="flex w-1/4 flex-col gap-1.5 pt-1">
-        {[1, 2, 3].map((row) => (
-          <span key={row} style={{ backgroundColor: line }} className="h-1.5 rounded-full" />
+    <span
+      style={{ backgroundColor: chrome }}
+      className="flex h-24 gap-2 overflow-hidden rounded-[1.125rem] pt-2.5 pl-2.5 md:h-32"
+    >
+      <span className="flex w-6.5 shrink-0 flex-col gap-1.5 md:w-13.5">
+        {BOTS.map((bot) => (
+          <Creature key={bot.color} {...bot} className="size-5 md:size-6.5" />
         ))}
       </span>
-      <span style={{ backgroundColor: pane }} className="flex flex-1 flex-col justify-end gap-1.5 rounded-lg p-2">
-        <span style={{ backgroundColor: own }} className="h-2.5 w-3/5 self-end rounded-full" />
-        <span style={{ backgroundColor: line }} className="h-2.5 w-3/5 rounded-full" />
+      <span
+        style={{ backgroundColor: pane }}
+        className="flex min-w-0 flex-1 flex-col gap-2 rounded-tl-xl p-2 *:h-3 *:rounded-full md:p-3 md:*:h-4"
+      >
+        <span style={{ backgroundColor: text }} className="ml-[30%] w-3/5" />
+        <span style={quiet} className="w-[55%]" />
+        <span style={quiet} className="w-2/5" />
       </span>
     </span>
   );
