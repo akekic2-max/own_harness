@@ -76,6 +76,7 @@ export function memoryOf(asr: TinyAsr) {
     return new TextDecoder().decode(bytes.slice(address, bytes.indexOf(0, address)));
   }
 
+  // TinyASR schreibt Kommazahlen in vier Bytes.
   const readNumber = (address: number): number =>
     new DataView(asr.memory.buffer).getFloat32(address, true);
 

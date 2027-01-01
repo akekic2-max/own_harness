@@ -65,9 +65,10 @@ export function useDictation(
     setStatus("loading");
     const samples = await running.stop();
     const detected = await detectLanguage(samples);
-    if (detected) rememberLanguage(detected);
     const spokenLanguage = detected ?? expectedLanguage(language);
     await prepareRecognizer(spokenLanguage);
+    // Erst merken, wenn sie geladen ist. Sonst scheitert ohne Internet jedes weitere Diktat.
+    if (detected) rememberLanguage(detected);
     setStatus("recognizing");
     const spoken = await recognize(samples, spokenLanguage);
     setStatus("idle");

@@ -17,28 +17,30 @@ export type WorkerResult = string | null;
 export type WorkerReply = { id: number; result: WorkerResult } | { id: number; error: string };
 
 const engines = new Map<Language, Promise<Engine>>();
-let detector: Promise<LanguageDetector> | null = null;
+let languageDetector: Promise<LanguageDetector> | null = null;
 
+// Jedes Modell startet nur einmal und bleibt dann bereit.
 function engineFor(language: Language): Promise<Engine> {
   const running = engines.get(language) ?? startEngine(language);
   engines.set(language, running);
   return running;
 }
 
-function languageDetector(): Promise<LanguageDetector> {
-  detector ??= startLanguageDetector();
-  return detector;
+function readyLanguageDetector(): Promise<LanguageDetector> {
+  languageDetector ??= startLanguageDetector();
+  return languageDetector;
 }
 
+// Erledigt eine Aufgabe und liefert ihr Ergebnis.
 async function run(request: WorkerTask): Promise<WorkerResult> {
   switch (request.task) {
     case "prepare":
       // Nacheinander, sonst kämen die gemeinsamen Dateien beim ersten Mal doppelt aus dem Internet.
-      await languageDetector();
+      await readyLanguageDetector();
       await engineFor(request.language);
       return null;
     case "detect":
-      return (await languageDetector())(request.samples);
+      return (await readyLanguageDetector())(request.samples);
     case "recognize":
       return (await engineFor(request.language))(request.samples);
   }
@@ -51,7 +53,7 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
   } catch (error) {
     // Nach einem Fehler beginnt der nächste Versuch von vorn. Die Dateien liegen dann schon bereit.
     engines.clear();
-    detector = null;
+    languageDetector = null;
     self.postMessage({ id, error: (error as Error).message } satisfies WorkerReply);
   }
 };

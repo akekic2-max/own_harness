@@ -10,6 +10,7 @@ export function expectedLanguage(ofInterface: Language): Language {
   return (localStorage.getItem(KEY) as Language | null) ?? ofInterface;
 }
 
+/** Merkt sich die Sprache in diesem Browser, auch nach dem Neuladen. */
 export function rememberLanguage(language: Language) {
   localStorage.setItem(KEY, language);
 }
