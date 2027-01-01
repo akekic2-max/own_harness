@@ -7,10 +7,10 @@ import { Avatar } from "../Avatar";
 import { GoalRow } from "../goals/GoalRow";
 import { isClosed } from "../goals/groups";
 import { LockIcon } from "../Icons";
+import { Initial } from "../Initial";
 import { OverlayWindow } from "../OverlayWindow";
-import { Initial } from "./Initial";
 
-/** Der Workspace einer anderen Person: ihre Bots und die Ziele, an denen diese mitarbeiten. */
+/** Der Workspace einer anderen Person: ihre Bots und die Ziele, bei denen diese dabei sind. */
 export function ColleagueWindow(props: {
   workspace: TeamWorkspace;
   onOpenChat: (agentId: string) => void;
@@ -64,7 +64,7 @@ export function ColleagueWindow(props: {
   );
 }
 
-/** Offene Ziele, an denen mindestens ein Bot der Person mitarbeitet. */
+/** Offene und vorgeschlagene Ziele, bei denen mindestens ein Bot der Person dabei ist. */
 function GoalsOf({ workspace, onOpen }: { workspace: TeamWorkspace; onOpen: (slug: string) => void }) {
   const { t, language } = useT();
   const [goals, setGoals] = useState<DashboardGoal[] | null>(null);
@@ -74,7 +74,10 @@ function GoalsOf({ workspace, onOpen }: { workspace: TeamWorkspace; onOpen: (slu
   useEffect(() => {
     api
       .allGoals()
-      .then(setGoals)
+      .then((list) => {
+        setGoals(list);
+        setError(null);
+      })
       .catch((failure: Error) => setError(failure.message));
   }, [language]);
 
@@ -93,6 +96,7 @@ function GoalsOf({ workspace, onOpen }: { workspace: TeamWorkspace; onOpen: (slu
           {t("goals.error", { error })}
         </p>
       )}
+      {!goals && !error && <p className="mt-2 text-fg-muted">{t("goals.loading")}</p>}
       {shown?.length === 0 && <p className="mt-2 text-fg-muted">{t("common.workspaces.noGoals")}</p>}
       <ul className="mt-2">
         {shown?.map((goal) => <GoalRow key={goal.slug} goal={goal} onOpen={() => onOpen(goal.slug)} />)}

@@ -22,7 +22,6 @@ test("Im Menü am Namen den Workspace einer anderen Person ansehen und zurückke
   });
   const bots = await call<{ id: string; name: string }[]>(ADMIN, "GET", "/people/bots");
   const nils = bots.find((bot) => bot.name === "Nils")?.id;
-  await call(ADMIN, "PUT", `/people/bots/${nils}`, { person_ids: [mia.id] });
   await call(jonas.code, "POST", `/agents/${nils}/goals`, {
     title: "Mehr Anmeldungen",
     desired_outcome: "300 Anmeldungen",
@@ -30,6 +29,9 @@ test("Im Menü am Namen den Workspace einer anderen Person ansehen und zurückke
   });
 
   const page = await openAs(browser, mia.code);
+  // Die Freigabe kommt erst, wenn Mia die App schon offen hat.
+  await expect(page.getByRole("textbox", { name: "Nachricht an Texter" })).toBeVisible();
+  await call(ADMIN, "PUT", `/people/bots/${nils}`, { person_ids: [mia.id] });
   await openMenu(page);
   await expect(page.getByRole("button", { name: /Mia Dein Workspace/ })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("button", { name: "Person einladen" })).toHaveCount(0);
@@ -55,6 +57,14 @@ test("Im Menü am Namen den Workspace einer anderen Person ansehen und zurückke
   await page.getByRole("button", { name: /Jonas 2 Bots/ }).click();
   await page.getByRole("button", { name: "Chat mit Nils öffnen" }).click();
   await expect(page.getByRole("textbox", { name: "Nachricht an Nils" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Mia, .*wechseln$/ })).toBeVisible();
+
+  // Verliert Jonas den Zugang, während Mia zusieht, landet Mia wieder bei sich.
+  await openMenu(page);
+  await page.getByRole("button", { name: /Jonas 2 Bots/ }).click();
+  await expect(page.getByRole("heading", { name: "Workspace von Jonas" })).toBeVisible();
+  await call(ADMIN, "DELETE", `/people/${jonas.id}`);
+  await expect(page.getByRole("heading", { name: "Workspace von Jonas" })).toHaveCount(0, { timeout: 25_000 });
   await expect(page.getByRole("button", { name: /^Mia, .*wechseln$/ })).toBeVisible();
 });
 

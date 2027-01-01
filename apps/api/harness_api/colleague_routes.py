@@ -12,8 +12,8 @@ def colleague_router(people: People, view: AgentView) -> APIRouter:
     """Build the route; everyone may see it, chats and memory are not part of it."""
     router = APIRouter()
 
-    # Der eigene Workspace steht oben. Wer gesperrt ist, fehlt: Seine Bots ruhen, und niemand kann
-    # etwas mit ihnen anfangen.
+    # Der eigene Workspace steht oben. Wer gesperrt ist, arbeitet nicht mehr mit und fehlt. Hat
+    # die Person dir vorher einen Bot freigegeben, bleibt er in deiner eigenen Liste.
     @router.get("/api/workspaces")
     def list_workspaces(request: Request) -> list[dict[str, object]]:
         person, language = person_of(request), language_from(request)

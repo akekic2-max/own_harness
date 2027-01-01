@@ -128,6 +128,9 @@ class Permissions:
     # Ein fremder Bot wirkt wie nicht vorhanden. Ein freigeschalteter lässt sich nutzen, aber nicht
     # ändern.
     def _check_bot(self, person: Person, agent_id: str, path: str, reads: bool) -> None:
+        # Das Bild gehört zur Karte eines Bots, die alle im Team sehen (`AgentView.card`).
+        if reads and path.endswith("/avatar"):
+            return
         if not self.people.may_use(person, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
         owns = self.people.bot_owner(agent_id) == person

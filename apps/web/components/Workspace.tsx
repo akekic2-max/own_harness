@@ -32,13 +32,14 @@ import { TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatSurface, iconButton, withoutTabs } from "@/components/ui";
-import { api, type Message, type TeamWorkspace } from "@/lib/api";
+import { api, type Message } from "@/lib/api";
 import { actionTitle, hasPreview } from "@/lib/approvals";
 import { agentTask, listConversations } from "@/lib/conversations";
 import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
+import { useColleagues } from "@/lib/useColleagues";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useBackButton } from "@/lib/useBackButton";
@@ -65,7 +66,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
   // Der Workspace einer anderen Person, den man sich gerade ansieht. Der eigene Chat bleibt darunter liegen.
-  const [visited, setVisited] = useState<TeamWorkspace | null>(null);
+  const colleagues = useColleagues();
+  const { visited } = colleagues;
+  // Das Ziel, mit dem sich „Ziele“ öffnet, wenn man es in einem fremden Workspace antippt.
   const [openGoal, setOpenGoal] = useState<string>();
   // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
@@ -144,14 +147,14 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   }, [working, ws.refreshAgents]);
 
   // Wechselt den Bereich und bringt dabei auf den neuesten Stand, was der alte verändert haben kann.
-  const showArea = (next: Area | null) => {
+  const showArea = (next: Area | null, goal?: string) => {
     if (area === "agent" || area === "goals") refreshWaitingGoals();
     // Der Chat dahinter zeigt sonst noch die Karte, über die gerade entschieden wurde.
     if (area === "approvals") {
       if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
       approvals.clearFinished();
     }
-    setOpenGoal(undefined);
+    setOpenGoal(goal);
     setArea(next);
   };
   const closeArea = () => showArea(null);
@@ -187,7 +190,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter der Liste liegt.
   const showChatArea = () => {
     closeArea();
-    setVisited(null);
+    colleagues.visit(null);
     setToolsOpen(false);
     setLibraryOpen(false);
     setHomeOpen(false);
@@ -294,17 +297,23 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   };
 
   // Der Wechsel schließt auch, was gerade offen ist. Sonst läge es über dem anderen Workspace.
-  const visit = (workspace: TeamWorkspace | null) => {
+  const visit = (id: string | null) => {
     closeArea();
-    setVisited(workspace);
+    colleagues.visit(id);
   };
   const openBot = (id: string) => {
     showChatArea();
     selectAgent(id);
   };
+  // Eine Freigabe kann ganz neu oder gerade zurückgezogen sein. Darum zählt hier nur die frische Liste der Bots.
+  const openColleagueBot = async (id: string) => {
+    const bots = await ws.refreshAgents();
+    if (bots?.some((bot) => bot.id === id)) openBot(id);
+    else void colleagues.refresh();
+  };
   const footer = (
     <SidebarFooter
-      visited={visited}
+      colleagues={colleagues}
       onVisit={visit}
       onInvite={() => {
         setSettingsTab("team");
@@ -326,7 +335,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               workspace={visited}
               current={currentColleagueArea(area)}
               onOpen={(next) => showArea(next === "overview" ? null : next)}
-              onOpenChat={openBot}
+              onOpenChat={(id) => void openColleagueBot(id)}
               onBack={() => visit(null)}
               footer={footer}
             />
@@ -570,11 +579,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         {visited && !area && (
           <ColleagueWindow
             workspace={visited}
-            onOpenChat={openBot}
-            onOpenGoal={(slug) => {
-              showArea("goals");
-              setOpenGoal(slug);
-            }}
+            onOpenChat={(id) => void openColleagueBot(id)}
+            onOpenGoal={(slug) => showArea("goals", slug)}
             onClose={() => visit(null)}
           />
         )}

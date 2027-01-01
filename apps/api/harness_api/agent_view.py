@@ -71,13 +71,34 @@ class AgentView:
         self.builder = builder
         self.failed_until: dict[str, float] = {}
 
-    # Alles, was die Oberfläche über einen Bot zeigt. Eigener Name und eigenes Bild gehen vor.
+    # Alles, was die Oberfläche über einen Bot zeigt, den die Person nutzen darf.
     def show(
         self, profile: AgentProfile, person: Person, language: Language | str = "de"
     ) -> dict[str, object]:
         """Return a bot as the interface shows it to this person."""
         if language == "en" and profile.custom:
             profile = self._with_english(profile)
+        return {
+            **self._base(profile, person, language),
+            "last_chat": self._last_chat(profile.id, person),
+        }
+
+    # Von fremden Bots sieht man nur, was auch im Ziel und im Workspace der anderen Person steht:
+    # Name, Aussehen, Fachgebiet und Besitzer. Chats gehören nie dazu. Eine fehlende Übersetzung
+    # holt erst `show`, sonst wartete die Liste aller Bots auf viele Antworten eines Modells.
+    def card(
+        self, profile: AgentProfile, person: Person, language: Language | str = "de"
+    ) -> dict[str, object]:
+        """Return the public part of a bot."""
+        shown = self._base(profile, person, language)
+        public = ("id", "name", "owner", "owned", "avatar_url", "figure", "template")
+        return {key: shown[key] for key in public}
+
+    # Eigener Name und eigenes Bild gehen vor.
+    def _base(
+        self, profile: AgentProfile, person: Person, language: Language | str
+    ) -> dict[str, object]:
+        """Return everything that is stored about a bot itself."""
         owner = self.people.bot_owner(profile.id)
         profile = replace(profile, owner=owner.name)
         overrides = self.store.agent_settings(profile.id)
@@ -89,22 +110,7 @@ class AgentView:
         shown = agent_json(
             profile, self.turns.model_choice(profile.id), overrides.name, avatar_url, language
         )
-        return {
-            **shown,
-            "owned": owner == person,
-            "figure": overrides.figure,
-            "last_chat": self._last_chat(profile.id, person),
-        }
-
-    # Von fremden Bots sieht man nur, was auch im Ziel und im Workspace der anderen Person steht:
-    # Name, Aussehen, Fachgebiet und Besitzer. Chats gehören nie dazu.
-    def card(
-        self, profile: AgentProfile, person: Person, language: Language | str = "de"
-    ) -> dict[str, object]:
-        """Return the public part of a bot."""
-        shown = self.show(profile, person, language)
-        public = ("id", "name", "owner", "owned", "avatar_url", "figure", "template")
-        return {key: shown[key] for key in public}
+        return {**shown, "owned": owner == person, "figure": overrides.figure}
 
     # Für die Liste der Chats: womit es zuletzt weiterging. Einen freigeschalteten Bot nutzen
     # mehrere, deshalb zählen nur die Chats dieser Person.

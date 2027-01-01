@@ -33,7 +33,7 @@ export function GoalsView({
   agents: Agent[];
   /** Show only the goals this bot works on. */
   only?: string;
-  /** Start with this goal instead of the overview. */
+  /** Zeigt zuerst dieses Ziel statt der Übersicht. */
   openSlug?: string;
   title?: string;
   /** Reports which bot each waiting goal belongs to, one entry per goal. */

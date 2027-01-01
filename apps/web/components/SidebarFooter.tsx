@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { TeamWorkspace } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { currentPc } from "@/lib/pcs";
+import type { useColleagues } from "@/lib/useColleagues";
 import { AccountMenu } from "./AccountMenu";
 import { WorkspaceList } from "./colleagues/WorkspaceList";
 import { SettingsIcon } from "./Icons";
@@ -18,9 +18,9 @@ import { iconButton } from "./ui";
  * Handy fehlt er, dort gibt es die Leiste unten.
  */
 export function SidebarFooter(props: {
-  /** Der fremde Workspace, den man gerade ansieht. „null“ ist der eigene. */
-  visited: TeamWorkspace | null;
-  onVisit: (workspace: TeamWorkspace | null) => void;
+  colleagues: ReturnType<typeof useColleagues>;
+  /** Öffnet einen fremden Workspace oder mit „null“ wieder den eigenen. */
+  onVisit: (id: string | null) => void;
   onInvite: () => void;
   onOpenSettings: () => void;
 }) {
@@ -28,9 +28,10 @@ export function SidebarFooter(props: {
   const me = useMe();
   const [addingPc, setAddingPc] = useState(false);
   const pc = currentPc().name || t("pcs.this");
+  const { visited } = props.colleagues;
   // In einem fremden Workspace zählt zuerst, wer man selbst ist.
-  const name = props.visited?.name ?? me.name;
-  const subline = props.visited ? t("common.workspaces.you", { name: me.name }) : pc;
+  const name = visited?.name ?? me.name;
+  const subline = visited ? t("common.workspaces.you", { name: me.name }) : pc;
   const label = me.team
     ? t("common.workspaces.menu", { name, text: subline })
     : t("pcs.menu", { name, pc });
@@ -40,7 +41,10 @@ export function SidebarFooter(props: {
         <PcSection onAdd={() => setAddingPc(true)} />
         {me.team && (
           <WorkspaceList
-            currentId={props.visited?.id ?? null}
+            workspaces={props.colleagues.workspaces}
+            error={props.colleagues.error}
+            onRefresh={props.colleagues.refresh}
+            currentId={visited?.id ?? null}
             onOpen={props.onVisit}
             onInvite={props.onInvite}
           />

@@ -362,3 +362,12 @@ def test_everyone_sees_who_has_which_bot_but_not_their_chats(
 def test_a_locked_person_has_no_workspace_to_visit(admin: Caller, mia: Caller, ben: Caller) -> None:
     admin("DELETE", f"/people/{mia.id}")
     assert [item["name"] for item in ben("GET", "/workspaces").json()] == ["Ben", "Alex"]
+
+
+def test_everyone_may_see_the_picture_of_a_bot_but_not_change_it(mia: Caller, ben: Caller) -> None:
+    bot = mia.new_bot()
+    picture = {"media_type": "image/png", "data": "iVBORw0KGgo="}
+    assert mia("POST", f"/agents/{bot}/avatar", json=picture).status_code == 200
+    assert ben("GET", f"/agents/{bot}/avatar").status_code == 200
+    assert ben("POST", f"/agents/{bot}/avatar", json=picture).status_code == 404
+    assert ben("GET", f"/agents/{bot}/chats").status_code == 404
