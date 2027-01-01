@@ -237,11 +237,45 @@ def test_routine_does_not_start_while_its_chat_answers(
     assert (refused.status_code, refused.json()["detail"]) == (409, "Die Routine läuft gerade")
 
 
-def test_leaving_keeps_the_partial_answer_and_frees_the_chat(
+# Das Handy trennt die Verbindung, sobald der Bildschirm ausgeht. Der Bot arbeitet dann weiter.
+def test_bot_finishes_its_answer_when_the_person_leaves(
     client: TestClient, app: FastAPI, engine: PausingEngine
 ) -> None:
     chat = new_chat(client)
-    leave_during_answer(client, app, engine, f"/api/chats/{chat}/messages", "Erste")
+    leave_during_answer(client, app, engine, f"/api/chats/{chat}/messages")
+    wait_until(lambda: len(messages(client, chat)) == 2)
+    answer = messages(client, chat)[-1]
+    assert (answer["content"], answer["error"]) == ("Anfang. Ende.", None)
+
+
+@pytest.mark.parametrize("kind", ["chats", "groups"])
+def test_returning_person_sees_the_running_answer_from_its_beginning(
+    client: TestClient, engine: PausingEngine, kind: str
+) -> None:
+    place = f"/api/{kind}/{new_chat(client) if kind == 'chats' else new_group(client)}"
+    ask = lambda: client.post(f"{place}/messages", json={"content": "Hallo"})  # noqa: E731
+    with ThreadPoolExecutor(1) as pool, answering(engine, ask) as sent:
+        returned = pool.submit(client.get, f"{place}/answer")
+        time.sleep(0.05)
+        engine.release.set()
+        assert "Anfang. " in returned.result(5).text
+        assert returned.result().text == sent.result(5).text
+    assert client.get(f"{place}/answer").status_code == 204
+
+
+def test_deleting_a_chat_ends_its_answer(client: TestClient, engine: PausingEngine) -> None:
+    chat = new_chat(client)
+    with answering(engine, lambda: send(client, chat)):
+        assert client.delete(f"/api/chats/{chat}").status_code == 204
+        assert client.get(f"/api/chats/{chat}/messages").status_code == 404
+
+
+def test_stopping_keeps_the_partial_answer_and_frees_the_chat(
+    client: TestClient, engine: PausingEngine
+) -> None:
+    chat = new_chat(client)
+    with answering(engine, lambda: send(client, chat, "Erste")):
+        assert client.delete(f"/api/chats/{chat}/answer").status_code == 204
     question, answer = messages(client, chat)
     assert question["content"] == "Erste"
     assert (answer["content"], answer["error"]) == ("Anfang. ", "Abgebrochen")
@@ -254,12 +288,13 @@ def test_leaving_keeps_the_partial_answer_and_frees_the_chat(
     assert "Agent: Anfang." in second.message and second.message.endswith("Zweite")
 
 
-def test_leaving_a_running_conversation_keeps_its_thread(
-    client: TestClient, app: FastAPI, engine: PausingEngine
+def test_stopping_a_running_conversation_keeps_its_thread(
+    client: TestClient, engine: PausingEngine
 ) -> None:
     chat = new_chat(client)
     send(client, chat, "Erste")
-    leave_during_answer(client, app, engine, f"/api/chats/{chat}/messages", "Zweite")
+    with answering(engine, lambda: send(client, chat, "Zweite")):
+        client.delete(f"/api/chats/{chat}/answer")
     assert send(client, chat, "Dritte").status_code == 200
     assert [r.resume for r in engine.requests] == [False, True, True]
     assert len({r.thread_id for r in engine.requests}) == 1
@@ -272,6 +307,7 @@ def test_card_survives_leaving_and_continues_the_same_thread(
     chat = new_chat(client)
     engine.first = EngineEvent("approval", data=dict(CARD))
     leave_during_answer(client, app, engine, f"/api/chats/{chat}/messages")
+    wait_until(lambda: client.get("/api/approvals").json())
     (card,) = client.get("/api/approvals").json()
 
     engine.first = EngineEvent("text", "Gesendet. ")
@@ -389,11 +425,11 @@ def test_goal_run_keeps_its_report_tool_after_an_approval(
     assert resumed.goal_updates is not None
 
 
-def test_leaving_a_group_chat_frees_it(
-    client: TestClient, app: FastAPI, engine: PausingEngine
-) -> None:
-    path = f"/api/groups/{new_group(client)}/messages"
-    leave_during_answer(client, app, engine, path)
+def test_stopping_a_group_chat_frees_it(client: TestClient, engine: PausingEngine) -> None:
+    group = new_group(client)
+    path = f"/api/groups/{group}/messages"
+    with answering(engine, lambda: client.post(path, json={"content": "Hallo"})):
+        assert client.delete(f"/api/groups/{group}/answer").status_code == 204
     answer = client.get(path).json()[-1]
     assert (answer["content"], answer["error"]) == ("Anfang. ", "Abgebrochen")
     with answering(engine, lambda: client.post(path, json={"content": "Weiter"})):

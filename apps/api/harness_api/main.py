@@ -52,6 +52,7 @@ from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
 from harness_api.routine_routes import routine_router
 from harness_api.routines import RoutineRunner, run_scheduler
+from harness_api.running_answers import RunningAnswers
 from harness_api.setup_routes import ModelBuilder, setup_router
 from harness_api.skill_routes import skill_router
 from harness_api.slack_bots import SlackBots
@@ -112,6 +113,7 @@ def create_app(
     turns = BotTurns(settings, store, people, bots, catalog, holder)
     conversations = Conversations(store, people, bots, turns)
     groups = GroupConversations(store, people, bots, turns)
+    running = RunningAnswers()
     slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     working: Counter[str] = Counter()
@@ -163,6 +165,7 @@ def create_app(
         if injected:
             holder.update(tracked(injected))
             yield
+            await running.stop_all()
             await slack.stop()
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
@@ -180,6 +183,7 @@ def create_app(
             try:
                 yield
             finally:
+                await running.stop_all()
                 await slack.stop()
                 for task in tasks:
                     task.cancel()
@@ -228,8 +232,8 @@ def create_app(
     app.include_router(knowledge_router(settings.data_dir, brand_source))
     app.include_router(learned_router(settings, store, people, bots, curator_runner))
     app.include_router(model_router(settings, store, bots, turns, provider_source))
-    app.include_router(chat_router(store, people, bots, permissions, conversations))
-    app.include_router(group_router(store, people, bots, groups))
+    app.include_router(chat_router(store, people, bots, permissions, conversations, running))
+    app.include_router(group_router(store, people, bots, groups, running))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))

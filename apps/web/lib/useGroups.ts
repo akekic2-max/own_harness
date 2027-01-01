@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
+  followGroupAnswer,
   sendGroupMessage,
+  stopAnswer,
   type Agent,
   type Group,
   type GroupMessage,
+  type GroupStreamEvent,
   type MediaItem,
 } from "./api";
 import { useT } from "./i18n";
@@ -42,11 +45,25 @@ function toView(message: GroupMessage, agents: Agent[]): GroupViewMessage {
 
 /** Group chats: list, open group, messages and streaming of several bot turns. */
 export function useGroups(agents: Agent[]) {
-  const { t, language } = useT();
+  const { language } = useT();
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<GroupViewMessage[]>([]);
-  const answers = useRuns<GroupViewMessage>();
+  const answers = useRuns<GroupViewMessage>({
+    stored: async (id) =>
+      (await api.groupMessages(id)).map((message) => toView(message, agentsRef.current)),
+    follow: (id, signal, onOpen) => followGroupAnswer(id, writer(id), signal, onOpen),
+    // Fertige Antworten derselben Runde sind schon gespeichert und kommen beim Folgen noch einmal.
+    begin: (stored) => stored.slice(0, stored.findLastIndex((m) => m.role === "user") + 1),
+    fail: (id, list, reason) => {
+      if (groupIdRef.current === id) setSendError(reason);
+      return list.map((message) => ({ ...message, pending: false }));
+    },
+    show: (id, list, ended) => {
+      if (groupIdRef.current === id) setLoaded(list);
+      if (ended) void refresh();
+    },
+  });
   // Wahr, sobald die Liste einmal abgefragt ist, auch wenn das nicht geklappt hat.
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -92,17 +109,14 @@ export function useGroups(agents: Agent[]) {
       if (answers.isRunning(id)) return setLoading(false);
       setLoading(true);
       try {
-        const list = await api.groupMessages(id);
-        if (groupIdRef.current === id) {
-          setLoaded(list.map((message) => toView(message, agentsRef.current)));
-        }
+        await answers.open(id);
       } catch (failure) {
         if (groupIdRef.current === id) setSendError((failure as Error).message);
       } finally {
         if (groupIdRef.current === id) setLoading(false);
       }
     },
-    [answers.isRunning, select],
+    [answers.isRunning, answers.open, select],
   );
 
   const close = useCallback(() => {
@@ -139,121 +153,85 @@ export function useGroups(agents: Agent[]) {
 
   const remove = useCallback(
     async (id: string) => {
+      answers.drop(id);
       await api.deleteGroup(id);
-      answers.stop(id);
       setGroups((list) => list.filter((group) => group.id !== id));
       if (groupIdRef.current === id) close();
     },
-    [answers.stop, close],
+    [answers.drop, close],
   );
 
-  // Schickt eine Nachricht. Mehrere Bots antworten nacheinander, jeder bekommt eine eigene
-  // Nachricht. Wechselt man den Chat, landet nichts davon im falschen.
+  // Schickt eine Nachricht. Wechselt man den Chat, landet nichts davon im falschen.
   const send = useCallback(
     async (content: string) => {
       const target = groupIdRef.current;
       if (!target || answers.isRunning(target)) return;
       setSendError(null);
       setLimitReached(false);
-      const sameGroup = () => groupIdRef.current === target;
-      const userKey = `local-user-${++counter.current}`;
-      const signal = answers.start(target, [
-        ...messages,
-        {
-          key: userKey,
-          role: "user",
-          agent_id: null,
-          agentName: null,
-          content,
-          error: null,
-          media: null,
-          pending: false,
-        },
-      ]);
-
-      // Welcher Bot gerade in welche Nachricht schreibt.
-      const cards = new Map<string, string>();
-      const update = (change: (list: GroupViewMessage[]) => GroupViewMessage[]) =>
-        answers.change(target, (running) => ({ messages: change(running.messages) }));
-      const patch = (key: string, change: (message: GroupViewMessage) => GroupViewMessage) =>
-        update((list) => list.map((message) => (message.key === key ? change(message) : message)));
-
-      try {
-        await sendGroupMessage(
-          target,
-          content,
-          (event) => {
-            if (event.event === "turn") {
-              const key = `turn-${++counter.current}`;
-              cards.set(event.agent_id, key);
-              const name =
-                agentsRef.current.find((agent) => agent.id === event.agent_id)?.name ?? event.name;
-              update((list) => [
-                ...list,
-                {
-                  key,
-                  role: "assistant",
-                  agent_id: event.agent_id,
-                  agentName: name,
-                  content: "",
-                  error: null,
-                  media: null,
-                  pending: true,
-                },
-              ]);
-            }
-            if (event.event === "delta") {
-              const key = cards.get(event.agent_id);
-              if (key) patch(key, (message) => ({ ...message, content: message.content + event.text }));
-            }
-            if (event.event === "media") {
-              const key = cards.get(event.agent_id);
-              if (key) {
-                patch(key, (message) => ({
-                  ...message,
-                  media: [
-                    ...(message.media ?? []),
-                    { path: event.path, kind: event.kind, name: event.name },
-                  ],
-                }));
-              }
-            }
-            if (event.event === "turn_done") {
-              const key = cards.get(event.agent_id);
-              if (key) patch(key, (message) => ({ ...message, pending: false, error: event.error }));
-            }
-            if (event.event === "done") {
-              if (event.limit_reached && sameGroup()) setLimitReached(true);
-            }
-          },
-          signal,
-        );
-      } catch (failure) {
-        const error = signal.aborted ? t("common.chat.aborted") : null;
-        update((list) =>
-          list.map((message) => (message.pending ? { ...message, pending: false, error } : message)),
-        );
-        if (!signal.aborted && sameGroup()) setSendError((failure as Error).message);
-      } finally {
-        const list = answers.finish(target);
-        if (sameGroup()) {
-          setLoaded(list);
-          if (!signal.aborted) {
-            try {
-              const stored = await api.groupMessages(target);
-              if (sameGroup() && !answers.isRunning(target)) {
-                setLoaded(stored.map((message) => toView(message, agentsRef.current)));
-              }
-            } catch {
-              // Keep the streamed messages if the reload fails.
-            }
-          }
-        }
-        void refresh();
-      }
+      const question: GroupViewMessage = {
+        key: `local-user-${++counter.current}`,
+        role: "user",
+        agent_id: null,
+        agentName: null,
+        content,
+        error: null,
+        media: null,
+        pending: false,
+      };
+      await answers.ask(target, [...messages, question], (signal) =>
+        sendGroupMessage(target, content, writer(target), signal),
+      );
     },
-    [answers, messages, refresh, t],
+    [answers, messages],
   );
+
+  // Schreibt die Antworten in den Verlauf. Mehrere Bots antworten nacheinander, jeder bekommt eine eigene
+  // Nachricht.
+  function writer(target: string) {
+    // Welcher Bot gerade in welche Nachricht schreibt.
+    const cards = new Map<string, string>();
+    const update = (change: (list: GroupViewMessage[]) => GroupViewMessage[]) =>
+      answers.change(target, (running) => ({ messages: change(running.messages) }));
+    const patch = (agentId: string, change: (message: GroupViewMessage) => GroupViewMessage) =>
+      update((list) =>
+        list.map((message) => (message.key === cards.get(agentId) ? change(message) : message)),
+      );
+
+    return (event: GroupStreamEvent) => {
+      if (event.event === "turn") {
+        const key = `turn-${++counter.current}`;
+        cards.set(event.agent_id, key);
+        const name =
+          agentsRef.current.find((agent) => agent.id === event.agent_id)?.name ?? event.name;
+        update((list) => [
+          ...list,
+          {
+            key,
+            role: "assistant",
+            agent_id: event.agent_id,
+            agentName: name,
+            content: "",
+            error: null,
+            media: null,
+            pending: true,
+          },
+        ]);
+      }
+      if (event.event === "delta") {
+        patch(event.agent_id, (message) => ({ ...message, content: message.content + event.text }));
+      }
+      if (event.event === "media") {
+        const item = { path: event.path, kind: event.kind, name: event.name };
+        patch(event.agent_id, (message) => ({ ...message, media: [...(message.media ?? []), item] }));
+      }
+      if (event.event === "turn_done") {
+        patch(event.agent_id, (message) => ({ ...message, pending: false, error: event.error }));
+      }
+      if (event.event === "done" && event.limit_reached && groupIdRef.current === target) {
+        setLimitReached(true);
+      }
+    };
+  }
 
   const group = groups.find((entry) => entry.id === groupId) ?? null;
 
@@ -276,6 +254,6 @@ export function useGroups(agents: Agent[]) {
     remove,
     updateMembers,
     send,
-    stop: () => groupId && answers.stop(groupId),
+    stop: () => groupId && stopAnswer("groups", groupId),
   };
 }

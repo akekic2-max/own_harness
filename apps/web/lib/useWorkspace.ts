@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
+  followAnswer,
+  stopAnswer,
   streamMessage,
   type Agent,
   type Approval,
@@ -23,6 +25,9 @@ import { useRuns } from "./useRuns";
 /** The bot that opens on the next start. */
 export const LAST_AGENT = "lastAgent";
 
+/** Die Antwort, die gleich entsteht. */
+const EMPTY_ANSWER: Message = { role: "assistant", content: "", error: null };
+
 const NOTHING_LOADED = { id: null, messages: [] };
 
 /**
@@ -39,7 +44,19 @@ export function useWorkspace() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ id: string | null; messages: Message[] }>(NOTHING_LOADED);
-  const answers = useRuns<Message>();
+  const answers = useRuns<Message>({
+    stored: api.messages,
+    follow: (id, signal, onOpen) => followAnswer(id, handlers(id), signal, onOpen),
+    begin: (stored) => [...stored, EMPTY_ANSWER],
+    fail: (_id, list, reason) => withLast(list, (m) => ({ ...m, error: reason })),
+    show: (id, list, ended) => {
+      if (shownChat.current === id) setLoaded({ id, messages: list });
+      if (!ended) return;
+      // Der Bot kann dabei Dateien erstellt haben, und ein neuer Chat hat jetzt einen Titel.
+      setLibraryTick((n) => n + 1);
+      if (selectedAgent.current) refreshChats(selectedAgent.current).catch(() => {});
+    },
+  });
   const [libraryTick, setLibraryTick] = useState(0);
   const [loadError, setLoadError] = useState<MessageKey | null>(null);
   // Was zu sehen ist, auch für Antworten, die erst nach einem Wechsel eintreffen.
@@ -58,11 +75,6 @@ export function useWorkspace() {
     setChatId(id);
   }, []);
 
-  const openChat = useCallback(async (id: string) => {
-    const list = await api.messages(id);
-    if (shownChat.current === id) setLoaded({ id, messages: list });
-  }, []);
-
   // Zeigt einen Bot mit einem seiner Chats, ohne Angabe mit einem leeren. Beides wechselt zusammen,
   // damit nie der Chat des einen Bots beim anderen steht.
   const show = useCallback(
@@ -74,12 +86,12 @@ export function useWorkspace() {
       if (!id) setLoaded(NOTHING_LOADED);
       else if (!answers.isRunning(id)) {
         // Einen Chat, den es nicht mehr gibt, ersetzt ein leerer.
-        openChat(id).catch(() => {
+        answers.open(id).catch(() => {
           if (shownChat.current === id) showChat(null);
         });
       }
     },
-    [answers.isRunning, openChat, showChat],
+    [answers.isRunning, answers.open, showChat],
   );
 
   // Beim Start den zuletzt benutzten Bot öffnen, sonst den ersten.
@@ -104,9 +116,9 @@ export function useWorkspace() {
   // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.
   const reloadChat = useCallback(
     (id: string) => {
-      if (shownChat.current === id && !answers.isRunning(id)) void openChat(id);
+      if (shownChat.current === id && !answers.isRunning(id)) void answers.open(id);
     },
-    [answers.isRunning, openChat],
+    [answers.isRunning, answers.open],
   );
 
   useEffect(() => {
@@ -119,12 +131,12 @@ export function useWorkspace() {
 
   const deleteChat = useCallback(
     async (id: string) => {
+      answers.drop(id);
       await api.deleteChat(id);
-      answers.stop(id);
       if (id === shownChat.current) newChat();
       if (agentId) await refreshChats(agentId);
     },
-    [agentId, answers.stop, newChat, refreshChats],
+    [agentId, answers.drop, newChat, refreshChats],
   );
 
   // Ein neuer Chat entsteht erst mit der ersten Nachricht oder Datei. So bleiben keine leeren
@@ -155,20 +167,19 @@ export function useWorkspace() {
       const list: Message[] = [
         ...messages.map(expireApprovals),
         { role: "user", content: shown, error: null },
-        { role: "assistant", content: "", error: null },
+        EMPTY_ANSWER,
       ];
       await runTurn(id, list, { content: text, files: files.map((f) => f.path) });
-      await refreshChats(agentId);
     },
-    [agentId, messages, streaming, ensureChat, refreshChats, t],
+    [agentId, messages, streaming, ensureChat, t],
   );
 
   // Leert die letzte Antwort und lässt sie neu schreiben.
   const regenerate = useCallback(async () => {
     if (!chatId || streaming) return;
-    const list = withLast(messages, () => ({ role: "assistant", content: "", error: null }));
+    const list = withLast(messages, () => EMPTY_ANSWER);
     await runTurn(chatId, list, { regenerate: true });
-  }, [chatId, messages, streaming, t]);
+  }, [chatId, messages, streaming]);
 
   // Entscheidet über eine Freigabe. Erst nach der letzten offenen Karte kommt eine neue Antwort
   // dazu.
@@ -182,13 +193,10 @@ export function useWorkspace() {
         ...m,
         approvals: m.approvals?.map((a) => (a.id === approvalId ? decidedApproval(a, answer) : a)),
       }));
-      const list: Message[] = last
-        ? [...decided, { role: "assistant", content: "", error: null }]
-        : decided;
+      const list: Message[] = last ? [...decided, EMPTY_ANSWER] : decided;
       await runTurn(chatId, list, { approvalId, answer });
-      await refreshChats(agentId);
     },
-    [agentId, chatId, messages, streaming, refreshChats, t],
+    [agentId, chatId, messages, streaming],
   );
 
   // Lädt eine Datei hoch. „libraryTick“ sagt der Bibliothek, dass sie neu laden soll.
@@ -257,31 +265,19 @@ export function useWorkspace() {
 
   const deleteAllChats = useCallback(
     async (id: string) => {
+      if (id === agentId) chats.forEach((chat) => answers.drop(chat.id));
       await api.deleteAllChats(id);
       if (id === agentId) {
-        chats.forEach((chat) => answers.stop(chat.id));
         newChat();
         await refreshChats(id);
       }
     },
-    [agentId, answers.stop, chats, newChat, refreshChats],
+    [agentId, answers.drop, chats, newChat, refreshChats],
   );
 
   // Schreibt die Antwort in ihren eigenen Verlauf, egal welcher Chat gerade zu sehen ist.
-  async function runTurn(id: string, start: Message[], input: TurnInput) {
-    const signal = answers.start(id, start);
-    try {
-      await streamMessage(id, input, handlers(id), signal);
-    } catch (error) {
-      const message = signal.aborted ? t("common.chat.aborted") : (error as Error).message;
-      updateAnswer(id, (m) => ({ ...m, error: message }));
-    } finally {
-      const list = answers.finish(id);
-      if (shownChat.current === id) setLoaded({ id, messages: list });
-      // Der Bot kann dabei Dateien erstellt haben.
-      setLibraryTick((n) => n + 1);
-    }
-  }
+  const runTurn = (id: string, start: Message[], input: TurnInput) =>
+    answers.ask(id, start, (signal) => streamMessage(id, input, handlers(id), signal));
 
   function handlers(id: string) {
     return {
@@ -343,7 +339,7 @@ export function useWorkspace() {
     removeAgentAvatar,
     addAgent,
     deleteAgent,
-    stop: () => chatId && answers.stop(chatId),
+    stop: () => chatId && stopAnswer("chats", chatId),
   };
 }
 
