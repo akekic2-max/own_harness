@@ -1,4 +1,5 @@
 import { markAnswering } from "./answering";
+import { onPutAway, untilLookedAt } from "./putAway";
 import { connection, fileUrl, ownUrl } from "./connection";
 import { translate } from "./i18n";
 import type { OAuthResult } from "./oauthInbox";
@@ -545,7 +546,7 @@ function callAgent(path: string, init?: RequestInit, agent: Address = connection
 async function request<T>(path: string, init?: RequestInit, agent?: Address): Promise<T> {
   const response = await callAgent(path, init, agent);
   if (!response.ok) {
-    throw new AgentError(...(await errorText(response)));
+    throw await errorOf(response);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -564,14 +565,14 @@ export class AgentError extends Error {
 export type PhoneAccess = { url: string | null; code: string | null };
 
 /** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
-async function errorText(response: Response): Promise<[text: string, link?: string]> {
+async function errorOf(response: Response): Promise<AgentError> {
   const fallback = () =>
     translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
     const body: { detail?: string; link?: string } = await response.json();
-    return [body.detail ?? fallback(), body.link];
+    return new AgentError(body.detail ?? fallback(), body.link);
   } catch {
-    return [fallback()];
+    return new AgentError(fallback());
   }
 }
 
@@ -1053,28 +1054,36 @@ async function readEvents(
   onEvent: OnEvent,
   onOpen?: () => Promise<void>,
 ): Promise<void> {
+  await untilLookedAt();
   const response = await callAgent(path, init);
   if (response.status === 204) return;
   if (!response.ok || !response.body) {
-    throw new AgentError(...(await errorText(response)));
+    throw await errorOf(response);
   }
   await onOpen?.();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  // Auf einem weggelegten Handy liest niemand mit. Der Agent hielte die Antwort sonst für gelesen und schickte keine
+  // Mitteilung. Abgebrochen wird erst hier, wo die Nachricht sicher angekommen ist.
+  const stopListening = onPutAway(() => void reader.cancel());
   let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read().catch((failure: Error) => {
-      throw new ConnectionLost(failure.message);
-    });
-    if (done) throw new ConnectionLost(translate(loadPreferences().language, "common.chat.aborted"));
-    buffer += value;
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() ?? "";
-    for (const block of blocks) {
-      const event = /^event: (.*)$/m.exec(block)?.[1];
-      const data = /^data: (.*)$/m.exec(block)?.[1];
-      if (!event || data === undefined) continue;
-      const parsed = JSON.parse(data) as ParsedEvent;
-      if (onEvent(event, parsed) === true) return;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read().catch((failure: Error) => {
+        throw new ConnectionLost(failure.message);
+      });
+      if (done) throw new ConnectionLost(translate(loadPreferences().language, "common.chat.aborted"));
+      buffer += value;
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        const event = /^event: (.*)$/m.exec(block)?.[1];
+        const data = /^data: (.*)$/m.exec(block)?.[1];
+        if (!event || data === undefined) continue;
+        const parsed = JSON.parse(data) as ParsedEvent;
+        if (onEvent(event, parsed) === true) return;
+      }
     }
+  } finally {
+    stopListening();
   }
 }

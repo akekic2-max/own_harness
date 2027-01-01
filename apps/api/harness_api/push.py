@@ -68,6 +68,7 @@ class Push:
         devices = self.devices.of(person)
         await asyncio.gather(*(asyncio.to_thread(self._deliver, item, note) for item in devices))
 
+    # Läuft nebenher in einem eigenen Thread, weil die Bibliothek beim Senden wartet.
     def _deliver(self, device: PushDevice, note: Note) -> None:
         text = " ".join(filter(None, (tr(note.text, device.language), note.detail)))
         try:

@@ -16,8 +16,7 @@ const GUARD_MS = 700;
 
 /**
  * Zeigt groß, was ein Bot gleich tun will, und nimmt unten die Entscheidung an, rechts neben dem Chat oder auf
- * dem Handy in einem Blatt. Im Chat steht dazu nur ein
- * kurzer Hinweis.
+ * dem Handy in einem Blatt. Im Chat steht dazu nur ein kurzer Hinweis.
  */
 export function ApprovalPreview(props: {
   approval: Approval;

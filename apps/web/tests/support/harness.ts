@@ -14,6 +14,8 @@ type Fixtures = {
   hasModelKey: boolean;
   /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
   hasName: boolean;
+  /** Der Zugangscode des Admins. Mit ihm läuft der Agent wie auf einem Server. */
+  accessCode: string;
   model: FakeModel;
   /** Ein nachgestelltes Tailscale-Netz, mit dem ein Handy den Agent erreicht. */
   tailnet: Tailnet;
@@ -26,6 +28,7 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   hasModelKey: [true, { option: true }],
   hasName: [true, { option: true }],
+  accessCode: ["", { option: true }],
 
   model: async ({}, use) => {
     const model = new FakeModel();
@@ -42,8 +45,8 @@ export const test = base.extend<Fixtures>({
   },
 
   backend: [
-    async ({ hasModelKey, hasName, model: _model, tailnet }, use, info) => {
-      const backend = await startBackend({ hasModelKey, hasName, env: tailnet.env });
+    async ({ hasModelKey, hasName, accessCode, model: _model, tailnet }, use, info) => {
+      const backend = await startBackend({ hasModelKey, hasName, accessCode, env: tailnet.env });
       await use();
       await backend.stop();
       // Ohne das Protokoll des Agents ist ein Fehler auf GitHub schwer zu verstehen.

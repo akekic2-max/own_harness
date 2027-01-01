@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { renderSVG } from "uqr";
 import { api, type AgentError, type PhoneAccess } from "@/lib/api";
-import { connection, isPhonePage, phoneLink } from "@/lib/connection";
+import { connectTo } from "@/lib/connect";
+import { connection, isOpenedRemotely, phoneLink } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 
 /** Am Computer der QR-Code fürs Handy. Auf dem Handy selbst steht, wie die App auf den Home-Bildschirm kommt. */
@@ -12,7 +13,7 @@ export function PhoneTab() {
   return (
     <div className="space-y-4">
       <h3 className="text-xl font-semibold">{t("onboarding.phone.tab")}</h3>
-      {isPhonePage() ? <Install /> : <Connect />}
+      {isOpenedRemotely() ? <Install /> : <Connect />}
     </div>
   );
 }
@@ -27,6 +28,13 @@ function Install() {
       <CopyButton text={connection().code} label={t("onboarding.phone.copyCode")} />
     </>
   );
+}
+
+// Auf einem Server gilt der neue Code auch für diesen Computer, sonst wäre er gleich mit ausgesperrt.
+async function renewCode(): Promise<PhoneAccess> {
+  const access = await api.newPhoneCode();
+  if (connection().code && access.code) await connectTo(connection().url, access.code);
+  return access;
 }
 
 /** Schaltet die Adresse fürs Handy ein und zeigt sie als QR-Code. */
@@ -72,13 +80,13 @@ function Connect() {
           )}
         </p>
       )}
-      {access?.url && access.code && (
+      {access?.url && (
         <div>
           <button
             type="button"
             className="btn-secondary"
             disabled={busy}
-            onClick={() => void run(api.newPhoneCode)}
+            onClick={() => void run(renewCode)}
           >
             {t("onboarding.phone.newCode")}
           </button>

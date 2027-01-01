@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Agent, ApprovalDecision, PendingApproval } from "@/lib/api";
 import { actionTitle, splitArgs } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
+import { OpenOrders } from "./ApprovalCard";
 import { ApprovalPreview } from "./ApprovalPreview";
 import { Avatar } from "./Avatar";
 import { BottomSheet } from "./BottomSheet";
@@ -46,6 +47,10 @@ export function ApprovalRequest(props: {
           )}
         </span>
       </button>
+      {approval.note && <p className="mt-2.5 line-clamp-3 text-sm break-words">{approval.note}</p>}
+      <div className="mt-2.5 empty:hidden">
+        <OpenOrders approval={approval} />
+      </div>
       <div className="mt-3 flex gap-2 *:min-w-0 *:flex-1 *:truncate *:px-2">
         <button type="button" onClick={() => setOpen(true)} className="btn-secondary">
           {t("chat.approval.view")}

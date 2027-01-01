@@ -7,7 +7,10 @@ import { AppsIcon, BookIcon, ChatIcon, CheckIcon, TargetIcon } from "./Icons";
 /** Bereiche, zwischen denen man links wechselt. */
 export type NavArea = "chats" | "knowledge" | "goals" | "approvals" | "apps";
 
-/** Die Bereiche der App, oben in der linken Spalte. Was auf die Person wartet, steht als Zahl dabei. */
+/**
+ * Die Bereiche der App, oben in der linken Spalte. Was auf die Person wartet, steht als Zahl dabei. Auf dem Handy
+ * gibt es nur die Leiste unten, in einem schmalen Fenster am Computer fehlte sonst der Weg zu Zielen und Wissen.
+ */
 export function AreaNav(props: {
   /** In den Einstellungen ist keiner markiert. */
   current: NavArea | null;
@@ -19,7 +22,7 @@ export function AreaNav(props: {
   const { current, waitingGoals, pendingApprovals, onOpen } = props;
   const item = (area: NavArea) => ({ current: area === current, onClick: () => onOpen(area) });
   return (
-    <nav aria-label={t("common.sidebar.areas")} className="space-y-0.5 max-md:hidden">
+    <nav aria-label={t("common.sidebar.areas")} className="space-y-0.5 max-md:pointer-coarse:hidden">
       <AreaRow {...item("chats")} icon={<ChatIcon />} label={t("common.sidebar.chats")} />
       <AreaRow
         {...item("approvals")}

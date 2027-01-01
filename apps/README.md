@@ -87,7 +87,10 @@ greift über [Tailscale](https://tailscale.com) auf sie zu, im offenen Internet 
 4. Schalte in der App unter „Einstellungen“ → „Mitteilungen“ die Mitteilungen ein. Für einzelne Bots gehen sie
    im Fenster des Bots aus.
 
-Geht ein Handy verloren, sperrt „Neuer Zugangscode“ es aus. Auf einem Server macht das der Admin unter „Team“.
+Geht ein Handy verloren, sperrt „Neuer Zugangscode“ am selben Ort es aus. Auf einem Server gilt das
+für alle anderen Geräte der Person, du verbindest sie danach neu. Kommst du dort gar nicht mehr hinein, trage in
+`/etc/marketing-harness.env` bei `HARNESS_ACCESS_CODE` einen neuen Code ein und starte den Dienst neu mit
+`sudo systemctl restart marketing-harness`.
 
 Wie das funktioniert: `tailscale serve` stellt Oberfläche und Agent unter einer https-Adresse mit dem Port 8443
 bereit (`harness_api/phone.py`). Was von dort kommt, braucht immer einen Zugangscode

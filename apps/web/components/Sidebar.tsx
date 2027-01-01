@@ -22,7 +22,8 @@ type Props = ComponentProps<typeof AreaNav> &
 
 /**
  * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten das Profil und die Einstellungen. Auf dem
- * Handy ist sie der Startbildschirm, dort stehen Bereiche und Einstellungen in der Leiste unten. Sie zeigt nur an und meldet Klicks, die Daten kommen aus Workspace.
+ * Handy ist sie der Startbildschirm, dort stehen Bereiche und Einstellungen in der Leiste unten. Sie zeigt nur an
+ * und meldet Klicks, die Daten kommen aus Workspace.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BACKEND_PORT, BACKEND_URL, MODEL_URL, OPENAI_URL, WEB_URL } from "./addresses";
+import { BACKEND_PORT, BACKEND_URL, MODEL_URL, OPENAI_URL, TAILNET_URL, WEB_URL } from "./addresses";
 import { MODEL_KEY, MODEL_NAME } from "./fakeModel";
 import { startPython, type Program } from "./process";
 
@@ -12,6 +12,7 @@ import { startPython, type Program } from "./process";
 export async function startBackend(options: {
   hasModelKey: boolean;
   hasName: boolean;
+  accessCode: string;
   env: Record<string, string>;
 }): Promise<Program> {
   const dataFolder = await mkdtemp(path.join(tmpdir(), "harness-test-"));
@@ -26,7 +27,8 @@ export async function startBackend(options: {
       // Fest vorgegeben, damit eigene Einstellungen auf dem Rechner die Tests nicht verändern.
       HARNESS_TEAM_FILE: "team.toml",
       HARNESS_TEMPLATES_DIR: "agents",
-      HARNESS_ACCESS_CODE: "",
+      HARNESS_ACCESS_CODE: options.accessCode,
+      HARNESS_PHONE_URL: options.accessCode && TAILNET_URL,
       HARNESS_ADMIN_NAME: options.hasName ? "Test" : "",
       // Tägliche Läufe würden zu ihrer Uhrzeit mitten in einen Test platzen.
       HARNESS_ROUTINES: "off",

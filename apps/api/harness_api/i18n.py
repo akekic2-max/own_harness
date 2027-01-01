@@ -86,9 +86,6 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Schalte https in deinem Tailscale-Netz einmal ein.": (
         "Turn on https in your Tailscale network once."
     ),
-    "Auf einem Server hat jede Person ihren eigenen Zugangscode.": (
-        "On a server everyone has their own access code."
-    ),
     # Notifications
     "Wartet auf deine Freigabe:": "Waiting for your approval:",
     "Die Antwort hat nicht geklappt.": "The answer failed.",

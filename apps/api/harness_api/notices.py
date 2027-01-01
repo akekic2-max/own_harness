@@ -50,6 +50,7 @@ class Notices:
         await self._send(chat, note)
         return True
 
+    # Stummgeschaltet wird ein einzelner Bot, nicht der Gruppenchat, in dem er mitschreibt.
     async def _send(self, chat: Chat, note: Note) -> None:
         person = self.people.chat_person(chat.id, chat.agent_id)
         if not self.push.devices.is_muted(person, chat.agent_id):
@@ -62,6 +63,7 @@ def _place(
     return {"agentId": agent_id, "chatId": chat_id, "groupId": group_id}
 
 
+# Auf dem Sperrbildschirm reicht der Anfang der Antwort oder dass etwas nicht geklappt hat.
 def _answer_note(title: str, message: dict[str, Any], place: Place) -> Note:
     if message["error"]:
         return Note(title, "Die Antwort hat nicht geklappt.", "", place)

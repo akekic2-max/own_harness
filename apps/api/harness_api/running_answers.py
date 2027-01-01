@@ -15,7 +15,12 @@ class _Answer:
         self.events: list[str] = []
         self.finished = False
         self.failure: Exception | None = None
-        self.watchers = 0
+        # Ob bei der letzten Neuigkeit jemand zusah. Danach geht jeder, auch wer alles gelesen hat.
+        # Am Anfang gilt das immer: Wer gefragt hat, liest gleich mit, auch wenn die Antwort noch
+        # schneller ist.
+        self.seen = True
+        self._followed = False
+        self._watchers = 0
         self._news = asyncio.Event()
         self.task = asyncio.create_task(self._run(events))
 
@@ -26,31 +31,34 @@ class _Answer:
                 self._wake()
         except Exception as failure:  # noqa: BLE001 - whoever follows the answer gets the failure
             self.failure = failure
+            self._wake()
         finally:
             self.finished = True
-            self._wake()
+            self._news.set()
 
     # Jeder Zuschauer wartet auf dasselbe Zeichen. Danach gibt es ein frisches für die nächste
     # Neuigkeit.
     def _wake(self) -> None:
+        self.seen = self._watchers > 0 or not self._followed
         self._news.set()
         self._news = asyncio.Event()
 
     async def follow(self) -> AsyncIterator[str]:
         """Yield everything from the beginning, then what is new, until the answer ends."""
-        seen = 0
-        self.watchers += 1
+        read = 0
+        self._followed = True
+        self._watchers += 1
         try:
             while True:
                 news = self._news
-                while seen < len(self.events):
-                    seen += 1
-                    yield self.events[seen - 1]
+                while read < len(self.events):
+                    read += 1
+                    yield self.events[read - 1]
                 if self.finished:
                     break
                 await news.wait()
         finally:
-            self.watchers -= 1
+            self._watchers -= 1
         if self.failure:
             raise self.failure
 
@@ -92,7 +100,7 @@ class RunningAnswers:
     def _ended(self, chat_id: str, answer: _Answer) -> None:
         if self._answers.get(chat_id) is answer:
             del self._answers[chat_id]
-        if not answer.watchers and not answer.task.cancelled():
+        if not answer.seen and not answer.task.cancelled():
             notice = asyncio.ensure_future(self._unseen(chat_id))
             self._notices.add(notice)
             notice.add_done_callback(self._notices.discard)

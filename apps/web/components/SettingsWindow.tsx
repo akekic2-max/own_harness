@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { type Agent, type ModelChoice, type Provider } from "@/lib/api";
-import { connection, isPhonePage, switchAgent } from "@/lib/connection";
+import { connection, isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { usePreferences, type Preferences } from "@/lib/preferences";
@@ -143,7 +143,7 @@ function ConnectionTab() {
     <div className="space-y-4">
       <h3 className="text-xl font-semibold">{t("onboarding.connection.tab")}</h3>
       <p className="text-sm text-fg-muted">
-        {me.team || isPhonePage()
+        {me.team || isOpenedRemotely()
           ? t("onboarding.connection.remote", { address: connection().url })
           : t("onboarding.connection.local")}{" "}
         {me.team && t("onboarding.connection.person", { name: me.name })}
@@ -195,7 +195,7 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
               {me.is_admin && provider.key === "chatgpt" && (
                 <div className="mt-3">
                   {/* OpenAI schickt danach zurück an „localhost“, und das gibt es auf dem Handy nicht. */}
-                  {isPhonePage() ? (
+                  {isOpenedRemotely() ? (
                     <p className="text-sm text-fg-muted">{t("onboarding.phone.planOnComputer")}</p>
                   ) : (
                     <PlanSignIn provider={provider} onChanged={onRefreshProviders} />

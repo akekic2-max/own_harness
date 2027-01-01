@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Agent, Provider } from "@/lib/api";
 import { agentTask } from "@/lib/conversations";
 import { useT, type MessageKey } from "@/lib/i18n";
-import { PHONE, useMediaQuery } from "@/lib/useMediaQuery";
+import { HANDHELD, useMediaQuery } from "@/lib/useMediaQuery";
 import { Avatar } from "./Avatar";
 import { LockIcon } from "./Icons";
 import { OverlayWindow } from "./OverlayWindow";
@@ -42,7 +42,7 @@ export function AgentWindow(props: Props) {
   const { agent, onClose } = props;
   const { t, language } = useT();
   // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
-  const phone = useMediaQuery(PHONE);
+  const phone = useMediaQuery(HANDHELD);
   const tabs = (agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals")).filter(
     (entry) => !phone || PHONE_TABS.includes(entry.key),
   );

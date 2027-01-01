@@ -13,13 +13,13 @@ const SWITCHING = "switchingAgent";
 const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 /**
- * Ob diese Seite über Tailscale kommt, also auf einem Handy. Nur dort läuft sie über https, am Computer öffnet
- * man sie immer über localhost.
+ * Ob diese Seite über Tailscale von einem anderen Gerät kommt, meist einem Handy. Nur dann läuft sie über https.
+ * Dort, wo sie installiert ist, öffnet man sie immer über localhost.
  */
-export const isPhonePage = () => window.location.protocol === "https:";
+export const isOpenedRemotely = () => window.location.protocol === "https:";
 
 /** Der Agent, der zu dieser Seite gehört. Über Tailscale liegen beide unter derselben Adresse. */
-export const ownUrl = () => (isPhonePage() ? window.location.origin : LOCAL_URL);
+export const ownUrl = () => (isOpenedRemotely() ? window.location.origin : LOCAL_URL);
 
 // Was hinter „#“ steht, schickt der Browser nie an einen Server. So bleibt der Code zwischen den Geräten.
 const CODE_MARK = "#code=";

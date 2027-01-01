@@ -1,7 +1,5 @@
 """Routes to connect a phone with this agent."""
 
-from urllib.parse import urlsplit
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -44,18 +42,13 @@ def phone_router(phone: PhoneAccess, people: People) -> APIRouter:
             people.new_phone_code()
         return JSONResponse(answer(url))
 
-    # Ein neuer Code sperrt alle bisher verbundenen Handys aus, etwa wenn eines verloren geht.
+    # Ein neuer Code sperrt alle bisher verbundenen Handys aus, etwa wenn eines verloren geht. Auf
+    # einem Server gilt das für alle Geräte der Person.
     @router.post("/code")
     async def new_code(request: Request) -> dict[str, str | None]:
-        if people.admin_hash is not None or not person_of(request).is_admin:
-            raise HTTPException(409, "Auf einem Server hat jede Person ihren eigenen Zugangscode.")
+        if people.admin_hash is not None:
+            return {"url": await phone.url(), "code": people.renew_code(person_of(request))}
         people.new_phone_code()
         return answer(await phone.url())
 
     return router
-
-
-def port_of(url: str) -> int:
-    """Return the port an address uses."""
-    parts = urlsplit(url)
-    return parts.port or (443 if parts.scheme == "https" else 80)

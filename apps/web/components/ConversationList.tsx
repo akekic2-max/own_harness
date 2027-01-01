@@ -15,8 +15,8 @@ type Props = {
   agents: Agent[];
   /** Der Bot oder Gruppenchat, der gerade offen ist. */
   currentKey: string | null;
-  /** Der gewählte Bot soll immer zu sehen sein, auch nach dem Öffnen des Menüs auf dem Handy. */
-  revealKey: string;
+  /** Der gewählte Bot soll immer zu sehen sein. */
+  revealKey: string | null;
   onSelectAgent: (id: string) => void;
   onEditAgent: (id: string) => void;
   onDeleteAgent: (agent: Agent) => void;

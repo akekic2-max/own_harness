@@ -97,7 +97,9 @@ export function useRuns<M>(source: Source<M>) {
       try {
         await follow(id, controller.signal, async () => {
           const messages = begin(await stored(id));
-          if (!replaced()) start(id, messages, controller);
+          // Sonst schriebe diese Verbindung zusätzlich in den Verlauf der anderen.
+          if (replaced()) controller.abort();
+          else start(id, messages, controller);
         });
       } catch (failure) {
         if (!replaced() && failure instanceof ConnectionLost) return open(id);

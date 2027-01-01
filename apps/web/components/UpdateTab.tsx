@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
-import { isPhonePage } from "@/lib/connection";
+import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { useUpdate } from "@/lib/useUpdate";
@@ -18,8 +18,8 @@ export function UpdateTab() {
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">{t("common.settings.tab.update")}</h3>
-      {!isPhonePage() && <UpdateCard place="device" />}
-      {(me.team || isPhonePage()) && me.is_admin && <UpdateCard place="server" />}
+      {!isOpenedRemotely() && <UpdateCard place="device" />}
+      {(me.team || isOpenedRemotely()) && me.is_admin && <UpdateCard place="server" />}
     </div>
   );
 }

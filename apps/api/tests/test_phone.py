@@ -155,7 +155,6 @@ def test_server_knows_its_address(tmp_path: Path) -> None:
     with TestClient(create_app(settings, engine=PausingEngine()), headers=headers) as client:
         assert client.get("/api/phone").json() == {"url": URL, "code": None}
         assert client.post("/api/phone").json() == {"url": URL, "code": None}
-        assert client.post("/api/phone/code").status_code == 409
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="das nachgestellte Programm braucht „#!“")
@@ -172,6 +171,30 @@ def test_server_command_opens_the_address_and_prints_it(
     (tailscale / "mode").write_text("denied")
     with pytest.raises(SystemExit, match="Tailscale erlaubt das noch nicht"):
         phone_command()
+
+
+def test_renewed_code_locks_out_every_other_device_on_a_server(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, access_code="admin-code")
+
+    def status(code: str) -> int:
+        return client.get("/api/agents", headers={"Authorization": f"Bearer {code}"}).status_code
+
+    with TestClient(create_app(settings, engine=PausingEngine())) as client:
+        admin = {"Authorization": "Bearer admin-code"}
+        mia = client.post("/api/people", json={"name": "Mia"}, headers=admin).json()["code"]
+        renewed = client.post("/api/phone/code", headers=admin).json()["code"]
+        own = {"Authorization": f"Bearer {mia}"}
+        renewed_mia = client.post("/api/phone/code", headers=own).json()["code"]
+        assert [status(code) for code in ("admin-code", mia)] == [401, 401]
+        assert [status(code) for code in (renewed, renewed_mia)] == [200, 200]
+
+    with TestClient(create_app(settings, engine=PausingEngine())) as client:
+        assert status("admin-code") == 401 and status(renewed) == 200
+
+    # Wer sich aussperrt, trägt auf dem Server selbst einen neuen Code ein.
+    reset = make_settings(tmp_path, access_code="neuer-code")
+    with TestClient(create_app(reset, engine=PausingEngine())) as client:
+        assert status("neuer-code") == 200 and status(renewed) == 401
 
 
 def test_server_without_address_says_what_to_do(tmp_path: Path) -> None:

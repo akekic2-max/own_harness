@@ -38,7 +38,7 @@ import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useBackButton } from "@/lib/useBackButton";
-import { PHONE, useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
+import { HANDHELD, PHONE, useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { useNotificationTarget } from "@/lib/useNotificationTarget";
 import { useProviders } from "@/lib/useProviders";
 import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
@@ -72,6 +72,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const [closedPreview, setClosedPreview] = useState<string | null>(null);
   const wide = useMediaQuery(WIDE_SCREEN);
   const phone = useMediaQuery(PHONE);
+  const handheld = useMediaQuery(HANDHELD);
   const [tourOpen, setTourOpen] = useState(false);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -120,6 +121,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     if (startWithTour && chatReady) setTourOpen(true);
   }, [startWithTour, chatReady]);
 
+  // Die Zurück-Taste am Handy schließt, was zuletzt aufging.
   useBackButton(!homeOpen, () => setHomeOpen(true));
   useBackButton(toolsOpen, () => setToolsOpen(false));
   useBackButton(groupPanelOpen, () => setGroupPanelOpen(false));
@@ -232,7 +234,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   // Worauf die Bots warten. Eine Freigabe geht vor, denn sie hält den Bot gerade an.
   const waitingBots = new Map([
     // Ziele beantwortet man am Computer, auf dem Handy gibt es sie nicht.
-    ...(phone ? [] : waitingGoals).map((id) => [id, t("common.sidebar.asksGoal")] as const),
+    ...(handheld ? [] : waitingGoals).map((id) => [id, t("common.sidebar.asksGoal")] as const),
     ...approvals.open.map((item) => [item.agent_id, actionTitle(item)] as const),
   ]);
 
@@ -243,6 +245,22 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     previewable.find((item) => item.id === chosenApproval) ?? (phone ? undefined : previewable[0]);
   const preview = chosen?.id === closedPreview ? undefined : chosen;
   const showLibrary = phone ? libraryOpen : !toolsOpen && !preview && panelOpen;
+  function closePreview() {
+    if (phone) return setChosenApproval(null);
+    setClosedPreview(preview?.id ?? null);
+    // Sonst käme statt der Vorschau die Bibliothek, und der Chat hätte noch immer wenig Platz.
+    update({ panelOpen: false });
+  }
+  const previewContent = preview && (
+    <ApprovalPreview
+      key={preview.id}
+      approval={preview}
+      agent={agent}
+      disabled={ws.streaming}
+      onDecide={(decision) => void ws.decide(preview.id, decision)}
+      onClose={closePreview}
+    />
+  );
   const closeLibrary = () => {
     setLibraryOpen(false);
     if (!phone) update({ panelOpen: false });
@@ -283,7 +301,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             agents={ws.agents}
             // Auf dem Handy ist die Liste ein eigener Bildschirm, dort ist gerade nichts offen.
             currentKey={phone ? null : currentKey}
-            revealKey={`${currentKey}`}
+            revealKey={currentKey}
             agentName={agent.name}
             chats={ws.chats}
             onSelectAgent={(id) => {
@@ -444,18 +462,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                 width={prefs.previewWidth}
                 onResize={(previewWidth) => update({ previewWidth })}
               >
-                <ApprovalPreview
-                  key={preview.id}
-                  approval={preview}
-                  agent={agent}
-                  disabled={ws.streaming}
-                  onDecide={(decision) => void ws.decide(preview.id, decision)}
-                  onClose={() => {
-                    setClosedPreview(preview.id);
-                    // Sonst käme statt der Vorschau die Bibliothek, und der Chat hätte noch immer wenig Platz.
-                    update({ panelOpen: false });
-                  }}
-                />
+                {previewContent}
               </SidePane>
             )}
             {!activeGroup && showLibrary && (
@@ -484,16 +491,9 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         {!activeGroup && preview && phone && (
           <BottomSheet
             label={t("chat.approval.preview", { action: preview.action })}
-            onClose={() => setChosenApproval(null)}
+            onClose={closePreview}
           >
-            <ApprovalPreview
-              key={preview.id}
-              approval={preview}
-              agent={agent}
-              disabled={ws.streaming}
-              onDecide={(decision) => void ws.decide(preview.id, decision)}
-              onClose={() => setChosenApproval(null)}
-            />
+            {previewContent}
           </BottomSheet>
         )}
         {showBottomBar && (

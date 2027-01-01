@@ -99,6 +99,29 @@ test("Die Vorschau kommt von unten, und nach „Erlauben“ geht die E-Mail hina
   expect(await sentMails()).toEqual([MAIL.args]);
 });
 
+test("Ein weggelegtes Handy folgt der Antwort nicht, danach steht sie einmal da", async ({ page, model }) => {
+  await openPhone(page);
+  await openBot(page, /^Kampagnen-Agent/);
+  const finish = model.pause();
+  const answering = page.waitForResponse((response) => response.url().endsWith("/messages") && response.ok());
+  await send(page, "Lange Aufgabe");
+  const first = (await answering).request();
+
+  // So meldet der Browser, dass der Bildschirm aus oder eine andere App offen ist.
+  const show = (state: "hidden" | "visible") =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "visibilityState", { value, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  const left = page.waitForEvent("requestfailed", (request) => request === first);
+  await show("hidden");
+  await left;
+  finish();
+  await show("visible");
+  await expect(page.getByRole("main").getByText("Echo: Lange Aufgabe")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Antwort stoppen" })).toBeHidden();
+});
+
 test("Unter „Freigaben“ entscheidet man direkt auf der Karte", async ({ page, model, sentMails }) => {
   await openPhone(page);
   await openBot(page, /^Kampagnen-Agent/);

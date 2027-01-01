@@ -49,7 +49,7 @@ from harness_api.notices import Notices
 from harness_api.people import People
 from harness_api.people_routes import people_router
 from harness_api.phone import PhoneAccess
-from harness_api.phone_routes import phone_router, port_of
+from harness_api.phone_routes import phone_router
 from harness_api.plans import offered_plans
 from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
@@ -251,7 +251,7 @@ def create_app(
     app.include_router(chat_router(store, people, bots, permissions, conversations, running))
     app.include_router(group_router(store, people, bots, groups, running))
     app.include_router(push_router(push))
-    phone = PhoneAccess(port_of(settings.web_origin), settings.port, settings.phone_url)
+    phone = PhoneAccess(settings.web_port, settings.port, settings.phone_url)
     app.include_router(phone_router(phone, people))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:

@@ -3,6 +3,7 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from harness_api.berlin_time import parse_time
 
@@ -48,6 +49,12 @@ class Settings:
     routines_enabled: bool = True
     openai_url: str = OPENAI_URL
     openai_auth_url: str = OPENAI_AUTH_URL
+
+    @property
+    def web_port(self) -> int:
+        """Return the port the interface uses on this device."""
+        parts = urlsplit(self.web_origin)
+        return parts.port or (443 if parts.scheme == "https" else 80)
 
 
 # Pfade ohne Laufwerk oder „/“ am Anfang gelten ab dem Ordner apps/api, egal von wo man startet.

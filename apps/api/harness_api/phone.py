@@ -135,6 +135,7 @@ def _address(name: str) -> str:
     return f"https://{name}:{PHONE_PORT}"
 
 
+# Macht aus dem, was Tailscale meldet, einen Satz, der sagt, was zu tun ist.
 def _problem(said: str) -> PhoneError:
     if link := _LINK.search(said):
         return PhoneError("Schalte https in deinem Tailscale-Netz einmal ein.", link[0])
@@ -144,6 +145,7 @@ def _problem(said: str) -> PhoneError:
     return PhoneError(FAILED.format(detail=lines[-1] if lines else "?"))
 
 
+# Auf einem Server darf nur root die Adresse öffnen, darum macht das nicht der Agent selbst.
 def phone_command() -> None:
     """Open the address for phones on a server and print it; install.sh runs this as root."""
     agent = os.environ["HARNESS_HOST"], int(os.environ["HARNESS_PORT"])

@@ -71,9 +71,15 @@ install_app() {
 install_phone() {
   say "Oberfläche fürs Handy"
   PHONE_URL="" PHONE_PROBLEM="" WEB_READY=""
+  # Auf einem fremden Programm an diesem Port käme das Handy sonst heraus.
+  if ! systemctl is-active -q marketing-harness-web.service && (: </dev/tcp/127.0.0.1/$WEB_PORT) 2>/dev/null; then
+    PHONE_PROBLEM="Port $WEB_PORT ist schon von einem anderen Programm belegt."
+    return
+  fi
   if ! bash "$APP/apps/update.sh" build_web >/dev/null; then
     PHONE_PROBLEM="Die Oberfläche ließ sich nicht bauen."
-    return
+    # Nach einem Update läuft dann die bisherige weiter.
+    [ -d "$APP/.web" ] || return 0
   fi
   WEB_READY=yes
   [ "$ADDRESS" = "$(tailscale ip -4 2>/dev/null | head -n 1)" ] || return 0
@@ -145,7 +151,7 @@ StartLimitIntervalSec=0
 
 [Service]
 User=harness
-WorkingDirectory=$APP/apps/web
+WorkingDirectory=$APP/.web
 Environment=NEXT_TELEMETRY_DISABLED=1
 ExecStart=$(echo "$APP"/apps/device/.venv/lib/python3*/site-packages/nodejs_wheel/bin/node) node_modules/next/dist/bin/next start -H 127.0.0.1 -p $WEB_PORT
 Restart=always
@@ -231,11 +237,13 @@ show_result() {
   if [ -n "$PHONE_URL" ]; then
     echo "Fürs Handy: $PHONE_URL"
     echo "Am einfachsten geht es mit dem QR-Code in den Einstellungen unter „Handy“."
-  elif [ -n "$PHONE_PROBLEM" ]; then
-    echo "Das Handy lässt sich noch nicht verbinden: $PHONE_PROBLEM"
+  fi
+  if [ -n "$PHONE_PROBLEM" ]; then
+    echo "Die Handy-App ist noch nicht auf dem neuesten Stand: $PHONE_PROBLEM"
     echo "Behebe das und führe den Installationsbefehl dann noch einmal aus."
   fi
   echo
+  echo "Hast du den Code in der App erneuert, gilt nur noch der neue."
   echo "Der Code ist der des Admins. Dein Team lädst du in den Einstellungen unter „Team“ ein."
 }
 

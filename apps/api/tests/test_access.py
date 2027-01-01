@@ -247,6 +247,7 @@ def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> N
         ("PUT", "/model", {"provider": "opencode", "model": "x"}),
         ("POST", "/memory/reset", None),
         ("POST", "/tools/notion/connect", {"ui_origin": "http://localhost:3000"}),
+        ("POST", "/tools/notion/connect", {"ui_origin": "https://buero.beispiel.ts.net:8443"}),
     ]:
         assert mia(method, f"/agents/kampagnen{path}", json=body).status_code == 403, path
 

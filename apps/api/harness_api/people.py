@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS phone_code (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     code TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS admin_code (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    replaced_hash TEXT NOT NULL,
+    code_hash TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS shared_bots (
     agent_id TEXT NOT NULL,
     person_id TEXT NOT NULL,
@@ -82,6 +87,14 @@ class People:
             db.executescript(SCHEMA)
             row = db.execute("SELECT name FROM admin_name").fetchone()
             phone = db.execute("SELECT code FROM phone_code").fetchone()
+            # Ein in der App erneuerter Code gilt, solange in den Einstellungen des Servers noch der
+            # alte steht. Wer sich aussperrt, trägt dort einen neuen ein.
+            renewed = db.execute(
+                "SELECT code_hash FROM admin_code WHERE replaced_hash = ?", (self.admin_hash,)
+            ).fetchone()
+        self._configured_hash = self.admin_hash
+        if renewed:
+            self.admin_hash = renewed[0]
         # Der Code, mit dem Handys auf den Agent am eigenen Gerät kommen. Er bleibt lesbar, damit
         # sich später noch ein Handy verbinden lässt.
         self.phone_code: str | None = phone[0] if phone and not admin_code else None
@@ -103,6 +116,21 @@ class People:
         self.phone_code = secrets.token_urlsafe(24)
         with open_database(self.path) as db:
             db.execute("INSERT OR REPLACE INTO phone_code VALUES (1, ?)", (self.phone_code,))
+
+    # Auf einem Server haben alle Geräte einer Person denselben Code. Erneuert sie ihn, kommen die
+    # anderen nicht mehr herein, etwa ein verlorenes Handy.
+    def renew_code(self, person: Person) -> str:
+        """Replace the code of a person on a server and return the new one."""
+        if not person.is_admin:
+            return self.new_code(person.id)
+        code = secrets.token_urlsafe(24)
+        self.admin_hash = hash_code(code)
+        with open_database(self.path) as db:
+            db.execute(
+                "INSERT OR REPLACE INTO admin_code VALUES (1, ?, ?)",
+                (self._configured_hash, self.admin_hash),
+            )
+        return code
 
     def _admin_key(self) -> str | None:
         """Return the hash of the code with which the admin comes in from another device."""

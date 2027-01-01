@@ -7,7 +7,7 @@ import { ToolsView } from "@/components/ToolsView";
 import { connectFromLink } from "@/lib/connect";
 import { api, type Agent, type Provider } from "@/lib/api";
 import {
-  isPhonePage,
+  isOpenedRemotely,
   isSwitchingAgent,
   isUnreachable,
   ownUrl,
@@ -113,7 +113,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
   const start = useCallback(async () => {
     try {
       // Auf dem Handy ist die Einrichtung längst erledigt, dort fehlt höchstens der Zugangscode.
-      if (isPhonePage()) {
+      if (isOpenedRemotely()) {
         if ((await connectFromLink()) || savedConnection()) await check();
         else setStep("connect");
         return;
@@ -146,7 +146,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
   if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") {
-    const Step = isPhonePage() ? PhoneConnectStep : ConnectStep;
+    const Step = isOpenedRemotely() ? PhoneConnectStep : ConnectStep;
     return <Step initialError={error} onConnected={check} />;
   }
   if (step === "name") return <NameStep onSaved={check} />;

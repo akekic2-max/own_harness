@@ -38,21 +38,28 @@ sync_python() {
   UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/$1"
 }
 
+# Der Agent selbst, ohne Oberfläche.
 build_agent() {
   sync_python api
 }
 
 # Node.js kommt als Python-Paket aus apps/device, wie auf einem eigenen Gerät. npm-Pakete rufen selbst
 # „node“ auf und müssen genau diese Version finden.
+# Gebaut wird in einem eigenen Ordner: Geht dabei etwas schief, läuft die bisherige Oberfläche unberührt weiter.
 build_web() {
   sync_python device
-  cd "$APP/apps/web"
+  rm -rf "$APP/.web-new"
+  cp -R "$APP/apps/web" "$APP/.web-new"
+  cd "$APP/.web-new"
   PATH="$APP/apps/device/.venv/bin:$PATH" NEXT_TELEMETRY_DISABLED=1
   export PATH NEXT_TELEMETRY_DISABLED
   npm ci --include=dev --no-audit --no-fund --loglevel=error
   node node_modules/next/dist/bin/next build
+  rm -rf "$APP/.web"
+  mv "$APP/.web-new" "$APP/.web"
 }
 
+# Nach einem gescheiterten Update läuft wieder die Version von vorher.
 go_back() {
   git -C "$APP" reset -q --hard "$1"
   build_agent
