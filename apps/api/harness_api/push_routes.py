@@ -29,6 +29,12 @@ class Endpoint(BaseModel):
     endpoint: str = Field(max_length=1000)
 
 
+class BotNotifications(BaseModel):
+    """Whether a bot may notify the person."""
+
+    on: bool
+
+
 def push_router(push: Push) -> APIRouter:
     """Build the routes."""
     router = APIRouter(prefix="/api/push")
@@ -49,5 +55,13 @@ def push_router(push: Push) -> APIRouter:
     @router.delete("/devices", status_code=204)
     def remove_device(body: Endpoint) -> None:
         push.devices.remove(body.endpoint)
+
+    @router.get("/agents/{agent_id}")
+    def bot_notifications(request: Request, agent_id: str) -> BotNotifications:
+        return BotNotifications(on=not push.devices.is_muted(person_of(request), agent_id))
+
+    @router.put("/agents/{agent_id}", status_code=204)
+    def set_bot_notifications(request: Request, agent_id: str, body: BotNotifications) -> None:
+        push.devices.set_muted(person_of(request), agent_id, not body.on)
 
     return router

@@ -1,4 +1,4 @@
-"""The phones and browsers that want to get notifications, and whose they are."""
+"""The phones and browsers that get notifications, whose they are and which bots stay quiet."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS push_devices (
     language TEXT NOT NULL,
     person_id TEXT NOT NULL,
     access TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS muted_bots (
+    person_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    PRIMARY KEY (person_id, agent_id)
 );
 """
 
@@ -69,3 +74,23 @@ class PushDevices:
         """Forget a device; only its browser and the server know the address."""
         with open_database(self.path) as db:
             db.execute("DELETE FROM push_devices WHERE endpoint = ?", (endpoint,))
+
+    # Gilt für alle Geräte der Person, sonst müsste sie jeden Bot auf jedem Handy neu stummschalten.
+    def set_muted(self, person: Person, agent_id: str, muted: bool) -> None:
+        """Turn the notifications of one bot off or on again for a person."""
+        change = (
+            "INSERT OR IGNORE INTO muted_bots VALUES (?, ?)"
+            if muted
+            else "DELETE FROM muted_bots WHERE person_id = ? AND agent_id = ?"
+        )
+        with open_database(self.path) as db:
+            db.execute(change, (person.id, agent_id))
+
+    def is_muted(self, person: Person, agent_id: str) -> bool:
+        """Return whether a person turned the notifications of this bot off."""
+        with open_database(self.path) as db:
+            row = db.execute(
+                "SELECT 1 FROM muted_bots WHERE person_id = ? AND agent_id = ?",
+                (person.id, agent_id),
+            ).fetchone()
+        return row is not None

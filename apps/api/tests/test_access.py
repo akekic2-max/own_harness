@@ -238,6 +238,8 @@ def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> N
     admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
     goal = {"title": "Messe", "desired_outcome": "Stand steht", "next_step": "Budget"}
     assert mia("POST", "/agents/kampagnen/goals", json=goal).status_code == 201
+    assert mia("PUT", "/push/agents/kampagnen", json={"on": False}).status_code == 204
+    assert admin("GET", "/push/agents/kampagnen").json() == {"on": True}
     for method, path, body in [
         ("PATCH", "", {"name": "Meiner"}),
         ("DELETE", "", None),

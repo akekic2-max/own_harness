@@ -6,7 +6,7 @@ from typing import Any
 from harness_api.bots import Bots
 from harness_api.people import People
 from harness_api.push import Note, Push
-from harness_api.store import Store
+from harness_api.store import Chat, Store
 
 DETAIL_LIMIT = 140
 
@@ -32,7 +32,7 @@ class Notices:
         elif not await self.approval_waiting(place) and (chat := self.store.get_chat(place)):
             last = self.store.list_messages(place)[-1]
             note = _answer_note(self.bots.name(chat.agent_id), last, _place(chat.agent_id, place))
-            await self.push.send(self.people.chat_person(chat.id, chat.agent_id), note)
+            await self._send(chat, note)
 
     # Nach einem täglichen Lauf meldet sich der Bot nur, wenn er etwas braucht.
     async def approval_waiting(self, chat_id: str) -> bool:
@@ -47,8 +47,13 @@ class Notices:
         note = Note(
             name, "Wartet auf deine Freigabe:", ", ".join(waiting), _place(chat.agent_id, chat_id)
         )
-        await self.push.send(self.people.chat_person(chat.id, chat.agent_id), note)
+        await self._send(chat, note)
         return True
+
+    async def _send(self, chat: Chat, note: Note) -> None:
+        person = self.people.chat_person(chat.id, chat.agent_id)
+        if not self.push.devices.is_muted(person, chat.agent_id):
+            await self.push.send(person, note)
 
 
 def _place(

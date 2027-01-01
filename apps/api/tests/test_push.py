@@ -248,3 +248,24 @@ def test_only_known_push_services_are_accepted(client: TestClient) -> None:
         assert client.put("/api/push/devices", json=body).status_code == 422
     body = {**phone.subscription(), "endpoint": "https://web.push.apple.com/abc"}
     assert client.put("/api/push/devices", json=body).status_code == 204
+
+
+def test_muted_bot_stays_quiet_while_others_still_notify(
+    client: TestClient, leave: Leave, phone: Phone
+) -> None:
+    register(client, phone)
+    bot = "/api/push/agents/visuals"
+    assert client.get(bot).json() == {"on": True}
+    assert client.put(bot, json={"on": False}).status_code == 204
+    assert client.get(bot).json() == {"on": False}
+
+    leave(f"/api/chats/{new_chat(client)}")
+    group = client.post(
+        "/api/groups", json={"title": "Team", "agent_ids": ["visuals", "kampagnen"]}
+    ).json()["id"]
+    leave(f"/api/groups/{group}")
+    wait_until(lambda: phone.received)
+    assert [note["title"] for note in phone.received] == ["Team"]
+
+    client.put(bot, json={"on": True})
+    assert client.get(bot).json() == {"on": True}

@@ -605,6 +605,9 @@ export const api = {
     request<void>("/api/push/devices", json("PUT", device)),
   removePushDevice: (endpoint: string) =>
     request<void>("/api/push/devices", json("DELETE", { endpoint })),
+  botNotifies: (agentId: string) => request<{ on: boolean }>(`/api/push/agents/${agentId}`),
+  setBotNotifies: (agentId: string, on: boolean) =>
+    request<void>(`/api/push/agents/${agentId}`, json("PUT", { on })),
   agents: () => request<Agent[]>("/api/agents"),
   agentQuestions: (description: string) =>
     request<{ questions: string[] }>(
