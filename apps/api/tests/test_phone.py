@@ -197,6 +197,25 @@ def test_renewed_code_locks_out_every_other_device_on_a_server(tmp_path: Path) -
         assert status("neuer-code") == 200 and status(renewed) == 401
 
 
+def test_appointed_admin_renews_their_own_code_and_not_the_hosts(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, access_code="admin-code")
+    with TestClient(create_app(settings, engine=PausingEngine())) as client:
+
+        def setup(code: str) -> dict:
+            return client.get("/api/setup", headers={"Authorization": f"Bearer {code}"}).json()
+
+        host = {"Authorization": "Bearer admin-code"}
+        mia = client.post("/api/people", json={"name": "Mia"}, headers=host).json()
+        client.put(f"/api/people/{mia['id']}/admin", json={"admin": True}, headers=host)
+        assert setup(mia["code"])["file_token"] != setup("admin-code")["file_token"]
+
+        own = {"Authorization": f"Bearer {mia['code']}"}
+        renewed = client.post("/api/phone/code", headers=own).json()["code"]
+        assert setup(renewed)["person"]["name"] == "Mia"
+        assert client.get("/api/agents", headers=host).status_code == 200
+        assert client.get("/api/agents", headers=own).status_code == 401
+
+
 def test_server_without_address_says_what_to_do(tmp_path: Path) -> None:
     settings = make_settings(tmp_path, access_code="admin-code")
     with TestClient(create_app(settings, engine=PausingEngine())) as client:

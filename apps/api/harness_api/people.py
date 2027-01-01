@@ -141,7 +141,7 @@ class People:
     # anderen nicht mehr herein, etwa ein verlorenes Handy.
     def renew_code(self, person: Person) -> str:
         """Replace the code of a person on a server and return the new one."""
-        if not person.is_admin:
+        if not person.is_host:
             return self.new_code(person.id)
         code = secrets.token_urlsafe(24)
         self.admin_hash = hash_code(code)
@@ -172,7 +172,7 @@ class People:
     # Zugangscode steht, gibt es einen abgeleiteten Schlüssel, der nur Dateien öffnet.
     def file_token(self, person: Person) -> str:
         """Return the key that only opens this person's images and downloads."""
-        stored = self._admin_key() if person.is_admin else self._hashes().get(person.id)
+        stored = self._admin_key() if person.is_host else self._hashes().get(person.id)
         return hmac.new(stored.encode(), b"files", hashlib.sha256).hexdigest() if stored else ""
 
     def by_file_token(self, token: str) -> Person | None:
