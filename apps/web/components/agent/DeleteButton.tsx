@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { StatusText, type Hint } from "./shared";
+import { StatusText, type Hint } from "../StatusText";
 
 type Props = { agent: Agent; onDelete: () => Promise<unknown>; onClose: () => void };
 

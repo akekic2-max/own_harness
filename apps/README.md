@@ -314,7 +314,8 @@ Bereiche:
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
   erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
   gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
-  Upload und jedes Löschen. Über den Stift passt der Admin jeden Abschnitt selbst an, fehlende ergänzt er über die Knöpfe mit dem Plus. Diese Angaben
+  Upload und jedes Löschen. Über den Stift passt der Admin jeden Abschnitt selbst an,
+  fehlende ergänzt er über die Knöpfe mit dem Plus. Diese Angaben
   liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
   Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
@@ -494,8 +495,8 @@ der Absender beim Ansehen nichts erfährt. Du hast vier Möglichkeiten:
 - **Ändern:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
   Agent erfährt, was du geändert hast.
 - **Ablehnen:** Die Aktion läuft nicht, und der Agent versucht es nicht erneut.
-- **Antworten** (im Menü mit den drei Punkten): Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
-  Beispiel mit einem neuen Vorschlag.
+- **Antworten** (im Menü mit den drei Punkten): Die Aktion läuft nicht. Der Agent liest deine
+  Nachricht und macht damit weiter, zum Beispiel mit einem neuen Vorschlag.
 
 „Freigaben“ in der Spalte links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
@@ -505,8 +506,8 @@ schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 - **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
   Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von
   Magnific). Fehlt die Markierung, fragt der Agent vorsichtshalber.
-- **Immer erlauben** (im selben Menü) erlaubt genau diese Aktion für genau diesen Agent dauerhaft. Die Liste steht unter „Apps
-  verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
+- **Immer erlauben** (im selben Menü) erlaubt genau diese Aktion für genau diesen Agent
+  dauerhaft. Die Liste steht unter „Apps verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
   Beim Trennen der App wird sie gelöscht.
 - **Neue Nachricht statt Entscheidung:** Offene Karten verfallen, nichts davon wird ausgeführt.
 - **Gruppenchats und Fragen zwischen Bots** haben keine Karten. Dort stehen nur Tools ohne Karte und

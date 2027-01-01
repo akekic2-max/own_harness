@@ -4,7 +4,7 @@ import { cropToSquarePng } from "@/lib/cropImage";
 import { useT } from "@/lib/i18n";
 import { UploadIcon } from "../Icons";
 import { ActionRow } from "../ActionRow";
-import { StatusText } from "./shared";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 type Props = {

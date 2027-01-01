@@ -9,6 +9,7 @@ import { ListRow } from "../ListRow";
 import { BotIcon } from "./BotIcon";
 import { ListSection } from "./ListSection";
 import { useLoaded } from "./useLoaded";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. */
@@ -177,11 +178,7 @@ function FlagAction({ flag, onChanged }: { flag: Flag; onChanged: () => void }) 
       >
         {t(isOpen ? "knowledge.flags.dismiss" : "knowledge.flags.reopen")}
       </button>
-      {hint && (
-        <p role="alert" className="text-sm text-danger">
-          {hint.text}
-        </p>
-      )}
+      <StatusText hint={hint} />
     </>
   );
 }

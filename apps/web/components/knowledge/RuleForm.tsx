@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { formField } from "../ui";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** Schreibt eine Regel: eine neue oder die in dieser Zeile. */
@@ -25,6 +26,12 @@ export function RuleForm({
 
   return (
     <form
+      onKeyDown={(event) => {
+        // Escape beendet nur das Schreiben, sonst ginge das ganze Fenster zu.
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        onClose();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -68,11 +75,7 @@ export function RuleForm({
           </button>
         )}
       </div>
-      {hint && (
-        <p role="alert" className="text-sm text-danger">
-          {hint.text}
-        </p>
-      )}
+      <StatusText hint={hint} />
     </form>
   );
 }

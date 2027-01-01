@@ -45,7 +45,8 @@ export function ApprovalPreview(props: {
   }, []);
   const disabled = props.disabled || guarded;
 
-  const mail = !exact && approval.args.some(isHtml);
+  // Eine E-Mail liegt auf weißem Papier. Die Leiste darunter behält die Farben des Designs.
+  const onPaper = form !== "edit" && !exact && approval.args.some(isHtml);
 
   // Solange ein Formular offen ist, gilt nur dieses. Sonst liefe die alte Fassung, obwohl man sie gerade ändert.
   const more = form ? [] : [
@@ -94,10 +95,10 @@ export function ApprovalPreview(props: {
             Schluss, egal wie hoch sie ist. */}
         <div
           className={`flex min-h-full shrink-0 flex-col pt-4.5 pb-[max(0.75rem,var(--bottom-gap,0px))] md:pb-4 sheet ${
-            mail && form !== "edit" ? "[--sheet:#fff]" : ""
+            onPaper ? "[--sheet:#fff]" : ""
           }`}
         >
-          <div className={`flex flex-1 flex-col pb-5 ${mail && form !== "edit" ? "paper" : ""}`}>
+          <div className={`flex flex-1 flex-col pb-5 ${onPaper ? "paper" : ""}`}>
             {form === "edit" ? (
               <EditForm
                 approval={approval}
@@ -110,6 +111,7 @@ export function ApprovalPreview(props: {
               <ApprovalContent approval={approval} exact={exact} />
             )}
           </div>
+          {/* Die negativen Ränder gleichen die des Blatts aus (`sheet` in globals.css). */}
           {form !== "edit" && (
             <div className="sticky bottom-[max(0.75rem,var(--bottom-gap,0px))] -mx-4 rounded-3xl bg-bar p-4 pl-5.5 shadow-[0_14px_40px_rgb(0_0_0/0.22)] [--card:var(--bar-button)] [--field:var(--bar-button)] md:bottom-4 md:-mx-13">
               {form === "respond" ? (

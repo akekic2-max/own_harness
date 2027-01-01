@@ -4,7 +4,7 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { PlusIcon } from "../Icons";
 import { RoutineRow, type RoutineAction } from "./RoutineRow";
 import { AddRoutineForm } from "./RoutineForms";
-import { StatusText, type Hint } from "./shared";
+import { StatusText, type Hint } from "../StatusText";
 import { useRoutines } from "./useRoutines";
 
 /** Aufträge, die der Bot jeden Tag zu einer festen Uhrzeit (deutsche Zeit) selbst erledigt. */
@@ -57,6 +57,7 @@ export function RoutinesTab({ agent }: { agent: Agent }) {
                 routine={routine}
                 busy={busyWith(routine)}
                 editing={editing === routine.id}
+                editable={editing === null}
                 onToggle={() => void act("toggle", routine, () => update(routine, { enabled: !routine.enabled }))}
                 onRun={() => void act("run", routine, () => run(routine), "agent.routines.started")}
                 onEdit={(open) => {

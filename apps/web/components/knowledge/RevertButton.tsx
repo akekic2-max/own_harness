@@ -2,6 +2,7 @@
 
 import { api, type KnowledgeChange } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** Nimmt eine Änderung zurück. Vorher wird gefragt, denn das Gelernte gilt für alle Bots. */
@@ -28,11 +29,7 @@ export function RevertButton({
       <button type="button" onClick={revert} disabled={saving} className="btn-secondary">
         {t(saving ? "knowledge.curator.reverting" : "knowledge.curator.revert")}
       </button>
-      {hint && (
-        <p role="alert" className="text-sm text-danger">
-          {hint.text}
-        </p>
-      )}
+      <StatusText hint={hint} />
     </>
   );
 }

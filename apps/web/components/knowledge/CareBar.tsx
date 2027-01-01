@@ -58,12 +58,14 @@ export function CareBar({ curator, error, saving, load, save }: ReturnType<typeo
             ))}
           </select>
         )}
-        <Switch
-          label={t("knowledge.learned.care")}
-          on={curator?.enabled ?? false}
-          disabled={!curator || saving}
-          onToggle={() => void save({ enabled: !curator?.enabled })}
-        />
+        {curator && (
+          <Switch
+            label={t("knowledge.learned.care")}
+            on={curator.enabled}
+            disabled={saving}
+            onToggle={() => void save({ enabled: !curator.enabled })}
+          />
+        )}
       </div>
       {error && (
         <p role="alert" className="mt-3 text-sm text-danger">

@@ -11,7 +11,7 @@ import { formField, formLabel } from "../ui";
 import { ActionRow } from "../ActionRow";
 import { DeleteButton } from "./DeleteButton";
 import { ImageRow } from "./ImageRow";
-import { StatusText } from "./shared";
+import { StatusText } from "../StatusText";
 import { useConnectedApps } from "./useConnectedApps";
 import { useSubmit } from "../useSubmit";
 

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { StatusText } from "./agent/shared";
+import { StatusText } from "./StatusText";
 import { useSubmit } from "./useSubmit";
 import { Field } from "./onboarding/StepCard";
 import { settingsHeading } from "./ui";

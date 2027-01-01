@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { Section, StatusText } from "./shared";
+import { Section } from "./shared";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** Was sich der Bot über seine Person gemerkt hat. Man kann es ändern oder leeren. */

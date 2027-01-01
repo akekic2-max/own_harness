@@ -12,6 +12,8 @@ type Props = {
   routine: Routine;
   busy: RoutineAction[];
   editing: boolean;
+  /** Falsch, solange an einer anderen Routine geschrieben wird. Sonst ginge deren Text verloren. */
+  editable: boolean;
   onToggle: () => void;
   onRun: () => void;
   onEdit: (open: boolean) => void;
@@ -97,7 +99,7 @@ function LastRun({ routine }: { routine: Routine }) {
 }
 
 /** Der Auftrag, das Ergebnis des letzten Laufs und alles, was man mit der Routine tun kann. */
-function Details({ routine, busy, onRun, onEdit, onRemove }: Props) {
+function Details({ routine, busy, editable, onRun, onEdit, onRemove }: Props) {
   const { t, locale } = useT();
   return (
     <div className="max-w-[52rem] space-y-3">
@@ -121,7 +123,7 @@ function Details({ routine, busy, onRun, onEdit, onRemove }: Props) {
         >
           {t(busy.includes("run") ? "agent.routines.starting" : "agent.routines.runNow")}
         </button>
-        <button type="button" onClick={() => onEdit(true)} className="btn-secondary">
+        <button type="button" onClick={() => onEdit(true)} disabled={!editable} className="btn-secondary">
           {t("agent.common.edit")}
         </button>
         {routine.kind === "custom" && (

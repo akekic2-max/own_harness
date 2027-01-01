@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Routine, RoutinePatch, RoutinePayload } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { StatusText, type Hint } from "./shared";
+import { StatusText, type Hint } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** Dieselbe Regel prüft auch der Server. Hier kommt die Meldung schon vor dem Absenden. */

@@ -62,11 +62,9 @@ const REMOTE_IMAGE = /(<img\b[^>]*\bsrc\s*=\s*["']?\s*|url\(\s*["']?\s*)(https?:
 /** Ob in einer Seite Bilder aus dem Internet fehlen, weil die Vorschau sie nicht lädt. */
 export const hasRemoteImages = (html: string) => REMOTE_IMAGE.test(html);
 
-// Ein Wert aus mehreren Wörtern oder ein Titel spricht für sich. Bei Empfängern steht immer dabei, dass es welche sind.
-const RECIPIENT = /^(an|to)$/i;
-const TITLE = /^(titel|title|name)$/i;
-const factText = (name: string, value: string) =>
-  TITLE.test(name) || (/\s/.test(value.trim()) && !RECIPIENT.test(name)) ? value : `${name} ${value}`;
+// Bei diesen Feldern eines Eintrags sieht man auch ohne Namen, was es ist. Bei allen anderen steht er dabei.
+const PLAIN_FIELD = /^(titel|title|name|text|beschreibung|description)$/i;
+const entryLine = ([name, value]: [string, string]) => (PLAIN_FIELD.test(name) ? value : `${name}: ${value}`);
 
 /**
  * Liest eine Liste gleichartiger Einträge, etwa acht Texte mit Titel. Jeder Eintrag wird zu seinen Zeilen. Alles
@@ -77,11 +75,10 @@ export function listEntries({ value, json }: Approval["args"][number]): string[]
   try {
     const list: unknown = JSON.parse(value);
     if (!Array.isArray(list) || list.length === 0) return null;
-    const entries = list.map((entry): [string, unknown][] =>
-      typeof entry === "string" ? [["title", entry]] : Object.entries(entry ?? {}),
-    );
+    if (list.every((entry) => typeof entry === "string")) return list.map((entry) => [entry]);
+    const entries = list.map((entry) => Object.entries(entry ?? {}));
     const readable = entries.every((entry) => entry.length > 0 && entry.every(([, part]) => typeof part === "string"));
-    return readable ? entries.map((entry) => entry.map(([name, part]) => factText(name, String(part)))) : null;
+    return readable ? (entries as [string, string][][]).map((entry) => entry.map(entryLine)) : null;
   } catch {
     return null;
   }
@@ -94,11 +91,18 @@ export const actionQuestion = ({ action }: Approval) => `${action.replace(/[.?!\
 export const waitingLine = (approval: Approval & { note: string }) =>
   oneLine(approval.note).match(/[^.!?:]+\?(?=[^?]*$)/)?.[0].trim() ?? actionQuestion(approval);
 
+// Ein Wert aus mehreren Wörtern spricht für sich. Nur bei Empfängern steht immer dabei, dass es welche sind.
+const RECIPIENT = /^(an|to|cc|bcc)$/i;
+function factText({ name, value }: Approval["args"][number]): string {
+  const clear = /\s/.test(value.trim()) && !RECIPIENT.test(name);
+  return clear ? value : `${name} ${value}`;
+}
+
 /** Die kurzen Angaben in einer Zeile, etwa „An 1.240 Leute, Der Frühling ist geröstet“. */
 export const factLine = ({ args }: Approval) =>
   splitArgs(args)
     .facts.filter(({ value }) => value)
-    .map(({ name, value }) => factText(name, value))
+    .map(factText)
     .join(", ");
 
 /** Was der Bot tun will, mit der App davor. */

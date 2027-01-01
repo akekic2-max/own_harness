@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { TextField } from "./BrandFields";
+import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
 
 /** So viel nimmt das Backend für alle Regeln zusammen an, samt Überschrift der Datei. */
@@ -23,6 +24,12 @@ export function RulesForm({
   const { saving, hint, submit } = useSubmit();
   return (
     <form
+      onKeyDown={(event) => {
+        // Escape beendet nur das Schreiben, sonst ginge das ganze Fenster zu.
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        onClose();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void submit(() => onSave(text));
@@ -44,11 +51,7 @@ export function RulesForm({
           {t("knowledge.shared.cancel")}
         </button>
       </div>
-      {hint && (
-        <p role="alert" className="text-sm text-danger">
-          {hint.text}
-        </p>
-      )}
+      <StatusText hint={hint} />
     </form>
   );
 }
