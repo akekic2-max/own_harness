@@ -148,7 +148,7 @@ export function GoalDetail({
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {!goal.working && (
-        <div className="flex flex-wrap items-center border-t border-stroke pt-4">
+        <div className="flex flex-wrap items-center">
           <button type="button" onClick={() => setEditing(true)} className={quiet}>
             {t("goals.detail.edit")}
           </button>

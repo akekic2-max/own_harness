@@ -21,7 +21,6 @@ const de = {
   "agent.editAria": "Agent {name} bearbeiten",
   "agent.deleteAria": "Agent {name} löschen",
   "agent.working": "arbeitet gerade",
-  "agent.waiting": "wartet auf dich",
   "agent.toggleDetails": "Bibliothek ein-/ausblenden",
 
   "settings.title": "Einstellungen",
@@ -189,7 +188,6 @@ const en: Record<keyof typeof de, string> = {
   "agent.editAria": "Edit agent {name}",
   "agent.deleteAria": "Delete agent {name}",
   "agent.working": "working right now",
-  "agent.waiting": "waiting for you",
   "agent.toggleDetails": "Show/hide library",
 
   "settings.title": "Settings",

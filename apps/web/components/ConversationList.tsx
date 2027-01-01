@@ -2,12 +2,13 @@
 
 import { useContext, useEffect, useRef, type ReactNode } from "react";
 import type { Agent, Group } from "@/lib/api";
-import { isWaiting, oneLine, type Conversation } from "@/lib/conversations";
+import { agentTask, isWaiting, oneLine, type Conversation } from "@/lib/conversations";
 import { formatShort } from "@/lib/dates";
 import { useT, type MessageKey, type Vars } from "@/lib/i18n";
 import { WorkingAgents } from "@/lib/useActivity";
 import { Avatar, AvatarPair } from "./Avatar";
 import { ActionRow, RenamableRow, roomForActions } from "./EditableRow";
+import { sectionHeading } from "./ui";
 
 type Props = {
   items: Conversation[];
@@ -65,8 +66,6 @@ export function ConversationList(props: Props) {
     </div>
   );
 }
-
-export const sectionHeading = "px-3 pb-1.5 text-sm font-medium text-fg-muted";
 
 /** Ein Bot. Die zweite Zeile sagt, was er gerade tut, worauf er wartet oder was er zuletzt schrieb. */
 function BotRow({ item, ...props }: Props & { item: Conversation & { kind: "bot" } }) {
@@ -177,9 +176,4 @@ function groupLine(group: Group, agents: Agent[], t: Translate): string {
   if (last.role === "user") return t("common.group.you", { content });
   const name = agents.find((agent) => agent.id === last.agent_id)?.name ?? t("common.group.botName");
   return `${name}: ${content}`;
-}
-
-/** Die Aufgabe eines Bots. Bei eigenen Bots ist `label` nur ihr Name, dort sagt die Kurzbeschreibung mehr. */
-export function agentTask({ custom, template }: Agent): string {
-  return (custom && template.tagline) || template.label;
 }

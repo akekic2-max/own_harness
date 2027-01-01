@@ -7,20 +7,12 @@ import { useFloatingMenu } from "./useFloatingMenu";
 /** Runder Knopf mit Plus. Er fragt, ob ein Bot oder ein Gruppenchat dazukommen soll. */
 export function AddMenu(props: { onNewAgent: () => void; onNewGroup: () => void }) {
   const { t } = useT();
-  const { root, button, open, position, show, close } = useFloatingMenu("down");
+  const { root, button, open, position, show, close, onEscape } = useFloatingMenu("down");
   const entry =
     "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium hover:bg-hover";
 
   return (
-    <div
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        event.stopPropagation();
-        close();
-        button.current?.focus();
-      }}
-    >
+    <div ref={root} onKeyDown={onEscape}>
       <button
         ref={button}
         type="button"
@@ -35,7 +27,7 @@ export function AddMenu(props: { onNewAgent: () => void; onNewGroup: () => void 
       {position && (
         <div
           style={position}
-          className="fixed z-50 w-60 animate-pop rounded-2xl bg-raised p-1.5 shadow-pop"
+          className="fixed z-50 w-52 animate-pop rounded-2xl bg-raised p-1.5 shadow-pop"
         >
           <button
             type="button"

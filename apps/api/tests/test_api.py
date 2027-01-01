@@ -79,6 +79,7 @@ def test_agent_shows_how_its_latest_chat_ended(client: TestClient) -> None:
     client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Plan A"})
     shown = last_chat()
     assert shown is not None
+    assert shown["id"] == chat["id"]
     assert shown["content"] == "Fertig."
     assert shown["updated_at"] > chat["updated_at"]
 

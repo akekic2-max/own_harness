@@ -11,7 +11,6 @@ import { ChatHeader, MenuButton } from "@/components/ChatHeader";
 import { ChatHistory } from "@/components/ChatHistory";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
-import { agentTask } from "@/components/ConversationList";
 import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
@@ -28,15 +27,14 @@ import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
 import { chatSurface, iconButton, withoutTabs } from "@/components/ui";
 import { api, type Message } from "@/lib/api";
-import { actionTitle } from "@/lib/approvals";
-import { listConversations } from "@/lib/conversations";
+import { actionTitle, hasPreview } from "@/lib/approvals";
+import { agentTask, listConversations } from "@/lib/conversations";
 import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
-import { ROUTINE_OFFER_TOOL } from "@/lib/routineOffer";
 import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { useProviders } from "@/lib/useProviders";
 import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
@@ -139,12 +137,15 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     ws.show(agentId, chatId);
   }
 
-  // Hat der Bot schon einen Tab, geht es dort weiter statt mit einem leeren Chat.
+  // Öffnet, was die Zeile links verspricht: zuerst den Chat, in dem der Bot auf eine Freigabe wartet. Sonst geht
+  // es in seinem Tab weiter oder mit seinem letzten Chat.
   function selectAgent(id: string) {
-    const open = tabs.tabs.find((tab) => tab.agentId === id);
-    if (id === ws.agentId) groups.close();
-    else if (open) tabs.activate(open);
-    else openPlace(chatPlace(id));
+    const waiting = approvals.open.find((item) => item.agent_id === id)?.chat_id;
+    const tab = tabs.tabs.find((entry) => (waiting ? entry.chatId === waiting : entry.agentId === id));
+    const last = ws.agents.find((bot) => bot.id === id)?.last_chat?.id;
+    if (id === ws.agentId && (!waiting || waiting === ws.chatId)) groups.close();
+    else if (tab) tabs.activate(tab);
+    else openPlace(chatPlace(id, waiting ?? last));
   }
 
   // Mit dem Bot verschwinden auch seine Tabs, sein Platz in Gruppenchats und was bei ihm wartet.
@@ -196,8 +197,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     ...approvals.open.map((item) => [item.agent_id, actionTitle(item)] as const),
   ]);
 
-  // Was rechts neben dem Chat steht: die Vorschau einer Freigabe, sonst die Bibliothek. Ein Vorschlag für
-  // eine tägliche Aufgabe hat eine eigene Karte im Chat.
+  // Was rechts neben dem Chat steht: die Vorschau einer Freigabe, sonst die Bibliothek.
   const previewable = wide && !toolsOpen ? openApprovals(ws.messages) : [];
   const chosen = previewable.find((item) => item.id === chosenApproval) ?? previewable[0];
   const preview = chosen?.id === closedPreview ? undefined : chosen;
@@ -321,6 +321,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   streaming={groups.streaming}
                   limitReached={groups.limitReached}
                   sendError={groups.sendError}
+                  panelOpen={groupPanelOpen}
                   onTogglePanel={() => setGroupPanelOpen((open) => !open)}
                   onOpenMenu={() => setMenuOpen(true)}
                   onSend={(text) => void groups.send(text)}
@@ -420,6 +421,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   onDecide={(decision) => void ws.decide(preview.id, decision)}
                   onClose={() => {
                     setClosedPreview(preview.id);
+                    // Sonst käme statt der Vorschau die Bibliothek, und der Chat hätte noch immer wenig Platz.
                     update({ panelOpen: false });
                   }}
                 />
@@ -566,9 +568,7 @@ function currentNavArea(area: Area | null, toolsOpen: boolean): NavArea | null {
 
 /** Die offenen Freigaben eines Chats, die eine Vorschau haben. */
 const openApprovals = (messages: Message[]) =>
-  messages
-    .flatMap((message) => message.approvals ?? [])
-    .filter((item) => item.status === "pending" && item.tool !== ROUTINE_OFFER_TOOL);
+  messages.flatMap((message) => message.approvals ?? []).filter(hasPreview);
 
 /** Hinweis auf leerer Seite, solange geladen wird oder der Agent nicht erreichbar ist. */
 function Notice({ text, hint }: { text: string; hint?: string }) {

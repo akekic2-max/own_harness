@@ -15,6 +15,8 @@ export function ChatHeader(props: {
   text: string;
   openLabel: string;
   onOpen: () => void;
+  /** Ob schon zu sehen ist, was der Klick öffnet und wieder schließt. */
+  opened?: boolean;
   onOpenMenu: () => void;
   children?: ReactNode;
 }) {
@@ -25,6 +27,7 @@ export function ChatHeader(props: {
         type="button"
         onClick={props.onOpen}
         aria-label={props.openLabel}
+        aria-expanded={props.opened}
         title={props.openLabel}
         className="flex min-w-0 items-center gap-3.5 rounded-2xl px-2 py-1 text-left hover:bg-hover"
       >

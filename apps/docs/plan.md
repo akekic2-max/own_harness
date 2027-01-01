@@ -133,7 +133,7 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.
    - Schrift Gabarito + JetBrains Mono, lokal eingebettet (`@fontsource-variable/*`).
-   - Primäraktionen monochrom (`btn-primary`), Blau nur für Links, Badges und Fokus.
+   - Primäraktionen monochrom (`btn-primary`), auch Links, Auswahl und Fokus sind neutral.
    - Gemeinsame Klassen `btn-primary/-secondary/-danger`, `focus-field`, `scrim`; Fenster-Banner
      und Schließen-Knopf in `components/ui.ts`.
    - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).

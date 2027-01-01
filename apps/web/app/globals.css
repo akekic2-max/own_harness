@@ -100,7 +100,6 @@
   --color-active: var(--active);
   --color-card: var(--card);
   --color-accent: var(--accent);
-  --color-accent-fg: var(--accent-fg);
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);
   --color-danger: var(--danger);
@@ -158,7 +157,6 @@
   --primary: #14161a;
   --primary-fg: #ffffff;
   --accent: #14161a;
-  --accent-fg: #ffffff;
   --ring: color-mix(in srgb, #14161a 55%, transparent);
 
   --danger: #b91c1c;
@@ -175,7 +173,7 @@
 
   /* Links steht eine Spalte mit Suche, Bereichen und Chats. */
   --sidebar-width: 300px;
-  /* So passen Leiste, Liste, Chat und Seitenleiste auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
+  /* So passen die Spalte links, der Chat und der Bereich rechts auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
   --chat-min-width: 350px;
 
   /* Im eigenen Fenster der App (apps/desktop) liegen die Fensterknöpfe oben rechts neben den Tabs. So
@@ -184,7 +182,7 @@
   --titlebar-height: env(titlebar-area-height, 0px);
   --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
 
-  /* Auf dem Mac liegen die Fensterknöpfe oben links. Leiste und Liste rücken darum etwas nach unten. In
+  /* Auf dem Mac liegen die Fensterknöpfe oben links. Die Spalte darunter rückt darum etwas nach unten. In
      schmalen Fenstern beginnen dort die Tabs, sie rücken nach rechts. */
   --mac-buttons-width: 0px;
   --mac-buttons-height: 0px;
@@ -232,7 +230,6 @@
   --primary: #f0f2f5;
   --primary-fg: #14161a;
   --accent: #f0f2f5;
-  --accent-fg: #14161a;
   --ring: color-mix(in srgb, #f0f2f5 60%, transparent);
 
   --danger: #ff8a80;
@@ -617,10 +614,6 @@ video,
   background-color: var(--soft);
   --field: var(--inset);
   --card: var(--inset);
-}
-button.surface:hover:not(:disabled),
-a.surface:hover {
-  background-color: var(--active);
 }
 
 /* Blatt auf dem Grund der Vorschau. */

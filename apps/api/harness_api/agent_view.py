@@ -105,7 +105,11 @@ class AgentView:
                 continue
             content = self.store.last_message(chat.id)
             if content:
-                return {"content": content[:LAST_MESSAGE_PREVIEW], "updated_at": chat.updated_at}
+                return {
+                    "id": chat.id,
+                    "content": content[:LAST_MESSAGE_PREVIEW],
+                    "updated_at": chat.updated_at,
+                }
         return None
 
     def _with_english(self, profile: AgentProfile) -> AgentProfile:

@@ -107,11 +107,18 @@ test("Eine E-Mail in der Vorschau lädt nichts aus dem Internet", async ({
     await route.abort();
   });
   const text =
-    '<h1>Angebot</h1><img src="https://example.com/pixel.png"><script>document.title="x"</script>';
+    '<base target="_self"><link rel="preconnect" href="https://example.com"><h1>Angebot</h1>' +
+    '<img src="https://example.com/pixel.png"><a target="_self" href="https://example.com/ziel">Zum Shop</a>' +
+    '<iframe srcdoc="<p>innen</p>"></iframe><script>document.title="x"</script>';
   model.willReply({ tool: MAIL.tool, args: { to: "kunde@example.com", text } });
   await send(page, "Schreib dem Kunden");
 
   await expect(page.frameLocator("iframe").getByRole("heading", { name: "Angebot" })).toBeVisible();
+  const frame = page.frameLocator("iframe");
+  await expect(frame.locator("link, base, iframe, script")).toHaveCount(0);
+  // Auch ein Klick auf einen Link führt nicht hinaus.
+  await frame.getByRole("link", { name: "Zum Shop" }).click();
+  await expect(frame.getByRole("heading", { name: "Angebot" })).toBeVisible();
   expect(outgoing).toEqual([]);
   // Was die Gestaltung nicht zeigt, steht im genauen Inhalt.
   await card(page).getByRole("button", { name: "Genauer Inhalt" }).click();

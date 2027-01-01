@@ -16,7 +16,7 @@ const SIZES: Record<Size, string> = {
   list: "h-11 w-11",
   lg: "h-12 w-12",
   xl: "h-20 w-20",
-  "2xl": "h-24 w-24",
+  "2xl": "h-[96px] w-[96px]",
 };
 
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */

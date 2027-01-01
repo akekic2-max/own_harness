@@ -104,7 +104,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
           style={position}
           className="fixed z-50 w-56 overflow-y-auto rounded-xl bg-raised p-1.5 shadow-pop animate-pop"
         >
-          <div className="border-b border-stroke px-2.5 pt-1.5 pb-2 text-xs font-medium text-fg-subtle">
+          <div className="px-2.5 pt-1.5 pb-2 text-xs font-medium text-fg-subtle">
             Effort · {model.label}
           </div>
           <ul id={listId} role="listbox" aria-label="Effort" className="pt-1">

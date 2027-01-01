@@ -155,7 +155,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
       <div className="flex h-dvh flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <MeContext.Provider value={{ ...me, rename: () => {} }}>
-            <ToolsView agent={bot} agents={[bot]} onSelectAgent={() => {}} />
+            <ToolsView agent={bot} />
           </MeContext.Provider>
         </div>
         <div className="flex items-center justify-between gap-4 px-6 py-3">

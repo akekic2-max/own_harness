@@ -44,7 +44,7 @@ export function GoalList({ goals, agents, onOpen }: Props) {
         .filter((group) => group.goals.length > 0)
         .map((group) => (
           <Group key={group.title} title={group.title}>
-            <ul className="stagger mt-1.5 divide-y divide-stroke">{group.goals.map(row(GoalRow))}</ul>
+            <ul className="stagger mt-1.5">{group.goals.map(row(GoalRow))}</ul>
           </Group>
         ))}
     </div>

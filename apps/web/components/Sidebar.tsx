@@ -6,8 +6,9 @@ import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { AddMenu } from "./AddMenu";
 import { AreaNav } from "./AreaNav";
-import { ConversationList, sectionHeading } from "./ConversationList";
+import { ConversationList } from "./ConversationList";
 import { SearchIcon, SettingsIcon } from "./Icons";
+import { sectionHeading } from "./ui";
 
 type Props = ComponentProps<typeof AreaNav> &
   ComponentProps<typeof ConversationList> &

@@ -55,7 +55,7 @@ export function AgentPanel(props: Props) {
       size={PANEL_SIZE}
       width={props.width}
       onResize={props.onResize}
-      className="max-md:hidden"
+      className="relative max-md:hidden"
     >
       <PaneHeader title={t("agent.panel.library")} text={agent.name}>
         <button
@@ -69,25 +69,25 @@ export function AgentPanel(props: Props) {
         </button>
       </PaneHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
-          {libraryError && (
-            <p className="mb-2 text-sm text-danger">{libraryError}</p>
-          )}
-          {libraryLoading && library.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
-          ) : library.length === 0 ? (
-            <EmptyHint
-              title={t("agent.panel.empty.title")}
-              text={t("agent.panel.empty.text", { name: agent.name })}
-            />
-          ) : (
-            <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-              {library.map((item) => (
-                <li key={item.path}>
-                  <LibraryCard agentId={agent.id} item={item} />
-                </li>
-              ))}
-            </ul>
-          )}
+        {libraryError && (
+          <p className="mb-2 text-sm text-danger">{libraryError}</p>
+        )}
+        {libraryLoading && library.length === 0 ? (
+          <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
+        ) : library.length === 0 ? (
+          <EmptyHint
+            title={t("agent.panel.empty.title")}
+            text={t("agent.panel.empty.text", { name: agent.name })}
+          />
+        ) : (
+          <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+            {library.map((item) => (
+              <li key={item.path}>
+                <LibraryCard agentId={agent.id} item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </SidePane>
   );

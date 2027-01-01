@@ -2,14 +2,15 @@
 
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 
 /** Wie schmal und wie breit ein Bereich rechts werden darf, und womit er beginnt. */
 export type PaneSize = { min: number; max: number; start: number };
 
 /** Bibliothek und Bots einer Gruppe. */
-export const PANEL_SIZE: PaneSize = { min: 280, max: 720, start: 320 };
+export const PANEL_SIZE: PaneSize = { min: 280, max: 720, start: DEFAULT_PREFERENCES.panelWidth };
 /** Vorschau: Eine E-Mail oder ein Text braucht mehr Platz zum Lesen. */
-export const PREVIEW_SIZE: PaneSize = { min: 360, max: 1100, start: 560 };
+export const PREVIEW_SIZE: PaneSize = { min: 360, max: 1100, start: DEFAULT_PREFERENCES.previewWidth };
 
 // So schmal darf der Chat daneben höchstens werden. Derselbe Wert steht als „--chat-min-width“ in globals.css.
 const CHAT_MIN_WIDTH = 350;
@@ -22,13 +23,14 @@ export function SidePane({
   size,
   width,
   onResize,
-  className = "",
+  className = "relative",
   children,
 }: {
   label: string;
   size: PaneSize;
   width: number;
   onResize: (width: number) => void;
+  /** Wer das setzt, sagt auch, wie der Bereich liegt, etwa auf dem Handy über dem Chat. */
   className?: string;
   children: ReactNode;
 }) {
@@ -64,7 +66,7 @@ export function SidePane({
       ref={pane}
       aria-label={label}
       style={{ width, minWidth: size.min }}
-      className={`relative flex flex-col bg-ground ${className}`}
+      className={`flex flex-col bg-ground ${className}`}
     >
       <div
         role="separator"

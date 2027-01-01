@@ -45,3 +45,8 @@ export function oneLine(content: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Die Aufgabe eines Bots. Bei eigenen Bots ist `label` nur ihr Name, dort sagt die Kurzbeschreibung mehr. */
+export function agentTask({ custom, template }: Agent): string {
+  return (custom && template.tagline) || template.label;
+}

@@ -217,7 +217,7 @@ function LongText({ text, className = "" }: { text: string; className?: string }
 function Examples({ examples }: { examples: BrandValues["examples"] }) {
   const { t } = useT();
   return (
-    <div className="divide-y divide-stroke">
+    <div>
       {examples.map((example) => (
         <div
           key={example.bad}

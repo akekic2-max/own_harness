@@ -27,7 +27,7 @@ export function GroupMembersPanel({
   onResize,
   onClose,
   onUpdateMembers,
-  className = "",
+  className,
 }: Props) {
   const { t } = useT();
   const [editing, setEditing] = useState(false);
@@ -94,77 +94,77 @@ export function GroupMembersPanel({
         </button>
       </PaneHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          {editing ? (
-            <div className="space-y-3">
-              <BotCheckList
-                agents={agents}
-                selected={selected}
-                onToggle={toggle}
-                min={2}
-                max={8}
-              />
-              <p className="px-2 text-xs text-fg-muted">{t("chat.members.rangeHint")}</p>
-              {error && (
-                <p role="alert" className="px-2 text-sm text-danger">
-                  {error}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2 px-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => void save()}
-                  disabled={saving || selected.length < 2 || selected.length > 8}
-                  className="btn-primary"
-                >
-                  {saving ? t("chat.saving") : t("chat.save")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing(false);
-                    setSelected(group.members);
-                    setError(null);
-                  }}
-                  disabled={saving}
-                  className="btn-secondary"
-                >
-                  {t("chat.cancel")}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {members.length === 0 ? (
-                <p className="px-2 text-sm text-fg-muted">{t("chat.members.empty")}</p>
-              ) : (
-                <ul className="space-y-1">
-                  {members.map((agent) => (
-                    <li key={agent.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
-                      <Avatar agent={agent} size="list" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-semibold">{agent.name}</span>
-                        <span className="block truncate text-sm text-fg-muted">
-                          {mentionHandle(agent.name)}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+        {editing ? (
+          <div className="space-y-3">
+            <BotCheckList
+              agents={agents}
+              selected={selected}
+              onToggle={toggle}
+              min={2}
+              max={8}
+            />
+            <p className="px-2 text-xs text-fg-muted">{t("chat.members.rangeHint")}</p>
+            {error && (
+              <p role="alert" className="px-2 text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 px-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={saving || selected.length < 2 || selected.length > 8}
+                className="btn-primary"
+              >
+                {saving ? t("chat.saving") : t("chat.save")}
+              </button>
               <button
                 type="button"
                 onClick={() => {
+                  setEditing(false);
                   setSelected(group.members);
                   setError(null);
-                  setEditing(true);
                 }}
-                className="btn-secondary mt-3 flex w-full items-center justify-center gap-1.5"
+                disabled={saving}
+                className="btn-secondary"
               >
-                <PencilIcon className="h-3.5 w-3.5" />
-                {t("chat.members.edit")}
+                {t("chat.cancel")}
               </button>
-            </>
-          )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {members.length === 0 ? (
+              <p className="px-2 text-sm text-fg-muted">{t("chat.members.empty")}</p>
+            ) : (
+              <ul className="space-y-1">
+                {members.map((agent) => (
+                  <li key={agent.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
+                    <Avatar agent={agent} size="list" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-base font-semibold">{agent.name}</span>
+                      <span className="block truncate text-sm text-fg-muted">
+                        {mentionHandle(agent.name)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(group.members);
+                setError(null);
+                setEditing(true);
+              }}
+              className="btn-secondary mt-3 flex w-full items-center justify-center gap-1.5"
+            >
+              <PencilIcon className="h-3.5 w-3.5" />
+              {t("chat.members.edit")}
+            </button>
+          </>
+        )}
       </div>
     </SidePane>
   );

@@ -31,3 +31,6 @@ export const dialogBackdrop =
 /** Karte zum Auswählen. Ein Rahmen zeigt, welche gewählt ist. */
 export const choiceCard =
   "rounded-2xl surface ring-2 ring-transparent ring-inset hover:bg-active aria-pressed:ring-fg";
+
+// Kleine Überschrift über einer Gruppe in der Spalte links.
+export const sectionHeading = "px-3 pb-1.5 text-sm font-medium text-fg-muted";

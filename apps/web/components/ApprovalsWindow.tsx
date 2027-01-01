@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import type { Agent, ApprovalDecision, PendingApproval } from "@/lib/api";
-import { actionTitle } from "@/lib/approvals";
+import { actionTitle, hasPreview } from "@/lib/approvals";
 import { formatRelative } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
-import { ROUTINE_OFFER_TOOL } from "@/lib/routineOffer";
 import type { ApprovalRun } from "@/lib/useApprovals";
 import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { ApprovalCard } from "./ApprovalCard";
@@ -39,8 +38,7 @@ export function ApprovalsWindow(props: Props) {
   const wide = useMediaQuery(WIDE_SCREEN);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const chats = groupByChat([...props.decided, ...props.open]);
-  // Ein Vorschlag für eine tägliche Aufgabe hat eine eigene Karte und passt ganz in die Liste.
-  const previewable = wide ? props.open.filter((item) => item.tool !== ROUTINE_OFFER_TOOL) : [];
+  const previewable = wide ? props.open.filter(hasPreview) : [];
   // Nach einer Entscheidung geht es von selbst mit der nächsten Anfrage weiter.
   const shown = previewable.find((item) => item.id === chosenId) ?? previewable[0];
   const shownAgent = shown && props.agents.find((agent) => agent.id === shown.agent_id);

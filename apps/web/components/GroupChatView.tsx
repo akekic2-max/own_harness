@@ -20,6 +20,7 @@ type Props = {
   streaming: boolean;
   limitReached: boolean;
   sendError: string | null;
+  panelOpen: boolean;
   onTogglePanel: () => void;
   onOpenMenu: () => void;
   onSend: (text: string) => void;
@@ -51,6 +52,7 @@ export function GroupChatView(props: Props) {
         text={members.map((agent) => agent.name).join(", ")}
         openLabel={t("chat.group.toggleBots")}
         onOpen={props.onTogglePanel}
+        opened={props.panelOpen}
         onOpenMenu={props.onOpenMenu}
       />
 
@@ -147,17 +149,17 @@ function MessageItem({
         {message.pending && !message.content && !message.error ? (
           <TypingIndicator name={name} />
         ) : (
-        <div className={botBubble}>
-          {message.content && <Markdown text={message.content} highlightMentions />}
-          {message.agent_id && message.media && message.media.length > 0 && (
-            <MessageMedia agentId={message.agent_id} items={message.media} />
-          )}
-          {message.error && (
-            <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-              {message.error}
-            </p>
-          )}
-        </div>
+          <div className={botBubble}>
+            {message.content && <Markdown text={message.content} highlightMentions />}
+            {message.agent_id && message.media && message.media.length > 0 && (
+              <MessageMedia agentId={message.agent_id} items={message.media} />
+            )}
+            {message.error && (
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+                {message.error}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

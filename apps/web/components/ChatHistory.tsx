@@ -15,17 +15,9 @@ export function ChatHistory(props: {
   onDelete: (id: string) => void;
 }) {
   const { t } = useT();
-  const { root, button, open, position, show, close } = useFloatingMenu("down");
+  const { root, button, open, position, show, close, onEscape } = useFloatingMenu("down");
   return (
-    <div
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        event.stopPropagation();
-        close();
-        button.current?.focus();
-      }}
-    >
+    <div ref={root} onKeyDown={onEscape}>
       <button
         ref={button}
         type="button"

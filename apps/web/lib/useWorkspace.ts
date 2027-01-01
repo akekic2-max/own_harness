@@ -127,9 +127,9 @@ export function useWorkspace() {
       await api.deleteChat(id);
       answers.stop(id);
       if (id === shownChat.current) newChat();
-      if (agentId) await refreshChats(agentId);
+      await Promise.all([agentId && refreshChats(agentId), refreshAgents()]);
     },
-    [agentId, answers.stop, newChat, refreshChats],
+    [agentId, answers.stop, newChat, refreshChats, refreshAgents],
   );
 
   // Ein neuer Chat entsteht erst mit der ersten Nachricht oder Datei. So bleiben keine leeren
@@ -268,8 +268,9 @@ export function useWorkspace() {
         newChat();
         await refreshChats(id);
       }
+      await refreshAgents();
     },
-    [agentId, answers.stop, chats, newChat, refreshChats],
+    [agentId, answers.stop, chats, newChat, refreshChats, refreshAgents],
   );
 
   // Schreibt die Antwort in ihren eigenen Verlauf, egal welcher Chat gerade zu sehen ist.

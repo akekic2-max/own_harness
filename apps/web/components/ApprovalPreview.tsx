@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Agent, Approval, ApprovalDecision } from "@/lib/api";
 import { isHtml, previewPage, splitArgs } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
@@ -10,6 +10,9 @@ import { Avatar } from "./Avatar";
 import { CloseIcon } from "./Icons";
 import { PaneHeader } from "./SidePane";
 import { iconButton } from "./ui";
+
+// So lange sind die Knöpfe einer neuen Anfrage gesperrt.
+const GUARD_MS = 700;
 
 /**
  * Zeigt groß, was ein Bot gleich tun will, und nimmt unten die Entscheidung an. Im Chat steht dazu nur ein
@@ -22,10 +25,19 @@ export function ApprovalPreview(props: {
   onDecide: (decision: ApprovalDecision) => void;
   onClose?: () => void;
 }) {
-  const { approval, agent, disabled, onDecide } = props;
+  const { approval, agent, onDecide } = props;
   const { t } = useT();
   const [form, setForm] = useState<"edit" | "respond" | null>(null);
   const title = t("chat.approval.title", { name: agent.name });
+
+  // Nach einer Entscheidung erscheint hier sofort die nächste Anfrage, mit dem Knopf an derselben Stelle. Ein
+  // Doppelklick würde sonst etwas erlauben, das noch niemand gelesen hat.
+  const [guarded, setGuarded] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setGuarded(false), GUARD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const disabled = props.disabled || guarded;
   return (
     <>
       <PaneHeader

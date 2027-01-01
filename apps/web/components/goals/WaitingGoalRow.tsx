@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { questionLine } from "./question";
 
-/** A goal with an open question: built like the other rows, but on a grey card so it stands out. */
+/** Ein Ziel mit einer offenen Frage. Die graue Karte hebt es von den anderen Zeilen ab. */
 export function WaitingGoalRow({
   goal,
   agent,

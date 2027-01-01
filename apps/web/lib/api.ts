@@ -59,7 +59,7 @@ export type Agent = {
   template: Template;
   model: ModelChoice;
   /** Womit der letzte Chat der Person mit diesem Bot endete. */
-  last_chat: { content: string; updated_at: string } | null;
+  last_chat: { id: string; content: string; updated_at: string } | null;
 };
 
 export type BuilderAnswer = { question: string; answer: string };

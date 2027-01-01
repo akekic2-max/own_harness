@@ -18,13 +18,14 @@ import { SlackMember } from "./SlackMember";
  */
 export function ToolsView({
   agent,
-  agents,
+  agents = [],
   onSelectAgent,
 }: {
   agent: Agent;
   /** Zur Wahl oben, denn jeder Bot hat seine eigenen Apps. */
-  agents: Agent[];
-  onSelectAgent: (id: string) => void;
+  /** Fehlt beides, gibt es keine Auswahl, etwa bei der Einrichtung des ersten Bots. */
+  agents?: Agent[];
+  onSelectAgent?: (id: string) => void;
 }) {
   const { t, language } = useT();
   const { is_admin: isAdmin } = useMe();
@@ -166,7 +167,7 @@ export function ToolsView({
             <li key={bot.id}>
               <button
                 type="button"
-                onClick={() => onSelectAgent(bot.id)}
+                onClick={() => onSelectAgent?.(bot.id)}
                 aria-current={bot.id === agent.id ? "page" : undefined}
                 className="flex w-34 flex-col items-center gap-1.5 rounded-xl px-2 py-2.5 text-sm font-medium text-fg-muted hover:bg-hover aria-[current=page]:bg-card aria-[current=page]:text-fg"
               >

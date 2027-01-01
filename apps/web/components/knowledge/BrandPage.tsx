@@ -70,7 +70,7 @@ export function BrandPage(props: Props) {
     <>
       <RefreshError error={props.refreshError} />
       <BrandSheet profile={profile} canEdit={canEdit} onEdit={props.onEdit} />
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-stroke pt-4">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-fg-subtle">
           {profile.updated_at
             ? t("knowledge.brand.asOf", { source, date: formatDate(profile.updated_at, locale) })
