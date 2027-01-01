@@ -52,6 +52,8 @@ test("Auch im Gruppenchat geht die laufende Antwort nach dem Neuladen weiter", a
   await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();
   await dialog.getByRole("textbox", { name: "Titel des Gruppenchats" }).fill("Sommeraktion");
   await dialog.getByRole("button", { name: "Erstellen" }).click();
+  // Bis der Gruppenchat offen ist, ginge die Nachricht noch an den Bot von vorher.
+  await expect(page.getByRole("textbox", { name: "Nachricht an Sommeraktion" })).toBeVisible();
 
   model.willReply("Ich male eine Sonne.");
   const finish = model.pause();
