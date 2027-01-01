@@ -299,3 +299,10 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
 
 `npm run lint`, `npm run build`, `npm test` (Browser-Tests), Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
 Backend-Tests (`uv run pytest`) wenn API berührt. Für Tools gilt die Test-Regel in `CLAUDE.md`.
+
+## Website
+
+Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots. Sie gehört nicht zur
+App und steht deshalb außerhalb der nummerierten Schritte.
+
+- Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.

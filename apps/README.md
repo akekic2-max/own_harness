@@ -559,6 +559,17 @@ Agents zurück.
 
 Alle Agents laufen auf Deep Agents (`create_deep_agent`), außer mit dem Claude-Abo, dort auf Claude Code. Schlüssel und Zugangscodes stehen nie im Repo.
 
+## Website
+
+Die Landingpage liegt in `apps/website/`: eine HTML-Seite mit CSS und JavaScript, ohne
+Build. Texte änderst du direkt in `index.html`. Zum Ansehen:
+
+```bash
+cd apps/website && python3 -m http.server 4000     # öffnen: http://localhost:4000
+```
+
+Die Installationsbefehle auf der Seite sind dieselben wie oben. Ändert sich einer, ändere beide Stellen.
+
 ## Tests
 
 ```bash
