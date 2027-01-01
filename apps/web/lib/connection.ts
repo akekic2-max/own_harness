@@ -7,8 +7,7 @@ export type AgentConnection = {
   fileToken: string;
 };
 
-const KEY = "connection";
-const SWITCHING = "switchingAgent";
+export const CONNECTION = "connection";
 
 const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -39,7 +38,7 @@ export function phoneLinkCode(): string | null {
  */
 export function savedConnection(): AgentConnection | null {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "null") as AgentConnection | null;
+    return JSON.parse(localStorage.getItem(CONNECTION) ?? "null") as AgentConnection | null;
   } catch {
     return null;
   }
@@ -51,27 +50,26 @@ export function connection(): AgentConnection {
 }
 
 export function saveConnection(next: AgentConnection) {
-  localStorage.setItem(KEY, JSON.stringify(next));
+  localStorage.setItem(CONNECTION, JSON.stringify(next));
 }
 
 /** Löscht die gespeicherte Verbindung. */
 export function forgetConnection() {
-  localStorage.removeItem(KEY);
+  localStorage.removeItem(CONNECTION);
 }
 
-// Ohne diesen Vermerk würde sich die App nach dem Neuladen gleich wieder mit dem Agent auf diesem
-// Gerät verbinden, und man käme nie zur Auswahl.
-/** Trennt die Verbindung und fragt neu, wo der Agent läuft. */
+/** Auf einem Gerät, das die App über Tailscale öffnet: trennt die Verbindung und fragt neu nach dem Zugangscode. */
 export function switchAgent() {
   forgetConnection();
-  sessionStorage.setItem(SWITCHING, "1");
   window.location.reload();
 }
 
-export const isSwitchingAgent = () => sessionStorage.getItem(SWITCHING) !== null;
-
-/** Der Browser meldet einen Agent, der nicht antwortet, nur als TypeError ohne Grund. */
-export const isUnreachable = (failure: unknown) => failure instanceof TypeError;
+/**
+ * Der Browser meldet einen Agent, der nicht antwortet, nur als TypeError ohne Grund. Ein ausgeschalteter PC
+ * antwortet gar nicht, dann läuft die Zeit ab.
+ */
+export const isUnreachable = (failure: unknown) =>
+  failure instanceof TypeError || (failure instanceof DOMException && failure.name === "TimeoutError");
 
 // Eine Tailscale-Adresse wird oft ohne „http://“ und Port kopiert.
 export function agentUrl(input: string): string | null {

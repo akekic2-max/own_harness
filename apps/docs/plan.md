@@ -288,10 +288,21 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
      Mitteilungsdienst.
    - Offen: Test mit echtem Tailscale, auf einem echten iPhone und mit den echten Diensten von Apple und Google.
      Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als nicht fertig.
-25. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
-   - Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.
+25. **Zwischen mehreren PCs wechseln** – im Menü am Namen wählt man, mit den Bots welches PCs man arbeitet.
+   - Nutzt den Zugang der Handy-App. Der andere PC wird im Tailscale-Netz gefunden, ein kurzer Code ersetzt
+     das Abtippen des Zugangscodes.
+   - Getestet: zwei echte Agents, dazwischen ein nachgestelltes Tailscale-Netz.
+   - Offen: Test mit echtem Tailscale zwischen zwei PCs. Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als
+     nicht fertig.
 
 ## Prüfung pro Schritt
 
 `npm run lint`, `npm run build`, `npm test` (Browser-Tests), Sichtprüfung mit echtem Backend neben der Grok-Aufnahme,
 Backend-Tests (`uv run pytest`) wenn API berührt. Für Tools gilt die Test-Regel in `CLAUDE.md`.
+
+## Website
+
+Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots. Sie gehört nicht zur
+App und steht deshalb außerhalb der nummerierten Schritte.
+
+- Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.

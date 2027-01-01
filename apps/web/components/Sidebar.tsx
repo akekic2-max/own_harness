@@ -3,11 +3,15 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Chat } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { currentPc } from "@/lib/pcs";
 import { useMe } from "@/lib/me";
+import { AccountMenu } from "./AccountMenu";
 import { AddMenu } from "./AddMenu";
 import { AreaNav } from "./AreaNav";
 import { ConversationList } from "./ConversationList";
 import { SearchIcon, SettingsIcon } from "./Icons";
+import { AddPcDialog } from "./pcs/AddPcDialog";
+import { PcSection } from "./pcs/PcSection";
 import { sectionHeading } from "./ui";
 
 type Props = ComponentProps<typeof AreaNav> &
@@ -29,6 +33,8 @@ export function Sidebar(props: Props) {
   const { t } = useT();
   const { name: owner } = useMe();
   const [query, setQuery] = useState("");
+  const [addingPc, setAddingPc] = useState(false);
+  const pc = currentPc().name || t("pcs.this");
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(needle);
   const items = props.items.filter((item) =>
@@ -72,27 +78,22 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
+      <footer className="hidden items-center justify-between gap-1 py-3 md:flex">
+        <AccountMenu name={owner} subline={pc} label={t("pcs.menu", { name: owner, pc })}>
+          <PcSection onAdd={() => setAddingPc(true)} />
+        </AccountMenu>
         <button
           type="button"
           onClick={props.onOpenSettings}
-          aria-label={t("common.sidebar.openSettingsAria", { owner })}
-          className="flex h-10 min-w-0 items-center gap-2.5 rounded-full pr-3 pl-1 text-base font-medium hover:bg-hover"
-        >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-profile text-sm font-semibold text-on-badge">
-            {owner.charAt(0).toUpperCase()}
-          </span>
-          <span className="truncate">{owner}</span>
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenSettings}
-          className="flex h-10 shrink-0 items-center gap-2 rounded-full px-3 text-base font-medium hover:bg-hover"
+          aria-label={t("common.settings.title")}
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-base font-medium hover:bg-hover"
         >
           <SettingsIcon className="h-5 w-5" />
-          {t("common.settings.title")}
+          {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
+          <span className="hidden lg:inline">{t("common.settings.title")}</span>
         </button>
       </footer>
+      {addingPc && <AddPcDialog onClose={() => setAddingPc(false)} />}
     </div>
   );
 }

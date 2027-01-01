@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { switchAgent } from "@/lib/connection";
+import { useEffect, useState } from "react";
+import { isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { usesOtherPc } from "@/lib/pcs";
+import { AddPcDialog } from "../pcs/AddPcDialog";
+import { PcAway } from "../pcs/PcAway";
 import { StepCard } from "./StepCard";
 
 const RETRY_MS = 3000;
@@ -13,6 +16,7 @@ const RETRY_MS = 3000;
  */
 export function OfflineStep({ onRetry }: { onRetry: () => Promise<void> }) {
   const { t } = useT();
+  const [adding, setAdding] = useState(false);
 
   // Der nächste Versuch beginnt erst, wenn der letzte vorbei ist.
   useEffect(() => {
@@ -29,11 +33,19 @@ export function OfflineStep({ onRetry }: { onRetry: () => Promise<void> }) {
     };
   }, [onRetry]);
 
+  if (usesOtherPc()) return <PcAway onRetry={() => void onRetry()} />;
   return (
     <StepCard title={t("onboarding.offline.title")} text={t("onboarding.offline.text")}>
-      <button className="btn-secondary" onClick={switchAgent}>
-        {t("onboarding.connection.change")}
-      </button>
+      {isOpenedRemotely() ? (
+        <button className="btn-secondary" onClick={switchAgent}>
+          {t("onboarding.connection.change")}
+        </button>
+      ) : (
+        <button className="btn-secondary" onClick={() => setAdding(true)}>
+          {t("pcs.add")}
+        </button>
+      )}
+      {adding && <AddPcDialog onClose={() => setAdding(false)} />}
     </StepCard>
   );
 }
