@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { useT } from "@/lib/i18n";
+import { expectedLanguage, rememberLanguage } from "./lastLanguage";
 import { startRecording, type Recording } from "./microphone";
-import { prepareRecognizer, recognize } from "./recognizer";
+import { detectLanguage, prepareRecognizer, recognize } from "./recognizer";
 
 /** Wo ein Diktat gerade steht. `asking` heißt: Der Browser fragt noch nach dem Mikrofon. */
 export type DictationStatus = "idle" | "asking" | "recording" | "loading" | "recognizing";
@@ -48,7 +49,7 @@ export function useDictation(
     recording.current = started;
     setStatus("recording");
     try {
-      await prepareRecognizer(language);
+      await prepareRecognizer(expectedLanguage(language));
     } catch (error) {
       if (recording.current !== started) return;
       recording.current = null;
@@ -57,14 +58,19 @@ export function useDictation(
     }
   }
 
-  // Wartet zuerst aufs Laden, damit der Hinweis sagt, was gerade dauert.
+  // Es zählt, was gesprochen wurde, nicht die Sprache der Oberfläche. Das Laden ist ein eigener
+  // Schritt, damit der Hinweis sagt, was gerade dauert.
   async function finish(running: Recording) {
     recording.current = null;
     setStatus("loading");
     const samples = await running.stop();
-    await prepareRecognizer(language);
+    const detected = await detectLanguage(samples);
+    const spokenLanguage = detected ?? expectedLanguage(language);
+    await prepareRecognizer(spokenLanguage);
+    // Erst merken, wenn sie geladen ist. Sonst scheitert ohne Internet jedes weitere Diktat.
+    if (detected) rememberLanguage(detected);
     setStatus("recognizing");
-    const spoken = await recognize(samples, language);
+    const spoken = await recognize(samples, spokenLanguage);
     setStatus("idle");
     if (!spoken) return setProblem(t("chat.dictate.nothing"));
     setText((typed) => (typed.trim() ? `${typed.trimEnd()} ${spoken}` : spoken));
