@@ -77,9 +77,7 @@ const de = {
   "phone.codeHint": "Den Zugangscode findest du am Computer in den Einstellungen unter „Handy“.",
   "phone.planOnComputer": "An- und abmelden kannst du dich am Computer.",
   "phone.unreachable": "Deine Bots sind gerade nicht erreichbar. Ist das Gerät an, auf dem sie laufen, und Tailscale verbunden?",
-  "connection.tab": "Verbindung",
   "connection.person": "Angemeldet als {name}",
-  "connection.local": "Der Agent läuft auf diesem Gerät.",
   "connection.remote": "Der Agent läuft auf {address}.",
   "connection.change": "Anderen Agent verbinden",
 
@@ -183,9 +181,7 @@ const en: Record<keyof typeof de, string> = {
   "phone.codeHint": "You find the access code on your computer in the settings under “Phone”.",
   "phone.planOnComputer": "Sign in and out on your computer.",
   "phone.unreachable": "Your bots cannot be reached. Is the device they run on turned on, and is Tailscale connected?",
-  "connection.tab": "Connection",
   "connection.person": "Signed in as {name}",
-  "connection.local": "The agent runs on this device.",
   "connection.remote": "The agent runs on {address}.",
   "connection.change": "Connect another agent",
 

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { switchAgent } from "@/lib/connection";
+import { isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { isAgentElsewhere } from "@/lib/pcs";
+import { PcAway } from "../pcs/PcAway";
 import { StepCard } from "./StepCard";
 
 const RETRY_MS = 3000;
@@ -29,6 +31,7 @@ export function OfflineStep({ onRetry }: { onRetry: () => Promise<void> }) {
     };
   }, [onRetry]);
 
+  if (isAgentElsewhere() && !isOpenedRemotely()) return <PcAway onRetry={() => void onRetry()} />;
   return (
     <StepCard title={t("onboarding.offline.title")} text={t("onboarding.offline.text")}>
       <button className="btn-secondary" onClick={switchAgent}>

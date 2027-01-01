@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { Upload } from "./api";
+import { rememberHere } from "./perPc";
 import { loadTabs } from "./useTabs";
 
 /** Eine angefangene Nachricht. `uploading` zählt die Dateien, die noch hochladen. */
@@ -42,7 +43,7 @@ function load(): Map<string, Draft> {
 /** Merkt sich alles Angefangene. Ein Upload, der noch läuft, überlebt einen Neustart nicht. */
 function save() {
   const started = [...drafts].filter(([, { text, files }]) => text || files.length);
-  localStorage.setItem(KEY, JSON.stringify(started.map(([key, draft]) => [key, { ...draft, uploading: 0 }])));
+  rememberHere(KEY, JSON.stringify(started.map(([key, draft]) => [key, { ...draft, uploading: 0 }])));
 }
 
 /** Die angefangene Nachricht zu `key`. Sie bleibt auch nach einem Neustart der App erhalten. */

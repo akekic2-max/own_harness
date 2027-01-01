@@ -91,6 +91,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Schalte https in deinem Tailscale-Netz einmal ein.": (
         "Turn on https in your Tailscale network once."
     ),
+    # Using another PC
+    "Dieser Code stimmt nicht oder ist abgelaufen. Lass dir am anderen PC einen neuen zeigen.": (
+        "This code is wrong or has expired. Let the other PC show you a new one."
+    ),
     # Notifications
     "Wartet auf deine Freigabe:": "Waiting for your approval:",
     "Die Antwort hat nicht geklappt.": "The answer failed.",

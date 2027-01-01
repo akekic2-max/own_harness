@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { rememberHere } from "./perPc";
 
 /** Was gerade zu sehen ist: ein Gruppenchat oder ein Bot mit einem Chat. Ohne Chat ist er noch leer. */
 export type Place = { agentId: string | null; chatId: string | null; groupId: string | null };
@@ -41,7 +42,7 @@ export function useTabs(options: {
   function save(next: Tabs) {
     latest.current = next;
     setState(next);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    rememberHere(KEY, JSON.stringify(next));
   }
 
   // Holt beim ersten Mal die gespeicherten Tabs zurück. Danach zieht der aktive Tab bei jedem Wechsel nach.

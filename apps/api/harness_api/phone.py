@@ -13,6 +13,7 @@ import shutil
 import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 # Ein eigener Port, damit nichts überschrieben wird, was jemand sonst über Tailscale bereitstellt.
 PHONE_PORT = 8443
@@ -97,7 +98,7 @@ class PhoneAccess:
             served = json.loads(said).get("Web") or {}
         except (PhoneError, ValueError):
             return None
-        return _address(name) if f"{name}:{PHONE_PORT}" in served else None
+        return address_of(name) if f"{name}:{PHONE_PORT}" in served else None
 
     # Alles liegt unter einer Adresse: die Oberfläche, unter /api der Agent. Nur die Anmeldung bei
     # Apps nimmt die Oberfläche selbst entgegen.
@@ -116,22 +117,31 @@ class PhoneAccess:
             worked, said = await self.run("serve", "--bg", "--yes", *where)
             if not worked:
                 raise _problem(said)
-        return _address(name)
+        return address_of(name)
 
     async def _name(self) -> str:
         """Return the name of this device in the network."""
-        _, said = await self.run("status", "--json")
-        try:
-            status = json.loads(said)
-        except ValueError:
-            raise PhoneError(SIGNED_OUT) from None
+        status = await network_status(self.run)
         name = (status.get("Self") or {}).get("DNSName", "").rstrip(".")
-        if status.get("BackendState") != "Running" or not name:
+        if not name:
             raise PhoneError(SIGNED_OUT)
         return name
 
 
-def _address(name: str) -> str:
+async def network_status(run: Run) -> dict[str, Any]:
+    """Return what Tailscale knows about this device and the others in the network."""
+    _, said = await run("status", "--json")
+    try:
+        status = json.loads(said)
+    except ValueError:
+        raise PhoneError(SIGNED_OUT) from None
+    if status.get("BackendState") != "Running":
+        raise PhoneError(SIGNED_OUT)
+    return status
+
+
+def address_of(name: str) -> str:
+    """Return where the harness on the device with this name answers."""
     return f"https://{name}:{PHONE_PORT}"
 
 

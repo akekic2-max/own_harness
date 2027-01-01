@@ -20,6 +20,7 @@ import {
 } from "./api";
 import { decidedApproval } from "./approvals";
 import { useT, type MessageKey } from "./i18n";
+import { rememberHere } from "./perPc";
 import { useRuns } from "./useRuns";
 
 /** The bot that opens on the next start. */
@@ -129,7 +130,7 @@ export function useWorkspace() {
 
   useEffect(() => {
     if (!agentId) return;
-    localStorage.setItem(LAST_AGENT, agentId);
+    rememberHere(LAST_AGENT, agentId);
     refreshChats(agentId).catch(() => setChats([]));
   }, [agentId, refreshChats]);
 
