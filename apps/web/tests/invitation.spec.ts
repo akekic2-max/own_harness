@@ -108,3 +108,13 @@ test("Ein schon benutzter Link erklärt, was zu tun ist", async ({ browser, tail
   await app.reload();
   await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
 });
+
+test("Ein weiterer eigener PC braucht nur die Adresse und den Zugangscode", async ({ browser, tailnet }) => {
+  tailnet.openServer();
+  const app = await openApp(browser, TAILNET_URL);
+  await expect(app.getByRole("heading", { name: "Mit dem Server verbinden" })).toBeVisible();
+  await expect(app.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
+  await app.getByLabel("Dein Zugangscode").fill(ADMIN);
+  await app.getByRole("button", { name: "Verbinden", exact: true }).click();
+  await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
+});

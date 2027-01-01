@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isAppWindow, isOpenedRemotely } from "@/lib/connection";
+import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { currentPc } from "@/lib/pcs";
@@ -28,8 +28,8 @@ export function SidebarFooter(props: {
   const { t } = useT();
   const me = useMe();
   const [addingPc, setAddingPc] = useState(false);
-  // Ist nur die App installiert, gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
-  const onlyServer = isOpenedRemotely() && (me.team || isAppWindow());
+  // Nach einer Einladung gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
+  const onlyServer = isOpenedRemotely() && me.team;
   const pc = onlyServer ? t("common.workspaces.server") : currentPc().name || t("pcs.this");
   const { visited } = props.colleagues;
   // In einem fremden Workspace zählt zuerst, wer man selbst ist.
