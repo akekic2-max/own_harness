@@ -48,7 +48,7 @@ export function AreaNav(props: {
 }
 
 /** Ein Bereich mit Symbol und Namen. */
-function AreaRow(props: {
+export function AreaRow(props: {
   icon: ReactNode;
   label: string;
   current: boolean;

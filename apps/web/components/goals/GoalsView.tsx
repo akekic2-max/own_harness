@@ -25,6 +25,7 @@ type Page = { kind: "list" } | { kind: "new" } | { kind: "goal"; slug: string };
 export function GoalsView({
   agents,
   only,
+  openSlug,
   title,
   onWaiting,
 }: {
@@ -32,6 +33,8 @@ export function GoalsView({
   agents: Agent[];
   /** Show only the goals this bot works on. */
   only?: string;
+  /** Start with this goal instead of the overview. */
+  openSlug?: string;
   title?: string;
   /** Reports which bot each waiting goal belongs to, one entry per goal. */
   onWaiting?: (agentIds: string[]) => void;
@@ -39,7 +42,9 @@ export function GoalsView({
   const { t, language } = useT();
   const [all, setAll] = useState<DashboardGoal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<Page>({ kind: "list" });
+  const [page, setPage] = useState<Page>(
+    openSlug ? { kind: "goal", slug: openSlug } : { kind: "list" },
+  );
 
   // `language` gehört dazu, weil das Backend einzelne Texte übersetzt liefert.
   const load = useCallback(async () => {

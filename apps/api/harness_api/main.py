@@ -27,6 +27,7 @@ from harness_api.bots import Bots
 from harness_api.brand import BrandProfileBuilder
 from harness_api.chat_models import chat_model
 from harness_api.chat_routes import chat_router
+from harness_api.colleague_routes import colleague_router
 from harness_api.company_goal_routes import company_goal_router
 from harness_api.config import Settings, load_settings
 from harness_api.conversations import Conversations
@@ -251,6 +252,7 @@ def create_app(
     app.include_router(people_router(people, profiles, bots.name))
     app.include_router(skill_router(bots, store, builder_source))
     view = AgentView(settings.data_dir, store, people, profiles, turns, builder_source)
+    app.include_router(colleague_router(people, view))
     app.include_router(
         agent_router(
             settings,

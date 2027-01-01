@@ -141,7 +141,8 @@ def company_goal_router(
         goal_or_404(slug)
         person = person_of(request)
         check_start(person)
-        return [view.candidate(person, item, language_from(request)) for item in bots.profiles]
+        language = language_from(request)
+        return [view.agents.card(bots.get(item), person, language) for item in bots.profiles]
 
     @router.post("/{slug}/suggestion")
     def suggestion(request: Request, slug: str) -> list[ChosenBot]:

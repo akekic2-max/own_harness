@@ -96,6 +96,16 @@ class AgentView:
             "last_chat": self._last_chat(profile.id, person),
         }
 
+    # Von fremden Bots sieht man nur, was auch im Ziel und im Workspace der anderen Person steht:
+    # Name, Aussehen, Fachgebiet und Besitzer. Chats gehören nie dazu.
+    def card(
+        self, profile: AgentProfile, person: Person, language: Language | str = "de"
+    ) -> dict[str, object]:
+        """Return the public part of a bot."""
+        shown = self.show(profile, person, language)
+        public = ("id", "name", "owner", "owned", "avatar_url", "figure", "template")
+        return {key: shown[key] for key in public}
+
     # Für die Liste der Chats: womit es zuletzt weiterging. Einen freigeschalteten Bot nutzen
     # mehrere, deshalb zählen nur die Chats dieser Person.
     def _last_chat(self, agent_id: str, person: Person) -> dict[str, str] | None:

@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Chat } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { useMe } from "@/lib/me";
 import { AddMenu } from "./AddMenu";
 import { AreaNav } from "./AreaNav";
 import { ConversationList } from "./ConversationList";
-import { SearchIcon, SettingsIcon } from "./Icons";
+import { SearchIcon } from "./Icons";
 import { sectionHeading } from "./ui";
 
 type Props = ComponentProps<typeof AreaNav> &
@@ -17,17 +16,16 @@ type Props = ComponentProps<typeof AreaNav> &
     agentName: string;
     chats: Chat[];
     onSelectChat: (id: string) => void;
-    onOpenSettings: () => void;
+    footer: ReactNode;
   };
 
 /**
- * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten das Profil und die Einstellungen. Auf dem
+ * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten der Fuß. Auf dem
  * Handy ist sie der Startbildschirm, dort stehen Bereiche und Einstellungen in der Leiste unten. Sie zeigt nur an
  * und meldet Klicks, die Daten kommen aus Workspace.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
-  const { name: owner } = useMe();
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(needle);
@@ -72,27 +70,7 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
-        <button
-          type="button"
-          onClick={props.onOpenSettings}
-          aria-label={t("common.sidebar.openSettingsAria", { owner })}
-          className="flex h-10 min-w-0 items-center gap-2.5 rounded-full pr-3 pl-1 text-base font-medium hover:bg-hover"
-        >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-profile text-sm font-semibold text-on-badge">
-            {owner.charAt(0).toUpperCase()}
-          </span>
-          <span className="truncate">{owner}</span>
-        </button>
-        <button
-          type="button"
-          onClick={props.onOpenSettings}
-          className="flex h-10 shrink-0 items-center gap-2 rounded-full px-3 text-base font-medium hover:bg-hover"
-        >
-          <SettingsIcon className="h-5 w-5" />
-          {t("common.settings.title")}
-        </button>
-      </footer>
+      {props.footer}
     </div>
   );
 }

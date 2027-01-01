@@ -64,7 +64,7 @@ def person_of(request: Request) -> Person:
 
 
 # Was der Admin für alle regelt. Lesen dürfen es alle, außer den Listen unter _ADMIN_READS: Dort
-# stehen Hinweise aus fremden Chats und die Namen fremder Bots.
+# stehen Hinweise aus fremden Chats und wer welchen Bot nutzen darf.
 _ADMIN_WRITES = ("/api/knowledge/", "/api/providers/", "/api/setup/", "/api/tools/", "/api/update")
 _ADMIN_READS = (
     "/api/people",

@@ -186,7 +186,7 @@ class GoalView:
     ) -> dict[str, object]:
         """Return one bot of the goal with what it is doing right now."""
         return {
-            **self.candidate(person, bot.agent_id, language),
+            **self.agents.card(self.bots.get(bot.agent_id), person, language),
             "task": bot.task,
             "leads": bot.leads,
             "should_lead": bot.should_lead,
@@ -194,16 +194,6 @@ class GoalView:
             "next_at": self.goals.schedule.next_at(goal.slug, bot.agent_id),
             "may_agree": self.rights.decides_for(person, bot.agent_id),
         }
-
-    # Von fremden Bots sieht man nur, was man zum Auswählen braucht: Name, Aussehen, Fachgebiet und
-    # Besitzer.
-    def candidate(
-        self, person: Person, agent_id: str, language: Language | str = "de"
-    ) -> dict[str, object]:
-        """Return the public part of a bot."""
-        shown = self.agents.show(self.bots.get(agent_id), person, language)
-        public = ("id", "name", "owner", "owned", "avatar_url", "figure", "template")
-        return {key: shown[key] for key in public}
 
     # Die Reihenfolge zählt: Oben steht, was den Bot am meisten aufhält.
     def _state(self, goal: Goal, bot: GoalBot, moment: Moment) -> str:

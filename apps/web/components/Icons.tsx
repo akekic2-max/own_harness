@@ -98,6 +98,12 @@ export const RefreshIcon = (p: IconProps) => (
     <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
   </Svg>
 );
+export const PersonAddIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="10" cy="8" r="4" />
+    <path d="M3.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M19 5v6M16 8h6" />
+  </Svg>
+);
 export const PencilIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />
@@ -126,6 +132,11 @@ export const BellIcon = (p: IconProps) => (
 export const CloseIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6 6l12 12M18 6 6 18" />
+  </Svg>
+);
+export const HomeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z" />
   </Svg>
 );
 export const LockIcon = (p: IconProps) => (

@@ -101,6 +101,15 @@ export type BotCard = Pick<
   "id" | "name" | "owner" | "owned" | "avatar_url" | "figure" | "template"
 >;
 
+/** Eine Person im Unternehmen mit ihren Bots. Chats und Gedächtnis gehören nicht dazu. */
+export type TeamWorkspace = {
+  id: string;
+  name: string;
+  own: boolean;
+  /** `usable`: Die angemeldete Person darf mit dem Bot chatten. */
+  bots: (BotCard & { usable: boolean })[];
+};
+
 /** „off“ und „limit“: Der Bot wäre dran, darf aber heute oder überhaupt nicht von selbst anfangen. */
 export type GoalBotState =
   | "asked"
@@ -669,6 +678,7 @@ export const api = {
     request<UpdateStatus>("/api/update", undefined, updateAddress(place)),
   startUpdate: (place: UpdatePlace) =>
     request<void>("/api/update", { method: "PUT" }, updateAddress(place)),
+  workspaces: () => request<TeamWorkspace[]>("/api/workspaces"),
   people: () => request<TeamPerson[]>("/api/people"),
   invitePerson: (name: string) =>
     request<{ name: string; code: string }>("/api/people", json("POST", { name })),
