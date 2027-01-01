@@ -75,8 +75,9 @@ export function listEntries({ value, json }: Approval["args"][number]): string[]
   try {
     const list: unknown = JSON.parse(value);
     if (!Array.isArray(list) || list.length === 0) return null;
-    if (list.every((entry) => typeof entry === "string")) return list.map((entry) => [entry]);
-    const entries = list.map((entry) => Object.entries(entry ?? {}));
+    if (list.some(Array.isArray)) return null;
+    // Ein bloßer Text zählt als Eintrag mit nur diesem einen Feld.
+    const entries = list.map((entry) => Object.entries(typeof entry === "string" ? { text: entry } : (entry ?? {})));
     const readable = entries.every((entry) => entry.length > 0 && entry.every(([, part]) => typeof part === "string"));
     return readable ? (entries as [string, string][][]).map((entry) => entry.map(entryLine)) : null;
   } catch {

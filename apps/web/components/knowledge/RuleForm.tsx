@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
+import { onEscape } from "@/lib/onEscape";
 import { formField } from "../ui";
 import { StatusText } from "../StatusText";
 import { useSubmit } from "../useSubmit";
@@ -26,12 +27,8 @@ export function RuleForm({
 
   return (
     <form
-      onKeyDown={(event) => {
-        // Escape beendet nur das Schreiben, sonst ginge das ganze Fenster zu.
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        onClose();
-      }}
+      // Beim Speichern bleibt das Formular offen, damit bei einem Fehler der Text noch da ist.
+      onKeyDown={onEscape(() => !saving && onClose())}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
