@@ -319,6 +319,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     # Claude Code
     "Claude-Abo": "Claude plan",
+    "immer das neueste": "always the latest",
     "Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
     "Noch ohne Apps, Bilder, Fragen an andere Bots, Kurator und tägliche Arbeit an Zielen.": (
         "Claude models on your plan, with Claude Code on this device. "
@@ -336,6 +337,9 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     "Claude Code ist nicht mit einem Abo angemeldet. Die Antworten können extra Geld kosten.": (
         "Claude Code is not signed in with a plan. The answers may cost extra money."
+    ),
+    "Dieses Modell gibt es mit deinem Claude-Abo nicht. Bitte wähle ein anderes.": (
+        "Your Claude plan does not have this model. Please choose another one."
     ),
     "Claude Code hat diesen Chat nicht mehr gespeichert. Bitte beginne einen neuen Chat.": (
         "Claude Code no longer has this chat. Please start a new chat."

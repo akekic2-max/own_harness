@@ -1,4 +1,4 @@
-"""The person's own Claude Code on this device: where it is and whether they are signed in."""
+"""The person's own Claude Code on this device: where it is, its sign-in and its models."""
 
 import asyncio
 import json
@@ -6,6 +6,7 @@ import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 # Antwortet Claude Code nicht, sollen die Einstellungen trotzdem aufgehen.
 CHECK_SECONDS = 20.0
@@ -20,6 +21,7 @@ NOT_SIGNED_IN = (
 NO_SUBSCRIPTION = (
     "Claude Code ist nicht mit einem Abo angemeldet. Die Antworten können extra Geld kosten."
 )
+NO_MODEL = "Dieses Modell gibt es mit deinem Claude-Abo nicht. Bitte wähle ein anderes."
 
 # Die eigenen Einstellungen, Skills und Apps der Person aus Claude Code gehören nicht in die Bots.
 # Was nicht ausdrücklich erlaubt ist, wird abgelehnt.
@@ -51,26 +53,73 @@ def claude_environment() -> dict[str, str]:
 async def read_login(program: str) -> ClaudeLogin:
     """Ask Claude Code whether the person is signed in and with what."""
     try:
-        process = await asyncio.create_subprocess_exec(
-            program,
-            "auth",
-            "status",
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-    except OSError:
+        status = json.loads(await _ask(program, "auth", "status"))
+    except ValueError:
         return ClaudeLogin(signed_in=False)
-    try:
-        output, _ = await asyncio.wait_for(process.communicate(), CHECK_SECONDS)
-        status = json.loads(output)
-    except (TimeoutError, ValueError):
-        return ClaudeLogin(signed_in=False)
-    finally:
-        if process.returncode is None:
-            process.kill()
-            await process.wait()
     return ClaudeLogin(
         signed_in=status.get("loggedIn") is True,
         subscription=status.get("authMethod") == "claude.ai",
     )
+
+
+# Mit dieser Anfrage nennt Claude Code seine eigene Modellauswahl. Ein Modell antwortet dabei nicht,
+# es kostet also nichts vom Limit.
+async def read_models(program: str) -> list[dict[str, Any]]:
+    """Ask Claude Code which models it offers; an empty list when it does not say."""
+    question = {
+        "type": "control_request",
+        "request_id": "models",
+        "request": {"subtype": "initialize"},
+    }
+    output = await _ask(
+        program,
+        "-p",
+        *("--input-format", "stream-json", "--output-format", "stream-json", "--verbose"),
+        *ISOLATED,
+        "--no-session-persistence",
+        message=json.dumps(question) + "\n",
+    )
+    for line in output.splitlines():
+        try:
+            data = json.loads(line)
+            if data["type"] == "control_response":
+                models = data["response"]["response"]["models"]
+                return [model for model in models if isinstance(model, dict)]
+        except (ValueError, KeyError, TypeError):
+            continue
+    return []
+
+
+# Schweigt Claude Code, kommt ein leerer Text statt eines Fehlers. So gehen die Einstellungen auf
+# und die anderen Anbieter bleiben wählbar.
+async def _ask(program: str, *args: str, message: str = "") -> str:
+    """Return what Claude Code prints for one call, or nothing when it fails to answer."""
+    try:
+        process = await asyncio.create_subprocess_exec(
+            program,
+            *args,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+    except OSError:
+        return ""
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(message.encode()), CHECK_SECONDS)
+        return output.decode(errors="replace")
+    except TimeoutError:
+        return ""
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+
+
+# Beides kann die Person selbst beheben. Ein klarer Satz hilft dabei mehr als die englische Meldung.
+def explain(details: str) -> str | None:
+    """Return a readable sentence for an error the person can fix, or None."""
+    if "/login" in details:
+        return NOT_SIGNED_IN
+    if "issue with the selected model" in details:
+        return NO_MODEL
+    return None

@@ -245,6 +245,7 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - `engine/claude_code.py` startet je Antwort das installierte Claude Code (`claude -p`). Zugangsdaten
      liest die Harness nie, sie fragt nur nach dem Stand der Anmeldung (`claude_login.py`).
    - Der Bot liest nur seinen Ordner und das Wissen und schreibt nur Gedächtnis und Entwürfe.
+   - Die wählbaren Versionen nennt Claude Code selbst, passend zum Abo. Neue Modelle kommen so von allein dazu.
    - Nur ohne Zugangscode: Auf einem Teamserver erlaubt Anthropic es nicht.
    - Getestet: Claude Code unter Linux mit nachgestelltem Modell, auch in der App.
    - Getestet unter Windows mit dem echten Dienst: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
