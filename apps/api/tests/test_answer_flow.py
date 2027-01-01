@@ -5,8 +5,6 @@ dahinter, der sich ändern darf. Nur ein Fehler bei der Vorbereitung lässt sich
 dafür blockieren sie die Bot-Ordner im Datenordner.
 """
 
-import asyncio
-import json
 import sqlite3
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -21,7 +19,7 @@ from fastapi.testclient import TestClient
 from harness_api.config import Settings
 from harness_api.engine import EngineEvent, TurnRequest
 from harness_api.main import create_app
-from tests.conftest import PausingEngine, answering
+from tests.conftest import PausingEngine, answering, leave_during_answer
 
 ANSWERING = "Der Agent antwortet in diesem Chat noch"
 CARD = {
@@ -99,49 +97,6 @@ def broken_preparation(settings: Settings) -> Iterator[None]:
     blocker.write_text("kein Ordner", encoding="utf-8")
     yield
     blocker.unlink()
-
-
-# TestClient liest eine Antwort immer bis zum Ende. Ein geschlossenes Browserfenster lässt sich
-# deshalb nur direkt an der App nachstellen.
-def leave_during_answer(
-    client: TestClient, app: FastAPI, engine: PausingEngine, path: str, content: str = "Hallo"
-) -> None:
-    """Schicke eine Nachricht und trenne die Verbindung, während der Bot antwortet."""
-    engine.waiting.clear()
-    engine.release.clear()
-    body = json.dumps({"content": content}).encode()
-
-    async def request() -> None:
-        parts = iter([{"type": "http.request", "body": body, "more_body": False}])
-
-        async def receive() -> dict[str, Any]:
-            if part := next(parts, None):
-                return part
-            while not engine.waiting.is_set():
-                await asyncio.sleep(0.01)
-            return {"type": "http.disconnect"}
-
-        async def ignore(_message: Any) -> None:
-            pass
-
-        scope = {
-            "type": "http",
-            "asgi": {"version": "3.0", "spec_version": "2.3"},
-            "http_version": "1.1",
-            "method": "POST",
-            "scheme": "http",
-            "path": path,
-            "raw_path": path.encode(),
-            "query_string": b"",
-            "root_path": "",
-            "headers": [(b"content-type", b"application/json"), (b"host", b"testserver")],
-            "client": ("test", 1),
-            "server": ("testserver", 80),
-        }
-        await asyncio.wait_for(app(scope, receive, ignore), 5)
-
-    client.portal.call(request)
-    engine.release.set()
 
 
 def test_second_message_is_refused_while_the_bot_answers(

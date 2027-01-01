@@ -1,4 +1,5 @@
 import asyncio
+import json
 import threading
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -7,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -113,3 +116,47 @@ def answering(engine: PausingEngine, ask: Callable[[], Any]) -> Iterator[Future[
         finally:
             engine.release.set()
         sent.result(5)
+
+
+# TestClient liest eine Antwort immer bis zum Ende. Ein geschlossenes Browserfenster lässt sich
+# deshalb nur direkt an der App nachstellen.
+def leave_during_answer(
+    client: TestClient, app: FastAPI, engine: PausingEngine, path: str, **headers: str
+) -> None:
+    """Schicke eine Nachricht und trenne die Verbindung, während der Bot antwortet."""
+    engine.waiting.clear()
+    engine.release.clear()
+    body = json.dumps({"content": "Hallo"}).encode()
+
+    async def request() -> None:
+        parts = iter([{"type": "http.request", "body": body, "more_body": False}])
+
+        async def receive() -> dict[str, Any]:
+            if part := next(parts, None):
+                return part
+            while not engine.waiting.is_set():
+                await asyncio.sleep(0.01)
+            return {"type": "http.disconnect"}
+
+        async def ignore(_message: Any) -> None:
+            pass
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "root_path": "",
+            "headers": [(b"content-type", b"application/json"), (b"host", b"testserver")]
+            + [(name.lower().encode(), value.encode()) for name, value in headers.items()],
+            "client": ("test", 1),
+            "server": ("testserver", 80),
+        }
+        await asyncio.wait_for(app(scope, receive, ignore), 5)
+
+    client.portal.call(request)
+    engine.release.set()

@@ -66,6 +66,13 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
+    # Notifications
+    "Wartet auf deine Freigabe:": "Waiting for your approval:",
+    "Die Antwort hat nicht geklappt.": "The answer failed.",
+    "Ist fertig.": "Is done.",
+    "Diesen Browser unterstützen die Mitteilungen nicht.": (
+        "Notifications do not support this browser."
+    ),
     # Files and uploads
     "Datei konnte nicht gelesen werden": "The file could not be read",
     "Das Bild ist größer als 2 MB": "The image is larger than 2 MB",

@@ -45,11 +45,15 @@ from harness_api.knowledge_routes import knowledge_router
 from harness_api.learned_routes import learned_router
 from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
 from harness_api.model_routes import model_router
+from harness_api.notices import Notices
 from harness_api.people import People
 from harness_api.people_routes import people_router
 from harness_api.plans import offered_plans
 from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
+from harness_api.push import Push
+from harness_api.push_devices import PushDevices
+from harness_api.push_routes import push_router
 from harness_api.routine_routes import routine_router
 from harness_api.routines import RoutineRunner, run_scheduler
 from harness_api.running_answers import RunningAnswers
@@ -59,7 +63,7 @@ from harness_api.slack_bots import SlackBots
 from harness_api.slack_routes import slack_router
 from harness_api.slack_store import SlackStore
 from harness_api.standard_routines import ensure_default_routines
-from harness_api.store import Store
+from harness_api.store import Chat, Store
 from harness_api.tools import load_catalog
 from harness_api.updates import Updates, update_files, update_router
 from harness_api.workspace_routes import workspace_router
@@ -113,7 +117,9 @@ def create_app(
     turns = BotTurns(settings, store, people, bots, catalog, holder)
     conversations = Conversations(store, people, bots, turns)
     groups = GroupConversations(store, people, bots, turns)
-    running = RunningAnswers()
+    push = Push(settings.data_dir / "push_key.pem", PushDevices(store.path, people))
+    notices = Notices(store, people, bots, push)
+    running = RunningAnswers(notices.unseen)
     slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
     working: Counter[str] = Counter()
@@ -136,12 +142,20 @@ def create_app(
         }
         return frozenset(chats | group_chats)
 
+    # Tägliche Läufe sieht niemand. Brauchen sie eine Freigabe, erfährt die Person es aufs Handy.
+    async def run_routine(
+        chat: Chat, message: str, heartbeat: bool = False
+    ) -> tuple[str, str | None]:
+        result = await conversations.run(chat, message, heartbeat)
+        await notices.approval_waiting(chat.id)
+        return result
+
     heartbeat = Heartbeat(store)
     runner = RoutineRunner(
         store=store,
         bots=bots,
         is_answering=conversations.is_answering,
-        execute_turn=conversations.run,
+        execute_turn=run_routine,
         is_resting=people.is_resting,
         tasks={DREAMING_KIND: Dreaming(store), HEARTBEAT_KIND: heartbeat},
     )
@@ -234,6 +248,7 @@ def create_app(
     app.include_router(model_router(settings, store, bots, turns, provider_source))
     app.include_router(chat_router(store, people, bots, permissions, conversations, running))
     app.include_router(group_router(store, people, bots, groups, running))
+    app.include_router(push_router(push))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
@@ -241,6 +256,7 @@ def create_app(
     app.state.goal_runs = goal_runs
     app.state.curator = curator_runner
     app.state.store = store
+    app.state.push = push
 
     # Fehlertexte stehen im Code auf Deutsch und werden erst hier übersetzt, an einer Stelle für
     # alle.

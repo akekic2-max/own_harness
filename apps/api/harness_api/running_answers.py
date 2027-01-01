@@ -5,7 +5,7 @@ an answer runs on its own and the browser only watches it.
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 
 class _Answer:
@@ -15,6 +15,7 @@ class _Answer:
         self.events: list[str] = []
         self.finished = False
         self.failure: Exception | None = None
+        self.watchers = 0
         self._news = asyncio.Event()
         self.task = asyncio.create_task(self._run(events))
 
@@ -38,14 +39,18 @@ class _Answer:
     async def follow(self) -> AsyncIterator[str]:
         """Yield everything from the beginning, then what is new, until the answer ends."""
         seen = 0
-        while True:
-            news = self._news
-            while seen < len(self.events):
-                seen += 1
-                yield self.events[seen - 1]
-            if self.finished:
-                break
-            await news.wait()
+        self.watchers += 1
+        try:
+            while True:
+                news = self._news
+                while seen < len(self.events):
+                    seen += 1
+                    yield self.events[seen - 1]
+                if self.finished:
+                    break
+                await news.wait()
+        finally:
+            self.watchers -= 1
         if self.failure:
             raise self.failure
 
@@ -53,15 +58,17 @@ class _Answer:
 class RunningAnswers:
     """Knows the running answers by the id of their chat or group chat."""
 
-    def __init__(self) -> None:
-        """Start without any answer."""
+    def __init__(self, unseen: Callable[[str], Awaitable[None]]) -> None:
+        """Start without any answer; `unseen` hears of each that ends while nobody watches."""
         self._answers: dict[str, _Answer] = {}
+        self._unseen = unseen
+        self._notices: set[asyncio.Task[None]] = set()
 
     def start(self, chat_id: str, events: AsyncIterator[str]) -> AsyncIterator[str]:
         """Run an answer to its end and return its events for whoever asked."""
         answer = _Answer(events)
         self._answers[chat_id] = answer
-        answer.task.add_done_callback(lambda _: self._forget(chat_id, answer))
+        answer.task.add_done_callback(lambda _: self._ended(chat_id, answer))
         return answer.follow()
 
     def follow(self, chat_id: str) -> AsyncIterator[str] | None:
@@ -80,7 +87,12 @@ class RunningAnswers:
         for chat_id in list(self._answers):
             await self.stop(chat_id)
 
-    # Im selben Chat kann schon die nächste Antwort laufen, die muss bleiben.
-    def _forget(self, chat_id: str, answer: _Answer) -> None:
+    # Im selben Chat kann schon die nächste Antwort laufen, die muss bleiben. Wer eine Antwort
+    # selbst gestoppt hat, braucht keine Nachricht darüber.
+    def _ended(self, chat_id: str, answer: _Answer) -> None:
         if self._answers.get(chat_id) is answer:
             del self._answers[chat_id]
+        if not answer.watchers and not answer.task.cancelled():
+            notice = asyncio.ensure_future(self._unseen(chat_id))
+            self._notices.add(notice)
+            notice.add_done_callback(self._notices.discard)
