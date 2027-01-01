@@ -18,12 +18,9 @@ export function WaitingGoalRow({
   onOpen: () => void;
 }) {
   const { t } = useT();
-  const [who, what] = reason(goal, t);
-  const agent = (!goal.waiting && askedBot(goal)) || actingBot(goal);
+  const { agent, who, what } = reason(goal, t);
   return (
-    <li
-      className="surface -mx-3 flex flex-wrap items-center gap-4 rounded-3xl px-4 py-5 sm:flex-nowrap"
-    >
+    <li className="surface -mx-3 flex flex-wrap items-center gap-4 rounded-3xl px-4 py-5 sm:flex-nowrap">
       {agent && <Avatar agent={agent} size="lg" />}
       <div className="min-w-0 flex-1">
         <p className="truncate text-base font-semibold">{goal.title}</p>
@@ -38,13 +35,27 @@ export function WaitingGoalRow({
   );
 }
 
-/** Who wants something from the person, and what. */
-function reason(goal: DashboardGoal, t: ReturnType<typeof useT>["t"]): [string, string] {
+// Die Reihenfolge zählt: Eine Frage hält den Bot auf, darum steht sie vor Anfrage und Vorschlag.
+/** Which bot wants something from the person, and what. */
+function reason(goal: DashboardGoal, t: ReturnType<typeof useT>["t"]) {
   if (goal.waiting) {
-    const question = questionLine(goal.last_update?.needs_user ?? "");
-    return [t("goals.row.asks", { name: goal.agent_name }), question];
+    return {
+      agent: actingBot(goal),
+      who: t("goals.row.asks", { name: goal.agent_name }),
+      what: questionLine(goal.last_update?.needs_user ?? ""),
+    };
   }
   const asked = askedBot(goal);
-  if (asked) return [t("goals.row.request"), t("goals.consent.title", { name: asked.name })];
-  return [`${t("goals.row.proposed", { name: goal.proposed_by ?? "" })}:`, t("goals.row.start")];
+  if (asked) {
+    return {
+      agent: asked,
+      who: t("goals.row.request"),
+      what: t("goals.consent.title", { name: asked.name }),
+    };
+  }
+  return {
+    agent: actingBot(goal),
+    who: `${t("goals.row.proposed", { name: goal.proposed_by ?? "" })}:`,
+    what: t("goals.row.start"),
+  };
 }

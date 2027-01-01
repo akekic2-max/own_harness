@@ -1,7 +1,8 @@
+import asyncio
 import json
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import closing
 from typing import Any
 
@@ -427,6 +428,27 @@ def test_a_goal_reached_after_an_approval_is_checked_too(
         time.sleep(0.05)
     assert [item["source"] for item in updates] == ["unchecked"]
     assert client.get("/api/goals").json()[0]["status"] == "completed"
+
+
+# Schließt die Person das Fenster, bevor der Bot fertig ist, bliebe das Ziel sonst ungeprüft.
+def test_the_check_runs_even_when_the_person_leaves_early(app: FastAPI) -> None:
+    checked = []
+
+    async def answer() -> AsyncIterator[str]:
+        yield "eins"
+        yield "zwei"
+
+    async def check() -> None:
+        checked.append(True)
+
+    async def leave_early() -> None:
+        events = app.state.conversations._then(answer(), check)
+        assert await anext(events) == "eins"
+        await events.aclose()
+        await asyncio.sleep(0)
+
+    asyncio.run(leave_early())
+    assert checked == [True]
 
 
 def test_catalog_exempts_only_named_tools(settings: Settings, client: TestClient) -> None:

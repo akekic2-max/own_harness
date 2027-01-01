@@ -83,7 +83,6 @@ export function GoalDetail({
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
   const hasNotes = Boolean(goal.notes || goal.open_notes);
-  const quiet = "btn-quiet";
   return (
     <article>
       <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">
@@ -135,9 +134,7 @@ export function GoalDetail({
         {asks ? (
           <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
         ) : (
-          <section
-            className="surface grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7"
-          >
+          <section className="surface grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7">
             <div>
               <h2 className="text-sm text-fg-muted">{t("goals.detail.state")}</h2>
               {/* Der Stand kommt aus dem Ziel, denn dort schreibt der Bot auch nach einem Chat hinein. */}
@@ -208,7 +205,7 @@ export function GoalDetail({
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {!goal.working && goal.may_edit && (
         <div className="flex flex-wrap items-center">
-          <button type="button" onClick={() => setEditing(true)} className={quiet}>
+          <button type="button" onClick={() => setEditing(true)} className="btn-quiet">
             {t("goals.detail.edit")}
           </button>
           {(goal.status === "active" || goal.status === "paused") && (
@@ -222,7 +219,7 @@ export function GoalDetail({
                   }),
                 )
               }
-              className={quiet}
+              className="btn-quiet"
             >
               {goal.status === "active" ? t("goals.detail.pause") : t("goals.detail.resume")}
             </button>
@@ -231,7 +228,7 @@ export function GoalDetail({
             type="button"
             disabled={busy}
             onClick={() => void remove()}
-            className={`${quiet} ml-auto hover:text-danger!`}
+            className="btn-quiet ml-auto hover:text-danger!"
           >
             {t("goals.detail.delete")}
           </button>

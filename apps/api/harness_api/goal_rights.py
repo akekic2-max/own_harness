@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from harness_api.goal_team import GoalBot
+from harness_api.goal_team import ASKED, YES, GoalBot, Origin
 from harness_api.people import People, Person
 
 
@@ -32,9 +32,11 @@ class GoalRights:
         return self.people.bot_owner(agent_id) == person
 
     # Schreibt ein Bot im Chat selbst ein Ziel, ist nicht sicher, wer ihn darum gebeten hat: Einen
-    # freigeschalteten Bot nutzen auch andere. Dann bleibt es ein Vorschlag.
-    def proposer(self, agent_id: str) -> str | None:
-        """Return who proposed a goal the bot wrote itself, or None when it starts right away."""
+    # freigeschalteten Bot nutzen auch andere. Dann bleibt es ein Vorschlag, und der Besitzer wird
+    # gefragt, ob sein Bot mitarbeiten soll.
+    def origin(self, agent_id: str) -> Origin:
+        """Return who proposed a goal the bot wrote itself and whether the owner agreed."""
         owner = self.people.bot_owner(agent_id)
-        alone = not self.people.shared_with(agent_id)
-        return None if self.may_start(owner) and alone else owner.id
+        if self.people.shared_with(agent_id):
+            return Origin(owner.id, ASKED)
+        return Origin(None if self.may_start(owner) else owner.id, YES)

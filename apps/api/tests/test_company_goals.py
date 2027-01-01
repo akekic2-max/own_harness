@@ -12,7 +12,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from harness_api.agent_builder import AgentBuilder
 from harness_api.engine.deep_agents import DeepAgentsEngine
+from harness_api.goal_check import Verdict
 from harness_api.goal_updates import plan_next_runs
+from harness_api.goals import GoalUpdate
 from harness_api.main import create_app
 from tests.conftest import ScriptedModel, make_settings, scripted
 from tests.test_access import Caller, invite
@@ -345,6 +347,31 @@ def test_a_proven_goal_is_done_and_a_broken_check_does_not_block(team: Team, ver
     assert team.goal(team.admin)["status"] == "completed"
 
 
+# Die Prüfung dauert. Was eine Person in der Zeit entscheidet, zählt mehr als ihr Ergebnis.
+@pytest.mark.parametrize("meanwhile", ["abandoned", "deleted"])
+def test_a_late_check_does_not_override_a_person(
+    team: Team, monkeypatch: pytest.MonkeyPatch, meanwhile: str
+) -> None:
+    team.admin("POST", "/agents/kampagnen/goals", json=GOAL)
+    team.admin("PATCH", f"/goals/{SLUG}", json={"status": "completed"})
+    check = team.app.state.goal_check
+
+    def ask(_: str) -> Verdict:
+        if meanwhile == "deleted":
+            check.goals.delete(SLUG)
+        else:
+            check.goals.change(SLUG, GoalUpdate(status="abandoned"))
+        return Verdict(erreicht=False, grund="Es fehlt etwas.")
+
+    monkeypatch.setattr(check, "_ask", ask)
+    team.client.portal.call(check.review, "kampagnen", SLUG)
+
+    left = [goal["status"] for goal in team.admin("GET", "/goals").json()]
+    assert left == ([] if meanwhile == "deleted" else ["abandoned"])
+    assert check.store.reports_on_goal(SLUG) == []
+    assert check.goals.schedule.next_at(SLUG, "kampagnen") is None
+
+
 # --- Wer für welchen Bot entscheidet ---
 
 
@@ -383,6 +410,98 @@ def test_another_bot_stands_in_when_the_coordinating_one_drops_out(
     team.agree(ben, zahlen, agreed=False)
     assert leader() == texter
     assert team.app.state.goal_worker.goals.leads(texter, SLUG)
+
+
+# Gesperrte Person oder ausgeschalteter täglicher Lauf: Der Bot fängt nicht mehr von selbst an.
+@pytest.mark.parametrize("how", ["locked", "switched off"])
+def test_another_bot_stands_in_for_one_that_no_longer_works(
+    team: Team, mia: Caller, ben: Caller, how: str
+) -> None:
+    texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, zahlen, leads=texter)
+    team.agree(ben, zahlen)
+    goals = team.app.state.goal_worker.goals
+    assert goals.leads(texter, SLUG)
+
+    if how == "locked":
+        team.admin("DELETE", f"/people/{mia.id}")
+    else:
+        routine = team.app.state.goal_runs._heartbeat_of(texter)
+        team.app.state.store.update_routine(routine.id, enabled=False)
+
+    assert goals.leads(zahlen, SLUG)
+
+
+# Der Bot weiß nicht, wer ihn im Chat darum gebeten hat. Also entscheidet sein Besitzer.
+def test_a_goal_from_the_chat_of_a_shared_bot_needs_its_owner(
+    team: Team, mia: Caller, ben: Caller
+) -> None:
+    zahlen = team.bot(ben, "Zahlen")
+    team.admin("PUT", f"/people/bots/{zahlen}", json={"person_ids": [mia.id]})
+    path = f"/ziele/{SLUG}/ziel.md"
+    text = "# Mehr Anmeldungen\n\n## Desired outcome\n300\n\n## Next step\nAnfangen\n"
+    team.scripts["Zahlen"] = scripted(call("write_file", file_path=path, content=text), "Ja.")
+    chat = mia("POST", f"/agents/{zahlen}/chats").json()["id"]
+    mia("POST", f"/chats/{chat}/messages", json={"content": "Leg ein Ziel an."})
+
+    assert team.state(zahlen) == "asked"
+    team.choose(zahlen, leads=zahlen)
+    assert team.state(zahlen) == "asked"
+
+
+def test_only_the_owner_changes_a_goal_through_the_chat(
+    team: Team, mia: Caller, ben: Caller
+) -> None:
+    zahlen = team.bot(ben, "Zahlen")
+    ben("POST", f"/agents/{zahlen}/goals", json=GOAL)
+    team.choose(zahlen, leads=zahlen)
+    team.admin("PUT", f"/people/bots/{zahlen}", json={"person_ids": [mia.id]})
+    path = f"/ziele/{SLUG}/ziel.md"
+    stop = {"old_string": "status: active", "new_string": "status: abandoned"}
+
+    def ask(person: Caller) -> str:
+        team.scripts["Zahlen"] = scripted(
+            call("read_file", file_path=path), call("edit_file", file_path=path, **stop), "Gut."
+        )
+        chat = person("POST", f"/agents/{zahlen}/chats").json()["id"]
+        person("POST", f"/chats/{chat}/messages", json={"content": "Gib das Ziel auf."})
+        return team.goal(team.admin)["status"]
+
+    assert ask(mia) == "active"
+    assert ask(ben) == "abandoned"
+
+
+def test_an_admin_who_took_a_bot_back_keeps_it_out_when_changing_the_team(
+    team: Team, mia: Caller
+) -> None:
+    texter = team.bot(mia, "Texter")
+    team.admin("POST", "/agents/kampagnen/goals", json=GOAL)
+    team.choose("kampagnen", texter, leads="kampagnen")
+    team.agree(team.admin, "kampagnen", agreed=False)
+
+    team.choose("kampagnen", texter, leads="kampagnen")
+
+    assert team.state("kampagnen") == "declined"
+
+
+def test_a_report_does_not_cancel_what_came_up_meanwhile(
+    team: Team, mia: Caller, ben: Caller
+) -> None:
+    texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    mia("POST", f"/agents/{texter}/goals", json=GOAL)
+    team.choose(texter, zahlen, leads=texter)
+    team.agree(ben, zahlen)
+    goals = team.app.state.goal_worker.goals
+    goals.schedule.plan(SLUG, texter, None)
+
+    plan_next_runs(goals, zahlen, SLUG, None)
+    woken = goals.schedule.next_at(SLUG, texter)
+    plan_next_runs(goals, texter, SLUG, None)
+    plan_next_runs(goals, texter, SLUG, 600)
+
+    assert woken is not None
+    assert goals.schedule.next_at(SLUG, texter) == woken
 
 
 def test_only_the_coordinating_bot_replaces_the_goal(team: Team, mia: Caller, ben: Caller) -> None:

@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from harness_api.goal_book import GoalBook
 from harness_api.goal_rights import GoalRights
-from harness_api.goal_team import ASKED, YES, GoalBot
+from harness_api.goal_team import ASKED, NO, YES, GoalBot
 from harness_api.people import Person
 
 
@@ -37,19 +37,24 @@ class GoalStart:
     # auch loslegen, sonst bliebe das Ziel bis zum nächsten täglichen Lauf stehen.
     def answer(self, slug: str, agent_id: str, *, agreed: bool) -> None:
         """Store the owner's decision and let the bot begin or stop."""
+        led = self.goals.leads(agent_id, slug)
         self.goals.teams.answer(slug, agent_id, agreed=agreed)
+        if agreed:
+            self._begin(slug, agent_id)
+            return
         self.goals.schedule.plan(slug, agent_id, None)
         leader = next(iter(self.goals.teams.bots(slug)))
-        begins = agent_id if agreed else leader.agent_id
-        if agreed or leader.consent == YES:
-            self._begin(slug, begins)
+        if led and leader.consent == YES:
+            self._begin(slug, leader.agent_id)
 
     # Wer schon zugestimmt oder abgelehnt hat, wird nicht noch einmal gefragt. Bei den eigenen Bots
-    # ist die Auswahl schon das Ja.
+    # ist die Auswahl schon das Ja, außer man hat den Bot vorher selbst herausgenommen.
     def _consent(self, person: Person, slug: str, agent_id: str) -> str:
+        before = self.goals.teams.bot(slug, agent_id)
+        if before and before.consent == NO:
+            return NO
         if self.rights.decides_for(person, agent_id):
             return YES
-        before = self.goals.teams.bot(slug, agent_id)
         return before.consent if before else ASKED
 
     def _begin(self, slug: str, agent_id: str) -> None:

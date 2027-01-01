@@ -38,6 +38,12 @@ class GoalSchedule:
                 (slug, agent_id, text),
             )
 
+    def plan_by(self, slug: str, agent_id: str, when: datetime) -> None:
+        """Let the bot continue at this time, unless it does so earlier anyway."""
+        planned = self.next_at(slug, agent_id)
+        if planned is None or when < datetime.fromisoformat(planned):
+            self.plan(slug, agent_id, when)
+
     def next_at(self, slug: str, agent_id: str) -> str | None:
         """Return when the bot continues, as an ISO time."""
         with open_database(self.path) as db:

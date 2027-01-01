@@ -4,8 +4,10 @@ Only stores and answers this; what follows from it is decided elsewhere. People 
 ids here, so this module knows nothing about either.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import NamedTuple
 
 from harness_api.database import open_database
 
@@ -38,22 +40,31 @@ class GoalBot:
     consent: str = YES
 
 
+class Origin(NamedTuple):
+    """Where a new goal comes from: `proposed_by` is None when nobody has to start it."""
+
+    proposed_by: str | None = None
+    consent: str = YES
+
+
 # Wer beteiligt ist, steht mit Absicht nicht in der Zieldatei: Die bearbeiten die Bots selbst, und
 # ein Bot könnte sich oder andere sonst hinzufügen und so fremde Ziele lesen.
 class GoalTeams:
     """Remember the bots of every goal and who proposed it."""
 
-    def __init__(self, path: Path) -> None:
-        """Open the tables in the harness database."""
+    def __init__(self, path: Path, is_off: Callable[[str], bool] = lambda _: False) -> None:
+        """Open the tables in the harness database; a bot that `is_off` does not work by itself."""
         self.path = path
+        self.is_off = is_off
         with open_database(path) as db:
             db.executescript(SCHEMA)
 
     # --- Bots eines Ziels ---
 
     # Wer koordinieren soll, kann das erst, wenn seine Person zugestimmt hat. Bis dahin und nach
-    # einer Absage springt der erste Bot mit einem Ja ein. Sonst dürfte niemand die Zieldatei
-    # schreiben und der Stand bliebe stehen. Alle anderen Module sehen nur das Ergebnis.
+    # einer Absage springt der erste Bot mit einem Ja ein, ebenso wenn der koordinierende nicht mehr
+    # von selbst arbeitet. Sonst dürfte niemand die Zieldatei schreiben und der Stand bliebe stehen.
+    # Alle anderen Module sehen nur das Ergebnis.
     def bots(self, slug: str) -> list[GoalBot]:
         """Return all bots of a goal, the coordinating one first; exactly one coordinates."""
         with open_database(self.path) as db:
@@ -63,7 +74,9 @@ class GoalTeams:
                 (slug,),
             ).fetchall()
         team = [GoalBot(agent_id, task, bool(leads), ok) for agent_id, task, leads, ok in rows]
-        leader = next((item for item in team if item.consent == YES), next(iter(team), None))
+        agreed = [item for item in team if item.consent == YES]
+        able = (item for item in agreed if len(agreed) > 1 and not self.is_off(item.agent_id))
+        leader = next(able, next(iter([*agreed, *team]), None))
         team.sort(key=lambda item: item is not leader)
         return [replace(item, leads=item is leader) for item in team]
 

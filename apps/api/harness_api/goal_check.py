@@ -76,20 +76,29 @@ class GoalCheck:
         goal = self.goals.find(slug)
         if goal is None or goal.status != "completed":
             return
+        verdict = await self._verdict(goal)
+        # Die Prüfung dauert etwas. Hat inzwischen jemand das Ziel geändert oder gelöscht, gilt das.
+        goal = self.goals.find(slug)
+        if goal is None or goal.status != "completed":
+            return
+        if verdict is None:
+            self._note(agent_id, goal, NOT_CHECKED, goal.current_state, UNCHECKED)
+        elif not verdict.erreicht:
+            self.goals.change(slug, GoalUpdate(status="active"))
+            done = f"Prüfung: Das Ziel ist noch nicht erreicht. {verdict.grund}"
+            self._note(agent_id, goal, done, verdict.grund, CHECKED)
+            self.goals.schedule.plan(slug, agent_id, datetime.now(UTC))
+
+    async def _verdict(self, goal: Goal) -> Verdict | None:
+        """Return what the second model says, or None when it does not answer."""
         evidence = self._evidence(goal)
         try:
-            verdict = await asyncio.to_thread(self._ask, evidence)
-        except Exception:  # noqa: BLE001 - see above
-            logger.warning("Could not check goal %s", slug, exc_info=True)
-            self._note(agent_id, goal, NOT_CHECKED, goal.current_state, UNCHECKED)
-            return
-        if verdict.erreicht:
-            return
-        self.goals.change(slug, GoalUpdate(status="active"))
-        done = f"Prüfung: Das Ziel ist noch nicht erreicht. {verdict.grund}"
-        self._note(agent_id, goal, done, verdict.grund, CHECKED)
-        self.goals.schedule.plan(slug, agent_id, datetime.now(UTC))
+            return await asyncio.to_thread(self._ask, evidence)
+        except Exception:  # noqa: BLE001 - see `review`
+            logger.warning("Could not check goal %s", goal.slug, exc_info=True)
+            return None
 
+    # Auch die Prüfung steht im Verlauf, damit man sieht, warum ein Ziel weiterläuft.
     def _note(self, agent_id: str, goal: Goal, done: str, state: str, source: str) -> None:
         """Write the outcome of the check into the history of the goal."""
         self.store.create_goal_update(

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from harness_api.goal_book import GoalBook
 from harness_api.goal_team import YES
-from harness_api.goals import Goal
+from harness_api.goals import WORKED, Goal
 from harness_api.store import Store
 
 GOAL_UPDATE_TOOL_NAME = "ziel_update"
@@ -105,7 +105,7 @@ def record_goal_update(
     braucht_dich: str | None = None,
     weiter_in_minuten: int | None = None,
     messwert: float | None = None,
-    source: str = "heartbeat",
+    source: str = WORKED,
     routine_run_at: str | None = None,
 ) -> str:
     """Validate one goal update, store it and return the tool result text."""
@@ -141,6 +141,8 @@ def record_goal_update(
         goals.measures.report(goal.slug, messwert, agent_id, _now())
     # Wer auf die Person wartet, macht nicht von selbst weiter. Ihre Antwort startet ihn.
     wait = None if needs_user else weiter_in_minuten
+    if needs_user:
+        goals.schedule.plan(goal.slug, agent_id, None)
     plan_next_runs(goals, agent_id, goal.slug, wait)
     return UPDATE_SAVED
 
@@ -148,10 +150,14 @@ def record_goal_update(
 # Meldet ein anderer Bot etwas, soll der koordinierende es gleich in den Stand übernehmen und
 # weiterverteilen. Endlos hin und her geht das nicht: Wie oft ein Bot am Tag von selbst anfängt,
 # begrenzt `goal_worker`.
+#
+# Ein früherer Termin bleibt stehen: Er kam während des Laufs dazu, etwa durch den Bericht eines
+# anderen Bots, und davon weiß dieser hier noch nichts.
 def plan_next_runs(goals: GoalBook, agent_id: str, slug: str, wait: int | None) -> None:
     """Set when this bot continues, and wake the coordinating bot after a report of another."""
     now = datetime.now(UTC)
-    goals.schedule.plan(slug, agent_id, None if wait is None else now + timedelta(minutes=wait))
+    if wait is not None:
+        goals.schedule.plan_by(slug, agent_id, now + timedelta(minutes=wait))
     leader = next((bot for bot in goals.teams.bots(slug) if bot.leads), None)
     if leader is not None and leader.agent_id != agent_id and leader.consent == YES:
         goals.schedule.plan(slug, leader.agent_id, now)
@@ -162,7 +168,7 @@ def build_goal_update_tool(
     store: Store,
     goals: GoalBook,
     *,
-    source: str = "heartbeat",
+    source: str = WORKED,
     routine_run_at: str | None = None,
 ) -> BaseTool:
     """Create the ziel_update tool bound to the bot, the goals and the store."""

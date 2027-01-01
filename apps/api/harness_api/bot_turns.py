@@ -109,6 +109,7 @@ class BotTurns:
         *,
         resume: bool = False,
         person: Person | None = None,
+        writer: Person | None = None,
         consulted_by: str | None = None,
         heartbeat: bool = False,
         language: str = "de",
@@ -119,7 +120,8 @@ class BotTurns:
     ) -> Turn:
         """Prepare one turn; without `thread_id` it starts a conversation of its own.
 
-        `person` is who chats; only then the bot may ask other bots. `attended` means they are
+        `person` is who chats; only then the bot may ask other bots. In a group it may not, there
+        `writer` is who wrote. `attended` means they are
         reading along, unlike in a daily run. `batch` holds the decided
         approvals of a paused turn, which then continues.
         """
@@ -156,7 +158,7 @@ class BotTurns:
             consulted_by=consulted_by,
             foreign=foreign,
             goals=goals,
-            locked_goals=frozenset(goals) - self.goals.led_slugs(profile.id),
+            locked_goals=frozenset(goals) - self._writable_goals(profile.id, person or writer),
             flags=build_flag_tool(profile.id, self.store),
             goal_tools=self._goal_tools(profile.id) if heartbeat else (),
             language=language,
@@ -168,6 +170,14 @@ class BotTurns:
             routine_offers=RoutineOffers(self.store, profile.id) if can_offer else None,
         )
         return Turn(engine, request)
+
+    # Wem ein Bot nur freigeschaltet ist, der darf laufende Ziele nicht ändern. Ohne diese Sperre
+    # könnte er den Bot im Chat darum bitten.
+    def _writable_goals(self, agent_id: str, person: Person | None) -> frozenset[str]:
+        """Return the goals whose file the bot may change for this person."""
+        if person != self.people.bot_owner(agent_id):
+            return frozenset()
+        return self.goals.led_slugs(agent_id)
 
     # Aufträge gibt nur, wer ein Ziel mit anderen koordiniert. Alle anderen Bots sehen das Werkzeug
     # gar nicht erst.

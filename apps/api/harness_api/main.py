@@ -65,7 +65,7 @@ from harness_api.skill_routes import skill_router
 from harness_api.slack_bots import SlackBots
 from harness_api.slack_routes import slack_router
 from harness_api.slack_store import SlackStore
-from harness_api.standard_routines import ensure_default_routines
+from harness_api.standard_routines import daily_work_is_off, ensure_default_routines
 from harness_api.store import Store
 from harness_api.tools import load_catalog
 from harness_api.updates import Updates, update_files, update_router
@@ -119,7 +119,11 @@ def create_app(
     working: Counter[str] = Counter()
     rights = GoalRights(people)
     goals = GoalBook(
-        settings.data_dir, store, lambda agent_id: working[agent_id] > 0, rights.proposer
+        settings.data_dir,
+        store,
+        is_working=lambda agent_id: working[agent_id] > 0,
+        origin=rights.origin,
+        is_off=lambda agent_id: people.is_resting(agent_id) or daily_work_is_off(store, agent_id),
     )
     bots = Bots(settings.data_dir, profiles, store, people)
     turns = BotTurns(settings, store, people, bots, catalog, holder, goals)
@@ -273,6 +277,8 @@ def create_app(
     app.state.routines = runner
     app.state.goal_runs = goal_runs
     app.state.goal_worker = goal_worker
+    app.state.goal_check = goal_check
+    app.state.conversations = conversations
     app.state.curator = curator_runner
     app.state.store = store
 

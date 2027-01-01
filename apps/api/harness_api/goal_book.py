@@ -20,7 +20,7 @@ from harness_api.berlin_time import BERLIN
 from harness_api.buffers import delete_project_buffer, project_buffers, rename_project_buffer
 from harness_api.goal_measure import GoalMeasures
 from harness_api.goal_schedule import GoalSchedule
-from harness_api.goal_team import YES, GoalBot, GoalTeams
+from harness_api.goal_team import YES, GoalBot, GoalTeams, Origin
 from harness_api.goals import GOAL_FILE, RESULTS, Goal, GoalCreate, GoalUpdate
 from harness_api.store import Store
 
@@ -35,18 +35,19 @@ class GoalBook:
         data_dir: Path,
         store: Store,
         is_working: Callable[[str], bool],
-        proposer: Callable[[str], str | None] = lambda _: None,
+        origin: Callable[[str], Origin] = lambda _: Origin(),
+        is_off: Callable[[str], bool] = lambda _: False,
     ) -> None:
         """Use the data folder; `is_working` tells whether a bot is in the middle of a turn.
 
-        `proposer` returns the person who proposed a goal the bot wrote itself, or None when it
-        starts right away.
+        `origin` says who stands behind a goal the bot wrote itself, `is_off` whether a bot does not
+        work by itself at the moment.
         """
         self.data_dir = data_dir
         self.store = store
         self.is_working = is_working
-        self.proposer = proposer
-        self.teams = GoalTeams(store.path)
+        self.origin = origin
+        self.teams = GoalTeams(store.path, is_off)
         self.schedule = GoalSchedule(store.path)
         self.measures = GoalMeasures(store.path)
         # Mehrere Anfragen der Oberfläche laufen gleichzeitig. Ohne Sperre könnten zwei davon
@@ -148,7 +149,7 @@ class GoalBook:
                 self._free_slug(goal_format.slugify(wanted.title)), **wanted.model_dump()
             )
             self._write(goal)
-            self._join(goal.slug, agent_id, proposed_by, consent)
+            self._join(goal.slug, agent_id, Origin(proposed_by, consent))
             return goal
 
     def change(self, slug: str, changes: GoalUpdate) -> Goal | None:
@@ -219,7 +220,8 @@ class GoalBook:
         slug = self._slug_for(agent_id, path.stem)
         if not known:
             self._rename_belongings(agent_id, path.stem, slug)
-        self._move_in(slug, self._keep(agent_id, path))
+        self._keep(agent_id, path)
+        self._move_in(slug, path)
         self.teams.set_bots(slug, [GoalBot(agent_id, leads=True)])
 
     # Kennt der Bot schon ein Ziel mit diesem Namen, meint er dasselbe und die neue Fassung gilt.
@@ -231,21 +233,21 @@ class GoalBook:
         if name not in self._slugs(agent_id):
             slug = self._slug_for(agent_id, name)
             self._rename_belongings(agent_id, name, slug)
-            self._join(slug, agent_id, self.proposer(agent_id))
+            self._join(slug, agent_id, self.origin(agent_id))
         elif not self.leads(agent_id, slug):
             # Die Zieldatei schreibt nur, wer koordiniert. Die Fassung eines anderen Bots wird
             # aufgehoben, ersetzt den gemeinsamen Stand aber nicht.
-            self._keep(agent_id, path).unlink()
+            self._keep(agent_id, path)
+            path.unlink()
             return
         self._move_in(slug, path)
 
     # Die Sicherung liegt außerhalb der Reichweite des Bots.
-    def _keep(self, agent_id: str, path: Path) -> Path:
-        """Copy a goal file to the backups and return the original again."""
+    def _keep(self, agent_id: str, path: Path) -> None:
+        """Copy a goal file to the backups."""
         kept = self._old_goals(agent_id) / path.name
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, kept)
-        return path
 
     # Die Datei zieht unverändert um. Stimmt ihr Format nicht, berichtigt das wie immer `_read`.
     def _move_in(self, slug: str, path: Path) -> None:
@@ -309,11 +311,11 @@ class GoalBook:
 
     # Ein neues Ziel hat zuerst nur diesen Bot. Alte Ziele laufen hier nicht durch, denn an ihnen
     # wurde schon gearbeitet und niemand muss sie noch einmal starten.
-    def _join(self, slug: str, agent_id: str, proposed_by: str | None, consent: str = YES) -> None:
+    def _join(self, slug: str, agent_id: str, origin: Origin) -> None:
         """Make this bot the first on a new goal, and propose it when somebody must start it."""
-        self.teams.set_bots(slug, [GoalBot(agent_id, leads=True, consent=consent)])
-        if proposed_by is not None:
-            self.teams.propose(slug, proposed_by)
+        self.teams.set_bots(slug, [GoalBot(agent_id, leads=True, consent=origin.consent)])
+        if origin.proposed_by is not None:
+            self.teams.propose(slug, origin.proposed_by)
 
     # Fehlt die Datei, etwa weil jemand sie von Hand gelöscht hat, zählt das Ziel nicht mehr.
     def _slugs(self, agent_id: str) -> list[str]:

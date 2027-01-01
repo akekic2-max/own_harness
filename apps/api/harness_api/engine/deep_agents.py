@@ -270,7 +270,12 @@ class DeepAgentsEngine:
             permissions.append(
                 FilesystemPermission(
                     operations=["write"],
-                    paths=[goal_path(slug) for slug in sorted(request.locked_goals)],
+                    # Auch die Kurzform ohne Ordner, denn sie ersetzt das Ziel genauso.
+                    paths=[
+                        path
+                        for slug in sorted(request.locked_goals)
+                        for path in (goal_path(slug), f"{GOALS_PATH}/{slug}.md")
+                    ],
                     mode="deny",
                 )
             )

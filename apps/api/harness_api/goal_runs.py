@@ -63,10 +63,13 @@ class GoalRuns:
             + self.heartbeat.background(agent_id, [goal])
         )
         self.errors.pop(key, None)
+        # Dieser Lauf erledigt den Termin. Was ab jetzt dazukommt, gilt für den nächsten.
+        self.heartbeat.goals.schedule.plan(goal.slug, agent_id, None)
         self.active.add(key)
         self.runner.spawn(self._run(routine, workspace, key, message))
         return True
 
+    # Sonst zeigte ein neues Ziel mit demselben Namen die alten Fehler.
     def forget(self, slug: str) -> None:
         """Drop the failures of a deleted goal."""
         self.errors = {key: text for key, text in self.errors.items() if key[1] != slug}

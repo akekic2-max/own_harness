@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_api.database import open_database
-from harness_api.goals import UNCHECKED
+from harness_api.goals import UNCHECKED, WORKED
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
@@ -808,13 +808,13 @@ class Store:
         done: str,
         state: str,
         needs_user: str | None = None,
-        source: str = "heartbeat",
+        source: str = WORKED,
         routine_run_at: str | None = None,
         created_at: str | None = None,
     ) -> GoalUpdateRecord:
         """Store one reported goal update and return it."""
         now = created_at or _now()
-        run_at = routine_run_at or (now if source == "heartbeat" else None)
+        run_at = routine_run_at or (now if source == WORKED else None)
         with self._connect() as db:
             cursor = db.execute(
                 "INSERT INTO goal_updates (agent_id, slug, title, done, state, needs_user, "

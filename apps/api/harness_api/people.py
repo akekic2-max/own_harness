@@ -241,7 +241,7 @@ class People:
     def is_resting(self, agent_id: str) -> bool:
         """Whether the bot's owner is locked, so it must not start work by itself."""
         owner = self.bot_owner(agent_id)
-        return owner.id != ADMIN_ID and not self.has_access(owner.id)
+        return not owner.is_host and not self.has_access(owner.id)
 
     def chat_person(self, chat_id: str, agent_id: str) -> Person:
         """Return whose chat this is; chats of daily runs belong to the bot's owner."""

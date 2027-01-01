@@ -106,7 +106,8 @@ class GoalView:
     ) -> dict[str, object]:
         """Return the goal; `agent_id` is the bot the person looks at it with."""
         latest = moment.latest
-        team = [bot for bot in self.goals.teams.bots(goal.slug) if self._exists(bot)]
+        everyone = self.goals.teams.bots(goal.slug)
+        team = [bot for bot in everyone if self._exists(bot)]
         acting = agent_id or self._acting(person, goal, team, latest)
         # Fragen, Notizen und Fehler eines Bots gehen nur seine Person etwas an.
         mine = bool(acting) and self.rights.decides_for(person, acting)
@@ -135,7 +136,7 @@ class GoalView:
             "started": started,
             "proposed_by": self._proposer(goal.slug),
             "may_start": self.rights.may_start(person),
-            "may_edit": self.rights.may_edit(person, self.goals.teams.bots(goal.slug)),
+            "may_edit": self.rights.may_edit(person, everyone),
             "may_run": mine and agreed and started,
             "measure": measure.model_dump() if measure else None,
             "team": [self._member(person, goal, bot, moment, language) for bot in team],

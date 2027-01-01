@@ -139,16 +139,20 @@ class Conversations:
         )
         return self._then(answer, check) if check else answer
 
-    # Die Person soll auf die Prüfung nicht warten, darum läuft sie nach der Antwort für sich.
+    # Die Person soll auf die Prüfung nicht warten, darum läuft sie nach der Antwort für sich. Auch
+    # wer das Fenster vorher schließt, soll kein ungeprüftes Ziel hinterlassen.
     async def _then(
         self, answer: AsyncIterator[str], check: Callable[[], Awaitable[None]]
     ) -> AsyncIterator[str]:
         """Pass on the answer, then check the goals in the background."""
-        async for event in answer:
-            yield event
-        task = asyncio.ensure_future(check())
-        self._checks.add(task)
-        task.add_done_callback(self._checks.discard)
+        try:
+            async with aclosing(answer) as events:
+                async for event in events:
+                    yield event
+        finally:
+            task = asyncio.ensure_future(check())
+            self._checks.add(task)
+            task.add_done_callback(self._checks.discard)
 
     # Nach einer Freigabe geht das nicht, weil die Aktion schon ausgeführt sein kann und sonst
     # doppelt liefe.

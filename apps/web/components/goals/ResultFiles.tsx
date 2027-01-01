@@ -8,7 +8,7 @@ import { Markdown } from "../Markdown";
 
 const TEXT_FILE = /\.(?:md|txt)$/i;
 const chip =
-  "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-stroke bg-pane px-2.5 py-1 text-sm font-medium hover:border-stroke-strong hover:bg-hover";
+  "inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-sm font-medium hover:bg-active";
 
 export type ResultFile = { name: string; url: string };
 

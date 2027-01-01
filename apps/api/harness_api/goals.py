@@ -158,6 +158,7 @@ def goal_path(slug: str) -> str:
     return f"{GOALS_PATH}/{slug}/{GOAL_FILE}"
 
 
+# Nur hier steht, wie der gemeinsame Ordner aus Sicht eines Bots heißt.
 def results_path(slug: str) -> str:
     """Return the folder a bot sees for the shared results of a goal."""
     return f"{GOALS_PATH}/{slug}/{RESULTS}/"

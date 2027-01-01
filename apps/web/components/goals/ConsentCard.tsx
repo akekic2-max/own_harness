@@ -18,9 +18,7 @@ export function ConsentCard({
 }) {
   const { t } = useT();
   return (
-    <section
-      className="surface flex flex-col gap-4 rounded-3xl px-5 py-6 sm:flex-row sm:gap-6 sm:px-7"
-    >
+    <section className="surface flex flex-col gap-4 rounded-3xl px-5 py-6 sm:flex-row sm:gap-6 sm:px-7">
       <Avatar agent={bot} size="xl" />
       <div>
         <h2 className="text-lg leading-snug font-semibold">

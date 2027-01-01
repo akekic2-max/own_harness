@@ -309,11 +309,12 @@ abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe für e
   die KI nach dem Zweck. Sie fragt auch sonst bei Bedarf nach und macht einen Vorschlag,
   den du prüfst und speicherst.
 - **Vorschlagen und starten:** Jede Person kann ein Ziel vorschlagen. Ein Admin wählt die Bots aus, auf Wunsch
-  schlägt die KI passende vor, und startet es. Legt ein Admin das Ziel mit einem eigenen Bot an, läuft es sofort.
+  schlägt die KI passende vor, und startet es. Legt ein Admin das Ziel mit einem eigenen Bot an, muss es
+  niemand mehr starten: Der Bot nimmt es in den täglichen Lauf, mit „Jetzt daran arbeiten“ auch sofort.
 - **Zustimmen:** Gehört ein Bot jemand anderem, arbeitet er erst mit, wenn diese Person zustimmt. Sie kann ihn
   jederzeit wieder herausnehmen. Freigaben und Fragen gehen immer an die Person, der der Bot gehört.
 - **Gemeinsam arbeiten:** Ein Bot koordiniert. Nur er ändert Stand und nächsten Schritt und verteilt
-  Aufgaben. Die anderen melden, was sie getan haben. Fertige Dateien liegen unter „Gemeinsame Ergebnisse“.
+  Aufgaben. Die anderen melden, was sie getan haben. Fällt er aus, übernimmt ein anderer. Fertige Dateien liegen unter „Gemeinsame Ergebnisse“.
   Alle Beteiligten lesen diese Berichte, aber nicht das Gedächtnis oder die Chats der anderen Bots. Fragt ein
   Bot dabei den Bot einer anderen Person, antwortet dieser ohne Apps, Gedächtnis und eigene Dateien.
 - **Von selbst weitermachen:** Ein Bot legt fest, wann er weiterarbeitet, höchstens viermal am Tag je Ziel

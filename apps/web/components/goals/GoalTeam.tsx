@@ -67,7 +67,8 @@ export function GoalTeam({
               <State bot={bot} />
               {/* Über den eigenen Bot entscheidet man jederzeit neu. Die Anfrage selbst steht oben. Ein
                   Admin, dessen Bot allein arbeitet, pausiert stattdessen das Ziel. */}
-              {bot.may_agree && (goal.team.length > 1 || !goal.may_start) && bot.state !== "asked" && (
+              {bot.may_agree && bot.state !== "asked" &&
+                (goal.team.length > 1 || !goal.may_start || bot.state === "declined") && (
                 <button
                   type="button"
                   onClick={() => onAgree(bot, bot.state === "declined")}
