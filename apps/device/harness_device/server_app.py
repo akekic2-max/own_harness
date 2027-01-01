@@ -34,10 +34,11 @@ def install(link: str) -> None:
             f"„Adresse selbst eingeben“.\nAdresse: {server}\nZugangscode: {code}"
         )
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    values = settings.save_from_environment()
     print("Lädt die App. Das dauert ein, zwei Minuten …", flush=True)
-    folder = versions.fetch(latest(settings.read()["HARNESS_REF"]), "prepare-app")
+    folder = versions.fetch(latest(values["HARNESS_REF"]), "prepare-app")
     versions.activate_app(folder)
-    settings.save(settings.save_from_environment() | {_ADDRESS: link})
+    settings.save(values | {_ADDRESS: link})
     versions.remove_old(*filter(None, (folder, previous)))
     shortcuts.add(shortcuts.START_MENU, shortcuts.DESKTOP)
     print("\nFertig. Die App geht gleich auf und heißt „Marketing Harness“.", flush=True)

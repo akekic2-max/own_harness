@@ -300,7 +300,9 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(server_app, "HOME", tmp_path)
     monkeypatch.setattr(server_app, "current_version", lambda: None)
     monkeypatch.setattr(server_app, "latest", lambda ref: ref)
-    monkeypatch.setattr(versions, "fetch", lambda _, step: done.append(step) or tmp_path)
+    monkeypatch.setattr(
+        versions, "fetch", lambda ref, step: done.append(f"{step} {ref}") or tmp_path
+    )
     monkeypatch.setattr(versions, "activate", lambda _: pytest.fail("would run in the background"))
     for module, name in (
         (versions, "activate_app"),
@@ -314,15 +316,16 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 def test_invitation_installs_only_the_window(steps, monkeypatch) -> None:
     monkeypatch.setenv("HARNESS_INVITATION", LINK)
+    monkeypatch.setenv("HARNESS_REF", "probe")
     cli.install()
-    assert steps == ["prepare-app", "activate_app", "remove_old", "add", LINK]
+    assert steps == ["prepare-app probe", "activate_app", "remove_old", "add", LINK]
 
     # Das Symbol öffnet später dasselbe, und ohne Einladung erneuert der Befehl nur das Fenster.
     monkeypatch.delenv("HARNESS_INVITATION")
     steps.clear()
     cli.open_app()
     cli.install()
-    assert (steps[:2], steps[-1]) == ([LINK, "prepare-app"], LINK)
+    assert (steps[:2], steps[-1]) == ([LINK, "prepare-app probe"], LINK)
 
 
 @pytest.mark.parametrize("link", ["http://a.ts.net/#einladung=x", f"{LINK}\nA=b", f'{LINK}" x'])
