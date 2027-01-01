@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { mentionHandle, type Agent, type Group } from "@/lib/api";
+import type { Agent, Group } from "@/lib/api";
+import { agentTask, groupMembers } from "@/lib/conversations";
 import { useT } from "@/lib/i18n";
+import { useIsWorking } from "@/lib/useActivity";
 import { Avatar } from "./Avatar";
 import { BotCheckList } from "./GroupBots";
 import { RenamableRow, roomForActions } from "./EditableRow";
-import { CloseIcon, PencilIcon } from "./Icons";
-import { PANEL_SIZE, PaneHeader, SidePane } from "./SidePane";
+import { CloseIcon } from "./Icons";
+import { GROUP_SIZE, PaneHeader, SidePane } from "./SidePane";
 import { iconButton } from "./ui";
 
 type Props = {
   group: Group;
   agents: Agent[];
+  /** Bots, die gerade auf die Person warten. */
+  waitingIds: ReadonlySet<string>;
   width: number;
   onResize: (width: number) => void;
   onClose: () => void;
@@ -25,6 +29,7 @@ type Props = {
 export function GroupMembersPanel({
   group,
   agents,
+  waitingIds,
   width,
   onResize,
   onClose,
@@ -45,9 +50,7 @@ export function GroupMembersPanel({
     setError(null);
   }, [group.id]);
 
-  const members = group.members
-    .map((id) => agents.find((agent) => agent.id === id))
-    .filter((agent): agent is Agent => Boolean(agent));
+  const members = groupMembers(group, agents);
 
   // Bei acht Bots ist Schluss, dieselbe Grenze gilt auf dem Server.
   function toggle(id: string) {
@@ -80,7 +83,7 @@ export function GroupMembersPanel({
   return (
     <SidePane
       label={t("chat.members.title")}
-      size={PANEL_SIZE}
+      size={GROUP_SIZE}
       width={width}
       onResize={onResize}
     >
@@ -90,12 +93,12 @@ export function GroupMembersPanel({
           onClick={onClose}
           aria-label={t("chat.members.close")}
           title={t("chat.members.close")}
-          className={iconButton}
+          className={`${iconButton} md:hidden`}
         >
           <CloseIcon className="h-5 w-5" />
         </button>
       </PaneHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5.5 pb-4">
         {/* Am Computer stehen Umbenennen und Löschen an der Zeile in der Liste. */}
         <ul className="mb-3 md:hidden">
           <RenamableRow
@@ -159,17 +162,9 @@ export function GroupMembersPanel({
             {members.length === 0 ? (
               <p className="px-2 text-sm text-fg-muted">{t("chat.members.empty")}</p>
             ) : (
-              <ul className="space-y-1">
+              <ul>
                 {members.map((agent) => (
-                  <li key={agent.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
-                    <Avatar agent={agent} size="list" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-semibold">{agent.name}</span>
-                      <span className="block truncate text-sm text-fg-muted">
-                        {mentionHandle(agent.name)}
-                      </span>
-                    </span>
-                  </li>
+                  <MemberRow key={agent.id} agent={agent} waiting={waitingIds.has(agent.id)} />
                 ))}
               </ul>
             )}
@@ -180,14 +175,29 @@ export function GroupMembersPanel({
                 setError(null);
                 setEditing(true);
               }}
-              className="btn-secondary mt-3 flex w-full items-center justify-center gap-1.5"
+              className="btn-secondary mt-3 bg-raised"
             >
-              <PencilIcon className="h-3.5 w-3.5" />
               {t("chat.members.edit")}
             </button>
           </>
         )}
       </div>
     </SidePane>
+  );
+}
+
+/** Ein Bot der Gruppe und was er gerade tut. */
+function MemberRow({ agent, waiting }: { agent: Agent; waiting: boolean }) {
+  const { t } = useT();
+  const working = useIsWorking(agent.id);
+  const state = working ? t("common.agent.working") : waiting ? t("common.sidebar.waitingForYou") : agentTask(agent);
+  return (
+    <li className="flex min-h-18 items-center gap-3 py-2.5">
+      <Avatar agent={agent} size={50} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-row font-semibold">{agent.name}</span>
+        <span className="block truncate text-fg-muted">{state}</span>
+      </span>
+    </li>
   );
 }

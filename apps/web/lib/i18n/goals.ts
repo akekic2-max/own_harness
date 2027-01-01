@@ -9,10 +9,6 @@ const de = {
   "empty.text":
     "Sag einem Bot in einem Satz, was er erreichen soll. Er arbeitet dann jeden Tag daran weiter und meldet sich hier.",
 
-  "summary.waiting.one": "1 wartet auf dich",
-  "summary.waiting.other": "{count} warten auf dich",
-  "summary.running": "{count} in Arbeit",
-  "summary.paused": "{count} pausiert",
 
   "group.waiting": "Wartet auf dich",
   "group.running": "In Arbeit",
@@ -20,12 +16,10 @@ const de = {
   "group.proposed": "Vorgeschlagen",
   "group.closed": "Abgeschlossen",
 
+  "row.pausedSince": "Pausiert seit {date}",
   "row.next": "Als Nächstes: {text}",
   "row.working": "Arbeitet gerade daran",
-  "row.asks": "{name} fragt:",
   "row.proposed": "Vorgeschlagen von {name}",
-  "row.start": "Wähle die Bots aus und starte es.",
-  "row.request": "Anfrage:",
   "row.open": "Ansehen",
 
   "detail.state": "Stand jetzt",
@@ -46,13 +40,14 @@ const de = {
   "detail.deleteConfirm":
     "Ziel „{title}“ endgültig löschen? Auch seine Notizen, Berichte, offenen Fragen und gemeinsamen Ergebnisse werden gelöscht. Fertige Dateien bleiben in der Bibliothek.",
 
-  "timeline.created": "Ziel angelegt",
-  "timeline.answer": "Deine Antwort: {text}",
-  "timeline.answerTeam": "Antwort: {text}",
+  "timeline.created": "Ziel angelegt.",
+  "timeline.answer": "Deine Antwort: „{text}“",
+  "timeline.answerTeam": "Antwort: „{text}“",
   "timeline.more": "{count} frühere Schritte anzeigen",
 
+  "question.about": "{name} fragt zu „{title}“",
   "question.title": "{name} braucht deine Antwort",
-  "question.placeholder": "Deine Antwort …",
+  "question.placeholder": "Deine Antwort",
   "question.send": "Antworten",
   "question.sending": "Sendet …",
   "question.hint": "Der Bot macht danach sofort weiter.",
@@ -139,10 +134,6 @@ const en: Record<keyof typeof de, string> = {
   "empty.text":
     "Tell a bot in one sentence what it should achieve. It then keeps working on it every day and reports back here.",
 
-  "summary.waiting.one": "1 is waiting for you",
-  "summary.waiting.other": "{count} are waiting for you",
-  "summary.running": "{count} in progress",
-  "summary.paused": "{count} paused",
 
   "group.waiting": "Waiting for you",
   "group.running": "In progress",
@@ -150,12 +141,10 @@ const en: Record<keyof typeof de, string> = {
   "group.proposed": "Proposed",
   "group.closed": "Closed",
 
+  "row.pausedSince": "Paused since {date}",
   "row.next": "Next: {text}",
   "row.working": "Working on it right now",
-  "row.asks": "{name} asks:",
   "row.proposed": "Proposed by {name}",
-  "row.start": "Choose the bots and start it.",
-  "row.request": "Request:",
   "row.open": "View",
 
   "detail.state": "Where it stands",
@@ -181,6 +170,7 @@ const en: Record<keyof typeof de, string> = {
   "timeline.answerTeam": "Answer: {text}",
   "timeline.more": "Show {count} earlier steps",
 
+  "question.about": "{name} asks about “{title}”",
   "question.title": "{name} needs your answer",
   "question.placeholder": "Your answer …",
   "question.send": "Answer",

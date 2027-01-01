@@ -57,6 +57,7 @@ function Goals({ agents }: { agents: Agent[] }) {
         <GoalList
           goals={[waitingGoal(t, agents[agents.length - 1]), runningGoal(t, agents[0])]}
           onOpen={nothing}
+          onChanged={async () => {}}
         />
       </div>
     </>

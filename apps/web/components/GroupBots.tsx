@@ -38,7 +38,7 @@ export function BotCheckList({ agents, selected, onToggle, min = 0, max = 8 }: P
                 className="h-4 w-4 shrink-0"
                 style={{ accentColor: "var(--accent)" }}
               />
-              <Avatar agent={agent} size="sm" />
+              <Avatar agent={agent} size={28} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{agent.name}</span>
                 <span className="block truncate text-xs text-fg-muted">

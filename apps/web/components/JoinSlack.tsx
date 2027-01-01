@@ -54,48 +54,51 @@ export function JoinSlack(props: {
     return <p className="text-sm">{t("common.slack.needsAdmin")}</p>;
   }
   return (
-    <div className="max-w-lg space-y-3">
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {form === "app" && (
-        <>
-          <p className="text-sm">{t(app.app_saved ? "common.slack.changeApp.text" : "common.slack.once")}</p>
-          <OwnAppForm tool={app} busy={busy} onSubmit={(client) => void join(client)} />
-        </>
-      )}
-      {form === "tokens" && (
-        <TokenForm agent={agent} link={props.link} onSaved={props.onJoined} />
-      )}
+    <>
       {form === null && (
         <button
           type="button"
           onClick={() => (app.app_saved ? void join() : setForm("app"))}
-          className="btn-primary"
+          className="btn-secondary"
         >
           {t(busy ? "common.slack.adding" : "common.slack.add")}
         </button>
       )}
-      {form !== null && (
-        <button
-          type="button"
-          onClick={() => setForm(null)}
-          className="text-sm text-fg-muted hover:text-fg hover:underline"
-        >
-          {t("common.slack.back")}
-        </button>
-      )}
-      {app.app_saved && form === null && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
-          {isAdmin && (
-            <button type="button" onClick={() => setForm("app")} className="hover:text-fg hover:underline">
-              {t("common.slack.changeApp")}
-            </button>
-          )}
-          <button type="button" onClick={() => setForm("tokens")} className="hover:text-fg hover:underline">
-            {t("common.slack.withKeys")}
+      {/* Steht unter der Zeile mit dem Knopf, sobald es etwas zu zeigen gibt. */}
+      <div className="max-w-lg basis-full space-y-3 empty:hidden">
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {form === "app" && (
+          <>
+            <p className="text-sm">{t(app.app_saved ? "common.slack.changeApp.text" : "common.slack.once")}</p>
+            <OwnAppForm tool={app} busy={busy} onSubmit={(client) => void join(client)} />
+          </>
+        )}
+        {form === "tokens" && (
+          <TokenForm agent={agent} link={props.link} onSaved={props.onJoined} />
+        )}
+        {form !== null && (
+          <button
+            type="button"
+            onClick={() => setForm(null)}
+            className="text-sm text-fg-muted hover:text-fg hover:underline"
+          >
+            {t("common.slack.back")}
           </button>
-        </div>
-      )}
-    </div>
+        )}
+        {app.app_saved && form === null && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
+            {isAdmin && (
+              <button type="button" onClick={() => setForm("app")} className="hover:text-fg hover:underline">
+                {t("common.slack.changeApp")}
+              </button>
+            )}
+            <button type="button" onClick={() => setForm("tokens")} className="hover:text-fg hover:underline">
+              {t("common.slack.withKeys")}
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

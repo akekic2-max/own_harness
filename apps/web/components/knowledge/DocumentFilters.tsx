@@ -2,10 +2,17 @@
 
 import { useT } from "@/lib/i18n";
 import { SearchIcon } from "../Icons";
+import { formField } from "../ui";
 import type { DocFilter, KnowledgeDocumentsState } from "./useKnowledgeDocuments";
 
 /** Search by name and choose a file type. */
-export function DocumentFilters({ docs }: { docs: KnowledgeDocumentsState }) {
+export function DocumentFilters({
+  docs,
+  withTypes,
+}: {
+  docs: KnowledgeDocumentsState;
+  withTypes: boolean;
+}) {
   const { t } = useT();
   const filters: { key: DocFilter; label: string }[] = [
     { key: "all", label: t("knowledge.documents.filter.all") },
@@ -14,18 +21,19 @@ export function DocumentFilters({ docs }: { docs: KnowledgeDocumentsState }) {
     { key: "text", label: "Text" },
   ];
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="mb-2.5 flex flex-wrap items-center gap-2">
       <div className="relative min-w-48 flex-1">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-muted" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-5.5 w-5.5 -translate-y-1/2 text-fg-muted" />
         <input
           value={docs.docQuery}
           onChange={(event) => docs.setDocQuery(event.target.value)}
           placeholder={t("knowledge.documents.search")}
           aria-label={t("knowledge.documents.search")}
-          className="w-full rounded-lg border border-transparent bg-field py-1.5 pr-3 pl-9 text-sm focus-field"
+          className={`h-12 rounded-full! pl-12! ${formField}`}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      {withTypes && (
+        <div className="flex flex-wrap items-center gap-1">
         {filters.map(({ key, label }) => (
           <button
             key={key}
@@ -39,7 +47,8 @@ export function DocumentFilters({ docs }: { docs: KnowledgeDocumentsState }) {
             {label}
           </button>
         ))}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

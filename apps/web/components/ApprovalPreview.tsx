@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { Agent, Approval, ApprovalDecision } from "@/lib/api";
-import { isHtml, previewPage, splitArgs } from "@/lib/approvals";
+import { actionQuestion, factLine, isHtml } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
-import { ApprovalButtons, MoreApprovalButtons, OpenOrders } from "./ApprovalCard";
+import { ApprovalButtons } from "./ApprovalCard";
+import { ApprovalContent } from "./ApprovalContent";
 import { EditForm, RespondForm } from "./ApprovalForms";
+import { ApprovalMore } from "./ApprovalMore";
 import { Avatar } from "./Avatar";
 import { CloseIcon } from "./Icons";
 import { PaneHeader } from "./SidePane";
@@ -23,12 +25,16 @@ export function ApprovalPreview(props: {
   agent: Agent;
   disabled: boolean;
   onDecide: (decision: ApprovalDecision) => void;
-  onClose?: () => void;
+  onClose: () => void;
+  /** Warum der Bot fragt, in seinen Worten. Im Chat steht das schon daneben. */
+  note?: string;
+  /** Führt zum Chat, aus dem die Anfrage kommt. Fehlt, wenn man schon dort ist. */
+  onOpenChat?: () => void;
 }) {
-  const { approval, agent, onDecide } = props;
+  const { approval, agent, onDecide, onOpenChat } = props;
   const { t } = useT();
   const [form, setForm] = useState<"edit" | "respond" | null>(null);
-  const title = t("chat.approval.title", { name: agent.name });
+  const [exact, setExact] = useState(false);
 
   // Nach einer Entscheidung erscheint hier sofort die nächste Anfrage, mit dem Knopf an derselben Stelle. Ein
   // Doppelklick würde sonst etwas erlauben, das noch niemand gelesen hat.
@@ -38,28 +44,61 @@ export function ApprovalPreview(props: {
     return () => clearTimeout(timer);
   }, []);
   const disabled = props.disabled || guarded;
+
+  // Eine E-Mail liegt auf weißem Papier. Die Leiste darunter behält die Farben des Designs.
+  const onPaper = form !== "edit" && !exact && approval.args.some(isHtml);
+
+  // Solange ein Formular offen ist, gilt nur dieses. Sonst liefe die alte Fassung, obwohl man sie gerade ändert.
+  const more = form ? [] : [
+    { label: t("chat.approval.respond"), disabled, onClick: () => setForm("respond") },
+    // „Immer“ gilt für alle, die den Bot nutzen. Das entscheidet nur, wem er gehört.
+    ...(agent.owned
+      ? [
+          {
+            label: t("chat.approval.allowAlways"),
+            hint: t("chat.approval.alwaysHint", { name: agent.name }),
+            disabled,
+            onClick: () => onDecide({ decision: "always" }),
+          },
+        ]
+      : []),
+    {
+      label: t(exact ? "chat.approval.asDesign" : "chat.approval.asSource"),
+      onClick: () => setExact(!exact),
+    },
+    ...(onOpenChat ? [{ label: t("chat.approvals.openChat"), onClick: onOpenChat }] : []),
+  ];
+
   return (
     <>
       <PaneHeader
-        figure={<Avatar agent={agent} size="list" />}
+        figure={<Avatar agent={agent} size={46} />}
         title={t("chat.approval.preview", { action: approval.action })}
-        text={approval.app}
+        text={[approval.app, props.note].filter(Boolean).join(": ")}
       >
-        {props.onClose && (
-          <button
-            type="button"
-            onClick={props.onClose}
-            aria-label={t("chat.approval.previewClose")}
-            title={t("chat.approval.previewClose")}
-            className={iconButton}
-          >
-            <CloseIcon className="h-5 w-5" />
-          </button>
-        )}
+        {more.length > 0 && <ApprovalMore entries={more} />}
+        <button
+          type="button"
+          onClick={props.onClose}
+          aria-label={t("chat.approval.previewClose")}
+          title={t("chat.approval.previewClose")}
+          className={iconButton}
+        >
+          <CloseIcon className="h-5 w-5" />
+        </button>
       </PaneHeader>
-      <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3 md:px-6 md:pb-4">
-          <div className="sheet flex min-h-full shrink-0 flex-col p-4 md:p-6">
+      <section
+        aria-label={t("chat.approval.title", { name: agent.name })}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 md:px-11"
+      >
+        {/* Die Leiste steht am Ende des Blatts und bleibt beim Scrollen unten im Bild. So verdeckt sie nie den
+            Schluss, egal wie hoch sie ist. */}
+        <div
+          className={`flex min-h-full shrink-0 flex-col pt-4.5 pb-[max(0.75rem,var(--bottom-gap,0px))] md:pb-4 sheet ${
+            onPaper ? "[--sheet:#fff]" : ""
+          }`}
+        >
+          <div className={`flex flex-1 flex-col pb-5 ${onPaper ? "paper" : ""}`}>
             {form === "edit" ? (
               <EditForm
                 approval={approval}
@@ -69,23 +108,25 @@ export function ApprovalPreview(props: {
                 onCancel={() => setForm(null)}
               />
             ) : (
-              <Content approval={approval} />
+              <ApprovalContent approval={approval} exact={exact} />
             )}
           </div>
-        </div>
-        {form !== "edit" && (
-          <div className="mx-3 mb-[max(0.75rem,var(--bottom-gap,0px))] rounded-3xl bg-bar px-4 py-3.5 md:px-5 shadow-pop [--card:var(--bar-button)]">
-            {form === "respond" ? (
-              <RespondForm
-                agentName={agent.name}
-                disabled={disabled}
-                onSubmit={(message) => onDecide({ decision: "responded", message })}
-                onCancel={() => setForm(null)}
-              />
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <p className="min-w-40 flex-1 leading-tight font-semibold">{title}</p>
+          {/* Die negativen Ränder gleichen die des Blatts aus (`sheet` in globals.css). */}
+          {form !== "edit" && (
+            <div className="sticky bottom-[max(0.75rem,var(--bottom-gap,0px))] -mx-4 rounded-3xl bg-bar p-4 pl-5.5 shadow-[0_14px_40px_rgb(0_0_0/0.22)] [--card:var(--bar-button)] [--field:var(--bar-button)] md:bottom-4 md:-mx-13">
+              {form === "respond" ? (
+                <RespondForm
+                  agentName={agent.name}
+                  disabled={disabled}
+                  onSubmit={(message) => onDecide({ decision: "responded", message })}
+                  onCancel={() => setForm(null)}
+                />
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+                  <div className="min-w-40 flex-1">
+                    <p className="text-lg font-semibold break-words">{actionQuestion(approval)}</p>
+                    <p className="truncate text-sm text-fg-muted">{factLine(approval)}</p>
+                  </div>
                   <ApprovalButtons
                     approval={approval}
                     disabled={disabled}
@@ -93,94 +134,11 @@ export function ApprovalPreview(props: {
                     onForm={setForm}
                   />
                 </div>
-                <MoreApprovalButtons
-                  agentName={agent.name}
-                  canAlways={agent.owned}
-                  disabled={disabled}
-                  onDecide={onDecide}
-                  onForm={setForm}
-                />
-              </>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </section>
     </>
-  );
-}
-
-/** Oben die kurzen Angaben wie Empfänger und Betreff, darunter der eigentliche Inhalt. */
-function Content({ approval }: { approval: Approval }) {
-  const { t } = useT();
-  const { facts, contents } = splitArgs(approval.args);
-  return (
-    <div className="flex flex-1 flex-col gap-5">
-      <OpenOrders approval={approval} />
-      {approval.args.length === 0 && (
-        <p className="text-fg-muted">{t("chat.approval.noArgs")}</p>
-      )}
-      {facts.length > 0 && (
-        <dl className="grid grid-cols-[fit-content(40%)_1fr] gap-x-5 gap-y-1.5">
-          {facts.map((arg) => (
-            <div key={arg.name} className="contents">
-              <dt className="break-words text-fg-muted">{arg.name}</dt>
-              <dd className="min-w-0 font-medium break-words">{arg.value || "–"}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {contents.map((arg) =>
-        isHtml(arg) ? (
-          <HtmlContent key={arg.name} name={arg.name} html={arg.value} />
-        ) : (
-          <div key={arg.name}>
-            <h3 className="text-sm text-fg-muted">{arg.name}</h3>
-            <p className="mt-1 break-words whitespace-pre-wrap">{arg.value}</p>
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
-
-/**
- * Eine gestaltete E-Mail so, wie sie ankommt. Weil eine Gestaltung auch etwas verstecken kann, lässt sich auf
- * den genauen Inhalt umschalten.
- */
-function HtmlContent({ name, html }: { name: string; html: string }) {
-  const { t } = useT();
-  const [source, setSource] = useState(false);
-  return (
-    <div className="flex flex-1 flex-col">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-sm text-fg-muted">{name}</h3>
-        <div className="flex gap-1">
-          {[false, true].map((value) => (
-            <button
-              key={String(value)}
-              type="button"
-              aria-pressed={source === value}
-              onClick={() => setSource(value)}
-              className="rounded-full px-3 py-1 text-sm font-medium text-fg-muted hover:text-fg aria-pressed:bg-active aria-pressed:text-fg"
-            >
-              {t(value ? "chat.approval.asSource" : "chat.approval.asDesign")}
-            </button>
-          ))}
-        </div>
-      </div>
-      {source ? (
-        <pre className="text-sm break-words whitespace-pre-wrap">{html}</pre>
-      ) : (
-        <>
-          <iframe
-            title={name}
-            sandbox=""
-            srcDoc={previewPage(html)}
-            className="min-h-96 w-full flex-1 rounded-xl bg-white [color-scheme:light]"
-          />
-          <p className="mt-2 text-xs text-fg-muted">{t("chat.approval.imagesBlocked")}</p>
-        </>
-      )}
-    </div>
   );
 }

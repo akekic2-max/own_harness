@@ -200,14 +200,27 @@ def save_deleted_team_agents(data_dir: Path, agent_ids: set[str]) -> None:
     path.write_text(json.dumps(sorted(agent_ids)) + "\n", encoding="utf-8", newline="\n")
 
 
+def save_custom_agent_tagline(data_dir: Path, agent_id: str, *, tagline: str) -> bool:
+    """Store a new tagline; return False when this is no custom agent.
+
+    The English one is dropped, so that it gets translated from the new text again.
+    """
+    return _change_custom_agent(data_dir, agent_id, tagline=tagline, tagline_en="")
+
+
 def save_custom_agent_ui_translation(data_dir: Path, agent_id: str, *, tagline_en: str) -> bool:
     """Store one custom agent's English tagline; return False when the agent is unknown."""
+    return _change_custom_agent(data_dir, agent_id, tagline_en=tagline_en)
+
+
+def _change_custom_agent(data_dir: Path, agent_id: str, **changes: str) -> bool:
+    """Write these fields of one custom agent; return False when the agent is unknown."""
     custom = load_custom_agents(data_dir)
     updated: list[CustomAgent] = []
     found = False
     for agent in custom:
         if agent.id == agent_id:
-            updated.append(replace(agent, tagline_en=tagline_en))
+            updated.append(replace(agent, **changes))
             found = True
         else:
             updated.append(agent)

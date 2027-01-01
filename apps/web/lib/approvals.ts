@@ -1,4 +1,5 @@
 import type { Approval, ApprovalDecision } from "./api";
+import { oneLine } from "./conversations";
 import { ROUTINE_OFFER_TOOL } from "./routineOffer";
 
 /** The card as it looks after a decision, shown before the server confirms it. */
@@ -55,6 +56,55 @@ export function previewPage(html: string): string {
   page.head.insertAdjacentHTML("afterbegin", PREVIEW_RULES);
   return `<!doctype html>${page.documentElement.outerHTML}`;
 }
+
+const REMOTE_IMAGE = /(<img\b[^>]*\bsrc\s*=\s*["']?\s*|url\(\s*["']?\s*)(https?:)?\/\//i;
+
+/** Ob in einer Seite Bilder aus dem Internet fehlen, weil die Vorschau sie nicht lädt. */
+export const hasRemoteImages = (html: string) => REMOTE_IMAGE.test(html);
+
+// Bei diesen Feldern eines Eintrags sieht man auch ohne Namen, was es ist. Bei allen anderen steht er dabei.
+const PLAIN_FIELD = /^(titel|title|name|text|beschreibung|description)$/i;
+const entryLine = ([name, value]: [string, string]) => (PLAIN_FIELD.test(name) ? value : `${name}: ${value}`);
+
+/**
+ * Liest eine Liste gleichartiger Einträge, etwa acht Texte mit Titel. Jeder Eintrag wird zu seinen Zeilen. Alles
+ * andere ergibt „null“ und steht als Text da, damit in der Vorschau nichts fehlt.
+ */
+export function listEntries({ value, json }: Approval["args"][number]): string[][] | null {
+  if (!json) return null;
+  try {
+    const list: unknown = JSON.parse(value);
+    if (!Array.isArray(list) || list.length === 0) return null;
+    if (list.some(Array.isArray)) return null;
+    // Ein bloßer Text zählt als Eintrag mit nur diesem einen Feld.
+    const entries = list.map((entry) => Object.entries(typeof entry === "string" ? { text: entry } : (entry ?? {})));
+    const readable = entries.every((entry) => entry.length > 0 && entry.every(([, part]) => typeof part === "string"));
+    return readable ? (entries as [string, string][][]).map((entry) => entry.map(entryLine)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Die Aktion als Frage, etwa „Newsletter senden?“. */
+export const actionQuestion = ({ action }: Approval) => `${action.replace(/[.?!\s]+$/, "")}?`;
+
+/** Was links in der Liste steht: die letzte Frage des Bots in seinen Worten, sonst die Aktion als Frage. */
+export const waitingLine = (approval: Approval & { note: string }) =>
+  oneLine(approval.note).match(/[^.!?:]+\?(?=[^?]*$)/)?.[0].trim() ?? actionQuestion(approval);
+
+// Ein Wert aus mehreren Wörtern spricht für sich. Nur bei Empfängern steht immer dabei, dass es welche sind.
+const RECIPIENT = /^(an|to|cc|bcc)$/i;
+function factText({ name, value }: Approval["args"][number]): string {
+  const clear = /\s/.test(value.trim()) && !RECIPIENT.test(name);
+  return clear ? value : `${name} ${value}`;
+}
+
+/** Die kurzen Angaben in einer Zeile, etwa „An 1.240 Leute, Der Frühling ist geröstet“. */
+export const factLine = ({ args }: Approval) =>
+  splitArgs(args)
+    .facts.filter(({ value }) => value)
+    .map(factText)
+    .join(", ");
 
 /** Was der Bot tun will, mit der App davor. */
 export const actionTitle = ({ app, action }: Approval) => (app ? `${app}: ${action}` : action);

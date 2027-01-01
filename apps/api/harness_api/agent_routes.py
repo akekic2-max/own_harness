@@ -9,7 +9,11 @@ from pydantic import BaseModel, Field
 
 from harness_api.access import person_of
 from harness_api.agent_builder import AgentBuilder, AgentDraft, BuilderAnswer
-from harness_api.agent_registry import ProfileRegistry, add_custom_agent
+from harness_api.agent_registry import (
+    ProfileRegistry,
+    add_custom_agent,
+    save_custom_agent_tagline,
+)
 from harness_api.agent_view import AgentView
 from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
@@ -34,9 +38,10 @@ Figure = Annotated[str, Field(pattern=r"^[a-z]{1,20}-[a-z]{1,20}$")]
 
 
 class AgentUpdate(BaseModel):
-    """A new display name or figure for an agent."""
+    """A new display name, tagline or figure for an agent."""
 
     name: str | None = Field(default=None, max_length=200)
+    tagline: str | None = Field(default=None, max_length=120)
     figure: Figure | None = None
 
 
@@ -78,6 +83,14 @@ def clean_agent_name(raw: str) -> str:
     if not 1 <= len(name) <= 60:
         raise HTTPException(422, "Der Name muss 1 bis 60 Zeichen lang sein")
     return name
+
+
+def clean_tagline(raw: str) -> str:
+    """Collapse whitespace and refuse an empty tagline."""
+    tagline = " ".join(raw.split())
+    if not tagline:
+        raise HTTPException(422, "Die Kurzbeschreibung darf nicht leer sein")
+    return tagline
 
 
 def image_kind(data: bytes) -> str | None:
@@ -143,9 +156,7 @@ def agent_router(
     def create_agent(request: Request, body: NewAgent) -> dict[str, object]:
         language = language_from(request)
         name = clean_agent_name(body.name)
-        tagline = " ".join(body.tagline.split())
-        if not tagline:
-            raise HTTPException(422, "Die Kurzbeschreibung darf nicht leer sein")
+        tagline = clean_tagline(body.tagline)
         if body.model is not None and body.model.provider not in turns.engines:
             raise HTTPException(422, "Unbekannter Anbieter")
         tagline_en = " ".join((body.tagline_en or "").split())
@@ -200,12 +211,20 @@ def agent_router(
         for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
             path.unlink(missing_ok=True)
 
-    # Ändert Name oder Figur.
+    # Ändert Name, Kurzbeschreibung oder Figur. Bei einem mitgelieferten Bot kommt die
+    # Kurzbeschreibung aus seiner Vorlage und steht fest.
     @router.patch("/api/agents/{agent_id}")
     def update_agent(request: Request, agent_id: str, body: AgentUpdate) -> dict[str, object]:
         profile = bots.get(agent_id)
-        if body.name is not None:
-            store.set_agent_name(agent_id, clean_agent_name(body.name))
+        name = None if body.name is None else clean_agent_name(body.name)
+        if body.tagline is not None:
+            tagline = clean_tagline(body.tagline)
+            if not save_custom_agent_tagline(settings.data_dir, agent_id, tagline=tagline):
+                raise HTTPException(409, "Die Kurzbeschreibung dieses Bots steht fest")
+            profiles.reload()
+            profile = bots.get(agent_id)
+        if name is not None:
+            store.set_agent_name(agent_id, name)
         if body.figure is not None:
             store.set_agent_figure(agent_id, body.figure)
         return view.show(profile, person_of(request), language_from(request))

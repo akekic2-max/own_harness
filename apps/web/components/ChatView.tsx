@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   api,
   type Agent,
@@ -12,6 +12,7 @@ import {
 import { useT } from "@/lib/i18n";
 import { ApprovalCard } from "./ApprovalCard";
 import { ApprovalTile } from "./ApprovalTile";
+import { ChatTime } from "./ChatTime";
 import { Avatar } from "./Avatar";
 import { CheckIcon, CopyIcon, RefreshIcon, SkillIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -55,10 +56,11 @@ export function ChatView(props: Props) {
     return <EmptyState agent={agent} />;
   }
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) space-y-5 px-5 py-6">
+    <div className={chatColumn}>
       {messages.map((message, index) => (
+        <Fragment key={index}>
+          <ChatTime at={message.created_at} previous={messages[index - 1]?.created_at} />
         <MessageBubble
-          key={index}
           agent={agent}
           agents={props.agents ?? []}
           message={message}
@@ -82,6 +84,7 @@ export function ChatView(props: Props) {
           onDecide={props.onDecide}
           preview={props.preview}
         />
+        </Fragment>
       ))}
       <div ref={end} />
       {savingSkill && props.chatId && (
@@ -97,9 +100,20 @@ export function ChatView(props: Props) {
 
 // Eigene Nachrichten stehen dunkel rechts, Antworten grau links.
 export const ownBubble =
-  "max-w-[min(85%,36rem)] rounded-2xl bg-own px-4.5 py-3 break-words whitespace-pre-wrap text-own-fg";
-// Tabellen und Listen brauchen Platz, darum darf eine Antwort breiter werden. Was darin grau ist, wird hell.
-export const botBubble = "w-fit max-w-full rounded-2xl surface px-4.5 py-3";
+  "my-2.5 rounded-2xl bg-own px-4 py-2.5 text-md break-words whitespace-pre-wrap text-own-fg";
+// Was in einer Antwort grau ist, wird hell.
+export const botBubble = "w-fit min-w-0 rounded-2xl surface px-4 py-2.5";
+
+// Ab hier ist eine Nachricht lang, zusammen mit jeder, die Listen oder Tabellen enthält.
+const SHORT_TEXT = 200;
+
+/** Wie breit eine Blase werden darf: kurze Sätze bleiben schmal, langer Text bekommt Platz zum Lesen. */
+export const bubbleWidth = (text: string) =>
+  text.length <= SHORT_TEXT && !text.includes("\n") ? "max-w-[min(85%,21.875rem)]" : "max-w-[85%]";
+
+// Die Spalte mit den Nachrichten. Wenige Nachrichten stehen unten beim Eingabefeld, wo man gerade schreibt.
+export const chatColumn =
+  "mx-auto flex min-h-full w-full max-w-(--chat-width) flex-col justify-end gap-2.5 px-5 pt-5 pb-2.75";
 
 type BubbleProps = {
   agent: Agent;
@@ -123,7 +137,7 @@ function MessageBubble(props: BubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className={ownBubble}>
+        <div className={`${ownBubble} ${bubbleWidth(message.content)}`}>
           {message.content}
         </div>
       </div>
@@ -142,14 +156,34 @@ function MessageBubble(props: BubbleProps) {
             <ConsultRows consults={finished} agents={agents} />
           </div>
         )}
-        {message.content && (
-          <div className={botBubble}>
-            <Markdown text={message.content} />
+        {(message.content || onRegenerate) && (
+          <div className="group flex flex-col md:flex-row md:items-end md:gap-1">
+            {message.content && (
+              <div className={`${botBubble} ${bubbleWidth(message.content)}`}>
+                <Markdown text={message.content} />
+              </div>
+            )}
+            {/* Am Computer erscheinen die Knöpfe erst neben der Nachricht, über der die Maus steht. */}
+            {!status && (
+              <div className="flex shrink-0 gap-0.5 text-fg-subtle transition-opacity max-md:mt-1 max-md:ml-2 md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100 md:pointer-fine:focus-within:opacity-100">
+                {message.content && <CopyButton text={message.content} />}
+                {onRegenerate && (
+                  <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
+                    <RefreshIcon />
+                  </ActionButton>
+                )}
+                {message.content && !message.error && onSaveSkill && (
+                  <ActionButton label={t("chat.skill.save")} onClick={onSaveSkill}>
+                    <SkillIcon />
+                  </ActionButton>
+                )}
+              </div>
+            )}
           </div>
         )}
         <MessageMedia agentId={agent.id} items={message.media ?? []} />
         {(message.approvals?.length ?? 0) > 0 && (
-          <div className={`space-y-2.5 ${message.content ? "mt-3" : ""}`}>
+          <div className={`space-y-2.5 ${message.content ? "mt-2.5" : ""}`}>
             {message.approvals?.map((approval) =>
               props.preview.ids.includes(approval.id) ? (
                 <ApprovalTile
@@ -179,26 +213,6 @@ function MessageBubble(props: BubbleProps) {
             {message.error}
           </p>
         )}
-        {!status && (message.content || onRegenerate) && (
-          <div className="mt-1 ml-2 flex gap-0.5 text-fg-subtle">
-            {message.content && <CopyButton text={message.content} />}
-            {onRegenerate && (
-              <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
-                <RefreshIcon />
-              </ActionButton>
-            )}
-            {message.content && !message.error && onSaveSkill && (
-              <button
-                type="button"
-                onClick={onSaveSkill}
-                className="flex items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-hover hover:text-fg"
-              >
-                <SkillIcon />
-                {t("chat.skill.save")}
-              </button>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -216,7 +230,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
       {images.length > 0 && (
         <div
           className={
-            images.length === 1 ? "max-w-md" : "grid max-w-2xl grid-cols-2 gap-2"
+            images.length === 1 ? "max-w-[20.625rem]" : "grid max-w-2xl grid-cols-2 gap-2"
           }
         >
           {images.map((item) => (
@@ -231,7 +245,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
                 src={api.libraryFileUrl(agentId, item.path)}
                 alt={item.name}
                 loading="lazy"
-                className="aspect-square w-full rounded-xl object-cover"
+                className={`w-full object-cover ${images.length === 1 ? "max-h-90" : "aspect-square"}`}
               />
             </button>
           ))}
@@ -344,11 +358,11 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 /** Startbild eines neuen Chats: Figur, Name und Kurzbeschreibung des Bots. */
 function EmptyState({ agent }: Pick<Props, "agent">) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-5 px-5 pb-10 text-center">
-      <Avatar agent={agent} size="2xl" />
+    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-3.5 px-5 pt-4.5 pb-9 text-center">
+      <Avatar agent={agent} size={96} />
       <div>
         <h1 className="text-3xl font-bold">{agent.name}</h1>
-        <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
+        <p className="mt-1.5 text-lg leading-[1.4]">{agent.template.tagline}</p>
       </div>
     </div>
   );
@@ -381,7 +395,7 @@ function ConsultRow({ consult, agent }: { consult: Consult; agent?: Agent }) {
 
 /** Gibt es den gefragten Bot nicht mehr, steht sein Anfangsbuchstabe da. */
 function ConsultAvatar({ agent, name }: { agent?: Agent; name: string }) {
-  if (agent) return <Avatar agent={agent} size="xs" />;
+  if (agent) return <Avatar agent={agent} size={20} />;
   return (
     <span
       aria-hidden

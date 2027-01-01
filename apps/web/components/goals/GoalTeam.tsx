@@ -36,20 +36,20 @@ export function GoalTeam({
   return (
     <section>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{t("goals.team.title")}</h2>
+        <h2 className="text-lg font-semibold">{t("goals.team.title")}</h2>
         {goal.may_start && (
           <button type="button" onClick={onChange} className="btn-secondary">
             {t("goals.team.change")}
           </button>
         )}
       </div>
-      <ul className="mt-3 space-y-1">
+      <ul className="mt-1.5">
         {goal.team.map((bot) => (
-          <li key={bot.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-            <Avatar agent={bot} size="lg" />
+          <li key={bot.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.25">
+            <Avatar agent={bot} size={54} />
             <div className="min-w-0 flex-1 basis-56">
               <p className="flex flex-wrap items-center gap-x-2">
-                <span className="font-semibold">{bot.name}</span>
+                <span className="text-row font-semibold">{bot.name}</span>
                 {bot.leads && goal.team.length > 1 && (
                   <span className="rounded-full bg-active px-2 py-0.5 text-xs font-medium text-fg-muted">
                     {t("goals.choose.leads")}
@@ -61,10 +61,10 @@ export function GoalTeam({
                   </span>
                 )}
               </p>
-              {bot.task && <p className="text-sm text-fg-muted">{bot.task}</p>}
+              {bot.task && <p className="text-base text-fg-muted">{bot.task}</p>}
             </div>
             <div className="flex flex-col items-end text-sm">
-              <State bot={bot} />
+              <BotState bot={bot} />
               {/* Über den eigenen Bot entscheidet man jederzeit neu. Die Anfrage selbst steht oben. Ein
                   Admin, dessen Bot allein arbeitet, pausiert stattdessen das Ziel. */}
               {bot.may_agree && bot.state !== "asked" &&
@@ -86,7 +86,7 @@ export function GoalTeam({
 }
 
 /** What the bot is doing, in a few words. */
-function State({ bot }: { bot: GoalBot }) {
+export function BotState({ bot }: { bot: GoalBot }) {
   const { t, locale } = useT();
   // Auf einen Termin, der schon da ist, wartet der Bot höchstens noch eine halbe Minute.
   const due = bot.next_at !== null && new Date(bot.next_at).getTime() <= Date.now();

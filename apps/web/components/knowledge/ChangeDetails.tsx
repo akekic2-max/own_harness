@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { api, type KnowledgeChange } from "@/lib/api";
+import type { KnowledgeChange } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { SourceLine } from "./Entry";
 import { diffLines, type DiffKind } from "./diff";
+import { SourceLine } from "./Entry";
+import { RevertButton } from "./RevertButton";
 
 const DIFF: Record<DiffKind, { sign: string; color: string }> = {
   same: { sign: " ", color: "text-fg-muted" },
@@ -12,34 +12,21 @@ const DIFF: Record<DiffKind, { sign: string; color: string }> = {
   added: { sign: "+", color: "bg-success/10 text-success" },
 };
 
-/** Quelle, Vergleich und „Rückgängig“ zu einer Änderung. Der Grund steht schon in der Zeile. */
+/** Quelle und Vergleich zu einer Änderung. Der Grund steht schon in der Zeile. */
 export function ChangeDetails({
   change,
   title,
+  canRevert,
   onChanged,
 }: {
   change: KnowledgeChange;
   title: string;
+  /** Die letzte Änderung hat ihren Knopf schon in der Zeile darüber. */
+  canRevert: boolean;
   onChanged: () => void;
 }) {
   const { t } = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const lines = diffLines(change.before, change.after);
-
-  async function revert() {
-    if (!window.confirm(t("knowledge.curator.revertConfirm", { path: title }))) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.revertChange(change.id);
-      onChanged();
-    } catch (failure) {
-      setError((failure as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="space-y-3">
@@ -58,15 +45,8 @@ export function ChangeDetails({
           </div>
         ))}
       </div>
-      {!change.reverted_at && (
-        <button type="button" onClick={() => void revert()} disabled={busy} className="btn-secondary">
-          {busy ? t("knowledge.curator.reverting") : t("knowledge.curator.revert")}
-        </button>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
+      {canRevert && !change.reverted_at && (
+        <RevertButton change={change} title={title} onChanged={onChanged} />
       )}
     </div>
   );

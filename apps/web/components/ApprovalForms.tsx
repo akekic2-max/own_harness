@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { Approval } from "@/lib/api";
 import { isValidEdit } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
+import { onEscape } from "@/lib/onEscape";
 
 const textField =
   "w-full resize-y rounded-lg border border-transparent bg-field px-3 py-2 text-sm focus-field";
@@ -114,12 +115,7 @@ function AnswerForm(props: {
         event.preventDefault();
         props.onSubmit();
       }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        // Escape beendet nur das Bearbeiten. Sonst ginge das Fenster samt Eingabe zu.
-        event.stopPropagation();
-        props.onCancel();
-      }}
+      onKeyDown={onEscape(props.onCancel)}
       className="mt-3 space-y-3"
     >
       {props.children}

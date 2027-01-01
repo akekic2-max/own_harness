@@ -290,6 +290,9 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
 `~/.marketing-harness/custom_agents.json`.
 
+Name und Titel änderst du später im Agent-Fenster unter „Allgemein“ und bestätigst sie mit „Speichern“. Der Titel
+ist die Kurzbeschreibung. Bei den mitgelieferten Bots steht er fest.
+
 Der Papierkorb in der Bot-Liste oder „Bot löschen“ im Agent-Fenster unter „Allgemein“ löscht einen Bot
 samt Chats, Zielen, Routinen und Dateien. Das geht auch bei den mitgelieferten aus `team.toml`: Welche
 gelöscht sind, steht in `~/.marketing-harness/deleted_team_agents.json`, damit sie nach einem Update nicht
@@ -312,6 +315,8 @@ Oben stehen die offenen Chats als Tabs, mit Figur und Name des Bots. Hat ein Bot
 der Titel des Chats. Auch Gruppenchats haben Tabs. Die Zeile ist nur bei den Chats zu sehen, nicht in
 anderen Bereichen, bei den Apps oder in den Einstellungen.
 
+- **Knöpfe rechts:** „Bot“ öffnet die Einstellungen des Bots, „Verlauf“ zeigt seine früheren Chats, „Bibliothek“ seine
+  Dateien. Im Gruppenchat zeigt „Bots“, wer mitmacht.
 - **Öffnen:** „Neuer Chat“ neben den Tabs öffnet einen neuen Chat mit dem gewählten Bot. Was du danach links anklickst,
   erscheint in diesem Tab.
 - **Wechseln:** Die Bots arbeiten im Hintergrund weiter, und angefangene Nachrichten bleiben stehen. Ein
@@ -327,7 +332,8 @@ Bereiche:
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
   erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
   gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
-  Upload und jedes Löschen. Über „Ändern“ passt der Admin jeden Abschnitt selbst an. Diese Angaben
+  Upload und jedes Löschen. Über den Stift passt der Admin jeden Abschnitt selbst an,
+  fehlende ergänzt er über die Knöpfe mit dem Plus. Diese Angaben
   liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
   Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
@@ -340,7 +346,7 @@ Bereiche:
 - **Gelerntes:** Was aus Chats gelernt wurde, eine Zeile je Thema mit dem Bot, von dem es kommt.
   Aufgeklappt steht dort der Inhalt und für den Admin der Verlauf mit „Rückgängig“. Den Bot nennt der
   Curator in seinem Protokoll als `Bot <Name> (<bot-id>)`; fehlt die Angabe, bleibt er weg. Der Admin
-  sieht darunter, was den Bots fehlt oder sich widerspricht, und die tägliche Prüfung durch den Curator.
+  sieht dort, was den Bots fehlt oder sich widerspricht, und die tägliche Prüfung durch den Curator.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
@@ -418,7 +424,9 @@ bekommt:
   gilt auch für ein getipptes Nein.
 - **Etwas ändern:** In eigenen Worten antworten, etwa „lieber um neun“. Der Bot fragt dann neu.
 
-Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“. Angebote bekommt nur,
+Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“, ein Klick
+auf eine Zeile zeigt den Auftrag und die Knöpfe. Dreaming heißt dort „Gedächtnis ordnen“, Heartbeat „An Zielen
+weiterarbeiten“. Angebote bekommt nur,
 wem der Bot gehört, und nie in Gruppenchats oder täglichen Läufen. Andere Abstände, etwa wöchentlich, gibt
 es nicht.
 
@@ -502,11 +510,11 @@ zu machen. Eine gestaltete E-Mail siehst du so, wie sie ankommt. Bilder aus dem 
 der Absender beim Ansehen nichts erfährt. Du hast vier Möglichkeiten:
 
 - **Erlauben:** Die Aktion läuft wie vorgeschlagen.
-- **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
+- **Ändern:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
   Agent erfährt, was du geändert hast.
 - **Ablehnen:** Die Aktion läuft nicht, und der Agent versucht es nicht erneut.
-- **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
-  Beispiel mit einem neuen Vorschlag.
+- **Antworten** (im Menü mit den drei Punkten): Die Aktion läuft nicht. Der Agent liest deine
+  Nachricht und macht damit weiter, zum Beispiel mit einem neuen Vorschlag.
 
 „Freigaben“ in der Spalte links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
@@ -516,8 +524,8 @@ schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 - **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
   Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von
   Magnific). Fehlt die Markierung, fragt der Agent vorsichtshalber.
-- **Immer** erlaubt genau diese Aktion für genau diesen Agent dauerhaft. Die Liste steht unter „Apps
-  verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
+- **Immer erlauben** (im selben Menü) erlaubt genau diese Aktion für genau diesen Agent
+  dauerhaft. Die Liste steht unter „Apps verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
   Beim Trennen der App wird sie gelöscht.
 - **Neue Nachricht statt Entscheidung:** Offene Karten verfallen, nichts davon wird ausgeführt.
 - **Gruppenchats und Fragen zwischen Bots** haben keine Karten. Dort stehen nur Tools ohne Karte und

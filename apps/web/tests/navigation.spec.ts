@@ -3,7 +3,7 @@ import { expect, openApp, rail, sidebar, tabs, test } from "./support/harness";
 test("Jeder Bereich öffnet sich aus der Leiste links", async ({ page }) => {
   await openApp(page);
   for (const [name, title] of [
-    ["Wissen", "Wissen & Marke"],
+    ["Wissen", "Wissen"],
     ["Ziele", "Ziele"],
     ["Freigaben", "Freigaben"],
   ]) {

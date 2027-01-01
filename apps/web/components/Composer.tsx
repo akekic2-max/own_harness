@@ -11,6 +11,8 @@ import { DictateButton } from "./DictateButton";
 import { CloseIcon, PaperclipIcon, PlusIcon, SendIcon, StopIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { iconButton } from "./ui";
+import { RoundButton } from "./RoundButton";
 
 type Props = {
   /** Unter diesem Namen bleibt die angefangene Nachricht liegen. */
@@ -108,9 +110,9 @@ export function Composer(props: Props) {
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5">
+    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5 md:pb-4.5">
       <div
-        className="rounded-3xl surface p-2.5 ring-stroke-strong focus-within:ring-1"
+        className="rounded-3xl surface px-2.5 pt-2.5 pb-2 ring-stroke-strong md:pt-3.5 focus-within:ring-1"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -150,9 +152,9 @@ export function Composer(props: Props) {
           rows={1}
           placeholder={t("chat.placeholderTo", { name: agentName })}
           aria-label={t("chat.placeholderTo", { name: agentName })}
-          className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-1.5 pb-2 text-base outline-none placeholder:text-fg-subtle"
+          className="block max-h-60 w-full resize-none bg-transparent px-2 text-md outline-none placeholder:text-fg-subtle max-md:pt-1.5"
         />
-        <div className="flex items-center gap-1.5">
+        <div className="mt-3 flex items-center gap-0.5 max-md:mt-2">
           <input
             ref={picker}
             type="file"
@@ -164,10 +166,9 @@ export function Composer(props: Props) {
             onClick={() => picker.current?.click()}
             aria-label={t("chat.attachFile")}
             title={t("chat.attachFile")}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg [&>svg]:size-5"
+            className={iconButton}
           >
-            <PaperclipIcon className="max-md:hidden" />
-            <PlusIcon className="md:hidden" />
+            <PlusIcon className="h-5 w-5" />
           </button>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
             <div className="flex min-w-0 items-center gap-0.5">
@@ -197,7 +198,7 @@ export function Composer(props: Props) {
             </RoundButton>
           ) : (
             <RoundButton
-              label={t("chat.send")}
+              label={t("chat.send")} title={hint}
               onClick={submit}
               disabled={!text.trim() || uploading > 0}
             >
@@ -206,34 +207,12 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
-      <ComposerHint text={uploadError ?? dictation.notice} keys={hint} />
+      <ComposerHint text={uploadError ?? dictation.notice} />
     </div>
   );
 }
 
-/** Was gerade zu melden ist, sonst am Computer die Tasten. Auf dem Handy gibt es keine. */
-export function ComposerHint({ text, keys }: { text: string | null; keys: string }) {
-  return (
-    <p className={`mt-2 text-center text-xs text-fg-subtle ${text ? "" : "max-md:hidden"}`}>{text ?? keys}</p>
-  );
-}
-
-/** Runder Knopf für Senden und Stoppen. */
-function RoundButton(props: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={props.onClick}
-      disabled={props.disabled}
-      aria-label={props.label}
-      title={props.label}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle [&>svg]:size-5"
-    >
-      {props.children}
-    </button>
-  );
+/** Was gerade zu melden ist, etwa eine zu große Datei. Womit man sendet, steht am Knopf. */
+export function ComposerHint({ text }: { text: string | null }) {
+  return text && <p className="mt-2 text-center text-sm text-fg-muted">{text}</p>;
 }

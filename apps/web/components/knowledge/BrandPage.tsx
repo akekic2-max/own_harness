@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BrandChanges, BrandProfile } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
@@ -10,13 +11,12 @@ import {
   ErrorCard,
   RefreshButton,
   RefreshError,
-  formatDate,
+  type PageHead,
   formatNumber,
-  primaryButton,
-  secondaryButton,
 } from "./shared";
 
 type Props = {
+  head: PageHead;
   profile: BrandProfile | null;
   error: string | null;
   documentCount: number;
@@ -30,26 +30,37 @@ type Props = {
 
 /** The brand profile, or the two ways to get one: upload a document or write it yourself. */
 export function BrandPage(props: Props) {
-  const { profile, error, documentCount, refreshing, onRefresh } = props;
+  const { head, profile, error, documentCount, refreshing, onRefresh } = props;
   const { t, locale } = useT();
   const { is_admin: canEdit } = useMe();
   const [writing, setWriting] = useState(false);
   if (error) {
     return (
-      <ErrorCard onRetry={props.onRetry}>{t("knowledge.brand.loadError", { error })}</ErrorCard>
+      <>
+        {head()}
+        <ErrorCard onRetry={props.onRetry}>{t("knowledge.brand.loadError", { error })}</ErrorCard>
+      </>
     );
   }
-  if (!profile) return <BrandSkeleton />;
+  if (!profile) {
+    return (
+      <>
+        {head()}
+        <BrandSkeleton />
+      </>
+    );
+  }
 
   if (isEmpty(profile) && !writing) {
     return (
       <>
+        {head()}
         <EmptyHint title={t("knowledge.brand.emptyTitle")} text={t("knowledge.brand.empty")}>
-          <button type="button" onClick={props.onUploadDocument} className={primaryButton}>
+          <button type="button" onClick={props.onUploadDocument} className="btn-primary">
             {t("knowledge.brand.uploadDocument")}
           </button>
           {canEdit && (
-            <button type="button" onClick={() => setWriting(true)} className={secondaryButton}>
+            <button type="button" onClick={() => setWriting(true)} className="btn-secondary">
               {t("knowledge.brand.createSelf")}
             </button>
           )}
@@ -68,16 +79,16 @@ export function BrandPage(props: Props) {
   );
   return (
     <>
+      {head(
+        canEdit && documentCount > 0 && <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />,
+      )}
       <RefreshError error={props.refreshError} />
       <BrandSheet profile={profile} canEdit={canEdit} onEdit={props.onEdit} />
-      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-subtle">
-          {profile.updated_at
-            ? t("knowledge.brand.asOf", { source, date: formatDate(profile.updated_at, locale) })
-            : source}
-        </p>
-        {canEdit && documentCount > 0 && <RefreshButton refreshing={refreshing} onRefresh={onRefresh} />}
-      </div>
+      <p className="mt-auto pt-8 text-fg-muted">
+        {profile.updated_at
+          ? t("knowledge.brand.asOf", { source, date: formatDay(profile.updated_at, locale) })
+          : source}
+      </p>
     </>
   );
 }

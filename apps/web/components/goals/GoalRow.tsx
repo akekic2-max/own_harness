@@ -2,9 +2,10 @@
 
 import type { DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { formatDay, formatRelative, formatTimestamp } from "@/lib/dates";
 import { AvatarStack } from "../Avatar";
-import { ChevronIcon } from "../Icons";
-import { formatRelative, formatTimestamp } from "@/lib/dates";
+import { RightIcon } from "../Icons";
+import { listRow } from "../ui";
 import { actingBot, isClosed } from "./groups";
 
 /** One goal in the overview; clicking it opens the goal. */
@@ -26,6 +27,8 @@ export function GoalRow({
     if (!goal.started) return t("goals.row.proposed", { name: goal.proposed_by ?? "" });
     if (goal.working) return t("goals.row.working");
     if (isClosed(goal)) return update?.done || goal.current_state;
+    if (goal.status === "paused")
+      return t("goals.row.pausedSince", { date: formatDay(goal.updated, locale) });
     return t("goals.row.next", { text: goal.next_step });
   }
 
@@ -34,14 +37,14 @@ export function GoalRow({
       <button
         type="button"
         onClick={onOpen}
-        className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-xl px-3 py-4 text-left hover:bg-hover"
+        className={`w-[calc(100%+1.75rem)] hover:bg-hover ${listRow}`}
       >
-        <AvatarStack agents={bots} size="lg" max={3} />
+        <AvatarStack agents={bots} size={54} max={3} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold">{goal.title}</span>
+          <span className="block truncate text-row font-semibold">{goal.title}</span>
           <span
-            className={`mt-0.5 block truncate text-sm ${
-              goal.working ? "font-medium text-success" : "text-fg-muted"
+            className={`block truncate text-base ${
+              goal.working ? "font-semibold text-success" : "text-fg-muted"
             }`}
           >
             {summary()}
@@ -49,13 +52,13 @@ export function GoalRow({
         </span>
         {update && (
           <span
-            className="hidden text-xs whitespace-nowrap text-fg-subtle sm:inline"
+            className="hidden text-sm whitespace-nowrap text-fg-muted sm:inline"
             title={formatTimestamp(update.created_at, locale)}
           >
             {formatRelative(update.created_at, locale)}
           </span>
         )}
-        <ChevronIcon className="h-4 w-4 shrink-0 -rotate-90 text-fg-subtle transition-transform group-hover:translate-x-0.5" />
+        <RightIcon className="h-4.5 w-4.5 shrink-0" />
       </button>
     </li>
   );

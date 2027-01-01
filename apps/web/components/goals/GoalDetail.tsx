@@ -1,22 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { api, type DashboardGoal } from "@/lib/api";
+import { api, type DashboardGoal, type GoalBotState } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
 import { formatDay } from "@/lib/dates";
+import { twoColumns } from "../ui";
 import { ChooseBots } from "./ChooseBots";
 import { ConsentCard } from "./ConsentCard";
 import { GoalForm } from "./GoalForm";
 import { GoalMeasure } from "./GoalMeasure";
 import { GoalQuestion } from "./GoalQuestion";
 import { GoalStatusBadge } from "./GoalStatusBadge";
-import { GoalTeam } from "./GoalTeam";
+import { BotState, GoalTeam } from "./GoalTeam";
 import { GoalTimeline } from "./GoalTimeline";
 import { actingBot, askedBot, canStart } from "./groups";
-import { ResultFiles } from "./ResultFiles";
+import { ResultFiles, type ResultFile } from "./ResultFiles";
+
+// In diesen Lagen gibt es über einen einzelnen Bot nichts zu entscheiden.
+const CALM_STATES: GoalBotState[] = ["idle", "planned", "working", "question"];
 
 /** One goal: what is wanted, where it stands, what comes next and everything done so far. */
 export function GoalDetail({
@@ -29,6 +34,7 @@ export function GoalDetail({
   onDeleted: () => void;
 }) {
   const { t, locale } = useT();
+  const { team: isTeam } = useMe();
   const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,24 +88,30 @@ export function GoalDetail({
   const asked = askedBot(goal);
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
-  const hasNotes = Boolean(goal.notes || goal.open_notes);
+  const files = resultFiles(goal);
+  const mayEdit = !goal.working && goal.may_edit;
+  // Arbeitet der eigene Bot allein und ohne Hindernis, sagt die Seite schon alles über ihn.
+  const showTeam = isTeam || goal.team.length !== 1 || !CALM_STATES.includes(goal.team[0].state);
   return (
-    <article>
-      <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">
-        {agent && <Avatar agent={agent} size="xl" />}
+    <article className="flex flex-1 flex-col">
+      <header className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-7">
+        {agent && <Avatar agent={agent} size={96} />}
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            {goal.started
-              ? goal.team.map((bot) => bot.name).join(", ")
-              : t("goals.row.proposed", { name: goal.proposed_by ?? "" })}{" "}
-            · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
+          <p className="flex flex-wrap items-center gap-2 text-fg-muted">
+            {[
+              goal.started
+                ? goal.team.map((bot) => bot.name).join(", ")
+                : t("goals.row.proposed", { name: goal.proposed_by ?? "" }),
+              t("goals.detail.since", { date: formatDay(goal.created, locale) }),
+            ].join(", ")}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
+            {!showTeam && goal.team[0].state === "planned" && <BotState bot={goal.team[0]} />}
           </p>
-          <h1 className="mt-1 text-3xl leading-tight font-bold text-balance">{goal.title}</h1>
+          <h1 className="mt-1 mb-2 text-3xl font-bold text-balance md:text-[2.5rem]">{goal.title}</h1>
           {/* Das Ziel selbst steht direkt unter dem Titel, denn daran misst man alles Weitere. */}
           <ExpandableText
             text={goal.desired_outcome}
-            className="mt-2 max-w-[42rem] text-lg leading-snug text-balance whitespace-pre-wrap text-fg-muted"
+            className="max-w-160 text-row leading-[1.4] whitespace-pre-wrap"
             clampClass="line-clamp-3"
           />
         </div>
@@ -107,7 +119,7 @@ export function GoalDetail({
 
       {/* Zuerst, was die Person entscheiden muss: Bots auswählen oder den eigenen mitmachen lassen. */}
       {(choosing || canStart(goal)) && (
-        <div className="mt-8">
+        <div className="mt-7">
           <ChooseBots
             goal={goal}
             onDone={chosen}
@@ -116,57 +128,57 @@ export function GoalDetail({
         </div>
       )}
       {asked && (
-        <div className="mt-8">
+        <div className="mt-7">
           <ConsentCard bot={asked} busy={busy} onAnswer={(agreed) => agree(asked.id, agreed)} />
         </div>
       )}
       {!goal.started && !goal.may_start && (
-        <p className="mt-8 text-sm text-fg-muted">{t("goals.propose.waiting")}</p>
+        <p className="mt-7 text-fg-muted">{t("goals.propose.waiting")}</p>
+      )}
+
+      {/* Dann das eine, was jetzt zählt: die Frage oder der Stand mit dem nächsten Schritt. */}
+      {asks ? (
+        <div className="pt-7 pb-7.5">
+          <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
+        </div>
+      ) : (
+        <section className={`${twoColumns} gap-y-6 pt-7 pb-7.5`}>
+          <div>
+            <h2 className="text-fg-muted">{t("goals.detail.state")}</h2>
+            {/* Der Stand kommt aus dem Ziel, denn dort schreibt der Bot auch nach einem Chat hinein. */}
+            <ExpandableText
+              text={goal.current_state}
+              emptyText="–"
+              className={`mt-1 whitespace-pre-wrap ${statement(goal.current_state)}`}
+              clampClass="line-clamp-5"
+            />
+          </div>
+          <div className="flex flex-col items-start">
+            <h2 className="text-fg-muted">
+              {goal.working ? t("goals.detail.working") : t("goals.detail.next")}
+            </h2>
+            <p className={`mt-1 ${statement(goal.next_step)}`}>{goal.next_step || "–"}</p>
+            {goal.status === "active" && goal.may_run && !goal.working && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void act(() => api.runGoal(goal.agent_id, goal.slug))}
+                className="btn-primary btn-large mt-4"
+              >
+                {t("goals.detail.run")}
+              </button>
+            )}
+          </div>
+        </section>
       )}
       {goal.measure && (
-        <div className="mt-8">
+        <div className="pb-7.5">
           <GoalMeasure goal={goal} measure={goal.measure} />
         </div>
       )}
 
-      {/* Dann das eine, was jetzt zählt: die Frage oder der Stand mit dem nächsten Schritt. */}
-      <div className="mt-8">
-        {asks ? (
-          <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
-        ) : (
-          <section className="surface grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7">
-            <div>
-              <h2 className="text-sm text-fg-muted">{t("goals.detail.state")}</h2>
-              {/* Der Stand kommt aus dem Ziel, denn dort schreibt der Bot auch nach einem Chat hinein. */}
-              <ExpandableText
-                text={goal.current_state}
-                emptyText="–"
-                className="mt-1 leading-relaxed whitespace-pre-wrap"
-                clampClass="line-clamp-5"
-              />
-            </div>
-            <div className="flex flex-col items-start">
-              <h2 className="text-sm text-fg-muted">
-                {goal.working ? t("goals.detail.working") : t("goals.detail.next")}
-              </h2>
-              <p className="mt-1 text-lg leading-snug font-semibold">{goal.next_step || "–"}</p>
-              {goal.status === "active" && goal.may_run && !goal.working && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void act(() => api.runGoal(goal.agent_id, goal.slug))}
-                  className="btn-primary mt-4"
-                >
-                  {t("goals.detail.run")}
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-      </div>
-
-      {goal.started && !choosing && (
-        <div className="mt-10">
+      {goal.started && !choosing && showTeam && (
+        <div className="pb-7.5">
           <GoalTeam
             goal={goal}
             onChange={() => setChoosing(true)}
@@ -174,28 +186,31 @@ export function GoalDetail({
           />
         </div>
       )}
-      {goal.results.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-base font-semibold">{t("goals.results.title")}</h2>
-          <ResultFiles
-            files={goal.results.map((name) => ({ name, url: api.goalResultUrl(goal.slug, name) }))}
-          />
-        </section>
-      )}
 
-      <div className={`mt-10 mb-8 grid gap-x-12 gap-y-10 ${hasNotes ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
+      <div className={`${twoColumns} gap-y-8 pb-8`}>
         <section>
-          <h2 className="mb-4 text-base font-semibold">{t("goals.detail.history")}</h2>
+          <h2 className="mb-1.5 text-lg font-semibold">{t("goals.detail.history")}</h2>
           <GoalTimeline goal={goal} />
         </section>
-        {hasNotes && (
+        {(goal.notes || goal.open_notes || files.length > 0) && (
           <section>
-            <h2 className="mb-4 text-base font-semibold">{t("goals.detail.notes")}</h2>
-            {goal.notes && <Markdown text={goal.notes} />}
+            <h2 className="mb-1.5 text-lg font-semibold">
+              {t(goal.notes || goal.open_notes ? "goals.detail.notes" : "goals.results.title")}
+            </h2>
+            {goal.notes && (
+              <div className="py-2.25">
+                <Markdown text={goal.notes} />
+              </div>
+            )}
             {goal.open_notes && (
-              <div className={goal.notes ? "mt-4" : undefined}>
+              <div className="py-2.25">
                 <p className="mb-1 text-sm text-fg-muted">{t("goals.detail.openNotes")}</p>
                 <Markdown text={goal.open_notes} />
+              </div>
+            )}
+            {files.length > 0 && (
+              <div className="mt-1">
+                <ResultFiles files={files} />
               </div>
             )}
           </section>
@@ -203,9 +218,9 @@ export function GoalDetail({
       </div>
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
-      {!goal.working && goal.may_edit && (
-        <div className="flex flex-wrap items-center">
-          <button type="button" onClick={() => setEditing(true)} className="btn-quiet">
+      {mayEdit && (
+        <div className="mt-auto flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="btn-secondary">
             {t("goals.detail.edit")}
           </button>
           {(goal.status === "active" || goal.status === "paused") && (
@@ -219,16 +234,21 @@ export function GoalDetail({
                   }),
                 )
               }
-              className="btn-quiet"
+              className="btn-secondary"
             >
               {goal.status === "active" ? t("goals.detail.pause") : t("goals.detail.resume")}
+            </button>
+          )}
+          {goal.started && !choosing && !showTeam && goal.may_start && (
+            <button type="button" onClick={() => setChoosing(true)} className="btn-secondary">
+              {t("goals.team.change")}
             </button>
           )}
           <button
             type="button"
             disabled={busy}
             onClick={() => void remove()}
-            className="btn-quiet ml-auto hover:text-danger!"
+            className="btn-secondary ml-auto text-danger!"
           >
             {t("goals.detail.delete")}
           </button>
@@ -241,4 +261,19 @@ export function GoalDetail({
       )}
     </article>
   );
+}
+
+// Kurze Sätze stehen groß da. Ein ausführlicher Bericht wäre in dieser Größe nicht zu lesen.
+const SHORT_TEXT = 160;
+const statement = (text: string) =>
+  text.length <= SHORT_TEXT ? "text-2xl leading-[1.25] font-semibold" : "text-md";
+
+/** Die gemeinsamen Ergebnisse und dazu die Dateien aus dem letzten Bericht, jeder Name nur einmal. */
+function resultFiles(goal: DashboardGoal): ResultFile[] {
+  const shared = goal.results.map((name) => ({ name, url: api.goalResultUrl(goal.slug, name) }));
+  const latest = goal.result_files.map((path) => ({
+    name: path.split("/").pop() ?? path,
+    url: api.libraryFileUrl(goal.last_update?.agent_id ?? goal.agent_id, path),
+  }));
+  return [...shared, ...latest.filter((file) => !goal.results.includes(file.name))];
 }

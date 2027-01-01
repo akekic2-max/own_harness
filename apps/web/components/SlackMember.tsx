@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type Agent, type CatalogTool, type SlackMembership } from "@/lib/api";
+import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { JoinSlack } from "./JoinSlack";
+import { AppIcon } from "./AppIcon";
+import { listRow } from "./ui";
 
 const CHECK_MS = 3000;
 
@@ -50,38 +53,37 @@ export function SlackMember(props: {
 
   if (!slack) return error && <p className="mt-4 text-sm text-danger">{error}</p>;
   return (
-    <section className="mt-6 rounded-xl surface p-4">
-      <h2 className="text-sm font-semibold">{t("common.slack.title", { name: agent.name })}</h2>
-      <p className="mt-1 text-sm text-fg-muted">
-        {slack.member && !slack.code
-          ? t("common.slack.ready", { name: agent.name })
-          : t("common.slack.text")}
-      </p>
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-      {slack.member && !slack.online && (
-        <p className="mt-2 text-sm text-warning">{t("common.slack.offline")}</p>
-      )}
-      {slack.code && (
-        <div className="mt-3 text-sm">
-          <p>{t("common.slack.sendCode", { name: agent.name })}</p>
-          <code className="mt-2 inline-block rounded-lg bg-active px-3 py-1.5 text-base font-semibold select-all">
-            {slack.code}
-          </code>
+    <section>
+      <div className={`flex-wrap ${listRow}`}>
+        <AppIcon name={props.app.name} src={fileUrl(`/api/tools/${props.app.key}/icon`)} />
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="text-row font-semibold">{t("common.slack.title", { name: agent.name })}</h3>
+          <p className="text-fg-muted">
+            {slack.member && !slack.code
+              ? t("common.slack.ready", { name: agent.name })
+              : t("common.slack.text")}
+          </p>
         </div>
-      )}
-      <div className="mt-3">
         {slack.member ? (
-          <button
-            type="button"
-            onClick={() => void remove()}
-            className="btn-quiet"
-          >
+          <button type="button" onClick={() => void remove()} className="btn-secondary">
             {t("common.slack.remove")}
           </button>
         ) : (
           <JoinSlack {...props} link={slack.create_link} onJoined={refresh} />
         )}
       </div>
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {slack.member && !slack.online && (
+        <p className="mt-2 text-sm text-warning">{t("common.slack.offline")}</p>
+      )}
+      {slack.code && (
+        <div className="mt-3">
+          <p>{t("common.slack.sendCode", { name: agent.name })}</p>
+          <code className="mt-2 inline-block rounded-lg bg-active px-3 py-1.5 font-semibold select-all">
+            {slack.code}
+          </code>
+        </div>
+      )}
     </section>
   );
 }

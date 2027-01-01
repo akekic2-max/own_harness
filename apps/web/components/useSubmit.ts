@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Hint } from "./shared";
+import type { Hint } from "./StatusText";
 
 /**
  * Speichert etwas und merkt sich, was darunter stehen soll: die Bestätigung oder der Fehler. Es läuft

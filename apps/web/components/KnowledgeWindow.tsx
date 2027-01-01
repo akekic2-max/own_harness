@@ -1,19 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, type Agent, type BrandProfile } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { useMe } from "@/lib/me";
-import {
-  KnowledgeNav,
-  type SectionKey,
-} from "./knowledge/KnowledgeNav";
+import { KnowledgeNav, type SectionKey } from "./knowledge/KnowledgeNav";
 import { BrandPage } from "./knowledge/BrandPage";
 import { RulesPage } from "./knowledge/RulesPage";
 import { DocumentsPage } from "./knowledge/DocumentsPage";
 import { LearnedPage } from "./knowledge/LearnedPage";
 import { useKnowledgeDocuments } from "./knowledge/useKnowledgeDocuments";
 import { OverlayWindow } from "./OverlayWindow";
+import { PageTitle } from "./PageTitle";
 
 /**
  * Fenster „Wissen“. Marke und Dokumente lädt dieses Fenster selbst, damit ihr Stand beim Wechsel
@@ -21,26 +18,12 @@ import { OverlayWindow } from "./OverlayWindow";
  */
 export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose: () => void }) {
   const { t, language } = useT();
-  const { is_admin: isAdmin } = useMe();
   const [section, setSection] = useState<SectionKey>("brand");
   const [profileAttempt, setProfileAttempt] = useState(0);
   const [profile, setProfile] = useState<BrandProfile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-
-  const [openFlags, setOpenFlags] = useState(0);
-
-  // Meldungen sieht nur der Admin, andere brauchen den Zähler nicht.
-  const refreshOpenFlags = useCallback(() => {
-    if (!isAdmin) return;
-    api
-      .curator()
-      .then((next) => setOpenFlags(next.open_flags))
-      .catch(() => {
-        // Zähler bleibt beim letzten bekannten Stand.
-      });
-  }, [language, isAdmin]);
 
   // Die Marke nennt, aus wie vielen Dokumenten sie stammt.
   const docs = useKnowledgeDocuments({
@@ -63,10 +46,6 @@ export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose:
     };
   }, [profileAttempt, language]);
 
-  useEffect(() => {
-    refreshOpenFlags();
-  }, [refreshOpenFlags]);
-
   async function refreshBrand() {
     setRefreshing(true);
     setRefreshError(null);
@@ -86,6 +65,14 @@ export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose:
     docs.filePicker.current?.click();
   }
 
+  // Titel und Auswahl sind überall gleich. Welche Knöpfe daneben stehen, weiß nur der Bereich selbst.
+  const head = (actions?: ReactNode) => (
+    <>
+      <PageTitle title={t("knowledge.window.title")}>{actions}</PageTitle>
+      <KnowledgeNav section={section} onSelect={setSection} />
+    </>
+  );
+
   return (
     <OverlayWindow label={t("knowledge.window.title")} onClose={onClose} scrollKey={section}>
       <input
@@ -97,31 +84,23 @@ export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose:
         onChange={docs.chooseFiles}
       />
 
-      <h1 className="text-3xl leading-tight font-bold">{t("knowledge.window.title")}</h1>
-      <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>
-
-      <div className="mt-6 space-y-9">
-        <KnowledgeNav section={section} onSelect={setSection} openFlags={openFlags} />
-
-        {section === "brand" && (
-          <BrandPage
-            profile={profile}
-            error={profileError}
-            documentCount={docs.documents?.length ?? 0}
-            refreshing={refreshing}
-            refreshError={refreshError}
-            onRefresh={() => void refreshBrand()}
-            onRetry={() => setProfileAttempt((value) => value + 1)}
-            onUploadDocument={uploadFromBrand}
-            onEdit={async (changes) => setProfile(await api.editKnowledgeBrand(changes))}
-          />
-        )}
-        {section === "rules" && <RulesPage />}
-        {section === "documents" && <DocumentsPage docs={docs} />}
-        {section === "learned" && (
-          <LearnedPage agents={agents} onFlagsChanged={refreshOpenFlags} />
-        )}
-      </div>
+      {section === "brand" && (
+        <BrandPage
+          head={head}
+          profile={profile}
+          error={profileError}
+          documentCount={docs.documents?.length ?? 0}
+          refreshing={refreshing}
+          refreshError={refreshError}
+          onRefresh={() => void refreshBrand()}
+          onRetry={() => setProfileAttempt((value) => value + 1)}
+          onUploadDocument={uploadFromBrand}
+          onEdit={async (changes) => setProfile(await api.editKnowledgeBrand(changes))}
+        />
+      )}
+      {section === "rules" && <RulesPage head={head} />}
+      {section === "documents" && <DocumentsPage head={head} docs={docs} />}
+      {section === "learned" && <LearnedPage head={head} agents={agents} />}
     </OverlayWindow>
   );
 }

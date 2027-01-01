@@ -22,6 +22,8 @@ type Props = ComponentProps<typeof AreaNav> &
     chats: Chat[];
     onSelectChat: (id: string) => void;
     onOpenSettings: () => void;
+    /** Ob gerade die Einstellungen offen sind. */
+    inSettings: boolean;
   };
 
 /**
@@ -43,15 +45,15 @@ export function Sidebar(props: Props) {
   const chats = needle ? props.chats.filter((chat) => matches(chat.title)) : [];
 
   return (
-    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.75rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.75rem+var(--mac-buttons-height))]">
+    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.875rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.875rem+var(--mac-buttons-height))]">
       <div className="flex items-center gap-2 pb-2.5">
         <SearchField value={query} onChange={setQuery} />
         <AddMenu onNewAgent={props.onNewAgent} onNewGroup={props.onNewGroup} />
       </div>
       {/* In niedrigen Fenstern scrollen Bereiche und Chats zusammen. So bleibt von beiden genug zu sehen. */}
-      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pt-0.5 pb-3 max-md:pb-(--bottom-bar-height) [scrollbar-width:none]">
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-3 max-md:pb-(--bottom-bar-height) [scrollbar-width:none]">
         <AreaNav {...props} />
-        <nav aria-label={t("common.sidebar.chats")} className="space-y-5">
+        <nav aria-label={t("common.sidebar.chats")}>
           <ConversationList {...props} items={items} />
           {chats.length > 0 && (
             <section>
@@ -78,7 +80,11 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer className="hidden items-center justify-between gap-1 py-3 md:flex">
+      <footer
+        className={`mb-2 hidden h-12 items-center justify-between gap-1 rounded-full pr-1 md:flex ${
+          props.inSettings ? "bg-picked-area" : ""
+        }`}
+      >
         <AccountMenu name={owner} subline={pc} label={t("pcs.menu", { name: owner, pc })}>
           <PcSection onAdd={() => setAddingPc(true)} />
         </AccountMenu>
@@ -86,7 +92,8 @@ export function Sidebar(props: Props) {
           type="button"
           onClick={props.onOpenSettings}
           aria-label={t("common.settings.title")}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-base font-medium hover:bg-hover"
+          aria-current={props.inSettings ? "page" : undefined}
+          className="flex h-8.5 shrink-0 items-center gap-2 rounded-full px-2 text-base font-medium hover:bg-hover"
         >
           <SettingsIcon className="h-5 w-5" />
           {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
@@ -115,8 +122,8 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
   }, []);
 
   return (
-    <label className="group flex h-10 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full bg-picked px-3.5 text-base focus-within:ring-2 focus-within:ring-(--ring)">
-      <SearchIcon className="h-5 w-5 shrink-0 text-fg-muted" />
+    <label className="group flex h-10 min-w-0 flex-1 cursor-text items-center gap-2.25 rounded-full bg-picked px-3.5 text-base focus-within:ring-2 focus-within:ring-(--ring)">
+      <SearchIcon className="h-4.5 w-4.5 shrink-0 text-fg-muted" />
       <input
         ref={input}
         value={value}
