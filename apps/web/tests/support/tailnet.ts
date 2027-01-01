@@ -1,0 +1,60 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { request } from "node:http";
+import { createServer, type Server } from "node:https";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { TAILNET_PORT } from "./addresses";
+
+/**
+ * Nachgestelltes Tailscale-Netz. Wie „tailscale serve“ nimmt es https-Anfragen an, reicht sie an das weiter,
+ * was der Agent eingerichtet hat, und vermerkt, woher sie kommen.
+ */
+export class Tailnet {
+  private readonly folder = mkdtempSync(path.join(tmpdir(), "tailnet-"));
+  private readonly file = path.join(this.folder, "serve.txt");
+  private server!: Server;
+
+  /** Damit findet der Agent das nachgestellte Programm. */
+  readonly env = {
+    PATH: `${path.join(__dirname, "bin")}${path.delimiter}${process.env.PATH}`,
+    FAKE_TAILSCALE_FILE: this.file,
+  };
+
+  async start() {
+    const [key, cert] = ["key.pem", "cert.pem"].map((name) => path.join(this.folder, name));
+    const subject = ["-subj", "/CN=localhost", "-days", "2"];
+    const args = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, ...subject];
+    execFileSync("openssl", args, { stdio: "ignore" });
+    this.server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (incoming, outgoing) => {
+      const target = this.targetOf(incoming.url ?? "/");
+      if (!target) return void outgoing.writeHead(404).end();
+      const headers = { ...incoming.headers, "x-forwarded-for": "100.64.0.9" };
+      const forwarded = request(target, { method: incoming.method, headers }, (answer) => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(outgoing);
+      });
+      forwarded.on("error", () => outgoing.destroy());
+      outgoing.on("close", () => forwarded.destroy());
+      incoming.pipe(forwarded);
+    });
+    await new Promise<void>((resolve) => this.server.listen(TAILNET_PORT, "localhost", resolve));
+  }
+
+  async stop() {
+    this.server.closeAllConnections();
+    await new Promise((resolve) => this.server.close(resolve));
+    rmSync(this.folder, { recursive: true, force: true });
+  }
+
+  // Es gilt der längste Pfad, der passt. Ihn ersetzt Tailscale durch das Ziel.
+  private targetOf(url: string): string | null {
+    const lines = existsSync(this.file) ? readFileSync(this.file, "utf8").trim().split("\n") : [];
+    const [route] = lines
+      .map((line) => /--set-path=(\S+) (\S+)/.exec(line)!)
+      .map(([, mount, target]) => ({ mount: mount.replace(/\/$/, ""), target }))
+      .filter(({ mount }) => url === mount || url.startsWith(`${mount}/`) || url.startsWith(`${mount}?`))
+      .sort((a, b) => b.mount.length - a.mount.length);
+    return route ? route.target + url.slice(route.mount.length) : null;
+  }
+}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { api } from "@/lib/api";
-import { agentUrl, forgetConnection, isUnreachable, LOCAL_URL, saveConnection } from "@/lib/connection";
+import { connectTo } from "@/lib/connect";
+import { agentUrl, isUnreachable, ownUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { Field, StepCard } from "./StepCard";
 import { choiceCard } from "../ui";
@@ -23,25 +23,19 @@ export function ConnectStep(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(props.initialError);
 
-  // Die Verbindung wird erst gespeichert und dann geprüft, weil jede Anfrage die gespeicherte
-  // Adresse nutzt. Klappt es nicht, wird sie wieder gelöscht.
   async function connect(event: FormEvent) {
     event.preventDefault();
-    const url = place === "device" ? LOCAL_URL : agentUrl(address);
+    const url = place === "device" ? ownUrl() : agentUrl(address);
     if (!url) {
       setError(t("onboarding.connect.badAddress"));
       return;
     }
     setBusy(true);
     setError(null);
-    const target = { url, code: place === "device" ? "" : code.trim(), fileToken: "" };
     try {
-      saveConnection(target);
-      const { file_token } = await api.setup();
-      saveConnection({ ...target, fileToken: file_token });
+      await connectTo(url, place === "device" ? "" : code.trim());
       await props.onConnected();
     } catch (failure) {
-      forgetConnection();
       setError(isUnreachable(failure) ? t(`onboarding.connect.unreachable.${place}`) : (failure as Error).message);
       setBusy(false);
     }

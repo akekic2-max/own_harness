@@ -71,6 +71,33 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
+    # Phone access
+    "Auf diesem Server fehlt noch die Adresse fürs Handy. "
+    "Führe dort den Installationsbefehl noch einmal aus.": (
+        "This server has no address for phones yet. Run the install command there once more."
+    ),
+    "Tailscale ist auf diesem Gerät nicht installiert.": (
+        "Tailscale is not installed on this device."
+    ),
+    "Tailscale ist auf diesem Gerät nicht verbunden. Öffne Tailscale und melde dich an.": (
+        "Tailscale is not connected on this device. Open Tailscale and sign in."
+    ),
+    "Tailscale erlaubt das noch nicht. Führe einmal im Terminal aus: "
+    "sudo tailscale set --operator=$USER": (
+        "Tailscale does not allow this yet. Run once in a terminal: "
+        "sudo tailscale set --operator=$USER"
+    ),
+    "Tailscale meldet einen Fehler: {detail}": "Tailscale reports an error: {detail}",
+    "Schalte https in deinem Tailscale-Netz einmal ein.": (
+        "Turn on https in your Tailscale network once."
+    ),
+    # Notifications
+    "Wartet auf deine Freigabe:": "Waiting for your approval:",
+    "Die Antwort hat nicht geklappt.": "The answer failed.",
+    "Ist fertig.": "Is done.",
+    "Diesen Browser unterstützen die Mitteilungen nicht.": (
+        "Notifications do not support this browser."
+    ),
     # Files and uploads
     "Datei konnte nicht gelesen werden": "The file could not be read",
     "Das Bild ist größer als 2 MB": "The image is larger than 2 MB",

@@ -53,20 +53,27 @@ from harness_api.knowledge_routes import knowledge_router
 from harness_api.learned_routes import learned_router
 from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
 from harness_api.model_routes import model_router
+from harness_api.notices import Notices
 from harness_api.people import People
 from harness_api.people_routes import people_router
+from harness_api.phone import PhoneAccess
+from harness_api.phone_routes import phone_router
 from harness_api.plans import offered_plans
 from harness_api.profiles import default_owner
 from harness_api.providers import LABELS, Providers
+from harness_api.push import Push
+from harness_api.push_devices import PushDevices
+from harness_api.push_routes import push_router
 from harness_api.routine_routes import routine_router
 from harness_api.routines import RoutineRunner, run_scheduler
+from harness_api.running_answers import RunningAnswers
 from harness_api.setup_routes import ModelBuilder, setup_router
 from harness_api.skill_routes import skill_router
 from harness_api.slack_bots import SlackBots
 from harness_api.slack_routes import slack_router
 from harness_api.slack_store import SlackStore
 from harness_api.standard_routines import daily_work_is_off, ensure_default_routines
-from harness_api.store import Store
+from harness_api.store import Chat, Store
 from harness_api.tools import load_catalog
 from harness_api.updates import Updates, update_files, update_router
 from harness_api.workspace_routes import workspace_router
@@ -130,6 +137,9 @@ def create_app(
     goal_check = GoalCheck(store, goals, bots, builder_source)
     conversations = Conversations(store, people, bots, turns, goal_check)
     groups = GroupConversations(store, people, bots, turns)
+    push = Push(settings.data_dir / "push_key.pem", PushDevices(store.path, people))
+    notices = Notices(store, people, bots, push)
+    running = RunningAnswers(notices.unseen)
     slack = SlackBots(SlackStore(store.path), store, people, bots, conversations)
     injected = {**({OPENCODE: engine} if engine else {}), **(engines or {})}
 
@@ -151,6 +161,14 @@ def create_app(
         }
         return frozenset(chats | group_chats)
 
+    # Tägliche Läufe sieht niemand. Brauchen sie eine Freigabe, erfährt die Person es aufs Handy.
+    async def run_routine(
+        chat: Chat, message: str, heartbeat: bool = False
+    ) -> tuple[str, str | None]:
+        result = await conversations.run(chat, message, heartbeat)
+        await notices.approval_waiting(chat.id)
+        return result
+
     heartbeat = Heartbeat(
         store,
         goals,
@@ -161,7 +179,7 @@ def create_app(
         store=store,
         bots=bots,
         is_answering=conversations.is_answering,
-        execute_turn=conversations.run,
+        execute_turn=run_routine,
         is_resting=people.is_resting,
         tasks={DREAMING_KIND: Dreaming(store, goals), HEARTBEAT_KIND: heartbeat},
     )
@@ -186,6 +204,7 @@ def create_app(
         if injected:
             holder.update(tracked(injected))
             yield
+            await running.stop_all()
             await slack.stop()
             return
         path = str(settings.data_dir / "checkpoints.sqlite")
@@ -205,6 +224,7 @@ def create_app(
             try:
                 yield
             finally:
+                await running.stop_all()
                 await slack.stop()
                 for task in tasks:
                     task.cancel()
@@ -269,8 +289,11 @@ def create_app(
     app.include_router(knowledge_router(settings.data_dir, brand_source))
     app.include_router(learned_router(settings, store, people, bots, curator_runner))
     app.include_router(model_router(settings, store, bots, turns, provider_source))
-    app.include_router(chat_router(store, people, bots, permissions, conversations))
-    app.include_router(group_router(store, people, bots, groups))
+    app.include_router(chat_router(store, people, bots, permissions, conversations, running))
+    app.include_router(group_router(store, people, bots, groups, running))
+    app.include_router(push_router(push))
+    phone = PhoneAccess(settings.web_port, settings.port, settings.phone_url)
+    app.include_router(phone_router(phone, people))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))
@@ -281,6 +304,7 @@ def create_app(
     app.state.conversations = conversations
     app.state.curator = curator_runner
     app.state.store = store
+    app.state.push = push
 
     # Fehlertexte stehen im Code auf Deutsch und werden erst hier übersetzt, an einer Stelle für
     # alle.
@@ -323,9 +347,9 @@ def run() -> None:
 
     import uvicorn
 
-    port = int(os.environ.get("HARNESS_PORT", "8000"))
+    settings = load_settings()
     host = os.environ.get("HARNESS_HOST", "127.0.0.1")
     # Ohne Zugangscode darf kein anderes Gerät an den Agent kommen.
-    if host not in ("127.0.0.1", "localhost") and not load_settings().access_code:
+    if host not in ("127.0.0.1", "localhost") and not settings.access_code:
         sys.exit("HARNESS_HOST braucht einen Zugangscode: bitte HARNESS_ACCESS_CODE setzen.")
-    uvicorn.run("harness_api.main:create_app", factory=True, host=host, port=port)
+    uvicorn.run("harness_api.main:create_app", factory=True, host=host, port=settings.port)

@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -13,6 +13,7 @@ from harness_api.bots import Bots
 from harness_api.conversations import Conversations
 from harness_api.i18n import Language, language_from, localize_chat_title, localize_message
 from harness_api.people import People, Person
+from harness_api.running_answers import RunningAnswers
 from harness_api.sse import event_response
 from harness_api.store import Chat, Store
 from harness_api.uploads import decode_upload
@@ -63,8 +64,9 @@ def chat_router(
     bots: Bots,
     permissions: Permissions,
     conversations: Conversations,
+    running: RunningAnswers,
 ) -> APIRouter:
-    """Build the routes; `conversations` runs the answers."""
+    """Build the routes; `conversations` makes the answers, `running` keeps them going."""
     router = APIRouter()
 
     # Einen freigeschalteten Bot nutzen mehrere. Jede Person sieht nur ihre eigenen Chats mit ihm.
@@ -94,8 +96,9 @@ def chat_router(
 
     # Löscht nur die Chats der Person, nicht die anderer Nutzer desselben Bots.
     @router.delete("/api/agents/{agent_id}/chats", status_code=204)
-    def delete_all_chats(request: Request, agent_id: str) -> None:
+    async def delete_all_chats(request: Request, agent_id: str) -> None:
         for chat in own_chats(person_of(request), agent_id):
+            await running.stop(chat.id)
             store.delete_chat(chat.id)
 
     # Nur der Titel ändert sich, der Verlauf bleibt.
@@ -124,10 +127,11 @@ def chat_router(
         target.write_bytes(data)
         return {"path": f"uploads/{target.name}", "name": target.name}
 
-    # Löscht einen Chat mit seinem Verlauf.
+    # Löscht einen Chat mit seinem Verlauf. Eine laufende Antwort endet vorher.
     @router.delete("/api/chats/{chat_id}", status_code=204)
-    def delete_chat(chat_id: str) -> None:
+    async def delete_chat(chat_id: str) -> None:
         conversations.get(chat_id)
+        await running.stop(chat_id)
         store.delete_chat(chat_id)
 
     @router.get("/api/chats/{chat_id}/messages")
@@ -141,7 +145,18 @@ def chat_router(
     @router.post("/api/chats/{chat_id}/messages")
     async def send_message(request: Request, chat_id: str, body: SendMessage) -> StreamingResponse:
         answer = await conversations.send(chat_id, body.content, body.files, language_from(request))
-        return event_response(answer)
+        return event_response(running.start(chat_id, answer))
+
+    # Wer zurückkommt, sieht die laufende Antwort von Anfang an und dann weiter. 204 heißt: Hier
+    # antwortet gerade niemand.
+    @router.get("/api/chats/{chat_id}/answer")
+    async def follow_answer(chat_id: str) -> Response:
+        answer = running.follow(chat_id)
+        return event_response(answer) if answer else Response(status_code=204)
+
+    @router.delete("/api/chats/{chat_id}/answer", status_code=204)
+    async def stop_answer(chat_id: str) -> None:
+        await running.stop(chat_id)
 
     # Alle offenen Freigaben der Person, auch aus täglichen Läufen.
     @router.get("/api/approvals")
@@ -168,11 +183,12 @@ def chat_router(
             body.message,
             language_from(request),
         )
-        return event_response(answer)
+        return event_response(running.start(chat_id, answer))
 
     # Beantwortet die letzte Frage neu.
     @router.post("/api/chats/{chat_id}/regenerate")
     async def regenerate(request: Request, chat_id: str) -> StreamingResponse:
-        return event_response(await conversations.regenerate(chat_id, language_from(request)))
+        answer = await conversations.regenerate(chat_id, language_from(request))
+        return event_response(running.start(chat_id, answer))
 
     return router

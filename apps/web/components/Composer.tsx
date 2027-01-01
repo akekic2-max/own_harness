@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
 import { DictateButton } from "./DictateButton";
-import { CloseIcon, PaperclipIcon, SendIcon, StopIcon } from "./Icons";
+import { CloseIcon, PaperclipIcon, PlusIcon, SendIcon, StopIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 
@@ -108,7 +108,7 @@ export function Composer(props: Props) {
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-5 pb-3">
+    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5">
       <div
         className="rounded-3xl surface p-2.5 ring-stroke-strong focus-within:ring-1"
         onDragOver={(event) => event.preventDefault()}
@@ -166,7 +166,8 @@ export function Composer(props: Props) {
             title={t("chat.attachFile")}
             className="flex h-10 w-10 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg [&>svg]:size-5"
           >
-            <PaperclipIcon />
+            <PaperclipIcon className="max-md:hidden" />
+            <PlusIcon className="md:hidden" />
           </button>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
             <div className="flex min-w-0 items-center gap-0.5">
@@ -205,8 +206,15 @@ export function Composer(props: Props) {
           )}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-fg-subtle">{uploadError ?? dictation.notice ?? hint}</p>
+      <ComposerHint text={uploadError ?? dictation.notice} keys={hint} />
     </div>
+  );
+}
+
+/** Was gerade zu melden ist, sonst am Computer die Tasten. Auf dem Handy gibt es keine. */
+export function ComposerHint({ text, keys }: { text: string | null; keys: string }) {
+  return (
+    <p className={`mt-2 text-center text-xs text-fg-subtle ${text ? "" : "max-md:hidden"}`}>{text ?? keys}</p>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Agent, ModelChoice, Provider } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { EffortSelect } from "../EffortSelect";
@@ -26,6 +27,8 @@ type Props = GeneralActions & {
   providers: Provider[];
   name: string;
   onNameChange: (name: string) => void;
+  /** Die Abschnitte fürs Handy. Sie ersetzen dort die Apps und das Wissen. */
+  children?: ReactNode;
 };
 
 /** Name, Aussehen, Modell und Apps des Bots, dazu das Löschen. */
@@ -64,35 +67,39 @@ export function GeneralTab(props: Props) {
         </div>
       </Section>
 
-      <Section
-        label={t("agent.general.apps")}
-        action={
-          <button
-            type="button"
-            onClick={props.onOpenTools}
-            className="text-sm font-medium text-accent hover:underline"
-          >
-            {t("agent.general.connectApps")}
-          </button>
-        }
-      >
-        <ConnectedApps agentId={agent.id} />
-      </Section>
+      {props.children}
 
-      <Section
-        label={t("agent.general.knowledge")}
-        action={
-          <button
-            type="button"
-            onClick={props.onOpenKnowledge}
-            className="text-sm font-medium text-accent hover:underline"
-          >
-            {t("agent.general.openKnowledge")}
-          </button>
-        }
-      >
-        <p className="text-sm text-fg-muted">{t("agent.general.knowledgeNote")}</p>
-      </Section>
+      <div className="space-y-8 max-md:hidden">
+        <Section
+          label={t("agent.general.apps")}
+          action={
+            <button
+              type="button"
+              onClick={props.onOpenTools}
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              {t("agent.general.connectApps")}
+            </button>
+          }
+        >
+          <ConnectedApps agentId={agent.id} />
+        </Section>
+
+        <Section
+          label={t("agent.general.knowledge")}
+          action={
+            <button
+              type="button"
+              onClick={props.onOpenKnowledge}
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              {t("agent.general.openKnowledge")}
+            </button>
+          }
+        >
+          <p className="text-sm text-fg-muted">{t("agent.general.knowledgeNote")}</p>
+        </Section>
+      </div>
 
       <DeleteSection agent={agent} onDelete={props.onDelete} onClose={props.onClose} />
     </>

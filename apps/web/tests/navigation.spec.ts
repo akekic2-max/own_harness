@@ -26,17 +26,3 @@ test("Die Sprache wechselt sofort und bleibt nach dem Neuladen", async ({ page }
   await page.reload();
   await expect(page.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
 });
-
-test.describe("Auf dem Handy", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test("öffnet das Menü einen anderen Bot und macht danach den Chat frei", async ({ page }) => {
-    await openApp(page);
-    await expect(sidebar(page)).toBeHidden();
-    await page.getByRole("button", { name: "Menü öffnen" }).tap();
-    await sidebar(page).getByRole("button", { name: /^Visuals-Agent/ }).tap();
-
-    await expect(sidebar(page)).toBeHidden();
-    await expect(page.getByRole("textbox", { name: "Nachricht an Visuals-Agent" })).toBeVisible();
-  });
-});

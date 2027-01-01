@@ -234,6 +234,8 @@ def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> N
     admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
     goal = {"title": "Messe", "desired_outcome": "Stand steht", "next_step": "Budget"}
     assert mia("POST", "/agents/kampagnen/goals", json=goal).status_code == 201
+    assert mia("PUT", "/push/agents/kampagnen", json={"on": False}).status_code == 204
+    assert admin("GET", "/push/agents/kampagnen").json() == {"on": True}
     for method, path, body in [
         ("PATCH", "", {"name": "Meiner"}),
         ("DELETE", "", None),
@@ -241,6 +243,7 @@ def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> N
         ("PUT", "/model", {"provider": "opencode", "model": "x"}),
         ("POST", "/memory/reset", None),
         ("POST", "/tools/notion/connect", {"ui_origin": "http://localhost:3000"}),
+        ("POST", "/tools/notion/connect", {"ui_origin": "https://buero.beispiel.ts.net:8443"}),
     ]:
         assert mia(method, f"/agents/kampagnen{path}", json=body).status_code == 403, path
 

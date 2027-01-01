@@ -4,6 +4,7 @@ import { MAIL_PORT, MAIL_URL } from "./addresses";
 import { startBackend } from "./backend";
 import { FakeModel } from "./fakeModel";
 import { startPython } from "./process";
+import { Tailnet } from "./tailnet";
 
 /** Eine verschickte E-Mail, so wie die Mail-App sie sich merkt. */
 type Mail = { to: string; text: string };
@@ -16,6 +17,8 @@ type Fixtures = {
   /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
   hasName: boolean;
   model: FakeModel;
+  /** Ein nachgestelltes Tailscale-Netz, mit dem ein Handy den Agent erreicht. */
+  tailnet: Tailnet;
   backend: void;
   /** Die nachgestellte Mail-App: liefert, was wirklich verschickt wurde. */
   sentMails: () => Promise<Mail[]>;
@@ -34,9 +37,16 @@ export const test = base.extend<Fixtures>({
     await model.stop();
   },
 
+  tailnet: async ({}, use) => {
+    const tailnet = new Tailnet();
+    await tailnet.start();
+    await use(tailnet);
+    await tailnet.stop();
+  },
+
   backend: [
-    async ({ hasModelKey, hasName, accessCode, model: _model }, use, info) => {
-      const backend = await startBackend({ hasModelKey, hasName, accessCode });
+    async ({ hasModelKey, hasName, accessCode, model: _model, tailnet }, use, info) => {
+      const backend = await startBackend({ hasModelKey, hasName, accessCode, env: tailnet.env });
       await use();
       await backend.stop();
       // Ohne das Protokoll des Agents ist ein Fehler auf GitHub schwer zu verstehen.
@@ -65,6 +75,9 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+/** Ein Handy, das man mit dem Finger bedient. */
+export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
 /** Öffnet die App und wartet, bis der Chat zu sehen ist. */
 export async function openApp(page: Page) {
   await page.goto("/");
@@ -89,6 +102,26 @@ export async function startGroup(page: Page) {
   await page.getByRole("button", { name: "Neuer Bot oder Gruppenchat" }).click();
   await page.getByRole("button", { name: "Neuer Gruppenchat" }).click();
 }
+
+/**
+ * Gibt dem offenen Bot die nachgestellte Mail-App. Man muss dafür schon bei den Apps sein, am Computer und auf
+ * dem Handy führt ein anderer Weg dorthin.
+ */
+export async function connectMailApp(page: Page) {
+  await page
+    .getByRole("group", { name: "Testpost" })
+    .getByRole("button", { name: "Verbinden", exact: true })
+    .click();
+  await page.getByLabel("API-Schlüssel von Testpost").fill("beliebig");
+  await page.getByRole("button", { name: "Schlüssel prüfen" }).click();
+  await expect(page.getByRole("button", { name: "Trennen" })).toBeVisible();
+}
+
+/** Was der Bot verschicken will. Der Name des Werkzeugs beginnt mit dem Schlüssel der App aus catalog.json. */
+export const MAIL = {
+  tool: "testpost_send_mail",
+  args: { to: "kunde@example.com", text: "Hallo Kunde" },
+};
 
 /** Alle Chats mit dem offenen Bot. Sie stehen hinter dem Knopf „Verlauf“. */
 export async function openHistory(page: Page) {

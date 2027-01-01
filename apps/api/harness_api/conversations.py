@@ -265,6 +265,7 @@ class Conversations:
         consults: list[dict[str, str]] = []
         approvals: list[dict[str, Any]] = []
         error: str | None = "Abgebrochen"
+        end: str | None = None
         try:
             async with aclosing(turn.engine.run(turn.request)) as events:
                 async for event in events:
@@ -292,9 +293,10 @@ class Conversations:
                     error = apply_event(event, answer, error)
                     if event.kind == "done":
                         self.store.mark_started(chat_id, provider)
-                    yield sse(event.kind, {"text": event.text})
                     if event.kind in ("done", "error"):
+                        end = sse(event.kind, {"text": event.text})
                         break
+                    yield sse(event.kind, {"text": event.text})
         except asyncio.CancelledError:
             error = "Abgebrochen"
             raise
@@ -315,6 +317,9 @@ class Conversations:
                     self.store.reset_thread(chat_id)
             finally:
                 self._busy.discard(chat_id)
+        # Erst jetzt melden: Wer das Ende hört, lädt gleich den gespeicherten Verlauf.
+        if end:
+            yield end
 
 
 async def _nothing_to_say() -> AsyncIterator[str]:

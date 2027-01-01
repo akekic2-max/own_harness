@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { usePreferences } from "@/lib/preferences";
 import { isSendKey } from "@/lib/sendKey";
 import { Avatar } from "./Avatar";
+import { ComposerHint } from "./Composer";
 import { DictateButton } from "./DictateButton";
 import { SendIcon, StopIcon } from "./Icons";
 
@@ -166,7 +167,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-5 pb-3">
+    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5">
       <div className="relative">
         {open && (
           <div
@@ -242,7 +243,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
           </div>
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-fg-subtle">{dictation.notice ?? hint}</p>
+      <ComposerHint text={dictation.notice} keys={hint} />
     </div>
   );
 }

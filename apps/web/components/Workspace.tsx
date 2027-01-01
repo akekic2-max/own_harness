@@ -7,7 +7,9 @@ import { AgentWindow } from "@/components/AgentWindow";
 import { ApprovalPreview } from "@/components/ApprovalPreview";
 import { ApprovalsWindow } from "@/components/ApprovalsWindow";
 import { Avatar } from "@/components/Avatar";
-import { ChatHeader, MenuButton } from "@/components/ChatHeader";
+import { BottomBar } from "@/components/BottomBar";
+import { BottomSheet } from "@/components/BottomSheet";
+import { ChatHeader, PhoneBackButton } from "@/components/ChatHeader";
 import { ChatHistory } from "@/components/ChatHistory";
 import { ChatView } from "@/components/ChatView";
 import { Composer } from "@/components/Composer";
@@ -36,7 +38,9 @@ import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
-import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
+import { useBackButton } from "@/lib/useBackButton";
+import { HANDHELD, PHONE, useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
+import { useNotificationTarget } from "@/lib/useNotificationTarget";
 import { useProviders } from "@/lib/useProviders";
 import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
 import { useWorkspace } from "@/lib/useWorkspace";
@@ -52,7 +56,9 @@ type Area = "new" | "agent" | "goals" | "knowledge" | "approvals" | "settings";
 export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const ws = useWorkspace();
   const groups = useGroups(ws.agents);
-  const [menuOpen, setMenuOpen] = useState(false);
+  // Auf dem Handy beginnt die App mit der Liste, ein Chat öffnet sich darüber. Am Computer sieht man beides.
+  const [homeOpen, setHomeOpen] = useState(true);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
   // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
@@ -66,6 +72,8 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const [chosenApproval, setChosenApproval] = useState<string | null>(null);
   const [closedPreview, setClosedPreview] = useState<string | null>(null);
   const wide = useMediaQuery(WIDE_SCREEN);
+  const phone = useMediaQuery(PHONE);
+  const handheld = useMediaQuery(HANDHELD);
   const [tourOpen, setTourOpen] = useState(false);
   const { prefs, update } = usePreferences();
   const { providers, checking, refresh } = useProviders();
@@ -105,9 +113,20 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
 
   // Erst wenn der Chat da ist: So kann der Fokus nach der Tour ins Eingabefeld zurück.
   const chatReady = tabs.tabs.length > 0;
+  useNotificationTarget(chatReady, (place) => {
+    showChatArea();
+    openPlace(place);
+  });
+
   useEffect(() => {
     if (startWithTour && chatReady) setTourOpen(true);
   }, [startWithTour, chatReady]);
+
+  // Die Zurück-Taste am Handy schließt, was zuletzt aufging.
+  useBackButton(!homeOpen, () => setHomeOpen(true));
+  useBackButton(toolsOpen, () => setToolsOpen(false));
+  useBackButton(groupPanelOpen, () => setGroupPanelOpen(false));
+  useBackButton(libraryOpen, () => setLibraryOpen(false));
 
   useEffect(() => {
     refreshWaitingGoals();
@@ -126,7 +145,6 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
       if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
       approvals.clearFinished();
     }
-    setMenuOpen(false);
     setArea(next);
   };
   const closeArea = () => showArea(null);
@@ -139,12 +157,13 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   }
 
   // Öffnet, was die Zeile links verspricht: zuerst den Chat, in dem der Bot auf eine Freigabe wartet. Sonst geht
-  // es in seinem Tab weiter oder mit seinem letzten Chat.
+  // es in seinem Tab weiter oder mit seinem letzten Chat. Auf dem Handy gibt es keine Tabs, dort zählt der letzte.
   function selectAgent(id: string) {
     const waiting = approvals.open.find((item) => item.agent_id === id)?.chat_id;
     const tab = tabs.tabs.find((entry) => (waiting ? entry.chatId === waiting : entry.agentId === id));
     const last = ws.agents.find((bot) => bot.id === id)?.last_chat?.id;
-    if (id === ws.agentId && (!waiting || waiting === ws.chatId)) groups.close();
+    if (phone) openPlace(chatPlace(id, waiting ?? last));
+    else if (id === ws.agentId && (!waiting || waiting === ws.chatId)) groups.close();
     else if (tab) tabs.activate(tab);
     else openPlace(chatPlace(id, waiting ?? last));
   }
@@ -158,10 +177,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     refreshWaitingGoals();
   }
 
-  // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter dem Menü liegt.
+  // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter der Liste liegt.
   const showChatArea = () => {
     closeArea();
     setToolsOpen(false);
+    setLibraryOpen(false);
+    setHomeOpen(false);
   };
 
   function openChat(id: string) {
@@ -172,6 +193,25 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   function deleteChat(id: string) {
     if (!window.confirm(t("common.chat.deleteConfirm"))) return;
     void ws.deleteChat(id).then(() => tabs.close((tab) => tab.chatId === id));
+  }
+
+  const showError = (error: unknown) => window.alert((error as Error).message);
+
+  function renameGroup(id: string, title: string) {
+    void groups.rename(id, title).catch(showError);
+  }
+
+  function deleteGroup(id: string) {
+    if (!window.confirm(t("common.group.deleteConfirm"))) return;
+    void groups
+      .remove(id)
+      .then(() => {
+        tabs.close((tab) => tab.groupId === id);
+        if (!phone) return;
+        setGroupPanelOpen(false);
+        setHomeOpen(true);
+      })
+      .catch(showError);
   }
 
   // Nach der Tour soll der Chat zu sehen sein, egal was vorher offen war.
@@ -194,15 +234,40 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const currentKey = inChats ? (activeGroup?.id ?? agent.id) : null;
   // Worauf die Bots warten. Eine Freigabe geht vor, denn sie hält den Bot gerade an.
   const waitingBots = new Map([
-    ...waitingGoals.map((id) => [id, t("common.sidebar.asksGoal")] as const),
+    // Ziele beantwortet man am Computer, auf dem Handy gibt es sie nicht.
+    ...(handheld ? [] : waitingGoals).map((id) => [id, t("common.sidebar.asksGoal")] as const),
     ...approvals.open.map((item) => [item.agent_id, actionTitle(item)] as const),
   ]);
 
-  // Was rechts neben dem Chat steht: die Vorschau einer Freigabe, sonst die Bibliothek.
-  const previewable = wide && !toolsOpen ? openApprovals(ws.messages) : [];
-  const chosen = previewable.find((item) => item.id === chosenApproval) ?? previewable[0];
+  // Was rechts neben dem Chat steht: die Vorschau einer Freigabe, sonst die Bibliothek. Auf dem Handy liegt beides
+  // über dem Chat und kommt darum erst, wenn man es antippt.
+  const previewable = (wide || phone) && !toolsOpen ? openApprovals(ws.messages) : [];
+  const chosen =
+    previewable.find((item) => item.id === chosenApproval) ?? (phone ? undefined : previewable[0]);
   const preview = chosen?.id === closedPreview ? undefined : chosen;
-  const showLibrary = !toolsOpen && !preview && panelOpen;
+  const showLibrary = phone ? libraryOpen : !toolsOpen && !preview && panelOpen;
+  function closePreview() {
+    if (phone) return setChosenApproval(null);
+    setClosedPreview(preview?.id ?? null);
+    // Sonst käme statt der Vorschau die Bibliothek, und der Chat hätte noch immer wenig Platz.
+    update({ panelOpen: false });
+  }
+  const previewContent = preview && (
+    <ApprovalPreview
+      key={preview.id}
+      approval={preview}
+      agent={agent}
+      disabled={ws.streaming}
+      onDecide={(decision) => void ws.decide(preview.id, decision)}
+      onClose={closePreview}
+    />
+  );
+  const closeLibrary = () => {
+    setLibraryOpen(false);
+    if (!phone) update({ panelOpen: false });
+  };
+  const phoneArea = area === "approvals" || area === "settings" ? area : "chats";
+  const showBottomBar = phoneArea !== "chats" || (homeOpen && !area && !newGroupOpen && !tourOpen);
 
   // Ein neuer Chat gehört in den Tab, in dem er begonnen wurde, auch wenn schon ein anderer offen ist.
   const fillTab = (chatId: string, shown: boolean) =>
@@ -223,77 +288,60 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   return (
     <WorkingAgents value={working}>
       <div className="flex h-dvh" style={showTabs ? undefined : withoutTabs}>
-        <div className={`${menuOpen ? "fixed inset-0 z-20 flex" : "hidden"} md:static md:flex md:shrink-0`}>
-          {/* Eigener Hintergrund, sonst schiene auf dem Handy der Chat durch das offene Menü. */}
-          <div className="flex min-w-0 bg-chrome">
-            <Sidebar
-              current={currentNavArea(area, toolsOpen)}
-              waitingGoals={waitingGoals.length}
-              pendingApprovals={approvals.open.length}
-              onOpen={openNavArea}
-              onOpenSettings={() => showArea("settings")}
-              items={listConversations(ws.agents, groups.groups, waitingBots)}
-              agents={ws.agents}
-              currentKey={currentKey}
-              revealKey={`${currentKey}-${menuOpen}`}
-              agentName={agent.name}
-              chats={ws.chats}
-              onSelectAgent={(id) => {
-                showChatArea();
-                selectAgent(id);
-              }}
-              onSelectChat={openChat}
-              onSelectGroup={(id) => {
-                showChatArea();
-                void groups.open(id);
-              }}
-              onNewGroup={() => {
-                setMenuOpen(false);
-                setNewGroupOpen(true);
-              }}
-              onRenameGroup={(id, title) => {
-                void groups.rename(id, title).catch((error: unknown) => {
-                  window.alert((error as Error).message);
-                });
-              }}
-              onDeleteGroup={(id) => {
-                if (window.confirm(t("common.group.deleteConfirm"))) {
-                  void groups
-                    .remove(id)
-                    .then(() => tabs.close((tab) => tab.groupId === id))
-                    .catch((error: unknown) => {
-                      window.alert((error as Error).message);
-                    });
-                }
-              }}
-              onNewAgent={() => {
-                setNewBotStarted(true);
-                showArea("new");
-              }}
-              onEditAgent={(id) => {
-                selectAgent(id);
-                showArea("agent");
-              }}
-              onDeleteAgent={(bot) => {
-                if (!window.confirm(t("agent.general.deleteConfirm", { name: bot.name }))) return;
-                void deleteAgent(bot.id)
-                  .then(() => {
-                    // Das offene Fenster würde sonst zum nächsten Bot springen.
-                    if (area === "agent" && bot.id === agent.id) closeArea();
-                  })
-                  .catch((error: unknown) => {
-                    window.alert((error as Error).message);
-                  });
-              }}
-            />
-          </div>
-          <button
-            aria-label={t("common.menu.close")}
-            className="min-w-10 flex-1 scrim md:hidden"
-            onClick={() => setMenuOpen(false)}
+        {/* Eigener Hintergrund, sonst schiene auf dem Handy der Chat durch die Liste. */}
+        <div
+          className={`${homeOpen ? "fixed inset-0 z-20 flex" : "hidden"} bg-chrome md:static md:flex md:shrink-0`}
+        >
+          <Sidebar
+            current={currentNavArea(area, toolsOpen)}
+            waitingGoals={waitingGoals.length}
+            pendingApprovals={approvals.open.length}
+            onOpen={openNavArea}
+            onOpenSettings={() => showArea("settings")}
+            items={listConversations(ws.agents, groups.groups, waitingBots)}
+            agents={ws.agents}
+            // Auf dem Handy ist die Liste ein eigener Bildschirm, dort ist gerade nichts offen.
+            currentKey={phone ? null : currentKey}
+            revealKey={currentKey}
+            agentName={agent.name}
+            chats={ws.chats}
+            onSelectAgent={(id) => {
+              showChatArea();
+              selectAgent(id);
+            }}
+            onSelectChat={openChat}
+            onSelectGroup={(id) => {
+              showChatArea();
+              void groups.open(id);
+            }}
+            onNewGroup={() => setNewGroupOpen(true)}
+            onRenameGroup={renameGroup}
+            onDeleteGroup={deleteGroup}
+            onNewAgent={() => {
+              setNewBotStarted(true);
+              showArea("new");
+            }}
+            onEditAgent={(id) => {
+              selectAgent(id);
+              showArea("agent");
+            }}
+            onDeleteAgent={(bot) => {
+              if (!window.confirm(t("agent.general.deleteConfirm", { name: bot.name }))) return;
+              void deleteAgent(bot.id)
+                .then(() => {
+                  // Das offene Fenster würde sonst zum nächsten Bot springen.
+                  if (area === "agent" && bot.id === agent.id) closeArea();
+                })
+                .catch(showError);
+            }}
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* Verdeckt ihn auf dem Handy die Liste, soll der Chat auch für Vorleseprogramme weg sein. */}
+        <div
+          className={`flex min-w-0 flex-1 flex-col max-md:bg-pane max-md:pt-(--top-gap) ${
+            homeOpen ? "max-md:invisible" : ""
+          }`}
+        >
           {showTabs ? (
             <TabBar
               tabs={tabs.tabs}
@@ -308,7 +356,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             />
           ) : (
             // Hält den oberen Rand frei. Im App-Fenster liegen dort die Fensterknöpfe.
-            <div className="h-(--tabs-height) shrink-0" />
+            <div className="h-(--tabs-height) shrink-0 max-md:hidden" />
           )}
           <div className={`flex min-h-0 flex-1 md:mr-(--frame-gap) md:mb-(--frame-gap) ${chatSurface}`}>
             <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden lg:min-w-(--chat-min-width)">
@@ -324,15 +372,15 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                   sendError={groups.sendError}
                   panelOpen={groupPanelOpen}
                   onTogglePanel={() => setGroupPanelOpen((open) => !open)}
-                  onOpenMenu={() => setMenuOpen(true)}
+                  onBack={() => setHomeOpen(true)}
                   onSend={(text) => void groups.send(text)}
                   onStop={groups.stop}
                 />
               ) : (
                 <>
                   {toolsOpen ? (
-                    <div className="px-2 pt-3 md:hidden">
-                      <MenuButton onClick={() => setMenuOpen(true)} />
+                    <div className="px-1 py-2 md:hidden">
+                      <PhoneBackButton onClick={() => setToolsOpen(false)} />
                     </div>
                   ) : (
                     <ChatHeader
@@ -341,11 +389,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                       text={agentTask(agent)}
                       openLabel={t("common.agent.editAria", { name: agent.name })}
                       onOpen={() => showArea("agent")}
-                      onOpenMenu={() => setMenuOpen(true)}
+                      onBack={() => setHomeOpen(true)}
                     >
                       <ChatHistory
                         chats={ws.chats}
                         chatId={ws.chatId}
+                        onNew={() => openPlace(chatPlace(agent.id))}
                         onSelect={openChat}
                         onRename={(id, title) => void ws.renameChat(id, title)}
                         onDelete={deleteChat}
@@ -407,57 +456,57 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                 </>
               )}
             </main>
-            {!activeGroup && preview && (
+            {!activeGroup && preview && !phone && (
               <SidePane
                 label={t("chat.approval.preview", { action: preview.action })}
                 size={PREVIEW_SIZE}
                 width={prefs.previewWidth}
                 onResize={(previewWidth) => update({ previewWidth })}
               >
-                <ApprovalPreview
-                  key={preview.id}
-                  approval={preview}
-                  agent={agent}
-                  disabled={ws.streaming}
-                  onDecide={(decision) => void ws.decide(preview.id, decision)}
-                  onClose={() => {
-                    setClosedPreview(preview.id);
-                    // Sonst käme statt der Vorschau die Bibliothek, und der Chat hätte noch immer wenig Platz.
-                    update({ panelOpen: false });
-                  }}
-                />
+                {previewContent}
               </SidePane>
             )}
             {!activeGroup && showLibrary && (
               <AgentPanel
                 agent={agent}
                 libraryTick={ws.libraryTick}
-                onClose={() => update({ panelOpen: false })}
+                onClose={closeLibrary}
                 width={prefs.panelWidth}
                 onResize={(panelWidth) => update({ panelWidth })}
               />
             )}
             {activeGroup && groupPanelOpen && (
-              <>
-                <button
-                  type="button"
-                  aria-label={t("common.panel.close")}
-                  onClick={() => setGroupPanelOpen(false)}
-                  className="fixed inset-0 z-20 scrim md:hidden"
-                />
-                <GroupMembersPanel
-                  group={activeGroup}
-                  agents={ws.agents}
-                  width={prefs.panelWidth}
-                  onResize={(panelWidth) => update({ panelWidth })}
-                  onClose={() => setGroupPanelOpen(false)}
-                  onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
-                  className="fixed top-(--tabs-height) right-0 bottom-0 z-30 max-w-[86vw] md:relative md:inset-auto md:z-auto md:max-w-none"
-                />
-              </>
+              <GroupMembersPanel
+                group={activeGroup}
+                agents={ws.agents}
+                width={prefs.panelWidth}
+                onResize={(panelWidth) => update({ panelWidth })}
+                onClose={() => setGroupPanelOpen(false)}
+                onUpdateMembers={(ids) => groups.updateMembers(activeGroup.id, ids)}
+                onRename={(title) => renameGroup(activeGroup.id, title)}
+                onDelete={() => deleteGroup(activeGroup.id)}
+              />
             )}
           </div>
         </div>
+        {!activeGroup && preview && phone && (
+          <BottomSheet
+            label={t("chat.approval.preview", { action: preview.action })}
+            onClose={closePreview}
+          >
+            {previewContent}
+          </BottomSheet>
+        )}
+        {showBottomBar && (
+          <BottomBar
+            current={phoneArea}
+            pendingApprovals={approvals.open.length}
+            onOpen={(next) => {
+              if (next === "approvals") void approvals.load();
+              showArea(next === "chats" ? null : next);
+            }}
+          />
+        )}
         {area === "agent" && (
           <AgentWindow
             agent={agent}
@@ -468,8 +517,13 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onUploadAvatar={(file) => ws.setAgentAvatar(agent.id, file)}
             onRemoveAvatar={() => ws.removeAgentAvatar(agent.id)}
             onModelChange={(choice) => ws.setAgentModel(agent.id, choice)}
-            onDelete={() => deleteAgent(agent.id)}
+            onDelete={async () => {
+              await deleteAgent(agent.id);
+              setHomeOpen(true);
+            }}
+            onOpenLibrary={() => setLibraryOpen(true)}
             onOpenTools={() => {
+              setHomeOpen(false);
               setToolsOpen(true);
               closeArea();
             }}
@@ -510,6 +564,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               await ws.addAgent(payload);
               groups.close();
               setToolsOpen(false);
+              setHomeOpen(false);
             }}
           />
         )}

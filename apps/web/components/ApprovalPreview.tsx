@@ -15,8 +15,8 @@ import { iconButton } from "./ui";
 const GUARD_MS = 700;
 
 /**
- * Zeigt groß, was ein Bot gleich tun will, und nimmt unten die Entscheidung an. Im Chat steht dazu nur ein
- * kurzer Hinweis.
+ * Zeigt groß, was ein Bot gleich tun will, und nimmt unten die Entscheidung an, rechts neben dem Chat oder auf
+ * dem Handy in einem Blatt. Im Chat steht dazu nur ein kurzer Hinweis.
  */
 export function ApprovalPreview(props: {
   approval: Approval;
@@ -58,8 +58,8 @@ export function ApprovalPreview(props: {
         )}
       </PaneHeader>
       <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-4">
-          <div className="sheet flex min-h-full flex-col p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3 md:px-6 md:pb-4">
+          <div className="sheet flex min-h-full shrink-0 flex-col p-4 md:p-6">
             {form === "edit" ? (
               <EditForm
                 approval={approval}
@@ -74,7 +74,7 @@ export function ApprovalPreview(props: {
           </div>
         </div>
         {form !== "edit" && (
-          <div className="mx-3 mb-3 rounded-3xl bg-bar px-5 py-3.5 shadow-pop [--card:var(--bar-button)]">
+          <div className="mx-3 mb-[max(0.75rem,var(--bottom-gap,0px))] rounded-3xl bg-bar px-4 py-3.5 md:px-5 shadow-pop [--card:var(--bar-button)]">
             {form === "respond" ? (
               <RespondForm
                 agentName={agent.name}

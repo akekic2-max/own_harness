@@ -15,8 +15,8 @@ type Props = {
   agents: Agent[];
   /** Der Bot oder Gruppenchat, der gerade offen ist. */
   currentKey: string | null;
-  /** Der gewählte Bot soll immer zu sehen sein, auch nach dem Öffnen des Menüs auf dem Handy. */
-  revealKey: string;
+  /** Der gewählte Bot soll immer zu sehen sein. */
+  revealKey: string | null;
   onSelectAgent: (id: string) => void;
   onEditAgent: (id: string) => void;
   onDeleteAgent: (agent: Agent) => void;
@@ -54,7 +54,8 @@ export function ConversationList(props: Props) {
       {waiting.length > 0 && (
         <section>
           <h2 className={sectionHeading}>{t("common.sidebar.waitingChats")}</h2>
-          {rows(waiting)}
+          {/* Auf dem Handy liegt das Wichtige auf einer hellen Karte, denn dort ist die Liste der Startbildschirm. */}
+          <div className="max-md:rounded-3xl max-md:bg-picked max-md:py-1">{rows(waiting)}</div>
         </section>
       )}
       {others.length > 0 && (
@@ -145,7 +146,7 @@ function Row(props: {
       onClick={props.onSelect}
       onDoubleClick={props.onDoubleClick}
       aria-current={props.current ? "page" : undefined}
-      className="flex h-15 min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left hover:bg-hover aria-[current=page]:bg-picked"
+      className="flex h-17 min-w-0 md:h-15 flex-1 items-center gap-3 rounded-xl px-3 text-left hover:bg-hover aria-[current=page]:bg-picked"
     >
       {props.figure}
       <span className={`min-w-0 flex-1 ${roomForActions}`}>

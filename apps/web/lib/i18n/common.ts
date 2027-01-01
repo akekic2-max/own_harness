@@ -5,18 +5,16 @@ const de = {
   "settings.language.en": "Englisch",
   "settings.language.hint": "Gilt für die Oberfläche. Bots antworten in der Sprache, in der du schreibst.",
 
+  "back": "Zurück",
   "close": "Schließen",
   "delete": "Löschen",
   "edit": "Bearbeiten",
   "loading": "Lädt …",
 
   "page.backendHint": "Läuft das Backend (apps/api)?",
-  "menu.open": "Menü öffnen",
-  "menu.close": "Menü schließen",
   "tabs.label": "Geöffnete Tabs",
   "tabs.close": "Tab „{title}“ schließen",
 
-  "panel.close": "Panel schließen",
   "agent.edit": "Agent bearbeiten",
   "agent.editAria": "Agent {name} bearbeiten",
   "agent.deleteAria": "Agent {name} löschen",
@@ -27,6 +25,14 @@ const de = {
   "settings.tab.models": "Modelle",
   "settings.tab.profile": "Profil",
   "settings.tab.display": "Darstellung",
+  "settings.tab.notifications": "Mitteilungen",
+  "notifications.hint":
+    "Dieses Gerät meldet sich, wenn ein Bot auf deine Freigabe wartet oder geantwortet hat, während die App zu war.",
+  "notifications.start": "Einschalten",
+  "notifications.stop": "Ausschalten",
+  "notifications.denied": "Mitteilungen sind für diese App gesperrt. Erlaube sie in den Einstellungen des Geräts.",
+  "notifications.unavailable":
+    "Hier geht das nicht. Auf dem iPhone muss die App auf dem Home-Bildschirm liegen und ihre Adresse mit https beginnen.",
   "settings.tab.data": "Daten",
   "settings.tab.update": "Updates",
   "update.device": "Auf diesem Gerät",
@@ -172,18 +178,16 @@ const en: Record<keyof typeof de, string> = {
   "settings.language.en": "English",
   "settings.language.hint": "Applies to the interface. Bots reply in the language you write in.",
 
+  "back": "Back",
   "close": "Close",
   "delete": "Delete",
   "edit": "Edit",
   "loading": "Loading …",
 
   "page.backendHint": "Is the backend (apps/api) running?",
-  "menu.open": "Open menu",
-  "menu.close": "Close menu",
   "tabs.label": "Open tabs",
   "tabs.close": "Close tab “{title}”",
 
-  "panel.close": "Close panel",
   "agent.edit": "Edit agent",
   "agent.editAria": "Edit agent {name}",
   "agent.deleteAria": "Delete agent {name}",
@@ -194,6 +198,14 @@ const en: Record<keyof typeof de, string> = {
   "settings.tab.models": "Models",
   "settings.tab.profile": "Profile",
   "settings.tab.display": "Appearance",
+  "settings.tab.notifications": "Notifications",
+  "notifications.hint":
+    "This device tells you when a bot is waiting for your approval or has answered while the app was closed.",
+  "notifications.start": "Turn on",
+  "notifications.stop": "Turn off",
+  "notifications.denied": "Notifications are blocked for this app. Allow them in the device settings.",
+  "notifications.unavailable":
+    "This does not work here. On an iPhone the app must be on the home screen and its address must start with https.",
   "settings.tab.data": "Data",
   "settings.tab.update": "Updates",
   "update.device": "On this device",

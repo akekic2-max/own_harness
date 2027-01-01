@@ -1,0 +1,43 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { connectTo } from "@/lib/connect";
+import { isUnreachable } from "@/lib/connection";
+import { useT } from "@/lib/i18n";
+import { Field, StepCard } from "./StepCard";
+
+/** Auf dem Handy steht die Adresse schon fest, gefragt ist nur noch der Zugangscode. */
+export function PhoneConnectStep(props: {
+  initialError: string | null;
+  onConnected: () => Promise<void>;
+}) {
+  const { t } = useT();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(props.initialError);
+
+  async function connect(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await connectTo(window.location.origin, code.trim());
+      await props.onConnected();
+    } catch (failure) {
+      setError(isUnreachable(failure) ? t("onboarding.phone.unreachable") : (failure as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StepCard title={t("onboarding.phone.connect")} text={t("onboarding.phone.codeHint")}>
+      <form onSubmit={(event) => void connect(event)} className="w-full space-y-4">
+        <Field label={t("onboarding.connect.code")} value={code} secret onChange={setCode} />
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button type="submit" disabled={busy} className="btn-primary">
+          {busy ? t("onboarding.connect.busy") : t("onboarding.connect.go")}
+        </button>
+      </form>
+    </StepCard>
+  );
+}

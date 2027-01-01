@@ -1,0 +1,10 @@
+#!/bin/sh
+# Nachgestelltes Tailscale: Es heißt „localhost“ und merkt sich, was es bereitstellen soll. Den Rest macht
+# tailnet.ts.
+case "$*" in
+  "status --json") echo '{"BackendState": "Running", "Self": {"DNSName": "localhost."}}' ;;
+  "serve status --json")
+    if [ -s "$FAKE_TAILSCALE_FILE" ]; then echo '{"Web": {"localhost:8443": {}}}'; else echo '{}'; fi ;;
+  serve\ *) echo "$*" >> "$FAKE_TAILSCALE_FILE" ;;
+  *) exit 1 ;;
+esac
