@@ -7,15 +7,16 @@ import { figureOf } from "@/lib/creature";
 import { useIsWorking } from "@/lib/useActivity";
 import { Creature } from "./Creature";
 
-type Size = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
+type Size = "xs" | "sm" | "md" | "list" | "lg" | "xl" | "2xl";
 
 const SIZES: Record<Size, string> = {
   xs: "h-5 w-5",
   sm: "h-7 w-7",
   md: "h-9 w-9",
+  list: "h-11 w-11",
   lg: "h-12 w-12",
   xl: "h-20 w-20",
-  "2xl": "h-28 w-28",
+  "2xl": "h-[96px] w-[96px]",
 };
 
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */
@@ -97,6 +98,25 @@ export function AvatarStack({
           className={`${bubble} ml-0.5 inline-flex items-center justify-center rounded-full bg-active font-medium text-fg-muted`}
         >
           +{extra}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Zwei Figuren versetzt auf dem Platz von einer. So fluchten Gruppen in Listen mit einzelnen Bots. */
+export function AvatarPair({ agents }: { agents: Agent[] }) {
+  const [first, second] = agents;
+  return (
+    <span aria-hidden className="relative h-11 w-11 shrink-0">
+      {first && (
+        <span className="absolute top-0 left-0 flex">
+          <Avatar agent={first} size="sm" />
+        </span>
+      )}
+      {second && (
+        <span className="absolute right-0 bottom-0 flex">
+          <Avatar agent={second} size="sm" />
         </span>
       )}
     </span>

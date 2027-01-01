@@ -18,7 +18,7 @@ const primaryButton =
 const secondaryButton =
   "btn-secondary";
 const fieldInput =
-  "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
+  "w-full rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field";
 
 const MAX_BOTS = 8;
 const MIN_BOTS = 2;
@@ -97,16 +97,16 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
         aria-modal="true"
         aria-label={t("chat.newGroup.title")}
         tabIndex={-1}
-        className="relative flex max-h-[min(640px,100%)] w-full max-w-lg animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
+        className="relative flex max-h-[min(640px,100%)] w-full max-w-lg animate-rise flex-col overflow-hidden rounded-3xl bg-raised shadow-dialog outline-none"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
+        <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
           <h2 className="text-base font-semibold">{t("chat.newGroup.title")}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("chat.close")}
             title={t("chat.close")}
-            className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
+            className="-mr-1.5 flex h-10 w-10 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
           </button>
@@ -114,7 +114,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <label className="block space-y-1.5">
-            <span className="block text-[0.8125rem] font-medium text-fg-muted">{t("chat.newGroup.titleLabel")}</span>
+            <span className="block text-xs font-medium text-fg-muted">{t("chat.newGroup.titleLabel")}</span>
             <input
               value={title}
               onChange={(event) => {
@@ -136,7 +136,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
 
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[0.8125rem] font-medium text-fg-muted">{t("chat.newGroup.selectBots")}</span>
+              <span className="text-xs font-medium text-fg-muted">{t("chat.newGroup.selectBots")}</span>
               <span className="text-xs text-fg-subtle tabular-nums">
                 {t("chat.newGroup.selectedCount", {
                   count: selected.length,
@@ -164,7 +164,7 @@ export function NewGroupDialog({ agents, onClose, onCreate }: Props) {
           )}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-stroke bg-card px-5 py-3">
+        <footer className="flex items-center justify-end gap-2 px-5 py-3">
           <button type="button" onClick={onClose} disabled={busy} className={secondaryButton}>
             {t("chat.cancel")}
           </button>

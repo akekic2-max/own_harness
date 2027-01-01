@@ -6,6 +6,7 @@ import { useT, type MessageKey } from "@/lib/i18n";
 import { ProviderKeyForm } from "./KeyForm";
 import { PlanSignIn } from "./PlanSignIn";
 import { StepCard } from "./StepCard";
+import { choiceCard } from "../ui";
 
 /** Welche Abos zur Wahl stehen, hängt davon ab, wo der Agent läuft und wer ihn nutzt. Der Text sagt warum. */
 function introduction(plans: Provider[]): MessageKey {
@@ -77,7 +78,7 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
                 type="button"
                 aria-pressed={selected === entry.key}
                 onClick={() => choose(entry)}
-                className="rounded-xl border border-stroke bg-card px-3 py-2.5 text-sm font-semibold hover:border-stroke-strong aria-pressed:border-accent"
+                className={`px-3 py-2.5 text-sm font-semibold ${choiceCard}`}
               >
                 {entry.label}
               </button>
@@ -110,7 +111,7 @@ export function ProviderStep({ onDone }: { onDone: () => Promise<void> }) {
             <select
               value={model}
               onChange={(event) => setModel(event.target.value)}
-              className="focus-field mt-1.5 w-full rounded-lg border border-stroke bg-field px-3 py-2 text-sm font-normal"
+              className="focus-field mt-1.5 w-full rounded-lg border border-transparent bg-field px-3 py-2 text-sm font-normal"
             >
               {provider.models.map((entry) => (
                 <option key={entry.id} value={entry.id}>

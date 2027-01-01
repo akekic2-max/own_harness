@@ -9,6 +9,8 @@ export type Preferences = {
   sendKey: "enter" | "ctrl-enter";
   panelOpen: boolean;
   panelWidth: number;
+  /** Breite der Vorschau rechts neben dem Chat. */
+  previewWidth: number;
   language: "de" | "en";
 };
 
@@ -19,6 +21,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sendKey: "enter",
   panelOpen: true,
   panelWidth: 320,
+  previewWidth: 560,
   language: "de",
 };
 

@@ -14,6 +14,7 @@ export function OverlayWindow({
   onClose,
   width = "max-w-[64rem]",
   scrollKey,
+  aside,
   children,
 }: {
   label: string;
@@ -21,6 +22,8 @@ export function OverlayWindow({
   width?: string;
   /** Scrolls back to the top whenever this value changes. */
   scrollKey?: string;
+  /** Steht rechts neben dem Inhalt, zum Beispiel eine Vorschau. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -56,21 +59,24 @@ export function OverlayWindow({
       ref={dialog}
       role="dialog"
       aria-label={label}
-      className={`fixed inset-x-0 top-(--tabs-height) bottom-0 z-40 flex animate-fade flex-col text-fg md:right-(--frame-gap) md:bottom-(--frame-gap) md:left-(--sidebar-width) md:z-10 ${chatSurface}`}
+      className={`fixed inset-x-0 top-(--tabs-height) bottom-0 z-40 flex animate-fade text-fg md:right-(--frame-gap) md:bottom-(--frame-gap) md:left-(--sidebar-width) md:z-10 ${chatSurface}`}
     >
-      <button
-        ref={closeButton}
-        type="button"
-        onClick={onClose}
-        aria-label={t("common.close")}
-        title={t("common.close")}
-        className={windowCloseButton}
-      >
-        <CloseIcon />
-      </button>
-      <div ref={scroller} className="flex-1 overflow-y-auto">
-        <div className={`mx-auto w-full ${width} px-5 pt-14 pb-16 sm:px-10 sm:pt-12`}>{children}</div>
+      <div className="relative flex min-w-0 flex-1 flex-col lg:min-w-(--chat-min-width)">
+        <button
+          ref={closeButton}
+          type="button"
+          onClick={onClose}
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className={windowCloseButton}
+        >
+          <CloseIcon className="h-5 w-5" />
+        </button>
+        <div ref={scroller} className="flex-1 overflow-y-auto">
+          <div className={`mx-auto w-full ${width} px-5 pt-16 pb-16 sm:pt-8 sm:pr-20 sm:pl-11`}>{children}</div>
+        </div>
       </div>
+      {aside}
     </div>
   );
 }

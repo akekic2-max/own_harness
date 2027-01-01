@@ -123,7 +123,7 @@ const de = {
   "apps.empty": "Noch keine Apps verbunden.",
   "apps.connected": "verbunden",
 
-  "panel.resizeAria": "Panelbreite ändern",
+  "panel.resizeAria": "Breite ändern",
   "panel.resizeTitle": "Ziehen zum Ändern der Breite, Doppelklick setzt zurück",
   "panel.close": "Panel schließen",
   "panel.library": "Bibliothek",
@@ -293,7 +293,7 @@ const en: Record<keyof typeof de, string> = {
   "apps.empty": "No apps connected yet.",
   "apps.connected": "connected",
 
-  "panel.resizeAria": "Resize panel",
+  "panel.resizeAria": "Change width",
   "panel.resizeTitle": "Drag to resize, double-click to reset",
   "panel.close": "Close panel",
   "panel.library": "Library",

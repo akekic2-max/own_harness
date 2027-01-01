@@ -22,7 +22,7 @@ export function DocumentFilters({ docs }: { docs: KnowledgeDocumentsState }) {
           onChange={(event) => docs.setDocQuery(event.target.value)}
           placeholder={t("knowledge.documents.search")}
           aria-label={t("knowledge.documents.search")}
-          className="w-full rounded-lg border border-stroke bg-field py-1.5 pr-3 pl-9 text-sm focus-field"
+          className="w-full rounded-lg border border-transparent bg-field py-1.5 pr-3 pl-9 text-sm focus-field"
         />
       </div>
       <div className="flex flex-wrap items-center gap-1">

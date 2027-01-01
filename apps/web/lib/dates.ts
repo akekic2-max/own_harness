@@ -57,3 +57,22 @@ export function formatRelative(value: string, locale: string, now: number = Date
   if (abs < 7 * 86_400_000) return format.format(Math.trunc(diff / 86_400_000), "day");
   return formatDay(value, locale);
 }
+
+const shortFormats = new Map<string, { time: Intl.DateTimeFormat; day: Intl.DateTimeFormat }>();
+
+/** Zeit für eine schmale Liste, in deutscher Zeit: heute die Uhrzeit, sonst Tag und Monat. */
+export function formatShort(value: string, locale: string, now: Date = new Date()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  let formats = shortFormats.get(locale);
+  if (!formats) {
+    const timeZone = "Europe/Berlin";
+    formats = {
+      time: new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }),
+      day: new Intl.DateTimeFormat(locale, { timeZone, day: "numeric", month: "short" }),
+    };
+    shortFormats.set(locale, formats);
+  }
+  const day = formats.day.format(date);
+  return day === formats.day.format(now) ? formats.time.format(date) : day;
+}

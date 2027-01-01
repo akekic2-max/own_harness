@@ -221,6 +221,19 @@ def test_chats_with_a_shared_bot_stay_private(admin: Caller, mia: Caller) -> Non
     assert admin("GET", f"/chats/{own}/messages").status_code == 200
 
 
+def test_bot_list_shows_only_the_own_last_message(admin: Caller, mia: Caller) -> None:
+    admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
+    chat = admin.new_chat("kampagnen")
+    admin("POST", f"/chats/{chat}/messages", json={"content": "Nur für mich"})
+
+    def last_chat(person: Caller) -> object:
+        bots = person("GET", "/agents").json()
+        return next(bot["last_chat"] for bot in bots if bot["id"] == "kampagnen")
+
+    assert last_chat(admin) is not None
+    assert last_chat(mia) is None
+
+
 def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> None:
     admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
     goal = {"title": "Messe", "desired_outcome": "Stand steht", "next_step": "Budget"}

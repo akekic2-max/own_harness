@@ -1,19 +1,13 @@
 import { expect, openApp, rail, sidebar, tabs, test } from "./support/harness";
 
-test("Die Symbolleiste nennt jeden Bereich beim Drüberfahren und öffnet ihn", async ({ page }) => {
+test("Jeder Bereich öffnet sich aus der Leiste links", async ({ page }) => {
   await openApp(page);
   for (const [name, title] of [
     ["Wissen", "Wissen & Marke"],
     ["Ziele", "Ziele"],
     ["Freigaben", "Freigaben"],
   ]) {
-    const button = rail(page).getByRole("button", { name });
-    const label = button.getByText(name, { exact: true });
-    await expect(label).toHaveCSS("opacity", "0");
-    await button.hover();
-    await expect(label).toHaveCSS("opacity", "1");
-
-    await button.click();
+    await rail(page).getByRole("button", { name }).click();
     await expect(page.getByRole("dialog", { name: title })).toBeVisible();
     await expect(tabs(page)).toHaveCount(0);
   }
@@ -24,7 +18,7 @@ test("Die Symbolleiste nennt jeden Bereich beim Drüberfahren und öffnet ihn", 
 
 test("Die Sprache wechselt sofort und bleibt nach dem Neuladen", async ({ page }) => {
   await openApp(page);
-  await rail(page).getByRole("button", { name: "Einstellungen", exact: true }).click();
+  await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
   await page.getByRole("button", { name: "Darstellung" }).click();
   await page.getByRole("button", { name: "Englisch" }).click();
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();

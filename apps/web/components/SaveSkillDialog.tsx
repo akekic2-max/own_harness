@@ -10,7 +10,7 @@ import { StatusLine } from "./goals/StatusLine";
 import { dialogBackdrop } from "./ui";
 
 const EMPTY: SkillDraft = { title: "", description: "", steps: "" };
-const field = "w-full rounded-lg border border-stroke bg-field px-3 py-2 text-sm focus-field";
+const field = "w-full rounded-lg border border-transparent bg-field px-3 py-2 text-sm focus-field";
 
 /** Turn a chat into a skill: the AI drafts it, the person checks it, then the bot has it. */
 export function SaveSkillDialog({
@@ -87,16 +87,16 @@ export function SaveSkillDialog({
         aria-modal="true"
         aria-label={t("chat.skill.save")}
         tabIndex={-1}
-        className="relative flex max-h-full w-full max-w-xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none"
+        className="relative flex max-h-full w-full max-w-xl animate-rise flex-col overflow-hidden rounded-3xl bg-raised shadow-dialog outline-none"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-stroke px-5 py-4">
+        <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
           <h2 className="text-base font-semibold">{t("chat.skill.save")}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("chat.close")}
             title={t("chat.close")}
-            className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
+            className="-mr-1.5 flex h-10 w-10 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
           </button>
@@ -152,7 +152,7 @@ export function SaveSkillDialog({
           )}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-stroke bg-card px-5 py-3">
+        <footer className="flex items-center justify-end gap-2 px-5 py-3">
           <button type="button" onClick={onClose} className="btn-secondary">
             {saved ? t("chat.close") : t("chat.cancel")}
           </button>

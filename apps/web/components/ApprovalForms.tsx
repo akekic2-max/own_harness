@@ -6,7 +6,7 @@ import { isValidEdit } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
 
 const textField =
-  "w-full resize-y rounded-lg border border-stroke bg-field px-3 py-2 text-sm focus-field";
+  "w-full resize-y rounded-lg border border-transparent bg-field px-3 py-2 text-sm focus-field";
 
 /** Change the details of a paused action; only what really changed is sent. */
 export function EditForm({

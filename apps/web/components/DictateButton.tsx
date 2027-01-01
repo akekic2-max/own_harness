@@ -16,7 +16,7 @@ export function DictateButton({ status, onClick }: { status: DictationStatus; on
       aria-label={label}
       aria-pressed={recording}
       title={label}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full disabled:animate-pulse ${
+      className={`flex h-10 w-10 [&>svg]:size-5 shrink-0 items-center justify-center rounded-full disabled:animate-pulse ${
         recording ? "bg-danger/15 text-danger" : "text-fg-muted hover:bg-hover hover:text-fg"
       }`}
     >

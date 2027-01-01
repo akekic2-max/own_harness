@@ -47,7 +47,7 @@ export function SkillsTab({ agent }: { agent: Agent }) {
           <p className="text-sm text-fg-muted">{t("agent.skills.empty")}</p>
         )}
         {skills && skills.length > 0 && (
-          <ul className="divide-y divide-stroke overflow-hidden rounded-xl border border-stroke">
+          <ul className="overflow-hidden rounded-2xl surface">
             {skills.map((skill) => {
               const expanded = open === skill.name;
               return (
@@ -67,7 +67,7 @@ export function SkillsTab({ agent }: { agent: Agent }) {
                           </span>
                         )}
                       </span>
-                      <span className="block text-[0.8125rem] font-medium text-fg-muted">{skill.description}</span>
+                      <span className="block text-xs font-medium text-fg-muted">{skill.description}</span>
                     </span>
                     <ChevronIcon
                       className={`mt-1 h-4 w-4 shrink-0 text-fg-muted transition-transform ${

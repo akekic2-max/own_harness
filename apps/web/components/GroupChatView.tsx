@@ -4,12 +4,11 @@ import { useEffect, useRef } from "react";
 import type { Agent, Group } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { GroupViewMessage } from "@/lib/useGroups";
-import { Avatar, AvatarStack } from "./Avatar";
-import { MessageMedia } from "./ChatView";
+import { Avatar, AvatarPair, AvatarStack } from "./Avatar";
+import { ChatHeader } from "./ChatHeader";
+import { botBubble, MessageMedia, ownBubble } from "./ChatView";
 import { GroupComposer } from "./GroupComposer";
-import { MenuIcon, PanelIcon } from "./Icons";
 import { Markdown, MentionText } from "./Markdown";
-import { mobileHeader, panelOpenButton } from "./ui";
 
 type Props = {
   group: Group;
@@ -33,7 +32,7 @@ type Props = {
  * spricht.
  */
 export function GroupChatView(props: Props) {
-  const { group, agents, messages, loading, streaming, panelOpen } = props;
+  const { group, agents, messages, loading, streaming } = props;
   const { t } = useT();
   const members = group.members
     .map((id) => agents.find((agent) => agent.id === id))
@@ -47,41 +46,23 @@ export function GroupChatView(props: Props) {
 
   return (
     <>
-      <header className={mobileHeader}>
-        <button type="button" aria-label={t("chat.group.menu")} onClick={props.onOpenMenu}>
-          <MenuIcon className="h-5 w-5" />
-        </button>
-        <button
-          type="button"
-          aria-label={t("chat.group.toggleBots")}
-          aria-pressed={panelOpen}
-          onClick={props.onTogglePanel}
-          className="flex min-w-0 items-center gap-2 text-sm font-medium"
-        >
-          <AvatarStack agents={members} size="xs" max={3} />
-          <span className="truncate">{group.title}</span>
-        </button>
-      </header>
+      <ChatHeader
+        figure={<AvatarPair agents={members} />}
+        title={group.title}
+        text={members.map((agent) => agent.name).join(", ")}
+        openLabel={t("chat.group.toggleBots")}
+        onOpen={props.onTogglePanel}
+        opened={props.panelOpen}
+        onOpenMenu={props.onOpenMenu}
+      />
 
-      {!panelOpen && (
-        <button
-          type="button"
-          aria-label={t("chat.group.toggleBots")}
-          title={t("chat.group.toggleBots")}
-          onClick={props.onTogglePanel}
-          className={panelOpenButton}
-        >
-          <PanelIcon />
-        </button>
-      )}
-
-      <div className="min-h-0 flex-1 overflow-y-auto md:pt-12 md:[mask-image:linear-gradient(to_bottom,transparent_0.5rem,black_3.75rem)]">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {loading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("chat.loading")}</p>
         ) : messages.length === 0 ? (
           <EmptyState group={group} members={members} />
         ) : (
-          <div className="mx-auto w-full max-w-(--chat-width) space-y-7 px-5 py-8">
+          <div className="mx-auto w-full max-w-(--chat-width) space-y-5 px-5 py-6">
             {messages.map((message) => (
               <MessageItem key={message.key} message={message} agents={agents} />
             ))}
@@ -124,7 +105,7 @@ function EmptyState({ group, members }: { group: Group; members: Agent[] }) {
     <div className="mx-auto flex h-full w-full max-w-(--chat-width) flex-col items-center justify-center gap-5 px-4 text-center">
       <AvatarStack agents={members} size="md" max={5} />
       <div>
-        <h1 className="text-3xl font-semibold">{group.title}</h1>
+        <h1 className="text-3xl font-bold">{group.title}</h1>
         <p className="mt-2 text-fg-muted">{t("chat.group.emptyHint")}</p>
       </div>
     </div>
@@ -146,7 +127,7 @@ function MessageItem({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-[1.25rem] bg-active px-4 py-2.5 text-[0.9375rem] leading-relaxed">
+        <div className={ownBubble}>
           <MentionText text={message.content} />
         </div>
       </div>
@@ -168,17 +149,17 @@ function MessageItem({
         {message.pending && !message.content && !message.error ? (
           <TypingIndicator name={name} />
         ) : (
-        <div className="rounded-2xl rounded-tl-md border border-stroke bg-card px-4 py-3 leading-relaxed">
-          {message.content && <Markdown text={message.content} highlightMentions />}
-          {message.agent_id && message.media && message.media.length > 0 && (
-            <MessageMedia agentId={message.agent_id} items={message.media} />
-          )}
-          {message.error && (
-            <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-              {message.error}
-            </p>
-          )}
-        </div>
+          <div className={botBubble}>
+            {message.content && <Markdown text={message.content} highlightMentions />}
+            {message.agent_id && message.media && message.media.length > 0 && (
+              <MessageMedia agentId={message.agent_id} items={message.media} />
+            )}
+            {message.error && (
+              <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
+                {message.error}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

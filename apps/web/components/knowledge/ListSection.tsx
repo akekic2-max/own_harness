@@ -75,7 +75,7 @@ export function ListSection<Item>({
       {error && <div className="mt-3"><ErrorCard onRetry={onRetry}>{error}</ErrorCard></div>}
       {!items && !error && <p className="mt-3 text-sm text-fg-muted">{t("knowledge.shared.loading")}</p>}
       {items?.length === 0 && <p className="mt-3 text-sm text-fg-subtle">{empty}</p>}
-      {shown.length > 0 && <ul className="mt-2 divide-y divide-stroke">{shown.map(children)}</ul>}
+      {shown.length > 0 && <ul className="mt-2">{shown.map(children)}</ul>}
       <div className="-mx-3 mt-1 flex flex-wrap gap-1 empty:hidden">
         {hidden > 0 && (
           <button type="button" onClick={() => setAll(true)} className={quietButton}>
@@ -89,7 +89,7 @@ export function ListSection<Item>({
 }
 
 export const quietButton =
-  "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50";
+  "btn-quiet";
 
 /** One row: a title and, if needed, one line about it. A click opens the rest right below. */
 export function ListRow({

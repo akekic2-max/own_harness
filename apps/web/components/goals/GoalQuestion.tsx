@@ -36,7 +36,7 @@ export function GoalQuestion({
   return (
     <form
       onSubmit={(event) => void send(event)}
-      className="tint-card rounded-3xl px-5 py-6 sm:px-7"
+      className="surface rounded-3xl px-5 py-6 sm:px-7"
     >
       <h2 className="text-sm text-fg-muted">{t("goals.question.title", { name: goal.agent_name })}</h2>
       <div className="mt-1 text-lg leading-snug font-semibold">
@@ -49,7 +49,7 @@ export function GoalQuestion({
         maxLength={2000}
         placeholder={t("goals.question.placeholder")}
         aria-label={t("goals.question.placeholder")}
-        className="mt-4 w-full resize-y rounded-xl border border-stroke bg-field px-3.5 py-2.5 text-sm focus-field"
+        className="mt-4 w-full resize-y rounded-xl border border-transparent bg-field px-3.5 py-2.5 text-sm focus-field"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={!answer.trim() || sending} className="btn-primary">
