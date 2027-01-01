@@ -87,19 +87,21 @@ export function useRuns<M>(source: Source<M>) {
   const open = useCallback(
     async (id: string): Promise<void> => {
       const controller = new AbortController();
-      const before = latest.current[id]?.controller;
+      const previous = latest.current[id]?.controller;
       // Inzwischen kann hier eine andere Antwort begonnen haben. Die bleibt dann stehen.
       const replaced = () => {
         const now = latest.current[id]?.controller;
-        return controller.signal.aborted || (now !== undefined && now !== before && now !== controller);
+        return controller.signal.aborted || (now !== undefined && now !== previous && now !== controller);
       };
       const { stored, follow, begin } = current.current;
       try {
+        // Der Verlauf kommt vor der Antwort. Andersherum könnte die Antwort inzwischen fertig und schon darin
+        // gespeichert sein, und sie stünde kurz doppelt da.
+        const before = await stored(id);
         await follow(id, controller.signal, async () => {
-          const messages = begin(await stored(id));
           // Sonst schriebe diese Verbindung zusätzlich in den Verlauf der anderen.
           if (replaced()) controller.abort();
-          else start(id, messages, controller);
+          else start(id, begin(before), controller);
         });
       } catch (failure) {
         if (!replaced() && failure instanceof ConnectionLost) return open(id);

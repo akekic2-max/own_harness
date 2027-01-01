@@ -35,7 +35,9 @@ test("Eine Mitteilung erscheint und öffnet den richtigen Chat", async ({ page, 
   await client.send("ServiceWorker.enable");
   await page.evaluate(async () => {
     await navigator.serviceWorker.register("/notifications.js");
-    await navigator.serviceWorker.ready;
+    // „ready“ meldet sich schon, während er noch startet. Eine Mitteilung ginge dann verloren.
+    const { active } = await navigator.serviceWorker.ready;
+    while (active!.state !== "activated") await new Promise((resolve) => setTimeout(resolve, 20));
   });
   const note = {
     title: "Kampagnen-Agent",
