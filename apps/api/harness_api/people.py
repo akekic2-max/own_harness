@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import sqlite3
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -79,6 +80,18 @@ def hash_code(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
+def new_access_code() -> str:
+    """Return a code nobody can guess."""
+    return secrets.token_urlsafe(24)
+
+
+# Das Einlösen einer Einladung (invitations.py) braucht das in derselben Transaktion, darum kommt
+# die offene Datenbank von außen.
+def set_code_hash(db: sqlite3.Connection, person_id: str, value: str | None) -> None:
+    """Let a person in with a new code, or lock them out with None."""
+    db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
+
+
 # Der Admin steht nicht in der Tabelle der Personen: Sein Code kommt aus der Einrichtung des
 # Servers, sein Name von dort oder aus der Oberfläche. Auf dem eigenen Gerät gibt es nur ihn und
 # keinen Code.
@@ -133,7 +146,7 @@ class People:
 
     def new_phone_code(self) -> None:
         """Replace the code for phones; the ones connected so far are locked out."""
-        self.phone_code = secrets.token_urlsafe(24)
+        self.phone_code = new_access_code()
         with open_database(self.path) as db:
             db.execute("INSERT OR REPLACE INTO phone_code VALUES (1, ?)", (self.phone_code,))
 
@@ -143,7 +156,7 @@ class People:
         """Replace the code of a person on a server and return the new one."""
         if not person.is_host:
             return self.new_code(person.id)
-        code = secrets.token_urlsafe(24)
+        code = new_access_code()
         self.admin_hash = hash_code(code)
         with open_database(self.path) as db:
             db.execute(
@@ -189,6 +202,10 @@ class People:
             rows = db.execute("SELECT id, name, admin FROM people ORDER BY created_at").fetchall()
         return [Person(person_id, name, bool(admin)) for person_id, name, admin in rows]
 
+    def member(self, person_id: str) -> Person | None:
+        """Return an invited person."""
+        return next((person for person in self.members() if person.id == person_id), None)
+
     # Wer den Server eingerichtet hat, steht nicht in der Tabelle und bleibt immer Admin. So kann
     # sich niemand versehentlich selbst aussperren.
     def set_admin(self, person_id: str, *, admin: bool) -> None:
@@ -209,19 +226,24 @@ class People:
         """Whether this person's code still works."""
         return person_id in self._hashes()
 
-    def invite(self, name: str) -> tuple[Person, str]:
-        """Add a person; the code is returned once and only its hash is kept."""
+    def add(self, name: str) -> Person:
+        """Add a person who has no access yet."""
         person = Person(uuid.uuid4().hex, name)
         with open_database(self.path) as db:
             db.execute(
                 "INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)",
                 (person.id, person.name, datetime.now(UTC).isoformat()),
             )
+        return person
+
+    def invite(self, name: str) -> tuple[Person, str]:
+        """Add a person; the code is returned once and only its hash is kept."""
+        person = self.add(name)
         return person, self.new_code(person.id)
 
     def new_code(self, person_id: str) -> str:
         """Replace a person's code; the old one stops working."""
-        code = secrets.token_urlsafe(24)
+        code = new_access_code()
         self._set_hash(person_id, hash_code(code))
         return code
 
@@ -255,7 +277,7 @@ class People:
     # „None“ sperrt die Person, ein neuer Wert ersetzt ihren alten Code.
     def _set_hash(self, person_id: str, value: str | None) -> None:
         with open_database(self.path) as db:
-            db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
+            set_code_hash(db, person_id, value)
 
     # --- Wem was gehört ---
 

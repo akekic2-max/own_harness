@@ -1,5 +1,12 @@
 import { api } from "./api";
-import { connection, isOpenedRemotely, ownUrl, saveConnection, type AgentConnection } from "./connection";
+import {
+  connection,
+  INVITATION_PREFIX,
+  isOpenedRemotely,
+  ownUrl,
+  saveConnection,
+  type AgentConnection,
+} from "./connection";
 import { forgetAside, moveTo } from "./perPc";
 
 /** Ein PC oder Server, auf dem eigene Bots laufen. Ohne Namen ist es der PC, an dem man sitzt. */
@@ -58,10 +65,17 @@ export function switchTo({ name: _name, ...next }: Pc) {
   window.location.reload();
 }
 
+/** Ein kurzer Code und eine Einladung gelten nur einmal. Dafür gibt es den richtigen Zugangscode. */
+export async function accessCode(url: string, code: string): Promise<string> {
+  const isShort = code.length === CODE_LENGTH && /^\d+$/.test(code);
+  if (isShort) return (await api.pair(url, code)).access_code;
+  if (code.startsWith(INVITATION_PREFIX)) return (await api.join(url, code)).access_code;
+  return code;
+}
+
 /** Prüft den Zugang und merkt sich den PC. Kommt einer schon vor, gilt der neue Name und Zugangscode. */
 export async function addPc(name: string, url: string, code: string): Promise<Pc> {
-  const isShort = code.length === CODE_LENGTH && /^\d+$/.test(code);
-  const access = isShort ? (await api.pair(url, code)).access_code : code;
+  const access = await accessCode(url, code);
   const { file_token } = await api.setup({ url, code: access });
   const pc = { name, url, code: access, fileToken: file_token };
   savePcs([...listPcs().filter((known) => known.url !== url), pc]);

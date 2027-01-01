@@ -9,8 +9,11 @@ const RETRY_MS = 2000;
 
 // apps/device/harness_device/window.py startet das Fenster und gibt beides mit: den Befehl
 // hinter dem Symbol im Startmenü und die Adresse der Oberfläche. Auf dem Mac macht das macApp.js.
-const [openCommand, address] = process.argv.slice(-2);
-const { origin } = new URL(address);
+const openCommand = process.argv.at(-2);
+let address = process.argv.at(-1);
+const { protocol } = new URL(address);
+// Nur ein Server ist über https erreichbar. Dann läuft auf diesem Gerät kein Agent, siehe server_app.py.
+const isOnServer = protocol === "https:";
 // Nur Windows liest „.ico“. Auf dem Mac kommt das Symbol aus der App selbst.
 const icon = join(
   import.meta.dirname,
@@ -76,7 +79,7 @@ function keepLinksOutside(contents) {
     });
   });
   contents.on("will-navigate", (event) => {
-    if (new URL(event.url).origin === origin) return;
+    if (new URL(event.url).origin === new URL(address).origin) return;
     event.preventDefault();
     openOutside(event.url);
   });
@@ -108,15 +111,20 @@ const windowActions = {
 ipcMain.on("window-button", (_event, action) => windowActions[action]());
 
 // Antwortet die Oberfläche nicht, steht das im Fenster. Sobald sie da ist, erscheint sie von selbst.
+// Startet nur die Oberfläche eines Servers neu, antwortet Tailscale an ihrer Stelle mit einem Fehler ab 500.
 function retryUntilLoaded(contents) {
+  const showOffline = () => {
+    void contents.loadFile(join(import.meta.dirname, "offline.html"), { hash: isOnServer ? "server" : "" });
+    setTimeout(() => {
+      if (!contents.isDestroyed()) void contents.loadURL(address).catch(() => {});
+    }, RETRY_MS);
+  };
+  contents.on("did-navigate", (_event, _url, status) => status >= 500 && showOffline());
   contents.on("did-fail-load", (_event, code, _text, failedUrl, isMainFrame) => {
     const cancelled = code === -3;
     // Fehlt nach mehreren Updates auch die Hinweisseite, gibt es nichts mehr zu zeigen.
     if (!isMainFrame || cancelled || failedUrl.startsWith("file:")) return;
-    void contents.loadFile(join(import.meta.dirname, "offline.html"));
-    setTimeout(() => {
-      if (!contents.isDestroyed()) void contents.loadURL(address).catch(() => {});
-    }, RETRY_MS);
+    showOffline();
   });
 }
 
@@ -133,10 +141,25 @@ async function isAnswering() {
   return (await window?.webContents.executeJavaScript(script).catch(() => false)) ?? false;
 }
 
-app.on("second-instance", showWindow);
+// Ein neuer Einladungslink kommt an, während das Fenster mit dem alten offen ist. Ändert sich nur der Teil hinter
+// „#“, lädt die Seite nicht von selbst neu. Aus process.argv startet das Fenster nach einem Update wieder.
+async function openAddress(next) {
+  if (next === address || !window) return;
+  const page = (url) => url.split("#")[0];
+  const staysOnPage = page(window.webContents.getURL()) === page(next);
+  address = process.argv[process.argv.length - 1] = next;
+  await window.webContents.loadURL(address).catch(() => {});
+  // Nur dann: Eine frisch geladene Seite löst die Einladung schon ein, und die gilt nur einmal.
+  if (staysOnPage) window.webContents.reload();
+}
+
+app.on("second-instance", (_event, _argv, _folder, given) => {
+  showWindow();
+  void openAddress(given.address);
+});
 app.on("activate", showWindow);
 app.on("window-all-closed", () => app.quit());
-if (app.requestSingleInstanceLock()) {
+if (app.requestSingleInstanceLock({ address })) {
   void app.whenReady().then(createWindow);
   void restartAfterUpdate(isAnswering);
 } else app.quit();

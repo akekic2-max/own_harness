@@ -12,6 +12,8 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { ChatHeader, PhoneBackButton } from "@/components/ChatHeader";
 import { ChatHistory } from "@/components/ChatHistory";
 import { ChatView } from "@/components/ChatView";
+import { ColleagueSidebar, type ColleagueArea } from "@/components/colleagues/ColleagueSidebar";
+import { ColleagueWindow } from "@/components/colleagues/ColleagueWindow";
 import { Composer } from "@/components/Composer";
 import { needsPerson } from "@/components/goals/groups";
 import { GoalsWindow } from "@/components/GoalsWindow";
@@ -24,6 +26,7 @@ import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsWindow, type SettingsTab } from "@/components/SettingsWindow";
 import { Sidebar } from "@/components/Sidebar";
+import { SidebarFooter } from "@/components/SidebarFooter";
 import { WORK_SIZE, SidePane } from "@/components/SidePane";
 import { TabAction, TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
@@ -36,6 +39,7 @@ import { draftKeyOf } from "@/lib/drafts";
 import { useT } from "@/lib/i18n";
 import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
+import { useColleagues } from "@/lib/useColleagues";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
 import { useBackButton } from "@/lib/useBackButton";
@@ -61,6 +65,11 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
+  // Der Workspace einer anderen Person, den man sich gerade ansieht. Der eigene Chat bleibt darunter liegen.
+  const colleagues = useColleagues();
+  const { visited } = colleagues;
+  // Das Ziel, mit dem sich „Ziele“ öffnet, wenn man es in einem fremden Workspace antippt.
+  const [openGoal, setOpenGoal] = useState<string>();
   // Ein Eintrag je wartendem Ziel: der Bot, zu dem es gehört.
   const [waitingGoals, setWaitingGoals] = useState<string[]>([]);
   // Ein angefangener Bot bleibt erhalten, wenn man zwischendurch woanders nachsieht.
@@ -138,13 +147,14 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   }, [working, ws.refreshAgents]);
 
   // Wechselt den Bereich und bringt dabei auf den neuesten Stand, was der alte verändert haben kann.
-  const showArea = (next: Area | null) => {
+  const showArea = (next: Area | null, goal?: string) => {
     if (area === "agent" || area === "goals") refreshWaitingGoals();
     // Der Chat dahinter zeigt sonst noch die Karte, über die gerade entschieden wurde.
     if (area === "approvals") {
       if (ws.chatId && approvals.runs[ws.chatId]) ws.reloadChat(ws.chatId);
       approvals.clearFinished();
     }
+    setOpenGoal(goal);
     setArea(next);
   };
   const closeArea = () => showArea(null);
@@ -180,6 +190,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   // Macht den Chat frei, der unter den Bereichen, den Apps und auf dem Handy unter der Liste liegt.
   const showChatArea = () => {
     closeArea();
+    colleagues.visit(null);
     setToolsOpen(false);
     setLibraryOpen(false);
     setHomeOpen(false);
@@ -224,7 +235,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
   if (!ws.agent || !chatReady) return <LoadingScreen />;
   const agent = ws.agent;
   // Die Tabs gehören zu den Chats. Ist etwas anderes offen, sind sie solange weg.
-  const showTabs = !area && !toolsOpen && !newGroupOpen && !tourOpen;
+  const showTabs = !area && !visited && !toolsOpen && !newGroupOpen && !tourOpen;
   const activeGroup = toolsOpen ? null : groups.group;
   // Jeder Tab behält seine angefangene Nachricht, getrennt je Bot oder Gruppe.
   const draftKey = draftKeyOf(tabs.active, activeGroup?.id ?? agent.id);
@@ -299,6 +310,34 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     showArea(next);
   };
 
+  // Der Wechsel schließt auch, was gerade offen ist. Sonst läge es über dem anderen Workspace.
+  const visit = (id: string | null) => {
+    closeArea();
+    colleagues.visit(id);
+  };
+  const openBot = (id: string) => {
+    showChatArea();
+    selectAgent(id);
+  };
+  // Eine Freigabe kann ganz neu oder gerade zurückgezogen sein. Darum zählt hier nur die frische Liste der Bots.
+  const openColleagueBot = async (id: string) => {
+    const bots = await ws.refreshAgents();
+    if (bots?.some((bot) => bot.id === id)) openBot(id);
+    else void colleagues.refresh();
+  };
+  const footer = (
+    <SidebarFooter
+      colleagues={colleagues}
+      onVisit={visit}
+      onInvite={() => {
+        setSettingsTab("team");
+        showArea("settings");
+      }}
+      onOpenSettings={() => showArea("settings")}
+      inSettings={area === "settings"}
+    />
+  );
+
   return (
     <WorkingAgents value={working}>
       <div className="flex h-dvh" style={showTabs ? undefined : withoutTabs}>
@@ -306,50 +345,57 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
         <div
           className={`${homeOpen ? "fixed inset-0 z-20 flex" : "hidden"} bg-chrome md:static md:flex md:shrink-0`}
         >
-          <Sidebar
-            current={currentNavArea(area, toolsOpen)}
-            waitingGoals={waitingGoals.length}
-            pendingApprovals={approvals.open.length}
-            onOpen={openNavArea}
-            onOpenSettings={() => showArea("settings")}
-            inSettings={area === "settings"}
-            items={listConversations(ws.agents, groups.groups, waitingBots)}
-            agents={ws.agents}
-            // Auf dem Handy ist die Liste ein eigener Bildschirm, dort ist gerade nichts offen.
-            currentKey={phone ? null : currentKey}
-            revealKey={currentKey}
-            agentName={agent.name}
-            chats={ws.chats}
-            onSelectAgent={(id) => {
-              showChatArea();
-              selectAgent(id);
-            }}
-            onSelectChat={openChat}
-            onSelectGroup={(id) => {
-              showChatArea();
-              void groups.open(id);
-            }}
-            onNewGroup={() => setNewGroupOpen(true)}
-            onRenameGroup={renameGroup}
-            onDeleteGroup={deleteGroup}
-            onNewAgent={() => {
-              setNewBotStarted(true);
-              showArea("new");
-            }}
-            onEditAgent={(id) => {
-              selectAgent(id);
-              showArea("agent");
-            }}
-            onDeleteAgent={(bot) => {
-              if (!window.confirm(t("agent.general.deleteConfirm", { name: bot.name }))) return;
-              void deleteAgent(bot.id)
-                .then(() => {
-                  // Das offene Fenster würde sonst zum nächsten Bot springen.
-                  if (area === "agent" && bot.id === agent.id) closeArea();
-                })
-                .catch(showError);
-            }}
-          />
+          {visited ? (
+            <ColleagueSidebar
+              workspace={visited}
+              current={currentColleagueArea(area)}
+              onOpen={(next) => showArea(next === "overview" ? null : next)}
+              onOpenChat={(id) => void openColleagueBot(id)}
+              onBack={() => visit(null)}
+              footer={footer}
+            />
+          ) : (
+            <Sidebar
+              current={currentNavArea(area, toolsOpen)}
+              waitingGoals={waitingGoals.length}
+              pendingApprovals={approvals.open.length}
+              onOpen={openNavArea}
+              footer={footer}
+              items={listConversations(ws.agents, groups.groups, waitingBots)}
+              agents={ws.agents}
+              // Auf dem Handy ist die Liste ein eigener Bildschirm, dort ist gerade nichts offen.
+              currentKey={phone ? null : currentKey}
+              revealKey={currentKey}
+              agentName={agent.name}
+              chats={ws.chats}
+              onSelectAgent={openBot}
+              onSelectChat={openChat}
+              onSelectGroup={(id) => {
+                showChatArea();
+                void groups.open(id);
+              }}
+              onNewGroup={() => setNewGroupOpen(true)}
+              onRenameGroup={renameGroup}
+              onDeleteGroup={deleteGroup}
+              onNewAgent={() => {
+                setNewBotStarted(true);
+                showArea("new");
+              }}
+              onEditAgent={(id) => {
+                selectAgent(id);
+                showArea("agent");
+              }}
+              onDeleteAgent={(bot) => {
+                if (!window.confirm(t("agent.general.deleteConfirm", { name: bot.name }))) return;
+                void deleteAgent(bot.id)
+                  .then(() => {
+                    // Das offene Fenster würde sonst zum nächsten Bot springen.
+                    if (area === "agent" && bot.id === agent.id) closeArea();
+                  })
+                  .catch(showError);
+              }}
+            />
+          )}
         </div>
         {/* Verdeckt ihn auf dem Handy die Liste, soll der Chat auch für Vorleseprogramme weg sein. */}
         <div
@@ -557,9 +603,17 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
             onOpenKnowledge={() => showArea("knowledge")}
           />
         )}
+        {visited && !area && (
+          <ColleagueWindow
+            workspace={visited}
+            onOpenChat={(id) => void openColleagueBot(id)}
+            onOpenGoal={(slug) => showArea("goals", slug)}
+            onClose={() => visit(null)}
+          />
+        )}
         {!tourOpen && area === "knowledge" && <KnowledgeWindow agents={ws.agents} onClose={closeArea} />}
         {!tourOpen && area === "goals" && (
-          <GoalsWindow agents={ws.agents} onClose={closeArea} onWaiting={setWaitingGoals} />
+          <GoalsWindow agents={ws.agents} openSlug={openGoal} onClose={closeArea} onWaiting={setWaitingGoals} />
         )}
         {!tourOpen && area === "approvals" && (
           <ApprovalsWindow
@@ -636,6 +690,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
       </div>
     </WorkingAgents>
   );
+}
+
+/** Was links markiert ist, solange man einen fremden Workspace ansieht. */
+function currentColleagueArea(area: Area | null): ColleagueArea | null {
+  if (area === null) return "overview";
+  return area === "goals" || area === "knowledge" ? area : null;
 }
 
 /**

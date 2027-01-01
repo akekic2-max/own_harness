@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { renderSVG } from "uqr";
 import { api, type AgentError, type PhoneAccess } from "@/lib/api";
 import { connectTo } from "@/lib/connect";
-import { connection, isOpenedRemotely, phoneLink, saveConnection } from "@/lib/connection";
+import { connection, isAppWindow, isOpenedRemotely, phoneLink, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { ProblemNote } from "./ProblemNote";
 import { settingsHeading } from "./ui";
@@ -15,7 +15,7 @@ export function PhoneTab() {
   return (
     <div className="space-y-4">
       <h3 className={settingsHeading}>{t("onboarding.phone.tab")}</h3>
-      {isOpenedRemotely() ? <Install /> : <Connect />}
+      {isOpenedRemotely() && !isAppWindow() ? <Install /> : <Connect />}
     </div>
   );
 }

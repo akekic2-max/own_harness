@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { UpDownIcon } from "./Icons";
+import { Initial } from "./Initial";
 import { useFloatingMenu } from "./useFloatingMenu";
 
 /**
@@ -26,9 +27,7 @@ export function AccountMenu(props: {
         aria-expanded={open}
         className="flex h-12 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1.5 pl-1 text-left hover:bg-hover aria-expanded:bg-picked-area"
       >
-        <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full bg-profile text-sm font-semibold text-on-badge">
-          {props.name.charAt(0).toUpperCase()}
-        </span>
+        <Initial name={props.name} className="h-8.5 w-8.5 text-sm" />
         <span className="min-w-0">
           <span className="block truncate text-base leading-tight font-medium">{props.name}</span>
           <span className="block truncate text-xs text-fg-muted">{props.subline}</span>

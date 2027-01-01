@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
-import { connectFromLink } from "@/lib/connect";
+import { connectFromLink, joinFromLink } from "@/lib/connect";
 import { api, isLockedOut, type Agent, type Provider } from "@/lib/api";
 import {
   isOpenedRemotely,
@@ -116,8 +116,10 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
 
   const start = useCallback(async () => {
     try {
-      // Auf dem Handy ist die Einrichtung längst erledigt, dort fehlt höchstens der Zugangscode.
+      // Auf dem Handy ist die Einrichtung längst erledigt, dort fehlt höchstens der Zugangscode. Wer eingeladen
+      // wurde, bekommt ihn hier und richtet danach den eigenen Workspace ein.
       if (isOpenedRemotely()) {
+        await joinFromLink();
         if ((await connectFromLink()) || savedConnection()) await check();
         else setStep("connect");
         return;
@@ -208,10 +210,12 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
       </div>
     );
   }
+  // Wer eingeladen wurde, kommt in eine bestehende Firma und richtet dort den eigenen Workspace ein.
+  const texts = me?.team && !me.is_admin ? "workspace" : "bot";
   return (
     <StepCard
-      title={t("onboarding.bot.title", { name: me?.name ?? "" })}
-      text={t("onboarding.bot.text")}
+      title={t(`onboarding.${texts}.title`, { name: me?.name ?? "" })}
+      text={t(`onboarding.${texts}.text`)}
     >
       <button className="btn-primary" onClick={() => setCreating(true)}>
         {t("onboarding.bot.create")}

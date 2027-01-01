@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from harness_api.invitations import Invitations
 from harness_api.people import People, Person
 from harness_api.profiles import AgentProfile
 
@@ -35,27 +36,37 @@ class SharedWith(BaseModel):
     person_ids: list[str] = Field(max_length=200)
 
 
+def found_or_404(person: Person | None) -> Person:
+    """Return the person, or say that there is none."""
+    if person is None:
+        raise HTTPException(404, "Person nicht gefunden")
+    return person
+
+
 def people_router(
-    people: People, profiles: Mapping[str, AgentProfile], bot_name: Callable[[str], str]
+    people: People,
+    invitations: Invitations,
+    profiles: Mapping[str, AgentProfile],
+    bot_name: Callable[[str], str],
 ) -> APIRouter:
     """Build the routes; `Permissions` lets only the admin in."""
     router = APIRouter(prefix="/api/people")
 
     # Holt eine Person aus dem Team oder meldet, dass es sie nicht gibt.
     def member_or_404(person_id: str) -> Person:
-        for person in people.members():
-            if person.id == person_id:
-                return person
-        raise HTTPException(404, "Person nicht gefunden")
+        return found_or_404(people.member(person_id))
 
-    # „active“ heißt: Die Person hat einen gültigen Zugangscode und ist nicht gesperrt.
+    # „active“ heißt: Die Person hat einen gültigen Zugangscode und ist nicht gesperrt. „invited“:
+    # Ihr Einladungslink gilt noch.
     @router.get("")
     def list_people() -> list[dict[str, object]]:
+        invited = invitations.invited()
         return [
             {
                 "id": item.id,
                 "name": item.name,
                 "active": people.has_access(item.id),
+                "invited": item.id in invited,
                 "admin": item.is_admin,
             }
             for item in people.members()
@@ -75,6 +86,7 @@ def people_router(
     @router.post("/{person_id}/code")
     def new_code(person_id: str) -> dict[str, str]:
         person = member_or_404(person_id)
+        invitations.withdraw(person_id)
         return {"id": person.id, "name": person.name, "code": people.new_code(person_id)}
 
     # Ein weiterer Admin darf alles, was hier der erste darf: auch Ziele starten, Personen einladen
@@ -84,10 +96,12 @@ def people_router(
         member_or_404(person_id)
         people.set_admin(person_id, admin=body.admin)
 
-    # Sperrt den Zugang. Bots und Chats der Person bleiben erhalten.
+    # Sperrt den Zugang, auch einen offenen Einladungslink. Bots und Chats der Person bleiben
+    # erhalten.
     @router.delete("/{person_id}", status_code=204)
     def lock(person_id: str) -> None:
         member_or_404(person_id)
+        invitations.withdraw(person_id)
         people.lock(person_id)
 
     # Der Admin sieht Name und Besitzer aller Bots, aber keine fremden Chats.

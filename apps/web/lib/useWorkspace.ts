@@ -113,9 +113,12 @@ export function useWorkspace() {
     if (selectedAgent.current === id) setChats(list);
   }, []);
 
-  // Holt die Bots neu, damit die Liste links ihre letzte Nachricht kennt. Scheitert das, bleibt die alte.
+  // Holt die Bots neu, damit die Liste links ihre letzte Nachricht kennt. Scheitert das, bleibt die alte
+  // und die Antwort ist „null“.
   const refreshAgents = useCallback(async () => {
-    await api.agents().then(setAgents, () => {});
+    const list = await api.agents().catch(() => null);
+    if (list) setAgents(list);
+    return list;
   }, [language]);
 
   // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.

@@ -249,8 +249,9 @@ show_result() {
   echo "  Zugangscode: $(sed -n 's/^HARNESS_ACCESS_CODE=//p' "$CONFIG")"
   echo
   if [ -n "$PHONE_URL" ]; then
-    echo "Fürs Handy: $PHONE_URL"
-    echo "Am einfachsten geht es mit dem QR-Code in den Einstellungen unter „Handy“."
+    echo "Für Handy und weitere PCs: $PHONE_URL"
+    echo "Den QR-Code fürs Handy findest du in den Einstellungen unter „Handy“. Auf einem PC reicht nur die App,"
+    echo "der Befehl dafür steht in der README unter „Nur die App“."
   fi
   if [ -n "$PHONE_PROBLEM" ]; then
     echo "Die Handy-App ist noch nicht auf dem neuesten Stand: $PHONE_PROBLEM"

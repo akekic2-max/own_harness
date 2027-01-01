@@ -101,6 +101,15 @@ export type BotCard = Pick<
   "id" | "name" | "owner" | "owned" | "avatar_url" | "figure" | "template"
 >;
 
+/** Eine Person im Unternehmen mit ihren Bots. Chats und Gedächtnis gehören nicht dazu. */
+export type TeamWorkspace = {
+  id: string;
+  name: string;
+  own: boolean;
+  /** `usable`: Die angemeldete Person darf mit dem Bot chatten. */
+  bots: (BotCard & { usable: boolean })[];
+};
+
 /** „off“ und „limit“: Der Bot wäre dran, darf aber heute oder überhaupt nicht von selbst anfangen. */
 export type GoalBotState =
   | "asked"
@@ -299,7 +308,15 @@ export type Setup = {
   team: boolean;
 };
 
-export type TeamPerson = { id: string; name: string; active: boolean; admin: boolean };
+export type TeamPerson = { id: string; name: string; active: boolean; invited: boolean; admin: boolean };
+
+/** Was eine neue Person bekommt: einen Link oder, ohne https-Adresse, einen Code zum Abtippen. */
+export type Invitation =
+  | { name: string; link: string; days: number; /** Meldet die bisherigen Geräte ab. */ replaces: boolean }
+  | { name: string; code: string };
+
+/** Ob Einladen mit einem Link geht und welcher Link von Tailscale darin steckt. */
+export type InvitationSettings = { possible: boolean; share_link: string | null };
 
 export type SharedBot = {
   id: string;
@@ -694,11 +711,19 @@ export const api = {
     request<UpdateStatus>("/api/update", undefined, updateAddress(place)),
   startUpdate: (place: UpdatePlace) =>
     request<void>("/api/update", { method: "PUT" }, updateAddress(place)),
+  workspaces: () => request<TeamWorkspace[]>("/api/workspaces"),
   people: () => request<TeamPerson[]>("/api/people"),
-  invitePerson: (name: string) =>
-    request<{ name: string; code: string }>("/api/people", json("POST", { name })),
-  newPersonCode: (id: string) =>
-    request<{ name: string; code: string }>(`/api/people/${id}/code`, { method: "POST" }),
+  invitations: () => request<InvitationSettings>("/api/people/invitations"),
+  saveShareLink: (link: string) =>
+    request<void>("/api/people/invitations/share-link", json("PUT", { link })),
+  invitePerson: (name: string, byLink: boolean) =>
+    request<Invitation>(byLink ? "/api/people/invitations" : "/api/people", json("POST", { name })),
+  inviteAgain: (id: string, byLink: boolean) =>
+    request<Invitation>(`/api/people/${id}/${byLink ? "invitation" : "code"}`, { method: "POST" }),
+  withdrawInvitation: (id: string) =>
+    request<void>(`/api/people/${id}/invitation`, { method: "DELETE" }),
+  join: (url: string, code: string) =>
+    request<{ access_code: string }>("/api/join", json("POST", { code }), { url, code: "" }),
   lockPerson: (id: string) => request<void>(`/api/people/${id}`, { method: "DELETE" }),
   setAdmin: (id: string, admin: boolean) =>
     request<void>(`/api/people/${id}/admin`, json("PUT", { admin })),

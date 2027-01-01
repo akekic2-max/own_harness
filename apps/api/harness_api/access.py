@@ -16,7 +16,7 @@ _FILE_PATHS = re.compile(
     r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file"
     r"|goals/[^/]+/results/file)$"
 )
-_OPEN_PATHS = {"/api/health", "/api/pair"}
+_OPEN_PATHS = {"/api/health", "/api/pair", "/api/join"}
 
 
 class PersonMiddleware:
@@ -64,7 +64,7 @@ def person_of(request: Request) -> Person:
 
 
 # Was der Admin für alle regelt. Lesen dürfen es alle, außer den Listen unter _ADMIN_READS: Dort
-# stehen Hinweise aus fremden Chats, die Namen fremder Bots und die Geräte im Tailscale-Netz.
+# stehen Hinweise aus fremden Chats, wer welchen Bot nutzen darf und die Geräte im Tailscale-Netz.
 _ADMIN_WRITES = ("/api/knowledge/", "/api/providers/", "/api/setup/", "/api/tools/", "/api/update")
 _ADMIN_READS = (
     "/api/people",
@@ -128,6 +128,9 @@ class Permissions:
     # Ein fremder Bot wirkt wie nicht vorhanden. Ein freigeschalteter lässt sich nutzen, aber nicht
     # ändern.
     def _check_bot(self, person: Person, agent_id: str, path: str, reads: bool) -> None:
+        # Das Bild gehört zur Karte eines Bots, die alle im Team sehen (`AgentView.card`).
+        if reads and path.endswith("/avatar"):
+            return
         if not self.people.may_use(person, agent_id):
             raise HTTPException(404, "Agent nicht gefunden")
         owns = self.people.bot_owner(agent_id) == person

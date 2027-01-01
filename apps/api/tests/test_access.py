@@ -338,3 +338,36 @@ def test_everyone_finishes_only_their_own_setup(admin: Caller, mia: Caller) -> N
     assert mia("PUT", "/setup/finished").status_code == 204
     assert mia("GET", "/setup").json()["finished"] is True
     assert admin("GET", "/setup").json()["finished"] is False
+
+
+# --- Die Workspaces der anderen ---
+
+
+def test_everyone_sees_who_has_which_bot_but_not_their_chats(
+    admin: Caller, mia: Caller, ben: Caller
+) -> None:
+    private, shared = mia.new_bot(), mia.new_bot()
+    admin("PUT", f"/people/bots/{shared}", json={"person_ids": [ben.id]})
+    mia.new_chat(shared)
+
+    own, host, colleague = ben("GET", "/workspaces").json()
+
+    assert (own["name"], own["own"], own["bots"]) == ("Ben", True, [])
+    assert (host["name"], host["own"]) == ("Alex", False)
+    assert colleague["name"] == "Mia"
+    assert {bot["id"]: bot["usable"] for bot in colleague["bots"]} == {private: False, shared: True}
+    assert not {"last_chat", "model", "skills"} & colleague["bots"][0].keys()
+
+
+def test_a_locked_person_has_no_workspace_to_visit(admin: Caller, mia: Caller, ben: Caller) -> None:
+    admin("DELETE", f"/people/{mia.id}")
+    assert [item["name"] for item in ben("GET", "/workspaces").json()] == ["Ben", "Alex"]
+
+
+def test_everyone_may_see_the_picture_of_a_bot_but_not_change_it(mia: Caller, ben: Caller) -> None:
+    bot = mia.new_bot()
+    picture = {"media_type": "image/png", "data": "iVBORw0KGgo="}
+    assert mia("POST", f"/agents/{bot}/avatar", json=picture).status_code == 200
+    assert ben("GET", f"/agents/{bot}/avatar").status_code == 200
+    assert ben("POST", f"/agents/{bot}/avatar", json=picture).status_code == 404
+    assert ben("GET", f"/agents/{bot}/chats").status_code == 404

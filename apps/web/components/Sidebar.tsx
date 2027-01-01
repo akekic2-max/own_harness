@@ -1,17 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Chat } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { currentPc } from "@/lib/pcs";
-import { useMe } from "@/lib/me";
-import { AccountMenu } from "./AccountMenu";
 import { AddMenu } from "./AddMenu";
 import { AreaNav } from "./AreaNav";
 import { ConversationList } from "./ConversationList";
-import { SearchIcon, SettingsIcon } from "./Icons";
-import { AddPcDialog } from "./pcs/AddPcDialog";
-import { PcSection } from "./pcs/PcSection";
+import { SearchIcon } from "./Icons";
 import { sectionHeading } from "./ui";
 
 type Props = ComponentProps<typeof AreaNav> &
@@ -21,22 +16,17 @@ type Props = ComponentProps<typeof AreaNav> &
     agentName: string;
     chats: Chat[];
     onSelectChat: (id: string) => void;
-    onOpenSettings: () => void;
-    /** Ob gerade die Einstellungen offen sind. */
-    inSettings: boolean;
+    footer: ReactNode;
   };
 
 /**
- * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten das Profil und die Einstellungen. Auf dem
+ * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten der Fuß. Auf dem
  * Handy ist sie der Startbildschirm, dort stehen Bereiche und Einstellungen in der Leiste unten. Sie zeigt nur an
  * und meldet Klicks, die Daten kommen aus Workspace.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
-  const { name: owner } = useMe();
   const [query, setQuery] = useState("");
-  const [addingPc, setAddingPc] = useState(false);
-  const pc = currentPc().name || t("pcs.this");
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(needle);
   const items = props.items.filter((item) =>
@@ -80,27 +70,7 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer
-        className={`mb-2 hidden h-12 items-center justify-between gap-1 rounded-full pr-1 md:flex ${
-          props.inSettings ? "bg-picked-area" : ""
-        }`}
-      >
-        <AccountMenu name={owner} subline={pc} label={t("pcs.menu", { name: owner, pc })}>
-          <PcSection onAdd={() => setAddingPc(true)} />
-        </AccountMenu>
-        <button
-          type="button"
-          onClick={props.onOpenSettings}
-          aria-label={t("common.settings.title")}
-          aria-current={props.inSettings ? "page" : undefined}
-          className="flex h-8.5 shrink-0 items-center gap-2 rounded-full px-2 text-base font-medium hover:bg-hover"
-        >
-          <SettingsIcon className="h-5 w-5" />
-          {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
-          <span className="hidden lg:inline">{t("common.settings.title")}</span>
-        </button>
-      </footer>
-      {addingPc && <AddPcDialog onClose={() => setAddingPc(false)} />}
+      {props.footer}
     </div>
   );
 }

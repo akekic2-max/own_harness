@@ -96,6 +96,17 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Dieser Code stimmt nicht oder ist abgelaufen. Lass dir am anderen PC einen neuen zeigen.": (
         "This code is wrong or has expired. Let the other PC show you a new one."
     ),
+    # Invitation links
+    "Diesem Server fehlt noch die https-Adresse. "
+    "Führe dort den Installationsbefehl noch einmal aus.": (
+        "This server has no https address yet. Run the install command there once more."
+    ),
+    "Das ist kein Link von Tailscale. Er beginnt mit https://login.tailscale.com/.": (
+        "This is not a Tailscale link. It starts with https://login.tailscale.com/."
+    ),
+    "Diese Einladung ist abgelaufen oder schon benutzt. Lass dir einen neuen Link schicken.": (
+        "This invitation has expired or was already used. Ask for a new link."
+    ),
     # Notifications
     "Wartet auf deine Freigabe:": "Waiting for your approval:",
     "Die Antwort hat nicht geklappt.": "The answer failed.",

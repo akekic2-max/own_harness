@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Die Seite lädt nichts von anderen Servern und schickt nichts weg. Nur so bleibt die Einladung geheim. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Marketing Harness</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="invite.js"></script>
+  </head>
+  <body>
+    <main hidden id="invitation">
+      <header>
+        <img src="icon.png" alt="" width="72" height="72" />
+        <h1 data-text="title"></h1>
+        <p data-text="intro"></p>
+      </header>
+      <ol>
+        <li>
+          <h2 data-text="tailscale"></h2>
+          <p data-text="tailscaleText"></p>
+          <div class="actions">
+            <a class="button" target="_blank" href="https://tailscale.com/download" data-text="download"></a>
+            <a class="button dark" target="_blank" id="share" data-text="accept"></a>
+          </div>
+          <p class="quiet" id="share-hint" data-text="acceptText"></p>
+        </li>
+        <li>
+          <h2 data-text="install"></h2>
+          <div class="systems" role="group" id="systems"></div>
+          <p id="how"></p>
+          <pre><code id="command"></code></pre>
+          <button class="button dark" type="button" id="copy" data-text="copy"></button>
+          <p class="quiet" data-text="after"></p>
+        </li>
+      </ol>
+    </main>
+    <main hidden id="broken">
+      <header>
+        <img src="icon.png" alt="" width="72" height="72" />
+        <h1 data-text="broken"></h1>
+        <p data-text="brokenText"></p>
+      </header>
+    </main>
+  </body>
+</html>

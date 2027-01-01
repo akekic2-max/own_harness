@@ -39,6 +39,8 @@ curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/d
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
+Laufen deine Bots schon auf einem anderen Gerät, nimm stattdessen [Nur die App](#nur-die-app).
+
 - **Öffnen:** über „Marketing Harness“, unter Windows im Startmenü oder auf dem Desktop, am Mac im
   Launchpad oder über Spotlight, unter Linux im Programmmenü. Am Mac liegt die App im Ordner „Programme“
   deines Benutzers und lässt sich ins Dock ziehen. Das Fenster
@@ -70,6 +72,39 @@ weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert m
 
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
+
+## Nur die App
+
+Die Bots laufen auf einem Gerät, das an bleibt, etwa einem Server oder einem Linux-PC. Auf jedem weiteren PC
+reicht dann das Fenster, ohne eigenen Agent und ohne etwas im Hintergrund. Teammitglieder bekommen es über
+[ihren Einladungslink](#team). Für einen weiteren eigenen PC:
+
+1. Installiere [Tailscale](https://tailscale.com/download) auf beiden Geräten und melde dich mit demselben Konto an.
+   Läuft unter Linux dort der Agent, braucht Tailscale einmal `sudo tailscale set --operator=$USER`.
+2. Öffne am Gerät mit den Bots „Einstellungen“ → „Geräte“ und klick auf „Code anzeigen“. Dort stehen die Adresse
+   (`https://…:8443`) und ein kurzer Code, der zehn Minuten und einmal gilt. Ist https in deinem Tailscale-Netz
+   noch aus, steht dort ein Link zum Einschalten. Ein Server ohne Bildschirm zeigt Adresse und Zugangscode am Ende
+   seines Installationsbefehls.
+3. Trag die Adresse im Befehl ein und führ ihn auf dem neuen PC aus. Danach fragt die App nach dem Code.
+
+**Windows** (PowerShell):
+
+```powershell
+$env:HARNESS_SERVER='https://ADRESSE:8443'; powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
+```
+
+**Mac und Linux** (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | HARNESS_SERVER='https://ADRESSE:8443' sh
+```
+
+Geht unter Linux kein Fenster auf, zeigt der Befehl, wie du es
+[einmal freigibst](#auf-dem-eigenen-gerät-installieren).
+
+Die Oberfläche kommt vom Server und ist immer so neu wie er. Das Fenster selbst erneuert derselbe Befehl, auch ohne
+Adresse. Entfernen geht wie oben mit `uninstall`. Läuft auf dem PC schon eine eigene Harness, bleibt sie, und du
+nimmst den Server dort über „PC hinzufügen“ auf.
 
 ## Handy-App
 
@@ -194,8 +229,21 @@ in der `.env` auf dem PC steht, trägst du auf dem Server neu ein.
 ## Team
 
 Auf einem Server können mehrere Personen arbeiten. Wer ihn einrichtet, ist Admin und lädt in den
-Einstellungen unter „Team“ weitere Personen ein. Jede bekommt einen eigenen Zugangscode und legt beim
-ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang zum Tailscale-Netz.
+Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Namen → „Person einladen“.
+
+1. **Einmal:** Erstelle in der [Verwaltung von Tailscale](https://login.tailscale.com/admin/machines) beim Server
+   über „Share“ einen Link, der mehrmals gilt, und speichere ihn unter „Team“. Er lässt Eingeladene nur zu
+   diesem Server.
+2. **Je Person:** Name eintragen, „Einladen“, Link schicken. Er gilt einmal und sieben Tage und lässt sich
+   zurückziehen.
+3. **Die eingeladene Person** öffnet den Link am Computer, meldet sich bei Tailscale an und fügt einen Befehl ein.
+   Er installiert nur die App, die Bots laufen auf dem Server. Sie öffnet sich gleich im neuen Workspace.
+
+Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
+noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
+eigenes Repository nutzt, schaltet Pages dort ein und ersetzt in `apps/` überall die Adresse dieses
+Repositorys. Hat der Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum
+Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
@@ -351,6 +399,15 @@ Bereiche:
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
 Einstellungen unter „Daten“ zurück.
+
+## Workspaces
+
+Jede Person hat auf dem gemeinsamen Server ihren eigenen Workspace mit ihren Bots, Chats, Freigaben und ihrem
+Gedächtnis. Das Menü am eigenen Namen unten links zeigt die Workspaces aller, die Zugang haben.
+
+In einem fremden Workspace siehst du die Bots mit Name und Aufgabe und die Ziele, an denen sie mitarbeiten.
+Öffnen lässt sich ein Bot nur, wenn er für dich freigegeben ist, und der Chat liegt dann in deinem eigenen
+Workspace. Chats, Freigaben und Gedächtnis der anderen zeigt die App nie. Auf dem Handy fehlt das Menü.
 
 ## Ziele
 

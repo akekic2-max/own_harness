@@ -2,12 +2,22 @@
 
 import contextlib
 import json
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from harness_device import autostart, processes, services, settings, shortcuts, versions, window
+from harness_device import (
+    autostart,
+    processes,
+    server_app,
+    services,
+    settings,
+    shortcuts,
+    versions,
+    window,
+)
 from harness_device.keeper import keep_running
 from harness_device.places import HOME, LOGS, STOP_REQUEST, UPDATE_STATUS, WINDOWS, current_version
 from harness_device.releases import latest
@@ -26,6 +36,10 @@ def say(text: str) -> None:
 # neue Version fertig ist.
 def install() -> None:
     """Install the newest version, start it and open it."""
+    # Laufen die Bots auf einem Server, braucht dieses Gerät nur das Fenster.
+    if link := os.environ.get("HARNESS_SERVER") or server_app.address():
+        server_app.install(link)
+        return
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     old_values = settings.read()
     values = settings.save_from_environment()
@@ -60,6 +74,9 @@ def install() -> None:
 # vielleicht gerade erst, dann wartet das Fenster auf sie. Kommt sie nicht, zeigt es das auch.
 def open_app() -> None:
     """Open the interface in its own window; start the harness first if it is stopped."""
+    if server := server_app.address():
+        window.show(server)
+        return
     if not services.answering():
         if not processes.keeper_running():
             with contextlib.suppress(SystemExit):
@@ -93,6 +110,8 @@ def _require_free_ports() -> None:
 
 def start() -> None:
     """Start the installed version in the background."""
+    if server_app.address():
+        sys.exit("Die Bots laufen auf dem Server. Hier gibt es nur die App, öffne sie mit „open“.")
     folder = current_version()
     if folder is None:
         sys.exit("Die Harness ist nicht installiert.")
@@ -142,12 +161,18 @@ def uninstall() -> None:
     stop()
     shortcuts.remove()
     say(f"Die Harness ist beendet und startet nicht mehr. Lösch jetzt den Ordner {HOME}.")
-    say(f"Deine Bots und Chats bleiben in {Path.home() / '.marketing-harness'}.")
+    where = "auf dem Server" if server_app.address() else f"in {Path.home() / '.marketing-harness'}"
+    say(f"Deine Bots und Chats bleiben {where}.")
 
 
 def prepare() -> None:
     """Make the version this code belongs to ready; the installer calls it."""
     versions.prepare(Path(__file__).resolve().parents[3])
+
+
+def prepare_app() -> None:
+    """Make only the window of this version ready; the installer calls it."""
+    versions.prepare_app(Path(__file__).resolve().parents[3])
 
 
 COMMANDS = {
@@ -158,6 +183,7 @@ COMMANDS = {
     "uninstall": uninstall,
     "run": keep_running,
     "prepare": prepare,
+    "prepare-app": prepare_app,
 }
 
 
