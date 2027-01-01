@@ -1,12 +1,12 @@
 import type { Language } from "@/lib/i18n";
-import type { WorkerReply, WorkerRequest } from "./worker";
+import type { WorkerReply, WorkerRequest, WorkerResult, WorkerTask } from "./worker";
 
 /**
  * Die Spracherkennung, wie der Rest der App sie sieht. Alles über TinyASR steckt dahinter, darum
  * lässt sie sich austauschen, ohne die Oberfläche anzufassen.
  */
 
-type Waiting = { resolve: (text: string) => void; reject: (error: Error) => void };
+type Waiting = { resolve: (result: WorkerResult) => void; reject: (error: Error) => void };
 
 const waiting = new Map<number, Waiting>();
 let worker: Worker | null = null;
@@ -19,7 +19,7 @@ function startWorker(): Worker {
     const request = waiting.get(data.id);
     waiting.delete(data.id);
     if ("error" in data) request?.reject(new Error(data.error));
-    else request?.resolve(data.text);
+    else request?.resolve(data.result);
   };
   // Startet er gar nicht erst, wartet sonst jede Anfrage ewig.
   started.onerror = (event) => {
@@ -32,20 +32,25 @@ function startWorker(): Worker {
 }
 
 // Die Nummer ordnet jede Antwort ihrer Anfrage zu.
-function ask(request: Omit<WorkerRequest, "id">): Promise<string> {
+function ask(task: WorkerTask): Promise<WorkerResult> {
   worker ??= startWorker();
   const id = ++lastId;
-  const reply = new Promise<string>((resolve, reject) => waiting.set(id, { resolve, reject }));
-  worker.postMessage({ id, ...request } satisfies WorkerRequest);
+  const reply = new Promise<WorkerResult>((resolve, reject) => waiting.set(id, { resolve, reject }));
+  worker.postMessage({ id, ...task } satisfies WorkerRequest);
   return reply;
 }
 
-/** Lädt die Erkennung für eine Sprache. Beim ersten Mal kommt sie aus dem Internet. */
+/** Lädt alles für eine Sprache. Beim ersten Mal kommt es aus dem Internet. */
 export async function prepareRecognizer(language: Language): Promise<void> {
-  await ask({ language });
+  await ask({ task: "prepare", language });
+}
+
+/** Nennt die gesprochene Sprache, oder `null`, wenn die Aufnahme dafür zu kurz oder zu leise ist. */
+export async function detectLanguage(samples: Float32Array): Promise<Language | null> {
+  return (await ask({ task: "detect", samples })) as Language | null;
 }
 
 /** Macht aus einer Aufnahme (16 kHz, eine Spur) Text. Leer, wenn niemand gesprochen hat. */
-export function recognize(samples: Float32Array, language: Language): Promise<string> {
-  return ask({ language, samples });
+export async function recognize(samples: Float32Array, language: Language): Promise<string> {
+  return (await ask({ task: "recognize", language, samples })) ?? "";
 }
