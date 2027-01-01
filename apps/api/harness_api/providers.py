@@ -3,6 +3,7 @@
 import asyncio
 import time
 from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import httpx
 
@@ -14,6 +15,7 @@ from harness_api.claude_login import (
     NOT_SIGNED_IN,
     find_claude,
     read_login,
+    read_models,
 )
 from harness_api.config import DEFAULT_BASE_URL, OPENCODE_CONSOLE_URL, Settings
 from harness_api.i18n import Language, tr
@@ -75,6 +77,9 @@ class ProviderInfo:
         data["label"] = tr(self.label, language)
         data["description"] = tr(self.description, language)
         data["hint"] = tr(self.hint, language)
+        data["models"] = [
+            {**asdict(model), "label": tr(model.label, language)} for model in self.models
+        ]
         return data
 
 
@@ -84,12 +89,11 @@ LABELS = {
     OPENAI: ("OpenAI", "GPT-Modelle mit einem API-Schlüssel von OpenAI"),
     GEMINI: ("Gemini", "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio"),
 }
-CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
-# Diese Kurznamen führen in Claude Code immer zum neuesten Modell der Reihe.
-CLAUDE_MODELS = [
-    Model("sonnet", "Claude Sonnet", CLAUDE_EFFORTS),
-    Model("opus", "Claude Opus", CLAUDE_EFFORTS),
-    Model("haiku", "Claude Haiku"),
+# Diese Kurznamen kennt jedes Claude Code. Sie bleiben, falls es seine Auswahl einmal nicht nennt.
+CLAUDE_FALLBACK = [
+    Model("opus", "Claude Opus (immer das neueste)"),
+    Model("sonnet", "Claude Sonnet (immer das neueste)"),
+    Model("haiku", "Claude Haiku (immer das neueste)"),
 ]
 
 
@@ -216,7 +220,8 @@ class Providers:
         if not login.signed_in:
             info.hint = NOT_SIGNED_IN
             return info
-        info.status, info.models = "ready", CLAUDE_MODELS
+        info.status = "ready"
+        info.models = parse_claude(await read_models(program)) or CLAUDE_FALLBACK
         info.hint = "" if login.subscription else NO_SUBSCRIPTION
         return info
 
@@ -290,6 +295,34 @@ def parse_chatgpt(payload: object) -> list[Model]:
         for entry in entries
         if entry.get("visibility") == "list"
     ]
+
+
+# Claude Code nennt je Abo alle Versionen, die es freigibt. Der Kurzname einer Reihe führt immer zur
+# neuesten und steht oben, darunter kommt jede Version einzeln.
+def parse_claude(offered: list[dict[str, Any]]) -> list[Model]:
+    """List the models Claude Code offers, grouped by family."""
+    families: dict[str, dict[str, Model]] = {}
+    for entry in offered:
+        alias, model_id = entry.get("value"), entry.get("resolvedModel")
+        # „default“ ist nur ein zweiter Name für eines der anderen Modelle.
+        if not model_id or alias == "default":
+            continue
+        efforts = entry.get("supportedEffortLevels", [])
+        name = claude_name(model_id)
+        family = name.split()[0]
+        models = families.setdefault(family, {})
+        if alias == family.lower():
+            models[alias] = Model(alias, f"Claude {family} (immer das neueste)", efforts)
+        models.setdefault(model_id, Model(model_id, f"Claude {name}", efforts))
+    return [model for models in families.values() for model in models.values()]
+
+
+# Das Datum am Ende mancher Namen sagt der Person nichts.
+def claude_name(model_id: str) -> str:
+    """Turn `claude-haiku-4-5-20251001` into `Haiku 4.5`."""
+    family, *numbers = model_id.removeprefix("claude-").split("-")
+    version = ".".join(number for number in numbers if len(number) < 8)  # noqa: PLR2004
+    return f"{family.capitalize()} {version}"
 
 
 def parse_gemini(payload: object) -> list[Model]:

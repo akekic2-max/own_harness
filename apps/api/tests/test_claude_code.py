@@ -74,7 +74,8 @@ class FakeClaude:
             f"#!{sys.executable}\n"
             "import json, sys\n"
             "args = sys.argv[1:]\n"
-            "prompt = args[args.index('--system-prompt-file') + 1] if '-p' in args else None\n"
+            "option = '--system-prompt-file'\n"
+            "prompt = args[args.index(option) + 1] if option in args else None\n"
             "seen = {'args': args, 'message': sys.stdin.read(),\n"
             "        'prompt': open(prompt, encoding='utf-8').read() if prompt else ''}\n"
             f"open({str(self.seen)!r}, 'w').write(json.dumps(seen))\n"
@@ -203,6 +204,14 @@ def test_a_later_message_continues_the_same_chat(settings: Settings, claude: Fak
             "Claude Code hat diesen Chat nicht mehr gespeichert.",
         ),
         (
+            {
+                "type": "result",
+                "is_error": True,
+                "result": "There's an issue with the selected model (claude-opus-9-9).",
+            },
+            "Dieses Modell gibt es mit deinem Claude-Abo nicht.",
+        ),
+        (
             {"type": "result", "is_error": True, "result": "You've hit your session limit"},
             "Der Agent ist auf einen Fehler gestoßen: You've hit your session limit",
         ),
@@ -269,6 +278,43 @@ def test_settings_show_the_sign_in(
     assert info.hint.startswith(hint)
     assert bool(info.models) == (status == "ready")
     assert not info.needs_key
+
+
+# So nennt Claude Code mit einem Abo seine Auswahl, gekürzt auf die Felder, die zählen.
+OFFERED = [
+    {"value": "default", "resolvedModel": "claude-opus-5-6"},
+    {"value": "opus", "resolvedModel": "claude-opus-5-6", "supportedEffortLevels": ["low", "max"]},
+    {"value": "haiku", "resolvedModel": "claude-haiku-5-5"},
+    {"value": "claude-opus-5", "resolvedModel": "claude-opus-5", "supportedEffortLevels": ["low"]},
+    {"value": "claude-haiku-4-5-20251001", "resolvedModel": "claude-haiku-4-5-20251001"},
+]
+
+
+def test_every_version_of_the_plan_can_be_chosen(settings: Settings, claude: FakeClaude) -> None:
+    # Das Programm gibt immer dasselbe aus, darum stehen Anmeldung und Auswahl in einer Zeile.
+    answer = {"type": "control_response", "response": {"response": {"models": OFFERED}}}
+    claude.prints({"loggedIn": True, "authMethod": "claude.ai", **answer})
+    info = plan(settings)
+    assert info is not None
+    assert [(model.id, model.label, model.efforts) for model in info.models] == [
+        ("opus", "Claude Opus (immer das neueste)", ["low", "max"]),
+        ("claude-opus-5-6", "Claude Opus 5.6", ["low", "max"]),
+        ("claude-opus-5", "Claude Opus 5", ["low"]),
+        ("haiku", "Claude Haiku (immer das neueste)", []),
+        ("claude-haiku-5-5", "Claude Haiku 5.5", []),
+        ("claude-haiku-4-5-20251001", "Claude Haiku 4.5", []),
+    ]
+
+
+def test_the_newest_models_stay_when_the_list_is_missing(
+    settings: Settings, claude: FakeClaude
+) -> None:
+    claude.prints({"loggedIn": True, "authMethod": "claude.ai"})
+    info = plan(settings)
+    assert info is not None
+    assert [model.id for model in info.models] == ["opus", "sonnet", "haiku"]
+    models: Any = info.public("en")["models"]
+    assert models[0]["label"] == "Claude Opus (always the latest)"
 
 
 # Auf einem Server fürs Team liefen sonst die Fragen aller über das Abo einer Person.
