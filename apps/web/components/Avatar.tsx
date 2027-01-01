@@ -19,8 +19,11 @@ const SIZES: Record<Size, string> = {
   "2xl": "h-[96px] w-[96px]",
 };
 
+/** Was ein Bild braucht. So passt auch ein fremder Bot, von dem nicht mehr bekannt ist. */
+type BotLook = Pick<Agent, "id" | "avatar_url" | "figure" | "template">;
+
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */
-export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
+export function Avatar({ agent, size = "md" }: { agent: BotLook; size?: Size }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [agent.avatar_url]);
   const working = useIsWorking(agent.id);
@@ -73,7 +76,7 @@ export function AvatarStack({
   size = "xs",
   max = 4,
 }: {
-  agents: Agent[];
+  agents: BotLook[];
   size?: Size;
   max?: number;
 }) {
@@ -89,7 +92,7 @@ export function AvatarStack({
   return (
     <span className="flex shrink-0 items-center">
       {shown.map((agent, index) => (
-        <span key={agent.id} className={index > 0 ? "-ml-1" : ""}>
+        <span key={agent.id} className={index > 0 ? (size === "lg" ? "-ml-4" : "-ml-1") : ""}>
           <Avatar agent={agent} size={size} />
         </span>
       ))}

@@ -175,11 +175,7 @@ def test_foreign_bots_chats_and_groups_do_not_exist(
 
 def test_lists_leave_out_what_belongs_to_others(admin: Caller, mia: Caller) -> None:
     bots = [mia.new_bot(), mia.new_bot()]
-    goal = {"title": "Newsletter", "desired_outcome": "Er ist raus", "next_step": "Thema"}
-    mia("POST", f"/agents/{bots[0]}/goals", json=goal)
     mia("POST", "/groups", json={"title": "Team", "agent_ids": bots})
-    assert len(mia("GET", "/goals").json()) == 1
-    assert admin("GET", "/goals").json() == []
     assert len(mia("GET", "/groups").json()) == 1
     assert admin("GET", "/groups").json() == []
 

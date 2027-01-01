@@ -10,7 +10,7 @@ import json
 import tempfile
 from collections.abc import AsyncIterator
 from contextlib import suppress
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from harness_api.chat_models import RECOMMENDED
@@ -23,14 +23,16 @@ from harness_api.claude_login import (
 )
 from harness_api.claude_model import as_message
 from harness_api.engine.base import EngineEvent, TurnRequest
-from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_paths
+from harness_api.engine.deep_agents import APPROVAL_GONE, activity_labels, known_files
+from harness_api.goals import RESULTS, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.model_access import CLAUDE_CODE
 from harness_api.workspace import list_skills
 
 TOOLS = "Read,Glob,Grep,Edit,Write"
 # Schreiben darf der Bot nur hier. Seine Rolle, seine Skills und das Firmenwissen bleiben fest.
-WRITABLE = ("memories", "entwuerfe")
+# Unter „ziele“ liegt nur ein Ziel, das er gerade neu anlegt. Bestehende erlaubt `command` einzeln.
+WRITABLE = ("memories", "ziele", "entwuerfe")
 # Eine Zeile kann den Inhalt einer ganzen Datei enthalten.
 LINE_LIMIT = 16 * 1024 * 1024
 # So lange darf Claude Code nach der Antwort noch den Chat speichern.
@@ -49,8 +51,8 @@ SETUP_PROMPT = """
 
 - Pfade, die mit / beginnen, liegen in deinem Ordner {workspace}. /memories/user/buffer.md ist also
   {workspace}/memories/user/buffer.md.
-- Nur /wissen/ liegt woanders: {knowledge}.
-- Schreiben kannst du nur unter /memories/ und /entwuerfe/.
+- Woanders liegt /wissen/: {knowledge}.
+{goals}{locked}- Schreiben kannst du nur unter /memories/, /ziele/ und /entwuerfe/.
 - Verbundene Apps, wissen_melden, ziel_update, frage_bot, Unteragenten und Werkzeuge für Bilder
   hast du hier nicht.
   Braucht eine Aufgabe eines davon, sag das der Person offen.
@@ -72,6 +74,7 @@ class ClaudeCodeEngine:
 
     def __init__(self, data_dir: Path) -> None:
         """Use the shared knowledge in this data folder."""
+        self.data_dir = data_dir
         self.knowledge = data_dir / "wissen"
 
     async def run(self, request: TurnRequest) -> AsyncIterator[EngineEvent]:
@@ -85,7 +88,7 @@ class ClaudeCodeEngine:
         if request.decisions is not None:
             yield EngineEvent("error", tr(APPROVAL_GONE, language))
             return
-        if request.goal_updates is not None:
+        if request.goal_tools:
             yield EngineEvent("error", tr(NO_GOAL_RUNS, language))
             return
         # Der Prompt steht in einer Datei, weil Windows die Länge eines Befehls begrenzt.
@@ -104,14 +107,20 @@ class ClaudeCodeEngine:
         parts = [
             request.profile.system_prompt(),
             SETUP_PROMPT.format(
-                workspace=workspace.as_posix(), knowledge=self.knowledge.as_posix()
+                workspace=workspace.as_posix(),
+                knowledge=self.knowledge.as_posix(),
+                goals="".join(
+                    f"- Woanders liegt {goal_path(slug)}: {folder.as_posix()}.\n"
+                    for slug, folder in request.goals.items()
+                ),
+                locked="".join(
+                    f"- {goal_path(slug)} kannst du nur lesen, ein anderer Bot schreibt es.\n"
+                    for slug in sorted(request.locked_goals)
+                ),
             ),
         ]
-        for path in known_paths(workspace):
-            file = self._real_path(workspace, path)
-            if file.is_file():
-                text = file.read_text(encoding="utf-8")
-                parts.append(f'<datei pfad="{path}">\n{text}\n</datei>')
+        for path, text in known_files(request, self.data_dir).items():
+            parts.append(f'<datei pfad="{path}">\n{text}\n</datei>')
         skills = "\n".join(
             f"- {skill.name}: {skill.description} ({skill.path})"
             for skill in list_skills(workspace)
@@ -133,18 +142,19 @@ class ClaudeCodeEngine:
             *ISOLATED,
             *("--tools", TOOLS, "--permission-mode", "dontAsk"),
         ]
-        # Wen ein anderer Bot fragt, der ändert dabei nichts an seinem Gedächtnis.
-        writable = [name for name in WRITABLE if name != "memories" or not request.consulted_by]
-        command += ["--allowedTools", ",".join(f"Edit(./{name}/**)" for name in writable)]
+        # Wen ein anderer Bot fragt, der ändert dabei nichts an Gedächtnis und Zielen.
+        writable = ["entwuerfe"] if request.consulted_by else WRITABLE
+        rules = [f"Edit(./{name}/**)" for name in writable]
+        for slug, folder in request.goals.items():
+            command += ["--add-dir", str(folder)]
+            if not request.consulted_by:
+                # Koordiniert ein anderer Bot, kommt dieser nur an die gemeinsamen Ergebnisse.
+                allowed = folder / RESULTS if slug in request.locked_goals else folder
+                rules.append(f"Edit({_rule_path(allowed)}/**)")
+        command += ["--allowedTools", ",".join(rules)]
         if request.effort:
             command += ["--effort", request.effort]
         return command
-
-    def _real_path(self, workspace: Path, path: str) -> Path:
-        """Translate a path from the bot's rules into one on this device."""
-        if path.startswith("/wissen/"):
-            return self.knowledge / path.removeprefix("/wissen/")
-        return workspace / path.lstrip("/")
 
     async def _answer(
         self, program: str, request: TurnRequest, prompt: Path, language: str
@@ -227,6 +237,15 @@ class ClaudeOutput:
             details = data.get("result") or "; ".join(data.get("errors", []))
             return error_event(details or data.get("subtype", ""), self.language)
         return EngineEvent("done")
+
+
+# Claude Code erwartet absolute Pfade in Regeln mit zwei Schrägstrichen und unter Windows das
+# Laufwerk als Ordner: „C:\\Daten“ wird zu „//c/Daten“. Ein falscher Pfad fällt nicht auf, der Bot
+# dürfte sein Ziel dann nur nicht mehr ändern.
+def _rule_path(folder: PurePath) -> str:
+    """Return an absolute folder the way permission rules of Claude Code spell it."""
+    drive = folder.drive.rstrip(":").lower()
+    return f"/{'/' + drive if drive else ''}{folder.as_posix().removeprefix(folder.drive)}"
 
 
 # Diese Fehler kann die Person selbst beheben, dafür gibt es klare Sätze. Alles andere, etwa ein

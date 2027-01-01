@@ -21,6 +21,8 @@ DEFAULT_DREAMING_TIME = "03:00"
 DEFAULT_CURATOR_TIME = "04:00"
 DEFAULT_HEARTBEAT_TIME = "08:00"
 DEFAULT_ROUTINE_INTERVAL = 30.0
+# So oft darf ein Bot am Tag und je Ziel von selbst anfangen, zusätzlich zum täglichen Lauf.
+DEFAULT_GOAL_RUNS_PER_DAY = 4
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,7 @@ class Settings:
     heartbeat_time: str = DEFAULT_HEARTBEAT_TIME
     routine_interval: float = DEFAULT_ROUTINE_INTERVAL
     routines_enabled: bool = True
+    goal_runs_per_day: int = DEFAULT_GOAL_RUNS_PER_DAY
     openai_url: str = OPENAI_URL
     openai_auth_url: str = OPENAI_AUTH_URL
 
@@ -67,6 +70,12 @@ def _routine_interval(raw: str | None) -> float:
     except ValueError:
         return DEFAULT_ROUTINE_INTERVAL
     return value if value > 0 else DEFAULT_ROUTINE_INTERVAL
+
+
+def _goal_runs_per_day(raw: str | None) -> int:
+    """Return how often a bot may start by itself per goal; 0 turns it off."""
+    text = (raw or "").strip()
+    return int(text) if text.isdecimal() else DEFAULT_GOAL_RUNS_PER_DAY
 
 
 def _routines_enabled(raw: str | None) -> bool:
@@ -97,6 +106,7 @@ def load_settings() -> Settings:
         heartbeat_time=_time_or_default(env("HARNESS_HEARTBEAT_TIME"), DEFAULT_HEARTBEAT_TIME),
         routine_interval=_routine_interval(env("HARNESS_ROUTINE_INTERVAL")),
         routines_enabled=_routines_enabled(env("HARNESS_ROUTINES")),
+        goal_runs_per_day=_goal_runs_per_day(env("HARNESS_GOAL_RUNS_PER_DAY")),
         # Nur die Tests der Oberfläche ändern das, sie stellen OpenAI nach.
         openai_url=env("HARNESS_OPENAI_URL") or OPENAI_URL,
         openai_auth_url=env("HARNESS_OPENAI_AUTH_URL") or OPENAI_AUTH_URL,

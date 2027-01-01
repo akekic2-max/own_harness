@@ -8,42 +8,44 @@ import { Markdown } from "../Markdown";
 
 const TEXT_FILE = /\.(?:md|txt)$/i;
 const chip =
-  "inline-flex max-w-full items-center gap-1.5 rounded-lg border border-stroke bg-pane px-2.5 py-1 text-sm font-medium hover:border-stroke-strong hover:bg-hover";
+  "inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-sm font-medium hover:bg-active";
 
-/** Links to the files of the last report. Texts open right here, other files in a new tab. */
-export function ResultFiles({ agentId, paths }: { agentId: string; paths: string[] }) {
+export type ResultFile = { name: string; url: string };
+
+/** Links to finished files. Texts open right here, other files in a new tab. */
+export function ResultFiles({ files }: { files: ResultFile[] }) {
   const { t } = useT();
-  const [open, setOpen] = useState<{ path: string; text: string } | null>(null);
+  const [open, setOpen] = useState<{ name: string; text: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
-  async function show(path: string) {
+  async function show({ name, url }: ResultFile) {
     setFailed(false);
     try {
-      setOpen({ path, text: await api.libraryText(agentId, path) });
+      setOpen({ name, text: await api.fileText(url) });
     } catch {
       setFailed(true);
     }
   }
 
-  if (paths.length === 0) return null;
+  if (files.length === 0) return null;
   return (
     <div className="mt-2.5">
       <div className="flex flex-wrap gap-2">
-        {paths.map((path) => {
+        {files.map((file) => {
           const label = (
             <>
               <FileIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{path.split("/").pop()}</span>
+              <span className="truncate">{file.name}</span>
             </>
           );
-          return TEXT_FILE.test(path) ? (
-            <button key={path} type="button" onClick={() => void show(path)} className={chip}>
+          return TEXT_FILE.test(file.name) ? (
+            <button key={file.url} type="button" onClick={() => void show(file)} className={chip}>
               {label}
             </button>
           ) : (
             <a
-              key={path}
-              href={api.libraryFileUrl(agentId, path)}
+              key={file.url}
+              href={file.url}
               target="_blank"
               rel="noreferrer"
               className={chip}
@@ -61,7 +63,7 @@ export function ResultFiles({ agentId, paths }: { agentId: string; paths: string
       {open && (
         <div className="mt-3 rounded-2xl surface p-4">
           <div className="mb-3 flex items-center justify-between gap-3 text-xs text-fg-muted">
-            <span className="truncate">{open.path.split("/").pop()}</span>
+            <span className="truncate">{open.name}</span>
             <button type="button" onClick={() => setOpen(null)} className="hover:text-fg">
               {t("goals.file.close")}
             </button>

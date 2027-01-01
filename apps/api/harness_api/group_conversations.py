@@ -89,7 +89,7 @@ class GroupConversations:
                     messages=self.store.list_group_messages(group.id),
                 )
                 turn = await self.turns.prepare(
-                    replace(profile, owner=person.name), prompt, language=language
+                    replace(profile, owner=person.name), prompt, writer=person, language=language
                 )
                 yield sse("turn", {"agent_id": agent_id, "name": profile.name})
                 state: dict[str, Any] = {}

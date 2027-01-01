@@ -8,7 +8,6 @@ from pathlib import Path
 import yaml
 
 from harness_api.copied_rules import without_copied_rules
-from harness_api.goals import migrate_goal_files
 from harness_api.knowledge import ensure_bot_memory, ensure_knowledge, migrate_bot_memory
 from harness_api.profiles import AgentProfile, read_agent_json
 
@@ -78,7 +77,6 @@ def prepare_workspace(data_dir: Path, profile: AgentProfile) -> Path:
     migrate_instructions_files(workspace)
     migrate_instructions_memory(workspace)
     migrate_bot_memory(data_dir, workspace, profile.owner, profile.name)
-    migrate_goal_files(workspace)
     install_standard_skills(workspace)
     ensure_buffer(workspace)
     remove_copied_rules(workspace)

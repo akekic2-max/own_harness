@@ -4,7 +4,7 @@ import asyncio
 import json
 import sys
 from contextlib import aclosing
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import pytest
@@ -15,7 +15,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.chat_models import chat_model
 from harness_api.config import Settings
 from harness_api.engine import EngineEvent, TurnRequest
-from harness_api.engine.claude_code import ClaudeCodeEngine
+from harness_api.engine.claude_code import ClaudeCodeEngine, _rule_path
 from harness_api.main import create_app, make_engines
 from harness_api.model_access import ModelRef
 from harness_api.profiles import load_profiles
@@ -171,7 +171,10 @@ def test_bot_may_only_write_memory_and_drafts(settings: Settings, claude: FakeCl
     assert {"--restricted", "--safe-mode", "--strict-mcp-config"} <= set(args)
     assert value_of(args, "--permission-mode") == "dontAsk"
     assert value_of(args, "--tools") == "Read,Glob,Grep,Edit,Write"
-    assert value_of(args, "--allowedTools") == "Edit(./memories/**),Edit(./entwuerfe/**)"
+    assert (
+        value_of(args, "--allowedTools")
+        == "Edit(./memories/**),Edit(./ziele/**),Edit(./entwuerfe/**)"
+    )
 
 
 def test_asked_by_another_bot_the_memory_stays_untouched(
@@ -246,7 +249,7 @@ def test_the_chat_is_saved_before_the_answer_ends(settings: Settings, claude: Fa
 def test_goal_runs_are_refused_without_asking_claude(
     settings: Settings, claude: FakeClaude
 ) -> None:
-    [event] = answer(settings, goal_updates=object())
+    [event] = answer(settings, goal_tools=(object(),))
     assert event.kind == "error"
     assert not claude.seen.exists()
 
@@ -325,6 +328,28 @@ def test_a_team_server_does_not_offer_the_plan(tmp_path: Path, claude: FakeClaud
     assert "claude-code" in make_engines(make_settings(tmp_path), InMemorySaver())  # type: ignore[arg-type]
 
 
+def test_goals_are_found_and_changed_where_they_really_are(
+    settings: Settings, claude: FakeClaude
+) -> None:
+    folder = settings.data_dir / "ziele" / "messe"
+    folder.mkdir(parents=True)
+    (folder / "ziel.md").write_text("# Messe gut besucht", encoding="utf-8")
+
+    answer(settings, goals={"messe": folder})
+    call = claude.call()
+    assert "# Messe gut besucht" in call["prompt"]
+    assert f"/ziele/messe/ziel.md: {folder}." in call["prompt"]
+    assert str(folder) in call["args"]
+    assert f"Edit(/{folder}/**)" in value_of(call["args"], "--allowedTools")
+
+    # Wen ein anderer Bot fragt, der ändert auch keine Ziele.
+    answer(settings, goals={"messe": folder}, consulted_by="Visuals-Agent")
+    assert value_of(claude.call()["args"], "--allowedTools") == "Edit(./entwuerfe/**)"
+
+
+def test_rule_paths_follow_claude_code_on_windows_and_unix() -> None:
+    assert _rule_path(PureWindowsPath(r"C:\Daten\ziele\messe")) == "//c/Daten/ziele/messe"
+    assert _rule_path(PurePosixPath("/daten/ziele/messe")) == "//daten/ziele/messe"
 # Damit legt die Einrichtung auch nur mit dem Abo einen Bot an.
 def test_single_questions_use_the_plan_without_any_tools(
     settings: Settings, claude: FakeClaude
