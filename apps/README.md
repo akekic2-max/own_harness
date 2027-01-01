@@ -272,6 +272,9 @@ Fragen und Entwurf erzeugt bei OpenCode `deepseek-v4.1-flash` (änderbar über `
 `agent.json`, leerem `skills/` und Gedächtnis-Dateien; die Liste steht in
 `~/.marketing-harness/custom_agents.json`.
 
+Name und Titel änderst du später im Agent-Fenster unter „Allgemein“ und bestätigst sie mit „Speichern“. Der Titel
+ist die Kurzbeschreibung. Bei den mitgelieferten Bots steht er fest.
+
 Der Papierkorb in der Bot-Liste oder „Bot löschen“ im Agent-Fenster unter „Allgemein“ löscht einen Bot
 samt Chats, Zielen, Routinen und Dateien. Das geht auch bei den mitgelieferten aus `team.toml`: Welche
 gelöscht sind, steht in `~/.marketing-harness/deleted_team_agents.json`, damit sie nach einem Update nicht
@@ -400,7 +403,9 @@ bekommt:
   gilt auch für ein getipptes Nein.
 - **Etwas ändern:** In eigenen Worten antworten, etwa „lieber um neun“. Der Bot fragt dann neu.
 
-Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“. Angebote bekommt nur,
+Ohne Ja läuft nichts. Ausschalten und löschen geht im Agent-Fenster unter „Routinen“, ein Klick
+auf eine Zeile zeigt den Auftrag und die Knöpfe. Dreaming heißt dort „Gedächtnis ordnen“, Heartbeat „An Zielen
+weiterarbeiten“. Angebote bekommt nur,
 wem der Bot gehört, und nie in Gruppenchats oder täglichen Läufen. Andere Abstände, etwa wöchentlich, gibt
 es nicht.
 

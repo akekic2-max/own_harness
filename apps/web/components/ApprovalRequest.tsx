@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Agent, ApprovalDecision, PendingApproval } from "@/lib/api";
-import { actionTitle, splitArgs } from "@/lib/approvals";
+import { actionTitle, factLine } from "@/lib/approvals";
 import { useT } from "@/lib/i18n";
 import { OpenOrders } from "./ApprovalCard";
 import { ApprovalPreview } from "./ApprovalPreview";
@@ -23,7 +23,7 @@ export function ApprovalRequest(props: {
   const { approval, agent, disabled, onDecide } = props;
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const facts = splitArgs(approval.args).facts.map((arg) => arg.value).filter(Boolean);
+  const facts = factLine(approval);
   const button = { type: "button", disabled } as const;
   return (
     <section
@@ -42,8 +42,8 @@ export function ApprovalRequest(props: {
           <span className="line-clamp-2 leading-tight font-semibold break-words">
             {actionTitle(approval)}
           </span>
-          {facts.length > 0 && (
-            <span className="mt-0.5 block truncate text-sm text-fg-muted">{facts.join(", ")}</span>
+          {facts && (
+            <span className="mt-0.5 block truncate text-sm text-fg-muted">{facts}</span>
           )}
         </span>
       </button>

@@ -65,12 +65,12 @@ test.describe("Erster Start", () => {
     await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
     await expect(page.getByText(/OpenAI hat dieses Konto abgelehnt/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Von ChatGPT abmelden" }).click();
+    await page.getByRole("button", { name: "Abmelden" }).click();
     await expect(page.getByText(/OpenAI hat dieses Konto abgelehnt/)).toBeHidden();
     openai.account = { clientId: "oaiapp_zweites", refused: false };
     await page.getByRole("button", { name: "Mit ChatGPT fortfahren" }).click();
     await expect(page.getByLabel("Standardmodell")).toHaveValue("gpt-6.2-sol");
-    await expect(page.getByRole("button", { name: "Von ChatGPT abmelden" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
     await openai.stop();
   });
 
@@ -112,7 +112,7 @@ test.describe("Erster Start", () => {
     await expect(page.getByRole("main").getByText(/Werkzeug sagt: .*Du merkst dir Notizen/)).toBeVisible();
 
     await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
-    await page.getByRole("button", { name: "Von ChatGPT abmelden" }).click();
+    await page.getByRole("button", { name: "Abmelden" }).click();
     await expect(page.getByRole("button", { name: "Mit ChatGPT fortfahren" })).toBeVisible();
     expect(openai.signedOut).toBe(true);
     await openai.stop();

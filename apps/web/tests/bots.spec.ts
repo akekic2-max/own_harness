@@ -24,3 +24,17 @@ test("Ein gelöschter Bot verschwindet samt Tab und kommt nicht zurück", async 
   await expect(sidebar(page).getByRole("button", { name: /^Kampagnen-Agent/ })).toBeVisible();
   await expect(bot).toHaveCount(0);
 });
+
+test("Ein neuer Name gilt nach „Speichern“ überall", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("navigation", { name: "Geöffnete Tabs" }).getByRole("button", { name: "Agent Kampagnen-Agent bearbeiten" }).click();
+  const bot = page.getByRole("dialog");
+  // Der Titel gehört bei einem mitgelieferten Bot zu seiner Vorlage.
+  await expect(bot.getByLabel("Titel")).toBeDisabled();
+  await bot.getByLabel("Name").fill("Mia");
+  await bot.getByRole("button", { name: "Speichern" }).click();
+  await expect(bot.getByText("Gespeichert.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: /Mia/ })).toBeVisible();
+});
