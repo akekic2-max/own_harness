@@ -18,20 +18,29 @@ const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
  */
 export const isOpenedRemotely = () => window.location.protocol === "https:";
 
+/** Ob die Seite im Fenster der App läuft und nicht in einem Browser. Das vermerkt apps/desktop/windowButtons.cjs. */
+export const isAppWindow = () => document.documentElement.hasAttribute("data-app-window");
+
 /** Der Agent, der zu dieser Seite gehört. Über Tailscale liegen beide unter derselben Adresse. */
 export const ownUrl = () => (isOpenedRemotely() ? window.location.origin : LOCAL_URL);
 
 // Was hinter „#“ steht, schickt der Browser nie an einen Server. So bleibt der Code zwischen den Geräten.
 const CODE_MARK = "#code=";
+const INVITATION_MARK = "#einladung=";
 
 /** Die Adresse im QR-Code. Sie bringt den Zugangscode gleich mit. */
 export const phoneLink = (url: string, code: string) => `${url}/${CODE_MARK}${encodeURIComponent(code)}`;
 
-/** Der Zugangscode aus dem QR-Code, mit dem diese Seite geöffnet wurde. */
-export function phoneLinkCode(): string | null {
+function codeAfter(mark: string): string | null {
   const { hash } = window.location;
-  return hash.startsWith(CODE_MARK) ? decodeURIComponent(hash.slice(CODE_MARK.length)) : null;
+  return hash.startsWith(mark) ? decodeURIComponent(hash.slice(mark.length)) : null;
 }
+
+/** Der Zugangscode aus dem QR-Code, mit dem diese Seite geöffnet wurde. */
+export const phoneLinkCode = () => codeAfter(CODE_MARK);
+
+/** Der Code aus der Einladung, mit der die App installiert wurde. Sie öffnet sich jedes Mal mit ihm. */
+export const invitationCode = () => codeAfter(INVITATION_MARK);
 
 /**
  * Wo der Agent läuft, so wie es beim Einrichten gespeichert wurde. „null“ heißt: noch nicht

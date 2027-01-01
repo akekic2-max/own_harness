@@ -176,8 +176,20 @@ in der `.env` auf dem PC steht, trägst du auf dem Server neu ein.
 ## Team
 
 Auf einem Server können mehrere Personen arbeiten. Wer ihn einrichtet, ist Admin und lädt in den
-Einstellungen unter „Team“ weitere Personen ein. Jede bekommt einen eigenen Zugangscode und legt beim
-ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang zum Tailscale-Netz.
+Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Namen → „Person einladen“.
+
+1. **Einmal:** Erstelle in der [Verwaltung von Tailscale](https://login.tailscale.com/admin/machines) beim Server
+   über „Share“ einen Link, der mehrmals gilt, und speichere ihn unter „Team“. Er lässt Eingeladene nur zu
+   diesem Server.
+2. **Je Person:** Name eintragen, „Einladen“, Link schicken. Er gilt einmal und sieben Tage und lässt sich
+   zurückziehen.
+3. **Die eingeladene Person** öffnet den Link am Computer, meldet sich bei Tailscale an und fügt einen Befehl ein.
+   Er installiert nur die App, die Bots laufen auf dem Server. Sie öffnet sich gleich im neuen Workspace.
+
+Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
+noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
+eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py`. Hat der
+Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.

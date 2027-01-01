@@ -39,6 +39,7 @@ const de = {
   "workspaces.onlyFor": "Nur für {name}",
   "workspaces.goals": "Ziele mit Bots von {name}",
   "workspaces.noGoals": "Gerade arbeitet keiner dieser Bots an einem Ziel.",
+  "workspaces.server": "Auf dem Server",
   "workspaces.you": "Du bist {name}",
   "workspaces.menu": "{name}, {text}: PC oder Workspace wechseln",
 
@@ -232,6 +233,7 @@ const en: Record<keyof typeof de, string> = {
   "workspaces.onlyFor": "Only for {name}",
   "workspaces.goals": "Goals with {name}'s bots",
   "workspaces.noGoals": "None of these bots is working on a goal right now.",
+  "workspaces.server": "On the server",
   "workspaces.you": "You are {name}",
   "workspaces.menu": "{name}, {text}: switch PC or workspace",
 

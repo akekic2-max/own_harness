@@ -38,7 +38,6 @@ def enable(folder: Path) -> None:
     else:
         entry = f"[Desktop Entry]\nType=Application\nName=Marketing Harness\nExec={quoted}\n"
         write(_linux_file(), entry)
-    _write_control(folder)
 
 
 def disable() -> None:
@@ -67,7 +66,8 @@ def _linux_file() -> Path:
 
 
 # Damit sich die Harness ohne lange Pfade starten und beenden lässt.
-def _write_control(folder: Path) -> None:
+def write_control(folder: Path) -> None:
+    """Write the command that controls this version."""
     python = script(folder / "apps" / "device" / ".venv", "python")
     if WINDOWS:
         # „%~dp0“ ist der Ordner dieser Datei. So steht kein Benutzername darin, dessen Umlaute

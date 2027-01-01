@@ -6,7 +6,14 @@
     html { app-region: drag; }
     body { display: grid; place-content: center; height: 100vh; margin: 0; color: #a0a0a4;
       background: #161617; font: 15px system-ui; text-align: center; }
+    #server { display: none; }
+    #server:target { display: block; }
+    #server:target ~ p { display: none; }
   </style>
+  <div id="server">
+    <p>Dein Server antwortet nicht. Öffne Tailscale und melde dich an. Das Fenster versucht es weiter.</p>
+    <p>Your server does not answer. Open Tailscale and sign in. This window keeps trying.</p>
+  </div>
   <p>Die Harness antwortet noch nicht. Das Fenster versucht es weiter.</p>
   <p>The harness does not answer yet. This window keeps trying.</p>
 </html>

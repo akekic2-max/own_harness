@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer, type Server } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { TAILNET_PORT } from "./addresses";
+import { BACKEND_URL, TAILNET_PORT, WEB_URL } from "./addresses";
 
 /**
  * Nachgestelltes Tailscale-Netz. Wie „tailscale serve“ nimmt es https-Anfragen an, reicht sie an das weiter,
@@ -39,6 +39,12 @@ export class Tailnet {
       incoming.pipe(forwarded);
     });
     await new Promise<void>((resolve) => this.server.listen(TAILNET_PORT, "localhost", resolve));
+  }
+
+  /** Auf einem Server stellt schon das Installationsskript alles bereit, nicht erst der Agent. */
+  openServer() {
+    const routes = [["/", WEB_URL], ["/api", `${BACKEND_URL}/api`], ["/api/oauth", `${WEB_URL}/api/oauth`]];
+    writeFileSync(this.file, routes.map(([path, target]) => `--set-path=${path} ${target}\n`).join(""));
   }
 
   async stop() {

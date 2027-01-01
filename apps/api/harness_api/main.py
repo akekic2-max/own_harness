@@ -50,6 +50,8 @@ from harness_api.group_conversations import GroupConversations
 from harness_api.group_routes import group_router
 from harness_api.heartbeat import HEARTBEAT_KIND, Heartbeat
 from harness_api.i18n import language_from, tr
+from harness_api.invitation_routes import invitation_router
+from harness_api.invitations import Invitations
 from harness_api.knowledge_routes import knowledge_router
 from harness_api.learned_routes import learned_router
 from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
@@ -117,6 +119,7 @@ def create_app(
     store = Store(settings.data_dir / "harness.sqlite")
     admin_name = settings.admin_name or default_owner(settings.team_file)
     people = People(store.path, admin_name, settings.access_code)
+    invitations = Invitations(store.path)
     # Ältere Installationen haben noch keinen gespeicherten Namen. Sie behalten den bisherigen.
     if not people.named and (earlier := earlier_owner(settings.data_dir, people)):
         people.name_admin(earlier)
@@ -250,7 +253,7 @@ def create_app(
     )
     app.include_router(setup_router(settings, provider_source, people, setup_model))
     app.include_router(update_router(Updates(update_files())))
-    app.include_router(people_router(people, profiles, bots.name))
+    app.include_router(people_router(people, invitations, profiles, bots.name))
     app.include_router(skill_router(bots, store, builder_source))
     view = AgentView(settings.data_dir, store, people, profiles, turns, builder_source)
     app.include_router(colleague_router(people, view))
@@ -297,6 +300,7 @@ def create_app(
     app.include_router(push_router(push))
     phone = PhoneAccess(settings.web_port, settings.port, settings.phone_url)
     app.include_router(phone_router(phone, people))
+    app.include_router(invitation_router(invitations, people, phone))
     app.include_router(pc_router(phone, people))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:

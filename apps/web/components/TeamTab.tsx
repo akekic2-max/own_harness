@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type SharedBot, type TeamPerson } from "@/lib/api";
+import { api, type Invitation, type SharedBot, type TeamPerson } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { connection } from "@/lib/connection";
 import { Field } from "./onboarding/StepCard";
+import { ShareLinkForm } from "./ShareLinkForm";
 
 /** The admin invites people and shares single bots with them. */
 export function TeamTab() {
@@ -12,12 +13,14 @@ export function TeamTab() {
   const [people, setPeople] = useState<TeamPerson[]>([]);
   const [bots, setBots] = useState<SharedBot[]>([]);
   const [name, setName] = useState("");
-  const [invite, setInvite] = useState<{ name: string; code: string } | null>(null);
+  const [invite, setInvite] = useState<Invitation | null>(null);
+  const [links, setLinks] = useState<Awaited<ReturnType<typeof api.invitations>> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setPeople(await api.people());
     setBots(await api.teamBots());
+    setLinks(await api.invitations());
   }, []);
 
   // Jede Änderung läuft hierüber: ausführen, Listen neu laden, Fehler anzeigen.
@@ -34,12 +37,15 @@ export function TeamTab() {
     [refresh],
   );
 
+  // Ohne https-Adresse kann die App der neuen Person den Server nicht öffnen. Dann bleibt der Code zum Abtippen.
+  const byLink = links?.possible ?? false;
+
   useEffect(() => void run(async () => undefined), [run]);
 
   function addPerson(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      setInvite(await api.invitePerson(name));
+      setInvite(await api.invitePerson(name, byLink));
       setName("");
     });
   }
@@ -51,9 +57,12 @@ export function TeamTab() {
         <p className="mt-1 text-sm text-fg-muted">{t("onboarding.team.peopleText")}</p>
         <form onSubmit={addPerson} className="mt-4 flex items-end gap-2">
           <Field label={t("onboarding.team.name")} value={name} onChange={setName} />
-          <button type="submit" className="btn-primary">{t("onboarding.team.invite")}</button>
+          <button type="submit" disabled={!links} className="btn-primary">{t("onboarding.team.invite")}</button>
         </form>
         {invite && <InviteCard {...invite} />}
+        {links?.possible && (
+          <ShareLinkForm key={links.share_link} saved={links.share_link} onSaved={refresh} />
+        )}
         <ul className="mt-4 space-y-2">
           {people.map((person) => (
             <li
@@ -64,7 +73,9 @@ export function TeamTab() {
                 {person.name}
                 {person.admin && <span className="ml-2 text-fg-muted">{t("onboarding.team.admin")}</span>}
                 {!person.active && (
-                  <span className="ml-2 text-fg-muted">{t("onboarding.team.locked")}</span>
+                  <span className="ml-2 text-fg-muted">
+                    {t(person.invited ? "onboarding.team.invited" : "onboarding.team.locked")}
+                  </span>
                 )}
               </span>
               <button
@@ -79,16 +90,16 @@ export function TeamTab() {
               </button>
               <button
                 className="btn-secondary"
-                onClick={() => void run(async () => setInvite(await api.newPersonCode(person.id)))}
+                onClick={() => void run(async () => setInvite(await api.inviteAgain(person.id, byLink)))}
               >
-                {t("onboarding.team.newCode")}
+                {t(byLink ? "onboarding.team.newLink" : "onboarding.team.newCode")}
               </button>
-              {person.active && (
+              {(person.active || person.invited) && (
                 <button
                   className="btn-secondary"
                   onClick={() => void run(() => api.lockPerson(person.id))}
                 >
-                  {t("onboarding.team.lock")}
+                  {t(person.active ? "onboarding.team.lock" : "onboarding.team.withdraw")}
                 </button>
               )}
             </li>
@@ -116,16 +127,16 @@ export function TeamTab() {
   );
 }
 
-/** What the new person needs; the code is shown only this once. */
-function InviteCard({ name, code }: { name: string; code: string }) {
+/** Was die neue Person braucht: den Link oder Adresse und Code. Zu sehen ist es nur dieses eine Mal. */
+function InviteCard({ name, link, code = "", days = 0 }: Invitation) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
-  const text = t("onboarding.team.message", { address: connection().url, code });
+  const text = link ?? t("onboarding.team.message", { address: connection().url, code });
   return (
     <div className="mt-4 rounded-xl border border-accent bg-card p-4">
       <p className="text-sm font-semibold">{t("onboarding.team.codeFor", { name })}</p>
-      <p className="mt-1 text-sm text-fg-muted">{t("onboarding.team.once")}</p>
-      <pre className="mt-3 rounded-lg bg-active p-3 text-xs whitespace-pre-wrap">{text}</pre>
+      <p className="mt-1 text-sm text-fg-muted">{link ? t("onboarding.team.linkHint", { days, name }) : t("onboarding.team.once")}</p>
+      <pre className="mt-3 rounded-lg bg-active p-3 text-xs break-all whitespace-pre-wrap">{text}</pre>
       <button
         className="btn-secondary mt-3"
         onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}

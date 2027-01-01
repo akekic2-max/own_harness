@@ -209,14 +209,19 @@ class People:
         """Whether this person's code still works."""
         return person_id in self._hashes()
 
-    def invite(self, name: str) -> tuple[Person, str]:
-        """Add a person; the code is returned once and only its hash is kept."""
+    def add(self, name: str) -> Person:
+        """Add a person who has no access yet."""
         person = Person(uuid.uuid4().hex, name)
         with open_database(self.path) as db:
             db.execute(
                 "INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)",
                 (person.id, person.name, datetime.now(UTC).isoformat()),
             )
+        return person
+
+    def invite(self, name: str) -> tuple[Person, str]:
+        """Add a person; the code is returned once and only its hash is kept."""
+        person = self.add(name)
         return person, self.new_code(person.id)
 
     def new_code(self, person_id: str) -> str:

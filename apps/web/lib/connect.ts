@@ -1,5 +1,15 @@
 import { api } from "./api";
-import { forgetConnection, isUnreachable, phoneLinkCode, savedConnection, saveConnection } from "./connection";
+import {
+  forgetConnection,
+  invitationCode,
+  isUnreachable,
+  ownUrl,
+  phoneLinkCode,
+  savedConnection,
+  saveConnection,
+} from "./connection";
+
+const USED_INVITATION = "usedInvitation";
 
 /**
  * Verbindet dieses Gerät mit einem Agent. Die Verbindung wird erst gespeichert und dann geprüft, weil jede
@@ -33,4 +43,16 @@ export async function connectFromLink(): Promise<boolean> {
   }
   forgetCode();
   return true;
+}
+
+/**
+ * Löst die Einladung ein, mit der die App installiert wurde, und speichert den eigenen Zugangscode. Die Einladung gilt
+ * nur einmal. Darum wird sofort gespeichert, und beim nächsten Start zählt sie nicht mehr.
+ */
+export async function joinFromLink(): Promise<void> {
+  const invitation = invitationCode();
+  if (!invitation || localStorage.getItem(USED_INVITATION) === invitation) return;
+  const { access_code } = await api.join(ownUrl(), invitation);
+  saveConnection({ url: ownUrl(), code: access_code, fileToken: "" });
+  localStorage.setItem(USED_INVITATION, invitation);
 }

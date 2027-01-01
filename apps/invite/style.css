@@ -1,0 +1,159 @@
+/* Farben, Schrift und Ecken sind die der App, siehe apps/web/app/globals.css. */
+@font-face {
+  font-family: "Gabarito";
+  src: url("gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+}
+
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#e9ecf1, #161617);
+  --card: light-dark(#ffffff, #232325);
+  --soft: light-dark(#eff1f5, #303033);
+  --text: light-dark(#14161a, #f4f4f5);
+  --quiet: light-dark(#5d626c, #a9a9af);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 4rem 1.25rem;
+  background: var(--back);
+  color: var(--text);
+  font: 1.0625rem/1.5 "Gabarito", system-ui, sans-serif;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+header {
+  margin-bottom: 2.5rem;
+  text-align: center;
+}
+
+h1 {
+  margin: 1rem 0 0.5rem;
+  font-size: 2.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+p {
+  margin: 0.5rem 0 0;
+  text-wrap: pretty;
+}
+
+header p,
+.quiet {
+  color: var(--quiet);
+}
+
+/* Die Nummer steht im Kreis neben der Überschrift. */
+ol {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+li {
+  position: relative;
+  padding: 1.5rem 1.5rem 1.75rem 4.75rem;
+  border-radius: 1.5rem;
+  background: var(--card);
+  counter-increment: step;
+}
+
+li::before {
+  content: counter(step);
+  position: absolute;
+  top: 1.375rem;
+  left: 1.5rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--card);
+  font-weight: 600;
+}
+
+.actions,
+.systems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.button,
+.systems button {
+  display: inline-block;
+  padding: 0.625rem 1.125rem;
+  border: 0;
+  border-radius: 2rem;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.dark,
+.systems button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--card);
+}
+
+[hidden] {
+  display: none;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: 2px;
+}
+
+pre {
+  margin: 1rem 0;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--soft);
+  font: 0.875rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+code {
+  font: inherit;
+}
+
+@media (max-width: 30rem) {
+  body {
+    padding: 2rem 0.75rem;
+  }
+
+  li {
+    padding: 4.5rem 1.25rem 1.5rem;
+  }
+
+  li::before {
+    left: 1.25rem;
+  }
+}

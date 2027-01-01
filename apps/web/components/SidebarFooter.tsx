@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { currentPc } from "@/lib/pcs";
@@ -27,7 +28,9 @@ export function SidebarFooter(props: {
   const { t } = useT();
   const me = useMe();
   const [addingPc, setAddingPc] = useState(false);
-  const pc = currentPc().name || t("pcs.this");
+  // Von einem Server geöffnet, gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
+  const onlyServer = isOpenedRemotely();
+  const pc = onlyServer ? t("common.workspaces.server") : currentPc().name || t("pcs.this");
   const { visited } = props.colleagues;
   // In einem fremden Workspace zählt zuerst, wer man selbst ist.
   const name = visited?.name ?? me.name;
@@ -38,7 +41,7 @@ export function SidebarFooter(props: {
   return (
     <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
       <AccountMenu name={name} subline={subline} label={label}>
-        <PcSection onAdd={() => setAddingPc(true)} />
+        {!onlyServer && <PcSection onAdd={() => setAddingPc(true)} />}
         {me.team && (
           <WorkspaceList
             workspaces={props.colleagues.workspaces}

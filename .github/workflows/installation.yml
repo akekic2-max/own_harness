@@ -76,6 +76,10 @@ jobs:
         run: python apps/device/tests/live_check.py
         env:
           PYTHONUTF8: "1"
+      - name: Nur die App, wie nach einer Einladung
+        run: python apps/device/tests/live_server_app.py
+        env:
+          PYTHONUTF8: "1"
       - name: Protokolle
         if: failure()
         shell: bash

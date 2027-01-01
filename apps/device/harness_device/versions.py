@@ -12,6 +12,7 @@ from harness_device.releases import Release, download
 from harness_device.settings import app_environment, tool_environment
 
 UV = HOME / "bin" / ("uv.exe" if WINDOWS else "uv")
+_NPM_INSTALL = [*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"]
 _NO_WINDOW = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
 
 
@@ -31,8 +32,8 @@ def _run(command: list[str], folder: Path, env: dict[str, str]) -> None:
 
 
 # Ab hier arbeitet schon der Code der neuen Version. Sie weiß selbst am besten, was sie braucht.
-def fetch(release: Release) -> Path:
-    """Download a version and let it prepare itself."""
+def fetch(release: Release, step: str = "prepare") -> Path:
+    """Download a version and let it prepare itself; `step` names the command for that."""
     LOGS.mkdir(parents=True, exist_ok=True)
     (LOGS / "install.log").unlink(missing_ok=True)
     folder = download(release)
@@ -40,7 +41,7 @@ def fetch(release: Release) -> Path:
         device = folder / "apps" / "device"
         _run([str(UV), "sync", "--frozen", "--no-dev"], device, tool_environment())
         python = places.script(device / ".venv", "python")
-        _run([str(python), "-m", "harness_device", "prepare"], device, tool_environment())
+        _run([str(python), "-m", "harness_device", step], device, tool_environment())
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
@@ -52,11 +53,16 @@ def prepare(folder: Path) -> None:
     env = with_node(app_environment())
     _run([str(UV), "sync", "--frozen", "--no-dev"], folder / "apps" / "api", env)
     web = folder / "apps" / "web"
-    install = [*NPM, "ci", "--include=dev", "--no-audit", "--no-fund"]
-    _run(install, web, env)
+    _run(_NPM_INSTALL, web, env)
     _run([str(NODE), "node_modules/next/dist/bin/next", "build"], web, env)
+    prepare_app(folder)
+
+
+def prepare_app(folder: Path) -> None:
+    """Install the window of the app."""
+    env = with_node(app_environment())
     desktop = folder / "apps" / "desktop"
-    _run(install, desktop, env)
+    _run(_NPM_INSTALL, desktop, env)
     _run([str(NODE), "node_modules/electron/install.js"], desktop, env)
     if MAC:
         app = mac_app.build(desktop)
@@ -71,13 +77,19 @@ def back_up(folder: Path) -> None:
 
 
 def activate(folder: Path) -> None:
-    """Make a version the one that starts from now on."""
+    """Make a version the one that starts from now on, also at every sign-in."""
+    activate_app(folder)
+    autostart.enable(folder)
+
+
+def activate_app(folder: Path) -> None:
+    """Make a version the one the icon opens."""
     if MAC:
         mac_app.install(folder / "apps" / "desktop")
     write(CURRENT, folder.name)
     if WINDOWS:
         _point_app_to(folder)
-    autostart.enable(folder)
+    autostart.write_control(folder)
 
 
 # Eine „Junction“ ist ein Verweis auf einen anderen Ordner. Unter Windows darf sie jeder anlegen,

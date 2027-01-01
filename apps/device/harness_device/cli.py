@@ -2,12 +2,22 @@
 
 import contextlib
 import json
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from harness_device import autostart, processes, services, settings, shortcuts, versions, window
+from harness_device import (
+    autostart,
+    processes,
+    server_app,
+    services,
+    settings,
+    shortcuts,
+    versions,
+    window,
+)
 from harness_device.keeper import keep_running
 from harness_device.places import HOME, LOGS, STOP_REQUEST, UPDATE_STATUS, WINDOWS, current_version
 from harness_device.releases import latest
@@ -26,6 +36,10 @@ def say(text: str) -> None:
 # neue Version fertig ist.
 def install() -> None:
     """Install the newest version, start it and open it."""
+    # Wer eingeladen wurde, braucht nur das Fenster. Die Bots laufen auf dem Server.
+    if link := os.environ.get("HARNESS_INVITATION") or server_app.address():
+        server_app.install(link)
+        return
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     old_values = settings.read()
     values = settings.save_from_environment()
@@ -60,6 +74,9 @@ def install() -> None:
 # vielleicht gerade erst, dann wartet das Fenster auf sie. Kommt sie nicht, zeigt es das auch.
 def open_app() -> None:
     """Open the interface in its own window; start the harness first if it is stopped."""
+    if server := server_app.address():
+        window.show(server)
+        return
     if not services.answering():
         if not processes.keeper_running():
             with contextlib.suppress(SystemExit):
@@ -150,6 +167,11 @@ def prepare() -> None:
     versions.prepare(Path(__file__).resolve().parents[3])
 
 
+def prepare_app() -> None:
+    """Make only the window of this version ready; the installer calls it."""
+    versions.prepare_app(Path(__file__).resolve().parents[3])
+
+
 COMMANDS = {
     "install": install,
     "open": open_app,
@@ -158,6 +180,7 @@ COMMANDS = {
     "uninstall": uninstall,
     "run": keep_running,
     "prepare": prepare,
+    "prepare-app": prepare_app,
 }
 
 

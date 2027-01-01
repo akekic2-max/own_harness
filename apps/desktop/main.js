@@ -10,7 +10,9 @@ const RETRY_MS = 2000;
 // apps/device/harness_device/window.py startet das Fenster und gibt beides mit: den Befehl
 // hinter dem Symbol im Startmenü und die Adresse der Oberfläche. Auf dem Mac macht das macApp.js.
 const [openCommand, address] = process.argv.slice(-2);
-const { origin } = new URL(address);
+const { origin, protocol } = new URL(address);
+// Nur ein Server ist über https erreichbar. Dann läuft auf diesem Gerät kein Agent, siehe server_app.py.
+const isOnServer = protocol === "https:";
 // Nur Windows liest „.ico“. Auf dem Mac kommt das Symbol aus der App selbst.
 const icon = join(
   import.meta.dirname,
@@ -113,7 +115,7 @@ function retryUntilLoaded(contents) {
     const cancelled = code === -3;
     // Fehlt nach mehreren Updates auch die Hinweisseite, gibt es nichts mehr zu zeigen.
     if (!isMainFrame || cancelled || failedUrl.startsWith("file:")) return;
-    void contents.loadFile(join(import.meta.dirname, "offline.html"));
+    void contents.loadFile(join(import.meta.dirname, "offline.html"), { hash: isOnServer ? "server" : "" });
     setTimeout(() => {
       if (!contents.isDestroyed()) void contents.loadURL(address).catch(() => {});
     }, RETRY_MS);

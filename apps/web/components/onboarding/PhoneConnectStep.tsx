@@ -2,11 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { connectTo } from "@/lib/connect";
-import { isUnreachable } from "@/lib/connection";
+import { isAppWindow, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { Field, StepCard } from "./StepCard";
 
-/** Auf dem Handy steht die Adresse schon fest, gefragt ist nur noch der Zugangscode. */
+/** Auf dem Handy und in der App zu einem Server steht die Adresse schon fest, es fehlt nur der Zugangscode. */
 export function PhoneConnectStep(props: {
   initialError: string | null;
   onConnected: () => Promise<void>;
@@ -30,7 +30,10 @@ export function PhoneConnectStep(props: {
   }
 
   return (
-    <StepCard title={t("onboarding.phone.connect")} text={t("onboarding.phone.codeHint")}>
+    <StepCard 
+      title={t(isAppWindow() ? "onboarding.server.connect" : "onboarding.phone.connect")}
+      text={t(isAppWindow() ? "onboarding.server.codeHint" : "onboarding.phone.codeHint")}
+    >
       <form onSubmit={(event) => void connect(event)} className="w-full space-y-4">
         <Field label={t("onboarding.connect.code")} value={code} secret onChange={setCode} />
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}

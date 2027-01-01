@@ -16,7 +16,7 @@ _FILE_PATHS = re.compile(
     r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file"
     r"|goals/[^/]+/results/file)$"
 )
-_OPEN_PATHS = {"/api/health", "/api/pair"}
+_OPEN_PATHS = {"/api/health", "/api/pair", "/api/join"}
 
 
 class PersonMiddleware:

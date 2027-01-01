@@ -10,7 +10,18 @@ from pathlib import Path
 
 import pytest
 
-from harness_device import cli, places, processes, releases, services, settings, versions, window
+from harness_device import (
+    cli,
+    places,
+    processes,
+    releases,
+    server_app,
+    services,
+    settings,
+    shortcuts,
+    versions,
+    window,
+)
 from harness_device import keeper as keeper_module
 from harness_device.keeper import Keeper
 
@@ -274,3 +285,57 @@ def test_only_one_keeper_at_a_time(tmp_path, monkeypatch) -> None:
     assert subprocess.run(command, check=False).returncode == 7
     processes._lock.close()
     assert subprocess.run(command, check=False).returncode == 0
+
+
+# --- Nur die App, die Bots laufen auf einem Server ---
+
+LINK = "https://nordhang.tail1234.ts.net:8443/#einladung=inv_abc-123"
+
+
+@pytest.fixture
+def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Note what the installer does instead of doing it."""
+    done: list[str] = []
+    monkeypatch.setattr(settings, "SETTINGS", tmp_path / "settings.env")
+    monkeypatch.setattr(server_app, "HOME", tmp_path)
+    monkeypatch.setattr(server_app, "current_version", lambda: None)
+    monkeypatch.setattr(server_app, "latest", lambda ref: ref)
+    monkeypatch.setattr(versions, "fetch", lambda _, step: done.append(step) or tmp_path)
+    monkeypatch.setattr(versions, "activate", lambda _: pytest.fail("would run in the background"))
+    for module, name in (
+        (versions, "activate_app"),
+        (versions, "remove_old"),
+        (shortcuts, "add"),
+    ):
+        monkeypatch.setattr(module, name, lambda *_, name=name: done.append(name))
+    monkeypatch.setattr(window, "show", done.append)
+    return done
+
+
+def test_invitation_installs_only_the_window(steps, monkeypatch) -> None:
+    monkeypatch.setenv("HARNESS_INVITATION", LINK)
+    cli.install()
+    assert steps == ["prepare-app", "activate_app", "remove_old", "add", LINK]
+
+    # Das Symbol öffnet später dasselbe, und ohne Einladung erneuert der Befehl nur das Fenster.
+    monkeypatch.delenv("HARNESS_INVITATION")
+    steps.clear()
+    cli.open_app()
+    cli.install()
+    assert (steps[:2], steps[-1]) == ([LINK, "prepare-app"], LINK)
+
+
+@pytest.mark.parametrize("link", ["http://a.ts.net/#einladung=x", f"{LINK}\nA=b", f'{LINK}" x'])
+def test_strange_invitation_is_refused(steps, monkeypatch, link) -> None:
+    monkeypatch.setenv("HARNESS_INVITATION", link)
+    with pytest.raises(SystemExit, match="stimmt nicht"):
+        cli.install()
+    assert steps == []
+
+
+def test_invitation_leaves_an_own_harness_alone(steps, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HARNESS_INVITATION", LINK)
+    monkeypatch.setattr(server_app, "current_version", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="Zugangscode: inv_abc-123"):
+        cli.install()
+    assert steps == []

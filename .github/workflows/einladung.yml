@@ -1,0 +1,43 @@
+# Veröffentlicht die Seite, auf die Einladungslinks führen (apps/invite), über GitHub Pages.
+#
+# Wer eingeladen wird, erreicht den Server der Firma noch nicht, darum liegt sie im offenen Internet. Was in
+# einer Einladung steht, kommt hier nie an. Einmal einzuschalten unter Settings → Pages → Source: GitHub Actions.
+name: Einladungsseite
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/einladung.yml
+      - apps/invite/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: einladungsseite
+
+jobs:
+  publish:
+    name: Veröffentlichen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}einladung/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Nur diesen Ordner nehmen
+        run: mkdir site && cp -r apps/invite site/einladung
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: pages

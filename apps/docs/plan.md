@@ -290,7 +290,14 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - ✅ `GET /api/workspaces` gibt nur die öffentliche Karte eines Bots heraus (`AgentView.card`), nie Chats,
      Freigaben, Gedächtnis oder Anweisungen.
    - ✅ Ansicht eines fremden Workspace mit Bots und Zielen; freigegebene Bots öffnen sich im eigenen Workspace.
-   - Offen: neue Personen per Link einladen, der bis zur eingerichteten Desktop-App führt.
+26. **Mit einem Link einladen** – er führt bis in den eigenen Workspace in der Desktop-App.
+   - ✅ Einladung gilt einmal und sieben Tage (`invitations.py`). Erst beim Einlösen entsteht der Zugangscode.
+   - ✅ Öffentliche Seite `apps/invite`: Tailscale, dann ein Befehl. Alles Geheime steht hinter `#`.
+   - ✅ Nur die App ohne eigenen Agent (`server_app.py`). Die Oberfläche kommt vom Server und passt darum
+     immer zu ihm.
+   - Entschieden: erst der Befehl. Ein Installer zum Anklicken braucht bezahlte Signaturen für Mac und Windows.
+   - Offen: Test mit echtem Tailscale und zwei Konten. Das Fenster selbst erneuert sich noch nicht von selbst,
+     dafür führt man den Befehl noch einmal aus.
 
 ## Prüfung pro Schritt
 
