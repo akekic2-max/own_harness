@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS admin_name (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS phone_code (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    code TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS shared_bots (
     agent_id TEXT NOT NULL,
     person_id TEXT NOT NULL,
@@ -77,6 +81,10 @@ class People:
         with open_database(self.path) as db:
             db.executescript(SCHEMA)
             row = db.execute("SELECT name FROM admin_name").fetchone()
+            phone = db.execute("SELECT code FROM phone_code").fetchone()
+        # Der Code, mit dem Handys auf den Agent am eigenen Gerät kommen. Er bleibt lesbar, damit
+        # sich später noch ein Handy verbinden lässt.
+        self.phone_code: str | None = phone[0] if phone and not admin_code else None
         name = row[0] if row else admin_name
         self.named = bool(name)
         self.admin = Person(ADMIN_ID, name or UNNAMED)
@@ -90,10 +98,21 @@ class People:
 
     # --- Personen und Codes ---
 
+    def new_phone_code(self) -> None:
+        """Replace the code for phones; the ones connected so far are locked out."""
+        self.phone_code = secrets.token_urlsafe(24)
+        with open_database(self.path) as db:
+            db.execute("INSERT OR REPLACE INTO phone_code VALUES (1, ?)", (self.phone_code,))
+
+    def _admin_key(self) -> str | None:
+        """Return the hash of the code with which the admin comes in from another device."""
+        return self.admin_hash or (hash_code(self.phone_code) if self.phone_code else None)
+
     def by_code(self, code: str) -> Person | None:
         """Return who this access code belongs to."""
         given = hash_code(code)
-        if self.admin_hash and hmac.compare_digest(given, self.admin_hash):
+        admin_key = self._admin_key()
+        if admin_key and hmac.compare_digest(given, admin_key):
             return self.admin
         with open_database(self.path) as db:
             row = db.execute("SELECT id, name FROM people WHERE code_hash = ?", (given,)).fetchone()
@@ -103,7 +122,7 @@ class People:
     # Zugangscode steht, gibt es einen abgeleiteten Schlüssel, der nur Dateien öffnet.
     def file_token(self, person: Person) -> str:
         """Return the key that only opens this person's images and downloads."""
-        stored = self._hashes().get(person.id)
+        stored = self._admin_key() if person.is_admin else self._hashes().get(person.id)
         return hmac.new(stored.encode(), b"files", hashlib.sha256).hexdigest() if stored else ""
 
     def by_file_token(self, token: str) -> Person | None:

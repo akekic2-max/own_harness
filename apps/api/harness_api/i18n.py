@@ -66,6 +66,25 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
+    # Phone access
+    "Tailscale ist auf diesem Gerät nicht installiert.": (
+        "Tailscale is not installed on this device."
+    ),
+    "Tailscale ist auf diesem Gerät nicht verbunden. Öffne Tailscale und melde dich an.": (
+        "Tailscale is not connected on this device. Open Tailscale and sign in."
+    ),
+    "Tailscale erlaubt das noch nicht. Führe einmal im Terminal aus: "
+    "sudo tailscale set --operator=$USER": (
+        "Tailscale does not allow this yet. Run once in a terminal: "
+        "sudo tailscale set --operator=$USER"
+    ),
+    "Tailscale meldet einen Fehler: {detail}": "Tailscale reports an error: {detail}",
+    "Schalte https in deinem Tailscale-Netz einmal ein.": (
+        "Turn on https in your Tailscale network once."
+    ),
+    "Auf einem Server hat jede Person ihren eigenen Zugangscode.": (
+        "On a server everyone has their own access code."
+    ),
     # Notifications
     "Wartet auf deine Freigabe:": "Waiting for your approval:",
     "Die Antwort hat nicht geklappt.": "The answer failed.",

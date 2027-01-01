@@ -37,6 +37,9 @@ class Settings:
     web_origin: str
     access_code: str | None = field(default=None, repr=False)
     admin_name: str | None = None
+    # Auf einem Server die Adresse für Handys, siehe phone.py.
+    phone_url: str | None = None
+    port: int = 8000
     builder_model: str = DEFAULT_BUILDER_MODEL
     dreaming_time: str = DEFAULT_DREAMING_TIME
     curator_time: str = DEFAULT_CURATOR_TIME
@@ -91,6 +94,8 @@ def load_settings() -> Settings:
         web_origin=env("HARNESS_WEB_ORIGIN", "http://localhost:3000"),
         access_code=env("HARNESS_ACCESS_CODE") or None,
         admin_name=env("HARNESS_ADMIN_NAME") or None,
+        phone_url=env("HARNESS_PHONE_URL") or None,
+        port=int(env("HARNESS_PORT") or 8000),
         builder_model=env("HARNESS_BUILDER_MODEL") or DEFAULT_BUILDER_MODEL,
         dreaming_time=_time_or_default(env("HARNESS_DREAMING_TIME"), DEFAULT_DREAMING_TIME),
         curator_time=_time_or_default(env("HARNESS_CURATOR_TIME"), DEFAULT_CURATOR_TIME),

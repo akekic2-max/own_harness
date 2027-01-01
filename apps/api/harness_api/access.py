@@ -43,10 +43,12 @@ class PersonMiddleware:
     # Findet heraus, wer anfragt: über den Zugangscode oder, bei Bildern und Dateien, über einen
     # Schlüssel in der Adresse, weil der Browser dort keinen Code mitschicken kann.
     def _person(self, scope: Scope) -> Person | None:
-        # Auf dem eigenen Gerät gibt es keinen Code, dort ist jede Anfrage die des Besitzers.
-        if self.people.admin_hash is None:
+        headers = Headers(scope=scope)
+        # Auf dem eigenen Gerät braucht es keinen Code, dort ist jede Anfrage die des Besitzers.
+        # Kommt sie vom Handy, schickt Tailscale immer diese Angabe mit. Dann gilt das nicht.
+        if self.people.admin_hash is None and "x-forwarded-for" not in headers:
             return self.people.admin
-        header = Headers(scope=scope).get("authorization", "")
+        header = headers.get("authorization", "")
         if header.startswith("Bearer "):
             return self.people.by_code(header.removeprefix("Bearer "))
         if scope["method"] in ("GET", "HEAD") and _FILE_PATHS.match(scope["path"]):
