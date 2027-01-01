@@ -28,6 +28,7 @@ import { useActivity, WorkingAgents } from "@/lib/useActivity";
 import { useApprovals } from "@/lib/useApprovals";
 import { useGroups } from "@/lib/useGroups";
 import { usePreferences } from "@/lib/preferences";
+import { useNotificationTarget } from "@/lib/useNotificationTarget";
 import { useProviders } from "@/lib/useProviders";
 import { chatPlace, useTabs, type Place } from "@/lib/useTabs";
 import { useWorkspace } from "@/lib/useWorkspace";
@@ -92,6 +93,12 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
 
   // Erst wenn der Chat da ist: So kann der Fokus nach der Tour ins Eingabefeld zurück.
   const chatReady = tabs.tabs.length > 0;
+  useNotificationTarget(chatReady, (place) => {
+    setSettings(null);
+    showChatArea();
+    openPlace(place);
+  });
+
   useEffect(() => {
     if (startWithTour && chatReady) setTourOpen(true);
   }, [startWithTour, chatReady]);

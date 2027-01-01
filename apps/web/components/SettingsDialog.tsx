@@ -11,13 +11,14 @@ import { CloseIcon, RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
+import { NotificationsTab } from "./NotificationsTab";
 import { PlanSignIn } from "./onboarding/PlanSignIn";
 import { ProfileTab } from "./ProfileTab";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
 import { dialogBackdrop } from "./ui";
 
-export type SettingsTab = "models" | "profile" | "display" | "data" | "connection" | "team" | "update";
+export type SettingsTab = "models" | "profile" | "display" | "notifications" | "data" | "connection" | "team" | "update";
 
 type Props = {
   tab: SettingsTab;
@@ -51,6 +52,7 @@ export function SettingsDialog(props: Props) {
       ? [{ key: "profile" as const, label: t("common.settings.tab.profile") }]
       : []),
     { key: "display", label: t("common.settings.tab.display") },
+    { key: "notifications", label: t("common.settings.tab.notifications") },
     { key: "data", label: t("common.settings.tab.data") },
     { key: "connection", label: t("onboarding.connection.tab") },
     ...(me.team && me.is_admin
@@ -103,6 +105,7 @@ export function SettingsDialog(props: Props) {
           {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
           {props.tab === "profile" && <ProfileTab />}
           {props.tab === "display" && <DisplayTab onStartTour={props.onStartTour} />}
+          {props.tab === "notifications" && <NotificationsTab />}
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
           {props.tab === "connection" && <ConnectionTab />}
           {props.tab === "team" && <TeamTab />}

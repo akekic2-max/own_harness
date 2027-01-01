@@ -598,6 +598,11 @@ export const api = {
   teamBots: () => request<SharedBot[]>("/api/people/bots"),
   shareBot: (id: string, personIds: string[]) =>
     request<void>(`/api/people/bots/${id}`, json("PUT", { person_ids: personIds })),
+  pushKey: () => request<{ key: string }>("/api/push/key"),
+  addPushDevice: (device: PushSubscriptionJSON) =>
+    request<void>("/api/push/devices", json("PUT", device)),
+  removePushDevice: (endpoint: string) =>
+    request<void>("/api/push/devices", json("DELETE", { endpoint })),
   agents: () => request<Agent[]>("/api/agents"),
   agentQuestions: (description: string) =>
     request<{ questions: string[] }>(

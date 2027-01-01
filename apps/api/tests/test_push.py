@@ -137,7 +137,8 @@ def test_answer_reaches_the_phone_when_nobody_watches(
     leave(f"/api/chats/{chat}")
     wait_until(lambda: phone.received)
     (note,) = phone.received
-    assert (note["text"], note["kind"], note["place"]) == ("Anfang. Ende.", "chat", chat)
+    assert note["text"] == "Anfang. Ende."
+    assert note["place"] == {"agentId": "visuals", "chatId": chat, "groupId": None}
     assert note["title"] == "Visuals-Agent"
 
 
@@ -189,7 +190,7 @@ def test_group_answer_reaches_the_phone(
     leave(f"/api/groups/{group}")
     wait_until(lambda: phone.received)
     note = phone.received[0]
-    assert (note["title"], note["kind"], note["place"]) == ("Sommeraktion", "group", group)
+    assert (note["title"], note["place"]["groupId"]) == ("Sommeraktion", group)
 
 
 def test_message_is_signed_with_the_published_key(

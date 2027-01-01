@@ -41,9 +41,8 @@ class Note:
     title: str
     text: str
     detail: str
-    # Der Chat oder Gruppenchat, den ein Antippen öffnet.
-    kind: str
-    place: str
+    # Der Chat oder Gruppenchat, den ein Antippen öffnet, so wie ihn die Oberfläche beschreibt.
+    place: dict[str, str | None]
 
 
 class Push:

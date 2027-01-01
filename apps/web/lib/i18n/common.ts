@@ -30,6 +30,14 @@ const de = {
   "settings.tab.models": "Modelle",
   "settings.tab.profile": "Profil",
   "settings.tab.display": "Darstellung",
+  "settings.tab.notifications": "Mitteilungen",
+  "notifications.hint":
+    "Dieses Gerät meldet sich, wenn ein Bot auf deine Freigabe wartet oder geantwortet hat, während die App zu war.",
+  "notifications.start": "Einschalten",
+  "notifications.stop": "Ausschalten",
+  "notifications.denied": "Mitteilungen sind für diese App gesperrt. Erlaube sie in den Einstellungen des Geräts.",
+  "notifications.unavailable":
+    "Hier geht das nicht. Auf dem iPhone muss die App auf dem Home-Bildschirm liegen und ihre Adresse mit https beginnen.",
   "settings.tab.data": "Daten",
   "settings.tab.update": "Updates",
   "update.device": "Auf diesem Gerät",
@@ -197,6 +205,14 @@ const en: Record<keyof typeof de, string> = {
   "settings.tab.models": "Models",
   "settings.tab.profile": "Profile",
   "settings.tab.display": "Appearance",
+  "settings.tab.notifications": "Notifications",
+  "notifications.hint":
+    "This device tells you when a bot is waiting for your approval or has answered while the app was closed.",
+  "notifications.start": "Turn on",
+  "notifications.stop": "Turn off",
+  "notifications.denied": "Notifications are blocked for this app. Allow them in the device settings.",
+  "notifications.unavailable":
+    "This does not work here. On an iPhone the app must be on the home screen and its address must start with https.",
   "settings.tab.data": "Data",
   "settings.tab.update": "Updates",
   "update.device": "On this device",
