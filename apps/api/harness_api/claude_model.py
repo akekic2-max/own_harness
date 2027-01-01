@@ -16,8 +16,8 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from harness_api.claude_login import (
     ISOLATED,
     NOT_INSTALLED,
-    NOT_SIGNED_IN,
     claude_environment,
+    explain,
     find_claude,
 )
 
@@ -92,4 +92,4 @@ def read_answer(output: str, errors: str) -> str:
     text = str(data.get("result") or "")
     if not data.get("is_error"):
         return text
-    raise RuntimeError(NOT_SIGNED_IN if "/login" in text else text)
+    raise RuntimeError(explain(text) or text)

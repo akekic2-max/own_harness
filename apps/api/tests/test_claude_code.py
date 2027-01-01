@@ -74,7 +74,8 @@ class FakeClaude:
             f"#!{sys.executable}\n"
             "import json, sys\n"
             "args = sys.argv[1:]\n"
-            "prompt = args[args.index('--system-prompt-file') + 1] if '-p' in args else None\n"
+            "option = '--system-prompt-file'\n"
+            "prompt = args[args.index(option) + 1] if option in args else None\n"
             "seen = {'args': args, 'message': sys.stdin.read(),\n"
             "        'prompt': open(prompt, encoding='utf-8').read() if prompt else ''}\n"
             f"open({str(self.seen)!r}, 'w').write(json.dumps(seen))\n"
@@ -206,6 +207,14 @@ def test_a_later_message_continues_the_same_chat(settings: Settings, claude: Fak
             "Claude Code hat diesen Chat nicht mehr gespeichert.",
         ),
         (
+            {
+                "type": "result",
+                "is_error": True,
+                "result": "There's an issue with the selected model (claude-opus-9-9).",
+            },
+            "Dieses Modell gibt es mit deinem Claude-Abo nicht.",
+        ),
+        (
             {"type": "result", "is_error": True, "result": "You've hit your session limit"},
             "Der Agent ist auf einen Fehler gestoßen: You've hit your session limit",
         ),
@@ -274,6 +283,46 @@ def test_settings_show_the_sign_in(
     assert not info.needs_key
 
 
+# So nennt Claude Code mit einem Abo seine Auswahl, gekürzt auf die Felder, die zählen.
+OFFERED = [
+    {"value": "default", "resolvedModel": "claude-opus-5-6"},
+    {"value": "opus", "resolvedModel": "claude-opus-5-6", "supportedEffortLevels": ["low", "max"]},
+    {"value": "haiku", "resolvedModel": "claude-haiku-5-5"},
+    {"value": "claude-opus-5", "resolvedModel": "claude-opus-5", "supportedEffortLevels": ["low"]},
+    {"value": "claude-haiku-4-5-20251001", "resolvedModel": "claude-haiku-4-5-20251001"},
+]
+
+
+def test_every_version_of_the_plan_can_be_chosen(settings: Settings, claude: FakeClaude) -> None:
+    # Das Programm gibt immer dasselbe aus, darum stehen Anmeldung und Auswahl in einer Zeile.
+    answer = {"type": "control_response", "response": {"response": {"models": OFFERED}}}
+    claude.prints({"loggedIn": True, "authMethod": "claude.ai", **answer})
+    info = plan(settings)
+    assert info is not None
+    assert [(model.id, model.label, model.efforts) for model in info.models] == [
+        ("opus", "Claude Opus (immer das neueste)", ["low", "max"]),
+        ("claude-opus-5-6", "Claude Opus 5.6", ["low", "max"]),
+        ("claude-opus-5", "Claude Opus 5", ["low"]),
+        ("haiku", "Claude Haiku (immer das neueste)", []),
+        ("claude-haiku-5-5", "Claude Haiku 5.5", []),
+        ("claude-haiku-4-5-20251001", "Claude Haiku 4.5", []),
+    ]
+
+
+@pytest.mark.parametrize("models", [None, ["kaputt"], [{"value": "opus"}]])
+def test_the_newest_models_stay_when_the_list_is_missing(
+    settings: Settings, claude: FakeClaude, models: object
+) -> None:
+    answer = {"type": "control_response", "response": {"response": {"models": models}}}
+    claude.prints({"loggedIn": True, "authMethod": "claude.ai", **answer})
+    info = plan(settings)
+    assert info is not None
+    assert [model.id for model in info.models] == ["opus", "sonnet", "haiku"]
+    assert "high" in info.models[0].efforts
+    shown: Any = info.public("en")["models"]
+    assert shown[0]["label"] == "Claude Opus (always the latest)"
+
+
 # Auf einem Server fürs Team liefen sonst die Fragen aller über das Abo einer Person.
 def test_a_team_server_does_not_offer_the_plan(tmp_path: Path, claude: FakeClaude) -> None:
     team = make_settings(tmp_path, access_code="geheim")
@@ -304,6 +353,8 @@ def test_goals_are_found_and_changed_where_they_really_are(
 def test_rule_paths_follow_claude_code_on_windows_and_unix() -> None:
     assert _rule_path(PureWindowsPath(r"C:\Daten\ziele\messe")) == "//c/Daten/ziele/messe"
     assert _rule_path(PurePosixPath("/daten/ziele/messe")) == "//daten/ziele/messe"
+
+
 # Damit legt die Einrichtung auch nur mit dem Abo einen Bot an.
 def test_single_questions_use_the_plan_without_any_tools(
     settings: Settings, claude: FakeClaude
@@ -316,10 +367,19 @@ def test_single_questions_use_the_plan_without_any_tools(
     assert value_of(call["args"], "--tools") == ""
 
 
-def test_single_questions_explain_a_missing_sign_in(settings: Settings, claude: FakeClaude) -> None:
-    claude.prints({"type": "result", "is_error": True, "result": "Please run /login"})
+@pytest.mark.parametrize(
+    ("result", "message"),
+    [
+        ("Please run /login", "Claude Code ist nicht angemeldet"),
+        ("There's an issue with the selected model (x).", "Dieses Modell gibt es mit deinem"),
+    ],
+)
+def test_single_questions_explain_what_to_fix(
+    settings: Settings, claude: FakeClaude, result: str, message: str
+) -> None:
+    claude.prints({"type": "result", "is_error": True, "result": result})
     model = chat_model(settings, ModelRef("claude-code", "sonnet"), "s")
-    with pytest.raises(RuntimeError, match="Claude Code ist nicht angemeldet"):
+    with pytest.raises(RuntimeError, match=message):
         model.invoke("Hallo")
 
 
