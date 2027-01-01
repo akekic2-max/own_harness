@@ -280,6 +280,8 @@ Oben stehen die offenen Chats als Tabs, mit Figur und Name des Bots. Hat ein Bot
 der Titel des Chats. Auch Gruppenchats haben Tabs. Die Zeile ist nur bei den Chats zu sehen, nicht in
 anderen Bereichen, bei den Apps oder in den Einstellungen.
 
+- **Knöpfe rechts:** „Bot“ öffnet die Einstellungen des Bots, „Verlauf“ zeigt seine früheren Chats, „Bibliothek“ seine
+  Dateien. Im Gruppenchat zeigt „Bots“, wer mitmacht.
 - **Öffnen:** „Neuer Chat“ neben den Tabs öffnet einen neuen Chat mit dem gewählten Bot. Was du danach links anklickst,
   erscheint in diesem Tab.
 - **Wechseln:** Die Bots arbeiten im Hintergrund weiter, und angefangene Nachrichten bleiben stehen. Ein

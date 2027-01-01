@@ -6,6 +6,7 @@ import { useT } from "@/lib/i18n";
 import type { Tab } from "@/lib/useTabs";
 import { Avatar, AvatarStack } from "./Avatar";
 import { CloseIcon, PlusIcon } from "./Icons";
+import { tabAction } from "./ui";
 
 type Props = {
   tabs: Tab[];
@@ -16,10 +17,13 @@ type Props = {
   onSelect: (tab: Tab) => void;
   onClose: (tab: Tab) => void;
   onNew: () => void;
+  /** Die Knöpfe zum gezeigten Chat, ganz rechts. */
+  children?: ReactNode;
 };
 
 /**
- * Zeile mit den offenen Chats. Sie ist nur da, solange ein Chat zu sehen ist. Im eigenen Fenster der App
+ * Zeile mit den offenen Chats und den Knöpfen dazu. Weil der Tab schon sagt, mit wem man schreibt, braucht der
+ * Chat darunter am Computer keinen eigenen Kopf. Die Zeile ist nur da, solange ein Chat zu sehen ist. Im eigenen Fenster der App
  * ist sie zugleich der obere Rand: Rechts bleiben die Fensterknöpfe frei, und an der leeren Fläche lässt
  * sich das Fenster verschieben.
  */
@@ -76,10 +80,11 @@ export function TabBar(props: Props) {
       <button
         type="button"
         onClick={props.onNew}
-        className="flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+        className={tabAction}
       >
         <PlusIcon /> {t("common.chat.new")}
       </button>
+      <div className="ml-auto flex shrink-0 items-center pl-4">{props.children}</div>
     </nav>
   );
 }
@@ -127,5 +132,30 @@ function TabItem(props: {
         </button>
       )}
     </li>
+  );
+}
+
+/** Knopf rechts neben den Tabs. In schmalen Fenstern zeigt er nur sein Symbol. */
+export function TabAction(props: {
+  icon: ReactNode;
+  text: string;
+  /** Sagt genauer als der kurze Text, was der Klick tut. */
+  label: string;
+  /** Ob schon zu sehen ist, was der Klick öffnet und wieder schließt. */
+  expanded?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      aria-label={props.label}
+      aria-expanded={props.expanded}
+      title={props.label}
+      className={tabAction}
+    >
+      {props.icon}
+      <span className="max-lg:hidden">{props.text}</span>
+    </button>
   );
 }

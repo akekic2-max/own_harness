@@ -10,6 +10,10 @@ export const chatSurface = "overflow-hidden bg-pane md:rounded-3xl";
 export const iconButton =
   "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg";
 
+// Knopf in der Zeile mit den Tabs. Solange offen ist, was er zeigt, bleibt er hervorgehoben.
+export const tabAction =
+  "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg";
+
 // Ein Reiter innerhalb eines Bereichs. Der gewählte ist dunkel gefüllt.
 export const pillTab =
   "flex h-10 shrink-0 items-center rounded-full px-4.5 text-left text-base font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-primary aria-[current=page]:text-primary-fg";

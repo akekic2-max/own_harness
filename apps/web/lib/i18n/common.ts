@@ -12,6 +12,9 @@ const de = {
   "loading": "Lädt …",
 
   "page.backendHint": "Läuft das Backend (apps/api)?",
+  "tabs.bot": "Bot",
+  "tabs.bots": "Bots",
+  "tabs.library": "Bibliothek",
   "tabs.label": "Geöffnete Tabs",
   "tabs.close": "Tab „{title}“ schließen",
 
@@ -185,6 +188,9 @@ const en: Record<keyof typeof de, string> = {
   "loading": "Loading …",
 
   "page.backendHint": "Is the backend (apps/api) running?",
+  "tabs.bot": "Bot",
+  "tabs.bots": "Bots",
+  "tabs.library": "Library",
   "tabs.label": "Open tabs",
   "tabs.close": "Close tab “{title}”",
 

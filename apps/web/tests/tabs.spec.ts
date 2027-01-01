@@ -108,3 +108,18 @@ test.describe("Wer gleich nach dem Senden wechselt, findet den Chat im alten Tab
     await expect(answer(page)).toBeVisible();
   });
 });
+
+test("Der Name des Bots steht nur im Tab, daneben öffnen Knöpfe sein Fenster und den Verlauf", async ({ page }) => {
+  await openApp(page);
+  await send(page, "Schreib mir einen Slogan");
+  const chat = page.getByRole("main");
+  await expect(chat.getByText("Echo: Schreib mir einen Slogan")).toBeVisible();
+  await expect(chat.getByText("Kampagnen-Agent")).toBeHidden();
+
+  const bar = page.getByRole("navigation", { name: "Geöffnete Tabs" });
+  await bar.getByRole("button", { name: "Verlauf" }).click();
+  await expect(bar.getByRole("group", { name: "Verlauf" }).getByText("Schreib mir einen Slogan")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "Agent Kampagnen-Agent bearbeiten" }).click();
+  await expect(page.getByRole("dialog", { name: "Agent bearbeiten" })).toBeVisible();
+});

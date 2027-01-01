@@ -16,7 +16,7 @@ import { Composer } from "@/components/Composer";
 import { GoalsWindow } from "@/components/GoalsWindow";
 import { GroupChatView } from "@/components/GroupChatView";
 import { GroupMembersPanel } from "@/components/GroupMembersPanel";
-import { PanelIcon } from "@/components/Icons";
+import { BotIcon, PanelIcon } from "@/components/Icons";
 import { KnowledgeWindow } from "@/components/KnowledgeWindow";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
@@ -24,10 +24,10 @@ import { NewGroupDialog } from "@/components/NewGroupDialog";
 import { SettingsWindow, type SettingsTab } from "@/components/SettingsWindow";
 import { Sidebar } from "@/components/Sidebar";
 import { PREVIEW_SIZE, SidePane } from "@/components/SidePane";
-import { TabBar } from "@/components/TabBar";
+import { TabAction, TabBar } from "@/components/TabBar";
 import { ToolsView } from "@/components/ToolsView";
 import { Tour } from "@/components/tour/Tour";
-import { chatSurface, iconButton, withoutTabs } from "@/components/ui";
+import { chatSurface, withoutTabs } from "@/components/ui";
 import { api, type Message } from "@/lib/api";
 import { actionTitle, hasPreview } from "@/lib/approvals";
 import { agentTask, listConversations } from "@/lib/conversations";
@@ -265,6 +265,18 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
     setLibraryOpen(false);
     if (!phone) update({ panelOpen: false });
   };
+  // Am Computer steht der Verlauf neben den Tabs, auf dem Handy im Kopf des Chats.
+  const history = (
+    <ChatHistory
+      chats={ws.chats}
+      chatId={ws.chatId}
+      onNew={() => openPlace(chatPlace(agent.id))}
+      onSelect={openChat}
+      onRename={(id, title) => void ws.renameChat(id, title)}
+      onDelete={deleteChat}
+    />
+  );
+
   const phoneArea = area === "approvals" || area === "settings" ? area : "chats";
   const showBottomBar = phoneArea !== "chats" || (homeOpen && !area && !newGroupOpen && !tourOpen);
 
@@ -352,7 +364,35 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
               }}
               onClose={(tab) => tabs.close((item) => item.key === tab.key)}
               onNew={() => tabs.add(chatPlace(agent.id))}
-            />
+            >
+              {activeGroup ? (
+                <TabAction
+                  icon={<BotIcon className="h-5 w-5" />}
+                  text={t("common.tabs.bots")}
+                  label={t("chat.group.toggleBots")}
+                  expanded={groupPanelOpen}
+                  onClick={() => setGroupPanelOpen((open) => !open)}
+                />
+              ) : (
+                <>
+                  <TabAction
+                    icon={<BotIcon className="h-5 w-5" />}
+                    text={t("common.tabs.bot")}
+                    label={t("common.agent.editAria", { name: agent.name })}
+                    onClick={() => showArea("agent")}
+                  />
+                  {history}
+                  {!showLibrary && !preview && (
+                    <TabAction
+                      icon={<PanelIcon className="h-5 w-5" />}
+                      text={t("common.tabs.library")}
+                      label={t("common.agent.toggleDetails")}
+                      onClick={() => update({ panelOpen: true })}
+                    />
+                  )}
+                </>
+              )}
+            </TabBar>
           ) : (
             // Hält den oberen Rand frei. Im App-Fenster liegen dort die Fensterknöpfe.
             <div className="h-(--tabs-height) shrink-0 max-md:hidden" />
@@ -390,25 +430,7 @@ export function Workspace({ startWithTour }: { startWithTour: boolean }) {
                       onOpen={() => showArea("agent")}
                       onBack={() => setHomeOpen(true)}
                     >
-                      <ChatHistory
-                        chats={ws.chats}
-                        chatId={ws.chatId}
-                        onNew={() => openPlace(chatPlace(agent.id))}
-                        onSelect={openChat}
-                        onRename={(id, title) => void ws.renameChat(id, title)}
-                        onDelete={deleteChat}
-                      />
-                      {!showLibrary && !preview && (
-                        <button
-                          type="button"
-                          aria-label={t("common.agent.toggleDetails")}
-                          title={t("common.agent.toggleDetails")}
-                          onClick={() => update({ panelOpen: true })}
-                          className={`max-md:hidden ${iconButton}`}
-                        >
-                          <PanelIcon className="h-5 w-5" />
-                        </button>
-                      )}
+                      {history}
                     </ChatHeader>
                   )}
                   <div className="min-h-0 flex-1 overflow-y-auto">

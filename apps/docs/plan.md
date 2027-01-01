@@ -233,8 +233,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
      als nicht fertig.
 19. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
-   - Der aktive Tab ist eine helle Pille über der Chatfläche. Der Name des Bots steht darunter in der Kopfzeile
-     (`ChatHeader.tsx`).
+   - Der aktive Tab ist eine helle Pille über der Chatfläche und sagt, mit wem man schreibt. Rechts davon stehen die
+     Knöpfe „Bot“, „Verlauf“ und „Bibliothek“. Einen eigenen Kopf hat der Chat nur auf dem Handy (`ChatHeader.tsx`).
    - Der aktive Tab folgt dem, was zu sehen ist. Wer etwas öffnet, muss die Tabs darum nicht kennen.
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.
