@@ -97,7 +97,7 @@ def load_custom_agents(data_dir: Path) -> list[CustomAgent]:
 def earlier_owner(data_dir: Path, people: People) -> str | None:
     """Return the name the admin's own bots were created under, if there is one."""
     names = (
-        agent.owner for agent in load_custom_agents(data_dir) if people.bot_owner(agent.id).is_admin
+        agent.owner for agent in load_custom_agents(data_dir) if people.bot_owner(agent.id).is_host
     )
     return next((name for name in names if name not in ("", UNNAMED)), None)
 

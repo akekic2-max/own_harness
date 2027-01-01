@@ -1,27 +1,29 @@
 "use client";
 
-import type { Agent, DashboardGoal } from "@/lib/api";
+import type { DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { Avatar } from "../Avatar";
+import { AvatarStack } from "../Avatar";
 import { ChevronIcon } from "../Icons";
 import { formatRelative, formatTimestamp } from "@/lib/dates";
-import { isClosed } from "./groups";
+import { actingBot, isClosed } from "./groups";
 
 /** One goal in the overview; clicking it opens the goal. */
 export function GoalRow({
   goal,
-  agent,
   onOpen,
 }: {
   goal: DashboardGoal;
-  agent?: Agent;
   onOpen: () => void;
 }) {
   const { t, locale } = useT();
   const update = goal.last_update;
+  // Zuerst der Bot, über den die Person mit dem Ziel zu tun hat, dahinter die anderen.
+  const acting = actingBot(goal);
+  const bots = acting ? [acting, ...goal.team.filter((bot) => bot.id !== acting.id)] : [];
 
   // Eine Zeile sagt, was gerade zählt: die laufende Arbeit, das Ergebnis oder der nächste Schritt.
   function summary(): string {
+    if (!goal.started) return t("goals.row.proposed", { name: goal.proposed_by ?? "" });
     if (goal.working) return t("goals.row.working");
     if (isClosed(goal)) return update?.done || goal.current_state;
     return t("goals.row.next", { text: goal.next_step });
@@ -34,7 +36,7 @@ export function GoalRow({
         onClick={onOpen}
         className="group -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-4 rounded-xl px-3 py-4 text-left hover:bg-hover"
       >
-        {agent && <Avatar agent={agent} size="lg" />}
+        <AvatarStack agents={bots} size="lg" max={3} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold">{goal.title}</span>
           <span

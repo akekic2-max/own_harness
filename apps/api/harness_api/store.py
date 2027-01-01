@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_api.database import open_database
+from harness_api.goals import UNCHECKED, WORKED
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats (
@@ -807,13 +808,13 @@ class Store:
         done: str,
         state: str,
         needs_user: str | None = None,
-        source: str = "heartbeat",
+        source: str = WORKED,
         routine_run_at: str | None = None,
         created_at: str | None = None,
     ) -> GoalUpdateRecord:
         """Store one reported goal update and return it."""
         now = created_at or _now()
-        run_at = routine_run_at or (now if source == "heartbeat" else None)
+        run_at = routine_run_at or (now if source == WORKED else None)
         with self._connect() as db:
             cursor = db.execute(
                 "INSERT INTO goal_updates (agent_id, slug, title, done, state, needs_user, "
@@ -834,19 +835,22 @@ class Store:
             created_at=now,
         )
 
-    def list_goal_updates(self, agent_id: str, slug: str) -> list[GoalUpdateRecord]:
-        """Return one goal's updates, newest first."""
+    def reports_on_goal(self, slug: str) -> list[GoalUpdateRecord]:
+        """Return the updates of all bots on one goal, newest first."""
         with self._connect() as db:
             rows = db.execute(
-                "SELECT * FROM goal_updates WHERE agent_id = ? AND slug = ? ORDER BY id DESC",
-                (agent_id, slug),
+                "SELECT * FROM goal_updates WHERE slug = ? ORDER BY id DESC", (slug,)
             ).fetchall()
         return [_goal_update(row) for row in rows]
 
+    # Fiel die Prüfung aus, steht das im Verlauf. Als letzter Stand zählt weiter der Bericht des
+    # Bots, sonst wären seine Dateien und sein Ergebnis nicht mehr zu sehen.
     def latest_goal_updates(self) -> dict[tuple[str, str], GoalUpdateRecord]:
         """Return the newest update per agent and goal slug."""
         with self._connect() as db:
-            rows = db.execute("SELECT * FROM goal_updates ORDER BY id DESC").fetchall()
+            rows = db.execute(
+                "SELECT * FROM goal_updates WHERE source != ? ORDER BY id DESC", (UNCHECKED,)
+            ).fetchall()
         latest: dict[tuple[str, str], GoalUpdateRecord] = {}
         for row in rows:
             key = (row["agent_id"], row["slug"])
@@ -854,10 +858,18 @@ class Store:
                 latest[key] = _goal_update(row)
         return latest
 
-    def delete_goal_updates(self, agent_id: str, slug: str) -> None:
-        """Delete the reports, questions and answers of one goal."""
+    def delete_goal_updates(self, slug: str) -> None:
+        """Delete the reports, questions and answers of one goal, from all its bots."""
         with self._connect() as db:
-            db.execute("DELETE FROM goal_updates WHERE agent_id = ? AND slug = ?", (agent_id, slug))
+            db.execute("DELETE FROM goal_updates WHERE slug = ?", (slug,))
+
+    def rename_goal_updates(self, agent_id: str, slug: str, new_slug: str) -> None:
+        """Keep the reports with their goal when it gets another name."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE goal_updates SET slug = ? WHERE agent_id = ? AND slug = ?",
+                (new_slug, agent_id, slug),
+            )
 
     # Die Antwort steht direkt an der Frage. So gilt die Frage sofort als beantwortet, und die
     # Antwort geht nicht verloren, falls der nächste Lauf scheitert.

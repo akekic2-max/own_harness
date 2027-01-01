@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, type Agent, type GoalAssistAnswer, type GoalDraft } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { Field, GoalForm } from "./GoalForm";
 import { StatusLine } from "./StatusLine";
 
@@ -15,10 +16,11 @@ export function NewGoal({
   onCancel,
 }: {
   agents: Agent[];
-  onCreated: (agentId: string, slug: string) => Promise<void>;
+  onCreated: (slug: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useT();
+  const { is_admin: isAdmin } = useMe();
   const [agentId, setAgentId] = useState(agents[0]?.id ?? "");
   const [sentence, setSentence] = useState("");
   const [answers, setAnswers] = useState<GoalAssistAnswer[]>([]);
@@ -55,10 +57,12 @@ export function NewGoal({
         <h1 className="mb-5 text-2xl leading-tight font-semibold">{t("goals.new.review")}</h1>
         <GoalForm
           initial={draft}
+          // Ein Mitglied schlägt vor, gestartet wird es von einem Admin.
+          saveLabel={isAdmin ? undefined : t("goals.new.propose")}
           onCancel={onCancel}
           onSave={async (values) => {
             const created = await api.addGoal(agentId, values);
-            await onCreated(agentId, created.slug);
+            await onCreated(created.slug);
           }}
         />
       </section>

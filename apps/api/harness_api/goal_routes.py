@@ -1,7 +1,7 @@
-"""Routes for goals: show, create, change them and let the bot work on one."""
+"""Routes for the goals of one bot: show, create and work on them, answer its questions.
 
-import re
-from pathlib import Path
+What concerns a goal as a whole, such as its bots, is in `company_goal_routes`.
+"""
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
@@ -9,34 +9,19 @@ from pydantic import BaseModel, Field, field_validator
 from harness_api.access import person_of
 from harness_api.agent_builder import AgentBuilder, BuilderAnswer, GoalAssist
 from harness_api.bots import Bots
-from harness_api.buffers import delete_project_buffer, open_project_notes
 from harness_api.config import Settings
+from harness_api.goal_book import GoalBook
+from harness_api.goal_measure import MeasureInput
+from harness_api.goal_rights import GoalRights
 from harness_api.goal_runs import GoalRuns
-from harness_api.goals import (
-    Goal,
-    GoalCreate,
-    GoalUpdate,
-    delete_goal,
-    list_goals,
-    update_goal,
-    write_goal,
-)
-from harness_api.heartbeat import HEARTBEAT_KIND
-from harness_api.i18n import Language, language_from, tr
+from harness_api.goal_team import ASKED, YES
+from harness_api.goal_view import GoalView, awaits_answer, goal_dict
+from harness_api.goals import Goal, GoalCreate
+from harness_api.i18n import language_from
 from harness_api.knowledge import read_rules
-from harness_api.library import mentioned_files
-from harness_api.standard_routines import ensure_default_routines
-from harness_api.store import GoalUpdateRecord, Store
+from harness_api.store import Store
 
 ASSIST_CONTEXT_LIMIT = 6000
-GOAL_SLUG_PATTERN = r"^[a-z0-9_-]+$"
-GOAL_STATUS_ORDER = {
-    "waiting": 0,
-    "active": 1,
-    "paused": 2,
-    "completed": 3,
-    "abandoned": 4,
-}
 
 
 class GoalAssistRequest(BaseModel):
@@ -55,6 +40,12 @@ class GoalAssistRequest(BaseModel):
             msg = "title must not be empty"
             raise ValueError(msg)
         return cleaned
+
+
+class NewGoal(GoalCreate):
+    """A new goal, optionally with the number it is measured by."""
+
+    measure: MeasureInput | None = None
 
 
 class GoalAnswer(BaseModel):
@@ -77,73 +68,21 @@ def goal_router(
     settings: Settings,
     store: Store,
     bots: Bots,
+    goals: GoalBook,
+    rights: GoalRights,
     builder: AgentBuilder,
     runs: GoalRuns,
+    view: GoalView,
 ) -> APIRouter:
     """Build the routes; `runs` works on goals in the background."""
     router = APIRouter()
 
-    # Ziele liegen als Markdown-Dateien im Ordner des Bots, die Berichte dazu in der Datenbank.
-    def goal_dict(goal: Goal, language: Language | str = "de") -> dict[str, str]:
-        return {
-            "slug": goal.slug,
-            "title": goal.title,
-            "status": goal.status,
-            "created": goal.created,
-            "updated": goal.updated,
-            "desired_outcome": goal.desired_outcome,
-            "current_state": tr(goal.current_state, language),
-            "next_step": goal.next_step,
-            "notes": goal.notes,
-        }
-
-    # Ein Bericht des Bots zu einem Ziel, wie ihn die Oberfläche braucht.
-    def goal_update_json(update: GoalUpdateRecord) -> dict[str, object]:
-        return {
-            "id": update.id,
-            "created_at": update.created_at,
-            "done": update.done,
-            "state": update.state,
-            "needs_user": update.needs_user,
-            "answer": update.answer,
-            "source": update.source,
-        }
-
-    # „Wartet auf dich“ ist kein eigener Status: Das Ziel ist aktiv und der letzte Bericht stellt
-    # eine Frage, die noch offen ist.
-    def awaits_answer(goal: Goal, update: GoalUpdateRecord | None) -> bool:
-        return goal.status == "active" and update is not None and bool(update.open_question)
-
-    # Das Ziel mit allem drum herum: letzter Bericht, fertige Dateien und ob der Bot gerade daran
-    # arbeitet.
-    def goal_status_dict(
-        agent_id: str,
-        workspace: Path,
-        goal: Goal,
-        update: GoalUpdateRecord | None,
-        language: Language | str = "de",
-    ) -> dict[str, object]:
-        error = runs.errors.get((agent_id, goal.slug))
-        return {
-            **goal_dict(goal, language),
-            "open_notes": open_project_notes(workspace, goal.slug),
-            "waiting": awaits_answer(goal, update),
-            "last_update": goal_update_json(update) if update is not None else None,
-            "result_files": mentioned_files(workspace, update.done) if update is not None else [],
-            "working": (agent_id, goal.slug) in runs.active,
-            "run_error": tr(error, language) if error else None,
-        }
-
     # Die Ziele eines Bots.
     @router.get("/api/agents/{agent_id}/goals")
     def get_goals(request: Request, agent_id: str) -> list[dict[str, object]]:
-        language = language_from(request)
-        workspace = bots.workspace(agent_id)
-        latest = store.latest_goal_updates()
-        return [
-            goal_status_dict(agent_id, workspace, goal, latest.get((agent_id, goal.slug)), language)
-            for goal in list_goals(workspace)
-        ]
+        bots.get(agent_id)
+        person, language, moment = person_of(request), language_from(request), view.moment()
+        return [view.show(person, goal, moment, language, agent_id) for goal in goals.of(agent_id)]
 
     # Hilft beim Formulieren eines neuen Ziels. Die KI kennt dafür Anweisungen und Firmenregeln,
     # beide gekürzt, damit die Anfrage klein bleibt.
@@ -164,125 +103,53 @@ def goal_router(
             answers,
         )
 
-    # Speichert ein neues Ziel als Datei im Ordner des Bots.
+    # Der Bot, bei dem das Ziel angelegt wird, arbeitet als erster daran. Bei Mitgliedern ist es
+    # zuerst ein Vorschlag, den ein Admin startet. Gehört der Bot jemand anderem, etwa weil er nur
+    # freigeschaltet ist, wird dessen Person gefragt.
     @router.post("/api/agents/{agent_id}/goals", status_code=201)
-    def create_goal(request: Request, agent_id: str, body: GoalCreate) -> dict[str, str]:
-        workspace = bots.workspace(agent_id)
-        goal = write_goal(
-            workspace,
-            body.title,
-            body.desired_outcome,
-            body.next_step,
-            body.current_state,
+    def create_goal(request: Request, agent_id: str, body: NewGoal) -> dict[str, str]:
+        bots.get(agent_id)
+        person = person_of(request)
+        goal = goals.create(
+            agent_id,
+            GoalCreate(**body.model_dump(exclude={"measure"})),
+            proposed_by=None if rights.may_start(person) else person.id,
+            consent=YES if rights.decides_for(person, agent_id) else ASKED,
         )
+        goals.measures.set(goal.slug, body.measure)
         return goal_dict(goal, language_from(request))
-
-    # Ändert nur die Felder, die mitgeschickt wurden.
-    @router.patch("/api/agents/{agent_id}/goals/{slug}")
-    def patch_goal(request: Request, agent_id: str, slug: str, body: GoalUpdate) -> dict[str, str]:
-        workspace = bots.workspace(agent_id)
-        try:
-            goal = update_goal(
-                workspace,
-                slug,
-                title=body.title,
-                status=body.status,
-                desired_outcome=body.desired_outcome,
-                current_state=body.current_state,
-                next_step=body.next_step,
-            )
-        except ValueError as error:
-            raise HTTPException(422, str(error)) from error
-        if goal is None:
-            raise HTTPException(404, "Ziel nicht gefunden")
-        return goal_dict(goal, language_from(request))
-
-    # Mit dem Ziel verschwinden nur seine Notizen, Berichte und Fragen. Fertige Dateien des Bots
-    # bleiben in der Bibliothek. Ein laufender Bot würde das Ziel sonst wieder anlegen.
-    @router.delete("/api/agents/{agent_id}/goals/{slug}", status_code=204)
-    def remove_goal(agent_id: str, slug: str) -> None:
-        workspace = bots.workspace(agent_id)
-        if not any(goal.slug == slug for goal in list_goals(workspace)):
-            raise HTTPException(404, "Ziel nicht gefunden")
-        if runs.writes(agent_id, slug):
-            raise HTTPException(409, "Der Bot arbeitet gerade an seinen Zielen. Lösche es danach.")
-        delete_goal(workspace, slug)
-        delete_project_buffer(workspace, slug)
-        store.delete_goal_updates(agent_id, slug)
-        runs.errors.pop((agent_id, slug), None)
 
     # „Jetzt daran arbeiten“ und Antworten starten denselben Lauf für genau ein Ziel.
-    def idle_active_goal(agent_id: str, slug: str) -> tuple[Path, Goal]:
-        """Return the workspace and goal the bot can start on, or fail with a clear reason."""
-        workspace = bots.workspace(agent_id)
-        goal = next((item for item in list_goals(workspace) if item.slug == slug), None)
+    def idle_active_goal(agent_id: str, slug: str) -> Goal:
+        """Return the goal the bot can start on, or fail with a clear reason."""
+        bots.get(agent_id)
+        goal = goals.get(agent_id, slug)
         if goal is None:
             raise HTTPException(404, "Ziel nicht gefunden")
         if goal.status != "active":
             raise HTTPException(409, "Das Ziel ist nicht aktiv.")
+        if not goals.teams.is_started(slug):
+            raise HTTPException(409, "Ein Admin muss das Ziel erst starten.")
         if (agent_id, slug) in runs.active:
             raise HTTPException(409, "Der Bot arbeitet gerade an diesem Ziel.")
-        return workspace, goal
-
-    # Ein einzelnes Ziel läuft über die Heartbeat-Routine. So landen Auftrag und Ergebnis in ihrem
-    # Chat.
-    def start_goal(agent_id: str, workspace: Path, goal: Goal) -> dict[str, str]:
-        ensure_default_routines(store, agent_id, settings.dreaming_time, settings.heartbeat_time)
-        heartbeat = next(
-            item for item in store.list_routines(agent_id) if item.kind == HEARTBEAT_KIND
-        )
-        runs.start(heartbeat, workspace, goal)
-        return {"status": "started"}
+        return goal
 
     # „Jetzt daran arbeiten“. Antwortet sofort, der Bot arbeitet im Hintergrund weiter.
     @router.post("/api/agents/{agent_id}/goals/{slug}/run", status_code=202)
     async def run_goal(agent_id: str, slug: str) -> dict[str, str]:
-        workspace, goal = idle_active_goal(agent_id, slug)
-        return start_goal(agent_id, workspace, goal)
+        runs.start(agent_id, idle_active_goal(agent_id, slug))
+        return {"status": "started"}
 
     # Speichert die Antwort zuerst, damit sie auch dann nicht verloren geht, wenn der Lauf
     # scheitert.
     @router.post("/api/agents/{agent_id}/goals/{slug}/answer", status_code=202)
     async def answer_goal(agent_id: str, slug: str, body: GoalAnswer) -> dict[str, str]:
-        workspace, goal = idle_active_goal(agent_id, slug)
+        goal = idle_active_goal(agent_id, slug)
         update = store.latest_goal_updates().get((agent_id, slug))
         if update is None or not awaits_answer(goal, update):
             raise HTTPException(409, "Zu diesem Ziel ist keine Frage offen.")
         store.answer_goal_update(update.id, body.answer)
-        return start_goal(agent_id, workspace, goal)
-
-    # Der Verlauf eines Ziels. Der Name wird geprüft, weil er Teil eines Dateipfads ist.
-    @router.get("/api/agents/{agent_id}/goals/{slug}/updates")
-    def get_goal_updates(agent_id: str, slug: str) -> list[dict[str, object]]:
-        bots.get(agent_id)
-        if not re.fullmatch(GOAL_SLUG_PATTERN, slug):
-            raise HTTPException(404, "Ziel nicht gefunden")
-        workspace = bots.workspace(agent_id)
-        if not any(goal.slug == slug for goal in list_goals(workspace)):
-            raise HTTPException(404, "Ziel nicht gefunden")
-        return [goal_update_json(item) for item in store.list_goal_updates(agent_id, slug)]
-
-    # Alle Ziele aller Bots der Person: zuerst, was auf eine Antwort wartet, darin das Neueste
-    # oben. Das zweite Sortieren behält die Reihenfolge des ersten bei.
-    @router.get("/api/goals")
-    def list_all_goals(request: Request) -> list[dict[str, object]]:
-        language = language_from(request)
-        latest = store.latest_goal_updates()
-        entries: list[dict[str, object]] = []
-        for profile in bots.usable_by(person_of(request)):
-            workspace = bots.workspace(profile.id)
-            name = bots.name(profile.id)
-            for goal in list_goals(workspace):
-                entry = goal_status_dict(
-                    profile.id, workspace, goal, latest.get((profile.id, goal.slug)), language
-                )
-                entries.append({"agent_id": profile.id, "agent_name": name, **entry})
-        entries.sort(key=lambda item: str(item["updated"]), reverse=True)
-        entries.sort(
-            key=lambda item: GOAL_STATUS_ORDER.get(
-                "waiting" if item["waiting"] else str(item["status"]), 99
-            )
-        )
-        return entries
+        runs.start(agent_id, goal)
+        return {"status": "started"}
 
     return router

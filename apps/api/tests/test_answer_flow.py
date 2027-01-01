@@ -275,7 +275,7 @@ def test_card_survives_leaving_and_continues_the_same_thread(
     assert resumed.decisions is not None
     assert resumed.decisions[card["id"]]["status"] == "approved"
     assert resumed.paused_tools == {"mail_send"}
-    assert resumed.goal_updates is None
+    assert resumed.goal_tools == ()
     assert messages(client, chat)[-1]["content"] == "Gesendet. Ende."
 
 
@@ -376,8 +376,8 @@ def test_goal_run_keeps_its_report_tool_after_an_approval(
     engine.first = EngineEvent("text", "Gebucht. ")
     assert approve(client, card["chat_id"]).status_code == 200
     paused, resumed = engine.requests
-    assert paused.goal_updates is not None
-    assert resumed.goal_updates is not None
+    assert paused.goal_tools
+    assert resumed.goal_tools
 
 
 def test_stopping_a_group_chat_frees_it(client: TestClient, engine: PausingEngine) -> None:

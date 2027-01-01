@@ -12,10 +12,10 @@ type Mail = { to: string; text: string };
 type Fixtures = {
   /** Ist schon ein Schlüssel hinterlegt? Ohne beginnt die App mit der Einrichtung. */
   hasModelKey: boolean;
+  /** Mit Zugangscode läuft der Agent wie auf einem Server, auf dem mehrere Personen arbeiten. */
+  accessCode: string;
   /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
   hasName: boolean;
-  /** Der Zugangscode des Admins. Mit ihm läuft der Agent wie auf einem Server. */
-  accessCode: string;
   model: FakeModel;
   /** Ein nachgestelltes Tailscale-Netz, mit dem ein Handy den Agent erreicht. */
   tailnet: Tailnet;
@@ -27,8 +27,8 @@ type Fixtures = {
 /** Jeder Test bekommt einen frischen Agent und ein eigenes nachgestelltes KI-Modell. */
 export const test = base.extend<Fixtures>({
   hasModelKey: [true, { option: true }],
-  hasName: [true, { option: true }],
   accessCode: ["", { option: true }],
+  hasName: [true, { option: true }],
 
   model: async ({}, use) => {
     const model = new FakeModel();

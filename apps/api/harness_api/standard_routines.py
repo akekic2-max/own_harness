@@ -38,3 +38,9 @@ def ensure_default_routines(
             enabled=True,
         )
     return dreaming
+
+
+def daily_work_is_off(store: Store, agent_id: str) -> bool:
+    """Return whether the owner has switched off the bot's daily work on its goals."""
+    routines = store.list_routines(agent_id)
+    return any(item.kind == HEARTBEAT_KIND and not item.enabled for item in routines)
