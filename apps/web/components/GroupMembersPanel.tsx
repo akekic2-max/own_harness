@@ -5,6 +5,7 @@ import { mentionHandle, type Agent, type Group } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { BotCheckList } from "./GroupBots";
+import { RenamableRow, roomForActions } from "./EditableRow";
 import { CloseIcon, PencilIcon } from "./Icons";
 import { PANEL_SIZE, PaneHeader, SidePane } from "./SidePane";
 import { iconButton } from "./ui";
@@ -16,7 +17,8 @@ type Props = {
   onResize: (width: number) => void;
   onClose: () => void;
   onUpdateMembers: (agentIds: string[]) => Promise<unknown>;
-  className?: string;
+  onRename: (title: string) => void;
+  onDelete: () => void;
 };
 
 /** Leiste rechts im Gruppenchat: zeigt die Bots und ändert, wer mitmacht. */
@@ -27,7 +29,8 @@ export function GroupMembersPanel({
   onResize,
   onClose,
   onUpdateMembers,
-  className,
+  onRename,
+  onDelete,
 }: Props) {
   const { t } = useT();
   const [editing, setEditing] = useState(false);
@@ -80,7 +83,6 @@ export function GroupMembersPanel({
       size={PANEL_SIZE}
       width={width}
       onResize={onResize}
-      className={className}
     >
       <PaneHeader title={t("chat.members.title")}>
         <button
@@ -94,6 +96,26 @@ export function GroupMembersPanel({
         </button>
       </PaneHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {/* Am Computer stehen Umbenennen und Löschen an der Zeile in der Liste. */}
+        <ul className="mb-3 md:hidden">
+          <RenamableRow
+            title={group.title}
+            inputLabel={t("common.group.renameInput")}
+            renameLabel={t("common.group.renameAria", { title: group.title })}
+            deleteLabel={t("common.group.deleteAria", { title: group.title })}
+            onRename={onRename}
+            onDelete={onDelete}
+          >
+            {() => (
+              <span
+                aria-current="page"
+                className={`flex h-11 min-w-0 flex-1 items-center px-2 text-lg font-semibold ${roomForActions}`}
+              >
+                <span className="truncate">{group.title}</span>
+              </span>
+            )}
+          </RenamableRow>
+        </ul>
         {editing ? (
           <div className="space-y-3">
             <BotCheckList

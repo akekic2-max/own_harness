@@ -228,6 +228,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Der Text landet im Feld und wird nicht von selbst gesendet.
    - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt
      die Installation klein.
+   - Die Sprache erkennt TinyASR aus der Aufnahme (`languageDetector.ts`). Zuerst galt die der Oberfläche,
+     dann wurde aus Deutsch bei englischer Einstellung Unsinn.
    - TinyASR steht erst seit dem 29.12.2026 unter Apache 2.0, davor unter GPL 3. Ältere Stände nicht nutzen.
    - Getestet: in der laufenden App mit abgespielter deutscher Sprache als Mikrofon.
    - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
@@ -245,6 +247,7 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - `engine/claude_code.py` startet je Antwort das installierte Claude Code (`claude -p`). Zugangsdaten
      liest die Harness nie, sie fragt nur nach dem Stand der Anmeldung (`claude_login.py`).
    - Der Bot liest nur seinen Ordner und das Wissen und schreibt nur Gedächtnis und Entwürfe.
+   - Die wählbaren Versionen nennt Claude Code selbst, passend zum Abo. Neue Modelle kommen so von allein dazu.
    - Nur ohne Zugangscode: Auf einem Teamserver erlaubt Anthropic es nicht.
    - Getestet: Claude Code unter Linux mit nachgestelltem Modell, auch in der App.
    - Getestet unter Windows mit dem echten Dienst: Wissen finden, Entwurf und Notiz speichern, Chat fortsetzen.
@@ -276,7 +279,16 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - ✅ Von selbst weiterarbeiten mit Tageslimit, Prüfung durch ein zweites Modell, Messwert.
    - ✅ Oberfläche: Bots auswählen, zustimmen, Zielseite für alle.
    - Offen: mit echten Modellen erproben. Mit dem Claude-Abo arbeiten Bots noch nicht an Zielen.
-24. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
+24. **Handy-App** – dieselbe Oberfläche auf schmalen Bildschirmen, auf dem Home-Bildschirm installierbar.
+   - Die Bots laufen auf einem Gerät, das an bleibt. Das Handy erreicht es über `tailscale serve`, auf einem
+     Server, einem VPS und einem PC gleich (`phone.py`, `install.sh`).
+   - Liste, Chat, Gruppenchat, Freigaben, Vorschau als Blatt von unten, Mitteilungen je Bot. Ziele, Wissen
+     und Gedächtnis bleiben am Computer.
+   - Getestet: der ganze Weg vom QR-Code bis zur Antwort mit nachgestelltem Tailscale und nachgestelltem
+     Mitteilungsdienst.
+   - Offen: Test mit echtem Tailscale, auf einem echten iPhone und mit den echten Diensten von Apple und Google.
+     Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+25. **Website** – Landingpage in `apps/website/`, ein Beispiel (Produktstart im Mai) führt durch alle Bots.
    - Offen: Preis, Domain, Impressum und Datenschutz. Der Text wird noch überarbeitet.
 
 ## Prüfung pro Schritt

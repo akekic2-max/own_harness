@@ -71,6 +71,32 @@ weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert m
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
 
+## Handy-App
+
+Die Bots laufen auf einem Gerät, das an bleibt: auf einem Server, einem kleinen VPS oder deinem PC. Das Handy
+greift über [Tailscale](https://tailscale.com) auf sie zu, im offenen Internet steht nichts.
+
+1. Installiere Tailscale auf dem Handy und auf dem Gerät mit den Bots und melde dich überall mit demselben Konto
+   an.
+2. Öffne am Computer „Einstellungen“ → „Handy“ und tippe auf „Handy verbinden“. Ist https in deinem
+   Tailscale-Netz noch aus, steht dort ein Link zum Einschalten. Unter Linux braucht Tailscale vorher einmal
+   `sudo tailscale set --operator=$USER`.
+3. Scanne den QR-Code mit der Kamera und lege die Seite über das Menü zum Teilen auf den Home-Bildschirm. Auf
+   dem iPhone fragt die App dann noch einmal nach dem Zugangscode. Den kopierst du vorher unter
+   „Einstellungen“ → „Handy“.
+4. Schalte in der App unter „Einstellungen“ → „Mitteilungen“ die Mitteilungen ein. Für einzelne Bots gehen sie
+   im Fenster des Bots aus.
+
+Geht ein Handy verloren, sperrt „Neuer Zugangscode“ am selben Ort es aus. Auf einem Server gilt das
+für alle anderen Geräte der Person, du verbindest sie danach neu. Kommst du dort gar nicht mehr hinein, trage in
+`/etc/marketing-harness.env` bei `HARNESS_ACCESS_CODE` einen neuen Code ein und starte den Dienst neu mit
+`sudo systemctl restart marketing-harness`.
+
+Wie das funktioniert: `tailscale serve` stellt Oberfläche und Agent unter einer https-Adresse mit dem Port 8443
+bereit (`harness_api/phone.py`). Was von dort kommt, braucht immer einen Zugangscode
+(`harness_api/access.py`). Antworten laufen im Agent weiter, auch wenn das Handy ausgeht
+(`harness_api/running_answers.py`).
+
 ## Aus dem Projektordner starten
 
 Zum Entwickeln. Du brauchst Python 3.12 oder neuer, [uv](https://docs.astral.sh/uv/) und Node.js 20
@@ -121,6 +147,9 @@ Das Skript fragt nach deinem Namen, meldet den Server bei Tailscale an und zeigt
 Zugangscode. Beides trägst du in der Oberfläche unter „Auf einem Server“ ein. Auf deinem PC muss
 Tailscale ebenfalls laufen.
 
+- **Handy:** Das Skript richtet auch die Adresse fürs Handy ein, siehe [Handy-App](#handy-app). Ist https in
+  deinem Tailscale-Netz noch aus, zeigt es einen Link zum Einschalten. Danach führst du den Befehl noch einmal
+  aus.
 - **Dauerbetrieb:** Der Agent startet nach einem Absturz oder Neustart von selbst wieder. Er ist nur
   über Tailscale erreichbar, nicht über das offene Internet.
 - **Aktualisieren:** als Admin in den Einstellungen unter „Updates“ oder denselben Befehl noch einmal
@@ -347,9 +376,11 @@ der nächste beendet. Der Text steht dann im Feld, gesendet wird er erst von dir
 
 - **Privat:** Die Erkennung läuft auf deinem Gerät. Die Aufnahme verlässt es nicht und wird nicht
   gespeichert.
-- **Beim ersten Mal** lädt der Browser je Sprache etwa 35 MB von GitHub und behält sie. Danach geht es
-  ohne Internet.
-- **Sprache:** die der Oberfläche, also Deutsch oder Englisch.
+- **Beim ersten Mal** lädt der Browser etwa 40 MB von GitHub und behält sie, für die zweite Sprache noch
+  einmal etwa 35 MB. Danach geht es ohne Internet.
+- **Sprache:** Deutsch oder Englisch. Die App hört selbst, was du sprichst, egal wie die Oberfläche
+  eingestellt ist. Ist ein Diktat dafür zu kurz, etwa nur „Hallo“, gilt die zuletzt gesprochene Sprache,
+  beim allerersten Mal die der Oberfläche.
 - **Genauigkeit:** Laut Hersteller ist im Deutschen etwa jedes elfte bis dreizehnte Wort falsch. Lies vor
   dem Senden kurz nach.
 
@@ -492,7 +523,8 @@ ihn allein nutzt. Hat jemand anderes einen Zugangscode, antwortet das Abo nicht 
 
 **Claude-Abo statt Schlüssel:** Ist auf dem eigenen Gerät Claude Code installiert und angemeldet, können
 Bots darüber mit deinem Claude-Abo antworten. Wähle dafür das Claude-Abo in der Einrichtung oder später beim Bot. Die
-Antworten zählen auf die Limits deines Abos. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
+Antworten zählen auf die Limits deines Abos. Zur Wahl steht jede Version, die Claude Code für dein Abo nennt,
+etwa Opus 5.5, und je Reihe „immer das neueste“. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
 Eigene Routinen und das nächtliche Dreaming laufen auch über das Abo. Verbundene Apps mit Freigaben,
 Bilder, Fragen an andere Bots, Unteragenten, das Melden von Wissenslücken und die tägliche Arbeit an
 Zielen fehlen noch, ebenso der Kurator. Neue Bots und das Markenprofil gehen auch nur mit dem Abo. Mit

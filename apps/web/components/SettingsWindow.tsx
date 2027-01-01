@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { type Agent, type ModelChoice, type Provider } from "@/lib/api";
-import { connection, switchAgent } from "@/lib/connection";
+import { connection, isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { usePreferences, type Preferences } from "@/lib/preferences";
@@ -12,14 +12,16 @@ import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { OverlayWindow } from "./OverlayWindow";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
+import { NotificationsTab } from "./NotificationsTab";
+import { PhoneTab } from "./PhoneTab";
 import { PlanSignIn } from "./onboarding/PlanSignIn";
 import { ProfileTab } from "./ProfileTab";
 import { TeamTab } from "./TeamTab";
 import { ThemeChoice } from "./ThemeChoice";
 import { UpdateTab } from "./UpdateTab";
-import { pillTab } from "./ui";
+import { pillTab, pillTabs } from "./ui";
 
-export type SettingsTab = "models" | "profile" | "display" | "data" | "connection" | "team" | "update";
+export type SettingsTab = "models" | "profile" | "display" | "notifications" | "phone" | "data" | "connection" | "team" | "update";
 
 type Props = {
   tab: SettingsTab;
@@ -50,6 +52,8 @@ export function SettingsWindow(props: Props) {
       ? [{ key: "profile" as const, label: t("common.settings.tab.profile") }]
       : []),
     { key: "display", label: t("common.settings.tab.display") },
+    { key: "notifications", label: t("common.settings.tab.notifications") },
+    { key: "phone", label: t("onboarding.phone.tab") },
     { key: "data", label: t("common.settings.tab.data") },
     { key: "connection", label: t("onboarding.connection.tab") },
     ...(me.team && me.is_admin
@@ -59,10 +63,10 @@ export function SettingsWindow(props: Props) {
   ];
 
   return (
-    <OverlayWindow label={t("common.settings.title")} onClose={props.onClose} scrollKey={props.tab}>
+    <OverlayWindow label={t("common.settings.title")} onClose={props.onClose} scrollKey={props.tab} main>
       <h1 className="text-3xl leading-tight font-bold">{t("common.settings.title")}</h1>
       <div className="mt-6 gap-10 md:flex">
-        <nav className="mb-7 flex flex-wrap gap-1 md:mb-0 md:w-44 md:shrink-0 md:flex-col">
+        <nav className={`mb-7 md:mb-0 md:w-44 md:shrink-0 md:flex-col ${pillTabs}`}>
           {tabs.map((tab) => (
             <button
               key={tab.key}
@@ -78,6 +82,8 @@ export function SettingsWindow(props: Props) {
           {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
           {props.tab === "profile" && <ProfileTab />}
           {props.tab === "display" && <DisplayTab onStartTour={props.onStartTour} />}
+          {props.tab === "notifications" && <NotificationsTab />}
+          {props.tab === "phone" && <PhoneTab />}
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
           {props.tab === "connection" && <ConnectionTab />}
           {props.tab === "team" && <TeamTab />}
@@ -137,7 +143,7 @@ function ConnectionTab() {
     <div className="space-y-4">
       <h3 className="text-xl font-semibold">{t("onboarding.connection.tab")}</h3>
       <p className="text-sm text-fg-muted">
-        {me.team
+        {me.team || isOpenedRemotely()
           ? t("onboarding.connection.remote", { address: connection().url })
           : t("onboarding.connection.local")}{" "}
         {me.team && t("onboarding.connection.person", { name: me.name })}
@@ -188,7 +194,12 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
               {provider.hint && <Hint text={provider.hint} />}
               {me.is_admin && provider.key === "chatgpt" && (
                 <div className="mt-3">
-                  <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                  {/* OpenAI schickt danach zurück an „localhost“, und das gibt es auf dem Handy nicht. */}
+                  {isOpenedRemotely() ? (
+                    <p className="text-sm text-fg-muted">{t("onboarding.phone.planOnComputer")}</p>
+                  ) : (
+                    <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                  )}
                 </div>
               )}
               {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}
@@ -304,7 +315,8 @@ function DisplayTab({ onStartTour }: { onStartTour: () => void }) {
         ]}
         onChange={(sendKey) => update({ sendKey })}
       />
-      <div>
+      {/* Die Tour zeigt die Bereiche vom Computer, die es auf dem Handy nicht gibt. */}
+      <div className="max-md:hidden">
         <button className="btn-secondary" onClick={onStartTour}>
           {t("tour.restart")}
         </button>

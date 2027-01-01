@@ -17,6 +17,7 @@ CONFIG=/etc/marketing-harness.env
 UPDATE_REQUEST="$DATA/update-request"
 UPDATE_STATUS=/var/lib/marketing-harness-update/status.json
 PORT=8000
+WEB_PORT=3000
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\nAbgebrochen: %s\n' "$*" >&2; exit 1; }
@@ -61,8 +62,43 @@ install_app() {
   else
     git clone -q --depth 1 --branch "$REF" "$REPO" "$APP"
   fi
-  # Python liegt neben dem Agent, damit auch der eingeschränkte Benutzer es ausführen darf.
-  UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/api"
+  bash "$APP/apps/update.sh" build_agent
+}
+
+# Tailscale behält die Adresse auch nach einem Neustart. Zugemacht wird sie nur, wenn sie zu
+# diesem Port führt.
+close_phone_address() {
+  # Andere Adressen in „tailscale serve“ gehören jemand anderem und bleiben, wie sie sind.
+  if tailscale serve status 2>/dev/null | sed -n '/^https:.*:8443/,/^$/p' |
+    grep -E "127\.0\.0\.1:$WEB_PORT(/|$)" >/dev/null; then
+    tailscale serve --https=8443 --yes off || echo "Schließe sie bitte selbst: tailscale serve --https=8443 off"
+  fi
+}
+
+# Die Oberfläche läuft auf dem Server nur für Handys. Klappt etwas davon nicht, etwa weil der Arbeitsspeicher
+# nicht reicht, arbeitet der Agent trotzdem. Hat jemand eine eigene Adresse außerhalb von Tailscale gewählt,
+# gibt es keine fürs Handy.
+install_phone() {
+  say "Oberfläche fürs Handy"
+  PHONE_URL="" PHONE_PROBLEM="" WEB_READY=""
+  # Ein fremdes Programm an diesem Port wäre sonst im ganzen Tailscale-Netz zu sehen. Ob es eines gibt, zeigt
+  # sich, wenn die eigene Oberfläche kurz steht.
+  systemctl stop marketing-harness-web.service 2>/dev/null || true
+  if (: </dev/tcp/127.0.0.1/$WEB_PORT) 2>/dev/null; then
+    PHONE_PROBLEM="Port $WEB_PORT ist schon von einem anderen Programm belegt."
+    close_phone_address
+    return
+  fi
+  systemctl start marketing-harness-web.service 2>/dev/null || true
+  if ! bash "$APP/apps/update.sh" build_web >/dev/null; then
+    PHONE_PROBLEM="Die Oberfläche ließ sich nicht bauen."
+    # Nach einem Update läuft dann die bisherige weiter.
+    [ -d "$APP/.web" ] || return 0
+  fi
+  WEB_READY=yes
+  [ "$ADDRESS" = "$(tailscale ip -4 2>/dev/null | head -n 1)" ] || return 0
+  PHONE_URL="$(HARNESS_HOST="$ADDRESS" HARNESS_PORT="$PORT" HARNESS_WEB_PORT="$WEB_PORT" \
+    "$APP/apps/api/.venv/bin/harness-phone" 2>&1)" || { PHONE_PROBLEM="$PHONE_URL" PHONE_URL=""; }
 }
 
 # Name und Zugangscode entstehen nur beim ersten Mal.
@@ -83,10 +119,11 @@ write_config() {
     } >>"$CONFIG"
   fi
   # Diese Angaben gelten immer so, wie sie zuletzt installiert wurden.
-  sed -i -E '/^HARNESS_(HOST|REF|UPDATE_REQUEST|UPDATE_STATUS)=/d' "$CONFIG"
+  sed -i -E '/^HARNESS_(HOST|REF|PHONE_URL|UPDATE_REQUEST|UPDATE_STATUS)=/d' "$CONFIG"
   {
     echo "HARNESS_HOST=$ADDRESS"
     echo "HARNESS_REF=$REF"
+    echo "HARNESS_PHONE_URL=$PHONE_URL"
     echo "HARNESS_UPDATE_REQUEST=$UPDATE_REQUEST"
     echo "HARNESS_UPDATE_STATUS=$UPDATE_STATUS"
   } >>"$CONFIG"
@@ -111,6 +148,28 @@ RestartSec=5
 TimeoutStopSec=20
 StateDirectory=marketing-harness
 StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  # Die Oberfläche ist nur auf dem Server selbst erreichbar, den Weg zum Handy öffnet Tailscale.
+  cat >/etc/systemd/system/marketing-harness-web.service <<UNIT
+[Unit]
+Description=Marketing Harness: Oberfläche fürs Handy
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+User=harness
+WorkingDirectory=$APP/.web
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=$(echo "$APP"/apps/device/.venv/lib/python3*/site-packages/nodejs_wheel/bin/node) node_modules/next/dist/bin/next start -H 127.0.0.1 -p $WEB_PORT
+Restart=always
+RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
@@ -166,6 +225,10 @@ UNIT
   systemctl daemon-reload
   systemctl enable -q marketing-harness.service marketing-harness-backup.timer
   systemctl restart marketing-harness.service
+  if [ -n "$WEB_READY" ]; then
+    systemctl enable -q marketing-harness-web.service
+    systemctl restart marketing-harness-web.service
+  fi
   systemctl start marketing-harness-backup.timer
   systemctl enable -q --now marketing-harness-update.path
 }
@@ -185,6 +248,16 @@ show_result() {
   echo "  Adresse:     $ADDRESS"
   echo "  Zugangscode: $(sed -n 's/^HARNESS_ACCESS_CODE=//p' "$CONFIG")"
   echo
+  if [ -n "$PHONE_URL" ]; then
+    echo "Fürs Handy: $PHONE_URL"
+    echo "Am einfachsten geht es mit dem QR-Code in den Einstellungen unter „Handy“."
+  fi
+  if [ -n "$PHONE_PROBLEM" ]; then
+    echo "Die Handy-App ist noch nicht auf dem neuesten Stand: $PHONE_PROBLEM"
+    echo "Behebe das und führe den Installationsbefehl dann noch einmal aus."
+  fi
+  echo
+  echo "Hast du den Code in der App erneuert, gilt nur noch der neue."
   echo "Der Code ist der des Admins. Dein Team lädst du in den Einstellungen unter „Team“ ein."
 }
 
@@ -194,6 +267,7 @@ main() {
   install_tools
   find_address
   install_app
+  install_phone
   write_config
   # Ab hier fehlt nur noch der Neustart. Inzwischen kann ein Bot wieder angefangen haben.
   HARNESS_HOST="$ADDRESS" HARNESS_PORT="$PORT" bash "$APP/apps/update.sh" wait_for_bots

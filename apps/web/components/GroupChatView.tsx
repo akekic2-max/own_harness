@@ -22,7 +22,7 @@ type Props = {
   sendError: string | null;
   panelOpen: boolean;
   onTogglePanel: () => void;
-  onOpenMenu: () => void;
+  onBack: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
 };
@@ -53,7 +53,7 @@ export function GroupChatView(props: Props) {
         openLabel={t("chat.group.toggleBots")}
         onOpen={props.onTogglePanel}
         opened={props.panelOpen}
-        onOpenMenu={props.onOpenMenu}
+        onBack={props.onBack}
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto">

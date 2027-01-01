@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -11,6 +11,7 @@ from harness_api.bots import Bots
 from harness_api.group_conversations import GroupConversations
 from harness_api.i18n import language_from, localize_message
 from harness_api.people import People, Person
+from harness_api.running_answers import RunningAnswers
 from harness_api.sse import event_response
 from harness_api.store import Group, Store
 
@@ -42,8 +43,9 @@ def group_router(
     people: People,
     bots: Bots,
     groups: GroupConversations,
+    running: RunningAnswers,
 ) -> APIRouter:
-    """Build the routes; `groups` runs the answers."""
+    """Build the routes; `groups` makes the answers, `running` keeps them going."""
     router = APIRouter()
 
     # Macht aus dem Titel eine Zeile und lehnt einen leeren ab.
@@ -118,8 +120,9 @@ def group_router(
 
     # Löscht den Gruppenchat, die Bots bleiben.
     @router.delete("/api/groups/{group_id}", status_code=204)
-    def delete_group(group_id: str) -> None:
+    async def delete_group(group_id: str) -> None:
         groups.get(group_id)
+        await running.stop(group_id)
         store.delete_group(group_id)
 
     # Der ganze Verlauf eines Gruppenchats.
@@ -134,6 +137,17 @@ def group_router(
     async def send_group_message(
         request: Request, group_id: str, body: GroupMessage
     ) -> StreamingResponse:
-        return event_response(groups.send(group_id, body.content, language_from(request)))
+        answer = groups.send(group_id, body.content, language_from(request))
+        return event_response(running.start(group_id, answer))
+
+    # Wie im einzelnen Chat: laufende Antworten wieder ansehen oder beenden.
+    @router.get("/api/groups/{group_id}/answer")
+    async def follow_group_answer(group_id: str) -> Response:
+        answer = running.follow(group_id)
+        return event_response(answer) if answer else Response(status_code=204)
+
+    @router.delete("/api/groups/{group_id}/answer", status_code=204)
+    async def stop_group_answer(group_id: str) -> None:
+        await running.stop(group_id)
 
     return router

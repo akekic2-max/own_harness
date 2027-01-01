@@ -2,20 +2,24 @@
 
 import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
+import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { useUpdate } from "@/lib/useUpdate";
 import { RefreshIcon } from "./Icons";
 
-/** Updates für dieses Gerät und, wenn der Admin mit einem Server verbunden ist, auch für diesen. */
+/**
+ * Updates für dieses Gerät und, wenn der Admin mit einem Server verbunden ist, auch für diesen. Auf dem Handy ist
+ * nichts installiert, dort geht es nur um das Gerät, auf dem die Bots laufen.
+ */
 export function UpdateTab() {
   const { t } = useT();
   const me = useMe();
   return (
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">{t("common.settings.tab.update")}</h3>
-      <UpdateCard place="device" />
-      {me.team && me.is_admin && <UpdateCard place="server" />}
+      {!isOpenedRemotely() && <UpdateCard place="device" />}
+      {(me.team || isOpenedRemotely()) && me.is_admin && <UpdateCard place="server" />}
     </div>
   );
 }

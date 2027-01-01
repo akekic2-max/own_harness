@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/gabarito";
 import "@fontsource-variable/jetbrains-mono";
 import "./brand-fonts.css";
@@ -7,6 +7,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Marketing Harness",
   description: "Gemeinsam mit KI-Agents im Marketingteam arbeiten",
+};
+
+// Auf dem Handy reicht die App bis unter den Strich zum Wischen, und die Tastatur schiebt das Eingabefeld hoch.
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 // Applies the saved display preferences before the first paint to avoid a flash.

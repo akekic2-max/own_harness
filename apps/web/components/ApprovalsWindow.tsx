@@ -6,9 +6,10 @@ import { actionTitle, hasPreview } from "@/lib/approvals";
 import { formatRelative } from "@/lib/dates";
 import { useT } from "@/lib/i18n";
 import type { ApprovalRun } from "@/lib/useApprovals";
-import { useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
+import { PHONE, useMediaQuery, WIDE_SCREEN } from "@/lib/useMediaQuery";
 import { ApprovalCard } from "./ApprovalCard";
 import { ApprovalPreview } from "./ApprovalPreview";
+import { ApprovalRequest } from "./ApprovalRequest";
 import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
 import { StatusLine } from "./goals/StatusLine";
@@ -31,7 +32,7 @@ type Props = {
 
 /**
  * Alles, worauf die Bots warten. In breiten Fenstern steht links die Liste und rechts groß, was man gerade
- * erlaubt. Auf dem Handy steht alles untereinander.
+ * erlaubt. Auf dem Handy ist jede Anfrage eine Karte, die man gleich dort entscheidet.
  */
 export function ApprovalsWindow(props: Props) {
   const { t } = useT();
@@ -61,8 +62,8 @@ export function ApprovalsWindow(props: Props) {
   );
 
   return (
-    <OverlayWindow label={t("chat.approvals.title")} onClose={props.onClose} aside={preview}>
-      <h1 className="mb-6 text-3xl leading-tight font-bold">{t("chat.approvals.title")}</h1>
+    <OverlayWindow label={t("chat.approvals.title")} onClose={props.onClose} aside={preview} main>
+      <h1 className="mb-4 text-3xl leading-tight font-bold">{t("chat.approvals.title")}</h1>
       {props.loadFailed && (
         <p role="alert" className="mb-4 text-sm text-danger">
           {t("chat.approvals.loadError")}
@@ -71,7 +72,7 @@ export function ApprovalsWindow(props: Props) {
       {chats.length === 0 && !props.loadFailed && (
         <EmptyHint title={t("chat.approvals.empty")} text={t("chat.approvals.emptyHint")} />
       )}
-      <div className="space-y-9">
+      <div className="space-y-3 md:space-y-9">
         {chats.map((items) => (
           <ChatApprovals
             key={items[0].chat_id}
@@ -113,13 +114,14 @@ function ChatApprovals({
   onOpenChat: () => void;
 }) {
   const { t, locale } = useT();
+  const phone = useMediaQuery(PHONE);
   const name = agent?.name ?? "Bot";
   const open = items.filter((item) => item.status === "pending");
   const latest = items[items.length - 1];
   const running = run?.state === "running";
   return (
     <section aria-label={`${name}: ${latest.chat_title}`}>
-      <header className="mb-3 flex items-center gap-3">
+      <header className="mb-3 hidden items-center gap-3 md:flex">
         {agent && <Avatar agent={agent} size="list" />}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base leading-tight font-semibold">{name}</h2>
@@ -132,11 +134,20 @@ function ChatApprovals({
         </button>
       </header>
       {latest.note && (
-        <p className="mb-3 line-clamp-4 text-sm break-words whitespace-pre-wrap">{latest.note}</p>
+        <p className="mb-3 line-clamp-4 text-sm max-md:hidden break-words whitespace-pre-wrap">{latest.note}</p>
       )}
       <div className="space-y-2">
         {items.map((item) =>
-          previewIds.includes(item.id) ? (
+          phone && agent && hasPreview(item) ? (
+            <ApprovalRequest
+              key={item.id}
+              approval={item}
+              agent={agent}
+              disabled={running}
+              onDecide={(decision) => onDecide(item, decision)}
+              onOpenChat={onOpenChat}
+            />
+          ) : previewIds.includes(item.id) ? (
             <button
               key={item.id}
               type="button"
@@ -158,7 +169,7 @@ function ChatApprovals({
           ),
         )}
       </div>
-      <div className="mt-3 text-sm text-fg-muted">
+      <div className="mt-3 px-1 text-sm text-fg-muted empty:hidden">
         {running && <StatusLine text={t("chat.approvals.running", { name })} />}
         {run?.state === "failed" && (
           <p role="alert" className="text-danger">

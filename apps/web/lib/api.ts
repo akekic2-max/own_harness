@@ -1,5 +1,6 @@
 import { markAnswering } from "./answering";
-import { connection, fileUrl, LOCAL_URL } from "./connection";
+import { onPutAway, untilLookedAt } from "./putAway";
+import { connection, fileUrl, ownUrl } from "./connection";
 import { translate } from "./i18n";
 import type { OAuthResult } from "./oauthInbox";
 import { loadPreferences } from "./preferences";
@@ -605,27 +606,42 @@ function callAgent(path: string, init?: RequestInit, agent: Address = connection
 async function request<T>(path: string, init?: RequestInit, agent?: Address): Promise<T> {
   const response = await callAgent(path, init, agent);
   if (!response.ok) {
-    throw new Error(await errorText(response));
+    throw await errorOf(response);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Ein Fehler, den der Agent meldet, manchmal mit einem Link, der weiterhilft. */
+export class AgentError extends Error {
+  constructor(
+    message: string,
+    readonly link?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Die Adresse fürs Handy. `code` fehlt auf einem Server, dort hat jede Person ihren eigenen. */
+export type PhoneAccess = { url: string | null; code: string | null };
+
 /** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
-async function errorText(response: Response): Promise<string> {
+async function errorOf(response: Response): Promise<Error> {
   const fallback = () =>
     translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
-    const body: { detail?: string } = await response.json();
-    return body.detail ?? fallback();
+    const body: { detail?: string; link?: string } = await response.json();
+    return new AgentError(body.detail ?? fallback(), body.link);
   } catch {
-    return fallback();
+    // Startet der Agent gerade neu, antwortet Tailscale an seiner Stelle. Für die App ist er dann einfach weg, und
+    // das meldet auch der Browser sonst als TypeError.
+    return [502, 503, 504].includes(response.status) ? new TypeError(fallback()) : new AgentError(fallback());
   }
 }
 
 // Ist die App mit einem Server verbunden, läuft die Oberfläche trotzdem auf diesem Gerät. Beide
 // lassen sich deshalb getrennt aktualisieren.
 const updateAddress = (place: UpdatePlace) =>
-  place === "device" ? { url: LOCAL_URL, code: "" } : connection();
+  place === "device" ? { url: ownUrl(), code: "" } : connection();
 
 const goalPath = (slug: string, rest = "") => `/api/goals/${encodeURIComponent(slug)}${rest}`;
 
@@ -664,6 +680,17 @@ export const api = {
   teamBots: () => request<SharedBot[]>("/api/people/bots"),
   shareBot: (id: string, personIds: string[]) =>
     request<void>(`/api/people/bots/${id}`, json("PUT", { person_ids: personIds })),
+  pushKey: () => request<{ key: string }>("/api/push/key"),
+  addPushDevice: (device: PushSubscriptionJSON) =>
+    request<void>("/api/push/devices", json("PUT", device)),
+  removePushDevice: (endpoint: string) =>
+    request<void>("/api/push/devices", json("DELETE", { endpoint })),
+  phone: () => request<PhoneAccess>("/api/phone"),
+  connectPhone: () => request<PhoneAccess>("/api/phone", { method: "POST" }),
+  newPhoneCode: () => request<PhoneAccess>("/api/phone/code", { method: "POST" }),
+  botNotifies: (agentId: string) => request<{ on: boolean }>(`/api/push/agents/${agentId}`),
+  setBotNotifies: (agentId: string, on: boolean) =>
+    request<void>(`/api/push/agents/${agentId}`, json("PUT", { on })),
   agents: () => request<Agent[]>("/api/agents"),
   agentQuestions: (description: string) =>
     request<{ questions: string[] }>(
@@ -910,6 +937,16 @@ function turnRequest(input: TurnInput): { path: string; body?: string } {
   return { path: "messages", body: JSON.stringify(input) };
 }
 
+/** Die Verbindung riss mitten in einer Antwort ab. Der Bot arbeitet weiter, man kann ihm wieder folgen. */
+export class ConnectionLost extends Error {}
+
+/**
+ * Beendet die laufende Antwort. Die Verbindung zu trennen reicht nicht, der Bot würde weiterarbeiten.
+ * Klappt es nicht, sieht man das daran, dass er weiterschreibt.
+ */
+export const stopAnswer = (place: "chats" | "groups", id: string) =>
+  void request<void>(`/api/${place}/${id}/answer`, { method: "DELETE" }).catch(() => {});
+
 /** Send a message and stream the answer. Resolves when the turn ends; throws on errors. */
 export async function streamMessage(
   chatId: string,
@@ -926,28 +963,44 @@ export async function streamMessage(
       body,
       signal,
     },
-    (event, parsed) => {
-      const text = typeof parsed.text === "string" ? parsed.text : "";
-      if (event === "text") handlers.onText(text);
-      if (event === "activity") handlers.onActivity(text);
-      if (event === "consult") {
-        const consult = parseConsult(parsed);
-        if (consult) handlers.onConsult?.(consult);
-      }
-      if (event === "approval") handlers.onApproval?.(parsed as Approval);
-      if (event === "media") {
-        if (
-          typeof parsed.path === "string" &&
-          typeof parsed.name === "string" &&
-          (parsed.kind === "image" || parsed.kind === "video")
-        ) {
-          handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
-        }
-      }
-      if (event === "error") throw new Error(text);
-      return event === "done";
-    },
+    chatEvents(handlers),
   );
+}
+
+/**
+ * Folgt der laufenden Antwort eines Chats von ihrem Anfang an. Antwortet niemand, endet das sofort und
+ * `onOpen` wird nicht gerufen.
+ */
+export const followAnswer = (
+  chatId: string,
+  handlers: StreamHandlers,
+  signal: AbortSignal,
+  onOpen: () => Promise<void>,
+) => streamEvents(`/api/chats/${chatId}/answer`, { signal }, chatEvents(handlers), onOpen);
+
+/** Verteilt die Ereignisse einer Antwort auf ihre Empfänger. */
+function chatEvents(handlers: StreamHandlers): OnEvent {
+  return (event, parsed) => {
+    const text = typeof parsed.text === "string" ? parsed.text : "";
+    if (event === "text") handlers.onText(text);
+    if (event === "activity") handlers.onActivity(text);
+    if (event === "consult") {
+      const consult = parseConsult(parsed);
+      if (consult) handlers.onConsult?.(consult);
+    }
+    if (event === "approval") handlers.onApproval?.(parsed as Approval);
+    if (event === "media") {
+      if (
+        typeof parsed.path === "string" &&
+        typeof parsed.name === "string" &&
+        (parsed.kind === "image" || parsed.kind === "video")
+      ) {
+        handlers.onMedia?.({ path: parsed.path, kind: parsed.kind, name: parsed.name });
+      }
+    }
+    if (event === "error") throw new Error(text);
+    return event === "done";
+  };
 }
 
 /** Parse a `consult` SSE payload, returning null when it is incomplete. */
@@ -984,66 +1037,80 @@ export async function sendGroupMessage(
   await streamEvents(
     `/api/groups/${groupId}/messages`,
     { ...json("POST", { content }), signal },
-    (event, parsed) => {
-      const agentId = typeof parsed.agent_id === "string" ? parsed.agent_id : null;
-      if (event === "turn" && agentId) {
-        onEvent({
-          event: "turn",
-          agent_id: agentId,
-          name: typeof parsed.name === "string" ? parsed.name : "Bot",
-        });
-      }
-      if (event === "delta" && agentId) {
-        onEvent({
-          event: "delta",
-          agent_id: agentId,
-          text: typeof parsed.text === "string" ? parsed.text : "",
-        });
-      }
-      if (event === "media" && agentId) {
-        if (
-          typeof parsed.path === "string" &&
-          typeof parsed.name === "string" &&
-          (parsed.kind === "image" || parsed.kind === "video")
-        ) {
-          onEvent({
-            event: "media",
-            agent_id: agentId,
-            path: parsed.path,
-            kind: parsed.kind,
-            name: parsed.name,
-          });
-        }
-      }
-      if (event === "turn_done" && agentId) {
-        onEvent({
-          event: "turn_done",
-          agent_id: agentId,
-          error: typeof parsed.error === "string" ? parsed.error : null,
-        });
-      }
-      if (event === "done") {
-        onEvent({
-          event: "done",
-          replies: typeof parsed.replies === "number" ? parsed.replies : 0,
-          limit_reached: parsed.limit_reached === true,
-        });
-        return true;
-      }
-      if (event === "error") {
-        const text =
-          typeof parsed.text === "string"
-            ? parsed.text
-            : translate(loadPreferences().language, "common.api.errorGeneric");
-        onEvent({ event: "error", text });
-        throw new Error(text);
-      }
-      return false;
-    },
+    groupEvents(onEvent),
   );
 }
 
+/** Wie `followAnswer`, für einen Gruppenchat. */
+export const followGroupAnswer = (
+  groupId: string,
+  onEvent: (event: GroupStreamEvent) => void,
+  signal: AbortSignal,
+  onOpen: () => Promise<void>,
+) => streamEvents(`/api/groups/${groupId}/answer`, { signal }, groupEvents(onEvent), onOpen);
+
+/** Prüft die Ereignisse eines Gruppenchats und gibt sie weiter. */
+function groupEvents(onEvent: (event: GroupStreamEvent) => void): OnEvent {
+  return (event, parsed) => {
+    const agentId = typeof parsed.agent_id === "string" ? parsed.agent_id : null;
+    if (event === "turn" && agentId) {
+      onEvent({
+        event: "turn",
+        agent_id: agentId,
+        name: typeof parsed.name === "string" ? parsed.name : "Bot",
+      });
+    }
+    if (event === "delta" && agentId) {
+      onEvent({
+        event: "delta",
+        agent_id: agentId,
+        text: typeof parsed.text === "string" ? parsed.text : "",
+      });
+    }
+    if (event === "media" && agentId) {
+      if (
+        typeof parsed.path === "string" &&
+        typeof parsed.name === "string" &&
+        (parsed.kind === "image" || parsed.kind === "video")
+      ) {
+        onEvent({
+          event: "media",
+          agent_id: agentId,
+          path: parsed.path,
+          kind: parsed.kind,
+          name: parsed.name,
+        });
+      }
+    }
+    if (event === "turn_done" && agentId) {
+      onEvent({
+        event: "turn_done",
+        agent_id: agentId,
+        error: typeof parsed.error === "string" ? parsed.error : null,
+      });
+    }
+    if (event === "done") {
+      onEvent({
+        event: "done",
+        replies: typeof parsed.replies === "number" ? parsed.replies : 0,
+        limit_reached: parsed.limit_reached === true,
+      });
+      return true;
+    }
+    if (event === "error") {
+      const text =
+        typeof parsed.text === "string"
+          ? parsed.text
+          : translate(loadPreferences().language, "common.api.errorGeneric");
+      onEvent({ event: "error", text });
+      throw new Error(text);
+    }
+    return false;
+  };
+}
+
 type ParsedEvent = Record<string, unknown>;
+type OnEvent = (event: string, parsed: ParsedEvent) => boolean | void;
 
 /** Jede Antwort eines Bots läuft hier durch: im Chat, in der Gruppe und nach einer Freigabe. */
 const streamEvents = (...request: Parameters<typeof readEvents>) => markAnswering(readEvents(...request));
@@ -1052,26 +1119,39 @@ const streamEvents = (...request: Parameters<typeof readEvents>) => markAnswerin
 async function readEvents(
   path: string,
   init: RequestInit,
-  onEvent: (event: string, parsed: ParsedEvent) => boolean | void,
+  onEvent: OnEvent,
+  onOpen?: () => Promise<void>,
 ): Promise<void> {
+  await untilLookedAt();
   const response = await callAgent(path, init);
+  if (response.status === 204) return;
   if (!response.ok || !response.body) {
-    throw new Error(await errorText(response));
+    throw await errorOf(response);
   }
+  await onOpen?.();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  // Auf einem weggelegten Handy liest niemand mit. Der Agent hielte die Antwort sonst für gelesen und schickte keine
+  // Mitteilung. Abgebrochen wird erst hier, wo die Nachricht sicher angekommen ist.
+  const stopListening = onPutAway(() => void reader.cancel());
   let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
-    buffer += value;
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() ?? "";
-    for (const block of blocks) {
-      const event = /^event: (.*)$/m.exec(block)?.[1];
-      const data = /^data: (.*)$/m.exec(block)?.[1];
-      if (!event || data === undefined) continue;
-      const parsed = JSON.parse(data) as ParsedEvent;
-      if (onEvent(event, parsed) === true) return;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read().catch((failure: Error) => {
+        throw new ConnectionLost(failure.message);
+      });
+      if (done) throw new ConnectionLost(translate(loadPreferences().language, "common.chat.aborted"));
+      buffer += value;
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+      for (const block of blocks) {
+        const event = /^event: (.*)$/m.exec(block)?.[1];
+        const data = /^data: (.*)$/m.exec(block)?.[1];
+        if (!event || data === undefined) continue;
+        const parsed = JSON.parse(data) as ParsedEvent;
+        if (onEvent(event, parsed) === true) return;
+      }
     }
+  } finally {
+    stopListening();
   }
 }

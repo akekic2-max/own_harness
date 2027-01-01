@@ -16,21 +16,3 @@ test("Im Gruppenchat antwortet der Bot, der mit @ angesprochen wird", async ({ p
   await expect(page.getByRole("main").getByText("Ich male eine Sonne.")).toBeVisible();
   await expect(sidebar(page).getByText("Visuals-Agent: Ich male eine Sonne.")).toBeVisible();
 });
-
-test.describe("Auf dem Handy", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test("liegen die Bots der Gruppe über dem Chat, statt ihn schmal zu machen", async ({ page }) => {
-    await openApp(page);
-    await page.getByRole("button", { name: "Menü öffnen" }).tap();
-    await startGroup(page);
-    const dialog = page.getByRole("dialog", { name: "Neuer Gruppenchat" });
-    await dialog.getByRole("checkbox", { name: /Kampagnen-Agent/ }).check();
-    await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();
-    await dialog.getByRole("button", { name: "Erstellen" }).tap();
-
-    await page.getByRole("button", { name: /ein-\/ausblenden/ }).tap();
-    await expect(page.getByRole("complementary")).toBeVisible();
-    expect((await page.getByRole("main").boundingBox())!.width).toBe(390);
-  });
-});

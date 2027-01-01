@@ -2,12 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import { MenuIcon } from "./Icons";
+import { BackIcon } from "./Icons";
 import { iconButton } from "./ui";
 
 /**
  * Kopf eines Chats: wer hier schreibt und rechts die Knöpfe. Ein Klick auf den Namen öffnet, was es zum Bot
- * oder zur Gruppe einzustellen gibt. Auf dem Handy führt der Knopf links zum Menü.
+ * oder zur Gruppe einzustellen gibt. Auf dem Handy führt der Pfeil links zurück zur Liste.
  */
 export function ChatHeader(props: {
   figure: ReactNode;
@@ -17,12 +17,12 @@ export function ChatHeader(props: {
   onOpen: () => void;
   /** Ob schon zu sehen ist, was der Klick öffnet und wieder schließt. */
   opened?: boolean;
-  onOpenMenu: () => void;
+  onBack: () => void;
   children?: ReactNode;
 }) {
   return (
-    <header className="flex min-h-20 shrink-0 items-center gap-1 py-3 pr-5 pl-2 md:pl-3">
-      <MenuButton onClick={props.onOpenMenu} />
+    <header className="flex shrink-0 items-center gap-1 py-2 pr-3 pl-1 md:min-h-20 md:py-3 md:pr-5 md:pl-3">
+      <PhoneBackButton onClick={props.onBack} />
       <button
         type="button"
         onClick={props.onOpen}
@@ -42,17 +42,12 @@ export function ChatHeader(props: {
   );
 }
 
-/** Öffnet auf dem Handy das Menü. In breiten Fenstern steht es immer links. */
-export function MenuButton({ onClick }: { onClick: () => void }) {
+/** Führt auf dem Handy eine Ansicht zurück. In breiten Fenstern steht alles nebeneinander. */
+export function PhoneBackButton({ onClick }: { onClick: () => void }) {
   const { t } = useT();
   return (
-    <button
-      type="button"
-      aria-label={t("common.menu.open")}
-      onClick={onClick}
-      className={`md:hidden ${iconButton}`}
-    >
-      <MenuIcon className="h-5 w-5" />
+    <button type="button" aria-label={t("common.back")} onClick={onClick} className={`md:hidden ${iconButton}`}>
+      <BackIcon className="h-6 w-6" />
     </button>
   );
 }
