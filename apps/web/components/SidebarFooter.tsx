@@ -65,8 +65,9 @@ export function SidebarFooter(props: {
         className="flex h-8.5 shrink-0 items-center gap-2 rounded-full px-2 text-base font-medium hover:bg-hover"
       >
         <SettingsIcon className="h-5 w-5" />
-        {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
-        <span className="hidden lg:inline">{t("common.settings.title")}</span>
+        {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC, im fremden Workspace keiner dafür,
+            wer man selbst ist. */}
+        {!visited && <span className="hidden lg:inline">{t("common.settings.title")}</span>}
       </button>
       {addingPc && <AddPcDialog onClose={() => setAddingPc(false)} />}
     </footer>
