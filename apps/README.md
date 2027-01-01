@@ -381,9 +381,11 @@ der nächste beendet. Der Text steht dann im Feld, gesendet wird er erst von dir
 
 - **Privat:** Die Erkennung läuft auf deinem Gerät. Die Aufnahme verlässt es nicht und wird nicht
   gespeichert.
-- **Beim ersten Mal** lädt der Browser je Sprache etwa 35 MB von GitHub und behält sie. Danach geht es
-  ohne Internet.
-- **Sprache:** die der Oberfläche, also Deutsch oder Englisch.
+- **Beim ersten Mal** lädt der Browser etwa 40 MB von GitHub und behält sie, für die zweite Sprache noch
+  einmal etwa 35 MB. Danach geht es ohne Internet.
+- **Sprache:** Deutsch oder Englisch. Die App hört selbst, was du sprichst, egal wie die Oberfläche
+  eingestellt ist. Ist ein Diktat dafür zu kurz, etwa nur „Hallo“, gilt die zuletzt gesprochene Sprache,
+  beim allerersten Mal die der Oberfläche.
 - **Genauigkeit:** Laut Hersteller ist im Deutschen etwa jedes elfte bis dreizehnte Wort falsch. Lies vor
   dem Senden kurz nach.
 
