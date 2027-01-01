@@ -1,4 +1,4 @@
-import { expect, openApp, rail, send, sidebar, test } from "./support/harness";
+import { expect, openApp, send, sidebar, test } from "./support/harness";
 
 // Der kleine Browser, den Playwright sonst nimmt, kennt keine Mitteilungen.
 test.use({ channel: "chromium" });
@@ -81,7 +81,7 @@ test("Wer Mitteilungen ablehnt, erfährt, wo er sie erlauben kann", async ({ pag
     Notification.requestPermission = async () => "denied";
   });
   await openApp(page);
-  await rail(page).getByRole("button", { name: "Einstellungen", exact: true }).click();
+  await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Einstellungen" });
   await dialog.getByRole("button", { name: "Mitteilungen" }).click();
   await dialog.getByRole("button", { name: "Einschalten" }).click();

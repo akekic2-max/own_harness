@@ -17,21 +17,21 @@ const CHAT_MIN_WIDTH = 350;
 // Ein Druck auf eine Pfeiltaste ändert die Breite um so viele Pixel.
 const KEY_STEP = 24;
 
-/** Bereich rechts neben dem Chat. Seine linke Kante lässt sich mit der Maus oder den Pfeiltasten verschieben. */
+/**
+ * Bereich rechts neben dem Chat. Seine linke Kante lässt sich mit der Maus oder den Pfeiltasten verschieben. Auf
+ * dem Handy füllt er den ganzen Bildschirm.
+ */
 export function SidePane({
   label,
   size,
   width,
   onResize,
-  className = "relative",
   children,
 }: {
   label: string;
   size: PaneSize;
   width: number;
   onResize: (width: number) => void;
-  /** Wer das setzt, sagt auch, wie der Bereich liegt, etwa auf dem Handy über dem Chat. */
-  className?: string;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -66,7 +66,7 @@ export function SidePane({
       ref={pane}
       aria-label={label}
       style={{ width, minWidth: size.min }}
-      className={`flex flex-col bg-ground ${className}`}
+      className="flex flex-col bg-ground max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full! max-md:animate-fade max-md:pt-(--top-gap) max-md:pb-(--bottom-gap) md:relative"
     >
       <div
         role="separator"
@@ -111,7 +111,7 @@ export function PaneHeader(props: {
   children?: ReactNode;
 }) {
   return (
-    <header className="flex min-h-20 shrink-0 items-center gap-3.5 py-3 pr-4 pl-6">
+    <header className="flex shrink-0 items-center gap-3.5 py-3 pr-3 pl-5 md:min-h-20 md:pr-4 md:pl-6">
       {props.figure}
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-lg leading-tight font-semibold">{props.title}</h2>

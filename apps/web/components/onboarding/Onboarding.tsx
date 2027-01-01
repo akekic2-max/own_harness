@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
+import { connectFromLink } from "@/lib/connect";
 import { api, type Agent, type Provider } from "@/lib/api";
 import {
+  isPhonePage,
   isSwitchingAgent,
   isUnreachable,
-  LOCAL_URL,
+  ownUrl,
   savedConnection,
   saveConnection,
 } from "@/lib/connection";
@@ -17,6 +19,7 @@ import { MeContext, type Person } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
 import { NameStep } from "./NameStep";
+import { PhoneConnectStep } from "./PhoneConnectStep";
 import { OfflineStep } from "./OfflineStep";
 import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
@@ -49,7 +52,7 @@ async function connectToThisDevice(): Promise<boolean> {
     return null;
   });
   if (!setup?.ready && !setup?.finished) return false;
-  saveConnection({ url: LOCAL_URL, code: "", fileToken: setup.file_token });
+  saveConnection({ url: ownUrl(), code: "", fileToken: setup.file_token });
   return true;
 }
 
@@ -109,6 +112,12 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
   // Hat man auf „Anderen Agent verbinden“ getippt, geht es ohne Begrüßung zur Auswahl.
   const start = useCallback(async () => {
     try {
+      // Auf dem Handy ist die Einrichtung längst erledigt, dort fehlt höchstens der Zugangscode.
+      if (isPhonePage()) {
+        if ((await connectFromLink()) || savedConnection()) await check();
+        else setStep("connect");
+        return;
+      }
       if (savedConnection() || (!isSwitchingAgent() && (await connectToThisDevice()))) await check();
       else setStep(isSwitchingAgent() ? "connect" : "welcome");
     } catch (failure) {
@@ -136,7 +145,10 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
   if (step === "checking") return <LoadingScreen />;
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
   if (step === "offline") return <OfflineStep onRetry={start} />;
-  if (step === "connect") return <ConnectStep initialError={error} onConnected={check} />;
+  if (step === "connect") {
+    const Step = isPhonePage() ? PhoneConnectStep : ConnectStep;
+    return <Step initialError={error} onConnected={check} />;
+  }
   if (step === "name") return <NameStep onSaved={check} />;
   if (step === "provider") {
     return <ProviderStep onDone={afterProvider} />;

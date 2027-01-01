@@ -5,18 +5,16 @@ const de = {
   "settings.language.en": "Englisch",
   "settings.language.hint": "Gilt für die Oberfläche. Bots antworten in der Sprache, in der du schreibst.",
 
+  "back": "Zurück",
   "close": "Schließen",
   "delete": "Löschen",
   "edit": "Bearbeiten",
   "loading": "Lädt …",
 
   "page.backendHint": "Läuft das Backend (apps/api)?",
-  "menu.open": "Menü öffnen",
-  "menu.close": "Menü schließen",
   "tabs.label": "Geöffnete Tabs",
   "tabs.close": "Tab „{title}“ schließen",
 
-  "panel.close": "Panel schließen",
   "agent.edit": "Agent bearbeiten",
   "agent.editAria": "Agent {name} bearbeiten",
   "agent.deleteAria": "Agent {name} löschen",
@@ -180,18 +178,16 @@ const en: Record<keyof typeof de, string> = {
   "settings.language.en": "English",
   "settings.language.hint": "Applies to the interface. Bots reply in the language you write in.",
 
+  "back": "Back",
   "close": "Close",
   "delete": "Delete",
   "edit": "Edit",
   "loading": "Loading …",
 
   "page.backendHint": "Is the backend (apps/api) running?",
-  "menu.open": "Open menu",
-  "menu.close": "Close menu",
   "tabs.label": "Open tabs",
   "tabs.close": "Close tab “{title}”",
 
-  "panel.close": "Close panel",
   "agent.edit": "Edit agent",
   "agent.editAria": "Edit agent {name}",
   "agent.deleteAria": "Delete agent {name}",

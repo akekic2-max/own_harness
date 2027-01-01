@@ -25,7 +25,8 @@ export function ReadyStep(props: { bot: Agent; onStart: () => void; onTour: () =
       <button type="button" autoFocus onClick={props.onStart} className={`btn-primary ${heroButton}`}>
         {t("onboarding.ready.start")}
       </button>
-      <button type="button" onClick={props.onTour} className={`btn-secondary ${heroButton}`}>
+      {/* Die Tour zeigt die Bereiche vom Computer, die es auf dem Handy nicht gibt. */}
+      <button type="button" onClick={props.onTour} className={`btn-secondary max-md:hidden ${heroButton}`}>
         {t("onboarding.ready.tour")}
       </button>
     </Hero>

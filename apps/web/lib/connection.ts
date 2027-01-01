@@ -10,7 +10,28 @@ export type AgentConnection = {
 const KEY = "connection";
 const SWITCHING = "switchingAgent";
 
-export const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+/**
+ * Ob diese Seite über Tailscale kommt, also auf einem Handy. Nur dort läuft sie über https, am Computer öffnet
+ * man sie immer über localhost.
+ */
+export const isPhonePage = () => window.location.protocol === "https:";
+
+/** Der Agent, der zu dieser Seite gehört. Über Tailscale liegen beide unter derselben Adresse. */
+export const ownUrl = () => (isPhonePage() ? window.location.origin : LOCAL_URL);
+
+// Was hinter „#“ steht, schickt der Browser nie an einen Server. So bleibt der Code zwischen den Geräten.
+const CODE_MARK = "#code=";
+
+/** Die Adresse im QR-Code. Sie bringt den Zugangscode gleich mit. */
+export const phoneLink = (url: string, code: string) => `${url}/${CODE_MARK}${encodeURIComponent(code)}`;
+
+/** Der Zugangscode aus dem QR-Code, mit dem diese Seite geöffnet wurde. */
+export function phoneLinkCode(): string | null {
+  const { hash } = window.location;
+  return hash.startsWith(CODE_MARK) ? decodeURIComponent(hash.slice(CODE_MARK.length)) : null;
+}
 
 /**
  * Wo der Agent läuft, so wie es beim Einrichten gespeichert wurde. „null“ heißt: noch nicht
@@ -24,9 +45,9 @@ export function savedConnection(): AgentConnection | null {
   }
 }
 
-/** Für Anfragen: die gespeicherte Verbindung, sonst der Agent auf diesem Gerät. */
+/** Für Anfragen: die gespeicherte Verbindung, sonst der Agent, der zu dieser Seite gehört. */
 export function connection(): AgentConnection {
-  return savedConnection() ?? { url: LOCAL_URL, code: "", fileToken: "" };
+  return savedConnection() ?? { url: ownUrl(), code: "", fileToken: "" };
 }
 
 export function saveConnection(next: AgentConnection) {

@@ -19,7 +19,7 @@ export function AreaNav(props: {
   const { current, waitingGoals, pendingApprovals, onOpen } = props;
   const item = (area: NavArea) => ({ current: area === current, onClick: () => onOpen(area) });
   return (
-    <nav aria-label={t("common.sidebar.areas")} className="space-y-0.5">
+    <nav aria-label={t("common.sidebar.areas")} className="space-y-0.5 max-md:hidden">
       <AreaRow {...item("chats")} icon={<ChatIcon />} label={t("common.sidebar.chats")} />
       <AreaRow
         {...item("approvals")}

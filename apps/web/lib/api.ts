@@ -1,5 +1,5 @@
 import { markAnswering } from "./answering";
-import { connection, fileUrl, LOCAL_URL } from "./connection";
+import { connection, fileUrl, ownUrl } from "./connection";
 import { translate } from "./i18n";
 import type { OAuthResult } from "./oauthInbox";
 import { loadPreferences } from "./preferences";
@@ -545,27 +545,40 @@ function callAgent(path: string, init?: RequestInit, agent: Address = connection
 async function request<T>(path: string, init?: RequestInit, agent?: Address): Promise<T> {
   const response = await callAgent(path, init, agent);
   if (!response.ok) {
-    throw new Error(await errorText(response));
+    throw new AgentError(...(await errorText(response)));
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Ein Fehler, den der Agent meldet, manchmal mit einem Link, der weiterhilft. */
+export class AgentError extends Error {
+  constructor(
+    message: string,
+    readonly link?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Die Adresse fürs Handy. `code` fehlt auf einem Server, dort hat jede Person ihren eigenen. */
+export type PhoneAccess = { url: string | null; code: string | null };
+
 /** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
-async function errorText(response: Response): Promise<string> {
+async function errorText(response: Response): Promise<[text: string, link?: string]> {
   const fallback = () =>
     translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
-    const body: { detail?: string } = await response.json();
-    return body.detail ?? fallback();
+    const body: { detail?: string; link?: string } = await response.json();
+    return [body.detail ?? fallback(), body.link];
   } catch {
-    return fallback();
+    return [fallback()];
   }
 }
 
 // Ist die App mit einem Server verbunden, läuft die Oberfläche trotzdem auf diesem Gerät. Beide
 // lassen sich deshalb getrennt aktualisieren.
 const updateAddress = (place: UpdatePlace) =>
-  place === "device" ? { url: LOCAL_URL, code: "" } : connection();
+  place === "device" ? { url: ownUrl(), code: "" } : connection();
 
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
@@ -605,6 +618,9 @@ export const api = {
     request<void>("/api/push/devices", json("PUT", device)),
   removePushDevice: (endpoint: string) =>
     request<void>("/api/push/devices", json("DELETE", { endpoint })),
+  phone: () => request<PhoneAccess>("/api/phone"),
+  connectPhone: () => request<PhoneAccess>("/api/phone", { method: "POST" }),
+  newPhoneCode: () => request<PhoneAccess>("/api/phone/code", { method: "POST" }),
   botNotifies: (agentId: string) => request<{ on: boolean }>(`/api/push/agents/${agentId}`),
   setBotNotifies: (agentId: string, on: boolean) =>
     request<void>(`/api/push/agents/${agentId}`, json("PUT", { on })),
@@ -1040,7 +1056,7 @@ async function readEvents(
   const response = await callAgent(path, init);
   if (response.status === 204) return;
   if (!response.ok || !response.body) {
-    throw new Error(await errorText(response));
+    throw new AgentError(...(await errorText(response)));
   }
   await onOpen?.();
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

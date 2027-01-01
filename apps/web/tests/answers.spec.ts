@@ -1,4 +1,4 @@
-import { expect, openApp, send, sidebar, test } from "./support/harness";
+import { expect, openApp, send, startGroup, test } from "./support/harness";
 
 test("Nach dem Neuladen geht die laufende Antwort weiter", async ({ page, model }) => {
   await openApp(page);
@@ -46,7 +46,7 @@ test("Stopp beendet die Antwort wirklich, und der Chat ist wieder frei", async (
 
 test("Auch im Gruppenchat geht die laufende Antwort nach dem Neuladen weiter", async ({ page, model }) => {
   await openApp(page);
-  await sidebar(page).getByRole("button", { name: "Neuer Gruppenchat" }).click();
+  await startGroup(page);
   const dialog = page.getByRole("dialog", { name: "Neuer Gruppenchat" });
   await dialog.getByRole("checkbox", { name: /Kampagnen-Agent/ }).check();
   await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();

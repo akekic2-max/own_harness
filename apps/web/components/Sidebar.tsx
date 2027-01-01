@@ -21,8 +21,8 @@ type Props = ComponentProps<typeof AreaNav> &
   };
 
 /**
- * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten das Profil und die Einstellungen. Sie zeigt
- * nur an und meldet Klicks, die Daten kommen aus Workspace.
+ * Die Spalte links: Suche, Bereiche, Bots und Gruppenchats, unten das Profil und die Einstellungen. Auf dem
+ * Handy ist sie der Startbildschirm, dort stehen Bereiche und Einstellungen in der Leiste unten. Sie zeigt nur an und meldet Klicks, die Daten kommen aus Workspace.
  */
 export function Sidebar(props: Props) {
   const { t } = useT();
@@ -36,13 +36,13 @@ export function Sidebar(props: Props) {
   const chats = needle ? props.chats.filter((chat) => matches(chat.title)) : [];
 
   return (
-    <div className="flex h-full w-(--sidebar-width) min-w-0 flex-col px-3 pt-[calc(0.75rem+var(--mac-buttons-height))]">
+    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.75rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.75rem+var(--mac-buttons-height))]">
       <div className="flex items-center gap-2 pb-2.5">
         <SearchField value={query} onChange={setQuery} />
         <AddMenu onNewAgent={props.onNewAgent} onNewGroup={props.onNewGroup} />
       </div>
       {/* In niedrigen Fenstern scrollen Bereiche und Chats zusammen. So bleibt von beiden genug zu sehen. */}
-      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pt-0.5 pb-3 [scrollbar-width:none]">
+      <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pt-0.5 pb-3 max-md:pb-(--bottom-bar-height) [scrollbar-width:none]">
         <AreaNav {...props} />
         <nav aria-label={t("common.sidebar.chats")} className="space-y-5">
           <ConversationList {...props} items={items} />
@@ -71,7 +71,7 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer className="flex items-center justify-between gap-2 py-3">
+      <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
         <button
           type="button"
           onClick={props.onOpenSettings}

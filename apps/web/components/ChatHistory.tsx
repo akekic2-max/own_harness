@@ -3,13 +3,14 @@
 import type { Chat } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { RenamableRow, roomForActions } from "./EditableRow";
-import { ClockIcon } from "./Icons";
+import { ClockIcon, PlusIcon } from "./Icons";
 import { useFloatingMenu } from "./useFloatingMenu";
 
 /** Knopf „Verlauf“ oben im Chat. Er zeigt alle Chats mit diesem Bot. */
 export function ChatHistory(props: {
   chats: Chat[];
   chatId: string | null;
+  onNew: () => void;
   onSelect: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
@@ -36,6 +37,17 @@ export function ChatHistory(props: {
           style={position}
           className="fixed z-50 w-80 max-w-[calc(100vw-2rem)] animate-pop overflow-y-auto rounded-2xl bg-raised p-1.5 shadow-pop"
         >
+          {/* Am Computer steht „Neuer Chat“ neben den Tabs, die es auf dem Handy nicht gibt. */}
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              props.onNew();
+            }}
+            className="flex h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-base font-medium hover:bg-hover md:hidden"
+          >
+            <PlusIcon className="h-5 w-5" /> {t("common.chat.new")}
+          </button>
           {props.chats.length === 0 && (
             <p className="px-3 py-2 text-sm text-fg-muted">{t("common.chat.empty")}</p>
           )}

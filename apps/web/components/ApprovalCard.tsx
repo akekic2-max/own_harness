@@ -136,7 +136,7 @@ export function ApprovalButtons({ approval, disabled, onDecide, onForm }: Button
   const { t } = useT();
   const button = { type: "button", disabled } as const;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:*:flex-1">
       {approval.args.length > 0 && (
         <button {...button} onClick={() => onForm("edit")} className="btn-secondary">
           {t("chat.approval.edit")}

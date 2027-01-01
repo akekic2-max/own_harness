@@ -55,7 +55,6 @@ export function AgentPanel(props: Props) {
       size={PANEL_SIZE}
       width={props.width}
       onResize={props.onResize}
-      className="relative max-md:hidden"
     >
       <PaneHeader title={t("agent.panel.library")} text={agent.name}>
         <button
