@@ -41,6 +41,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
         "The name must be between 1 and 60 characters long"
     ),
     "Die Kurzbeschreibung darf nicht leer sein": "The tagline must not be empty",
+    "Die Kurzbeschreibung dieses Bots steht fest": "The tagline of this bot cannot be changed",
     "Unbekannter Anbieter": "Unknown provider",
     "Unbekannter Bot: {agent_id}": "Unknown bot: {agent_id}",
     "Der Titel darf nicht leer sein": "The title must not be empty",
