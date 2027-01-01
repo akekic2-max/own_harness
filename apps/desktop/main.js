@@ -145,9 +145,12 @@ async function isAnswering() {
 // „#“, lädt die Seite nicht von selbst neu. Aus process.argv startet das Fenster nach einem Update wieder.
 async function openAddress(next) {
   if (next === address || !window) return;
+  const page = (url) => url.split("#")[0];
+  const staysOnPage = page(window.webContents.getURL()) === page(next);
   address = process.argv[process.argv.length - 1] = next;
   await window.webContents.loadURL(address).catch(() => {});
-  window.webContents.reload();
+  // Nur dann: Eine frisch geladene Seite löst die Einladung schon ein, und die gilt nur einmal.
+  if (staysOnPage) window.webContents.reload();
 }
 
 app.on("second-instance", (_event, _argv, _folder, given) => {

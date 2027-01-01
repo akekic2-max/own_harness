@@ -12,7 +12,19 @@ from harness_device.releases import latest
 _ADDRESS = "HARNESS_SERVER_APP"
 # Die Adresse des Servers, nach einer Einladung mit ihrem Code dahinter (apps/invite/invitation.js).
 # Sie landet in einer Datei und in einem Befehl, darum ist nur das Nötigste erlaubt.
-_LINK = re.compile(r"(https://[a-z0-9.-]+(?::\d+)?)(?:/#einladung=([\w-]+))?", re.ASCII)
+_LINK = re.compile(r"(https://[a-z0-9.-]+:\d+)(?:/#einladung=([\w-]+))?", re.ASCII)
+
+# Der Browser springt hier nicht ein: Er würde die Einladung verbrauchen, die danach in der App
+# fehlt.
+_UNLOCK = (
+    "https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/desktop/allow-linux.sh"
+)
+_BLOCKED = f"""
+Das Fenster ging nicht auf. Ubuntu ab 24.04 und manche andere Systeme sperren es. Gib es einmal
+frei, dafür brauchst du dein Admin-Passwort, und öffne dann „Marketing Harness“ im Programmmenü:
+
+curl -fsSL {_UNLOCK} | sh
+"""
 
 
 def address() -> str | None:
@@ -47,4 +59,5 @@ def install(link: str) -> None:
     versions.remove_old(*filter(None, (folder, previous)))
     shortcuts.add(shortcuts.START_MENU, shortcuts.DESKTOP)
     print("\nFertig. Die App geht gleich auf und heißt „Marketing Harness“.", flush=True)
-    window.show(link)
+    if not window.opens(link):
+        print(_BLOCKED)

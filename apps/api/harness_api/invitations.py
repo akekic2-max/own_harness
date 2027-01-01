@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from harness_api.database import open_database
-from harness_api.people import hash_code, new_access_code
+from harness_api.people import hash_code, new_access_code, set_code_hash
 
 VALID_DAYS = 7
 # Auch jemand ohne Tailscale muss die Seite öffnen können. Darum liegt sie im offenen Internet und
@@ -89,9 +89,7 @@ class Invitations:
             ).fetchone()
             if row is None:
                 return None
-            db.execute(
-                "UPDATE people SET code_hash = ? WHERE id = ?", (hash_code(access_code), row[0])
-            )
+            set_code_hash(db, row[0], hash_code(access_code))
         return access_code
 
     def withdraw(self, person_id: str) -> None:

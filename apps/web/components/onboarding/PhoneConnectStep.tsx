@@ -4,9 +4,13 @@ import { useState, type FormEvent } from "react";
 import { connectTo } from "@/lib/connect";
 import { isAppWindow, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { accessCode } from "@/lib/pcs";
 import { Field, StepCard } from "./StepCard";
 
-/** Auf dem Handy und in der App zu einem Server steht die Adresse schon fest, es fehlt nur der Zugangscode. */
+/**
+ * Auf dem Handy und in der App zu einem Server steht die Adresse schon fest, es fehlt nur der
+ * Zugangscode. Statt ihm geht auch der kurze Code, den ein anderes Gerät unter „Geräte“ zeigt.
+ */
 export function PhoneConnectStep(props: {
   initialError: string | null;
   onConnected: () => Promise<void>;
@@ -22,7 +26,8 @@ export function PhoneConnectStep(props: {
     setBusy(true);
     setError(null);
     try {
-      await connectTo(window.location.origin, code.trim());
+      const url = window.location.origin;
+      await connectTo(url, await accessCode(url, code.trim()));
       await props.onConnected();
     } catch (failure) {
       setError(isUnreachable(failure) ? t("onboarding.phone.unreachable") : (failure as Error).message);

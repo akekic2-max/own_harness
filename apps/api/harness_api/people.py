@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import sqlite3
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -82,6 +83,13 @@ def hash_code(code: str) -> str:
 def new_access_code() -> str:
     """Return a code nobody can guess."""
     return secrets.token_urlsafe(24)
+
+
+# Das Einlösen einer Einladung (invitations.py) braucht das in derselben Transaktion, darum kommt
+# die offene Datenbank von außen.
+def set_code_hash(db: sqlite3.Connection, person_id: str, value: str | None) -> None:
+    """Let a person in with a new code, or lock them out with None."""
+    db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
 
 
 # Der Admin steht nicht in der Tabelle der Personen: Sein Code kommt aus der Einrichtung des
@@ -269,7 +277,7 @@ class People:
     # „None“ sperrt die Person, ein neuer Wert ersetzt ihren alten Code.
     def _set_hash(self, person_id: str, value: str | None) -> None:
         with open_database(self.path) as db:
-            db.execute("UPDATE people SET code_hash = ? WHERE id = ?", (value, person_id))
+            set_code_hash(db, person_id, value)
 
     # --- Wem was gehört ---
 

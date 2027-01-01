@@ -66,7 +66,7 @@ export function switchTo({ name: _name, ...next }: Pc) {
 }
 
 /** Ein kurzer Code und eine Einladung gelten nur einmal. Dafür gibt es den richtigen Zugangscode. */
-async function accessCode(url: string, code: string): Promise<string> {
+export async function accessCode(url: string, code: string): Promise<string> {
   const isShort = code.length === CODE_LENGTH && /^\d+$/.test(code);
   if (isShort) return (await api.pair(url, code)).access_code;
   if (code.startsWith(INVITATION_PREFIX)) return (await api.join(url, code)).access_code;

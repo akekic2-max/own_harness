@@ -28,7 +28,7 @@ export function SidebarFooter(props: {
   const { t } = useT();
   const me = useMe();
   const [addingPc, setAddingPc] = useState(false);
-  // Nach einer Einladung gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
+  // Im Team steht hier der Server mit den Workspaces. Wer allein arbeitet, sieht den Namen des Geräts mit den Bots.
   const onlyServer = isOpenedRemotely() && me.team;
   const pc = onlyServer ? t("common.workspaces.server") : currentPc().name || t("pcs.this");
   const { visited } = props.colleagues;

@@ -109,12 +109,16 @@ test("Ein schon benutzter Link erklärt, was zu tun ist", async ({ browser, tail
   await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
 });
 
-test("Ein weiterer eigener PC braucht nur die Adresse und den Zugangscode", async ({ browser, tailnet }) => {
+test("Ein weiterer eigener PC braucht nur die Adresse und den kurzen Code", async ({ browser, tailnet }) => {
   tailnet.openServer();
   const app = await openApp(browser, TAILNET_URL);
   await expect(app.getByRole("heading", { name: "Mit dem Server verbinden" })).toBeVisible();
   await expect(app.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
-  await app.getByLabel("Dein Zugangscode").fill(ADMIN);
+
+  // So kommt der Code zustande, wenn man ihn am Gerät mit den Bots unter „Geräte“ anzeigt.
+  const { code } = await call<{ code: string }>(ADMIN, "POST", "/pcs/code");
+  expect(code).toMatch(/^\d{6}$/);
+  await app.getByLabel("Dein Zugangscode").fill(code);
   await app.getByRole("button", { name: "Verbinden", exact: true }).click();
   await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
 });

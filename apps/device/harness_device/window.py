@@ -18,9 +18,14 @@ _FAILS_WITHIN = 3
 # Virenschutz es gelöscht hat, zeigt der Browser die Oberfläche.
 def show(url: str) -> None:
     """Open the interface in its own window, or in the browser where there is none."""
-    version = current_version()
-    if version is None or not _open_window(version / "apps" / "desktop", url):
+    if not opens(url):
         webbrowser.open(url)
+
+
+def opens(url: str) -> bool:
+    """Open the interface in its own window; tell whether that worked."""
+    version = current_version()
+    return version is not None and _open_window(version / "apps" / "desktop", url)
 
 
 # Am Mac öffnet das System die App. So gibt es sie nur einmal, und sie steht richtig im Dock.

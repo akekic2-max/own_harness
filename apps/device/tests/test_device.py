@@ -310,7 +310,7 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         (shortcuts, "add"),
     ):
         monkeypatch.setattr(module, name, lambda *_, name=name: done.append(name))
-    monkeypatch.setattr(window, "show", done.append)
+    monkeypatch.setattr(window, "opens", lambda url: done.append(url) or True)
     return done
 
 
@@ -334,6 +334,14 @@ def test_address_alone_is_enough(steps, monkeypatch) -> None:
     monkeypatch.setenv("HARNESS_SERVER", f"{server}/")
     cli.install()
     assert steps[-1] == server
+
+
+def test_blocked_window_explains_how_to_unlock_it(steps, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("HARNESS_SERVER", LINK)
+    monkeypatch.setattr(window, "opens", lambda _: False)
+    monkeypatch.setattr(window, "show", lambda _: pytest.fail("the browser would use it up"))
+    cli.install()
+    assert "allow-linux.sh | sh" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("link", ["http://a.ts.net/#einladung=x", f"{LINK}\nA=b", f'{LINK}" x'])

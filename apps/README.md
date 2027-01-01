@@ -80,10 +80,12 @@ reicht dann das Fenster, ohne eigenen Agent und ohne etwas im Hintergrund. Teamm
 [ihren Einladungslink](#team). Für einen weiteren eigenen PC:
 
 1. Installiere [Tailscale](https://tailscale.com/download) auf beiden Geräten und melde dich mit demselben Konto an.
-2. Die Adresse zeigt das Gerät mit den Bots unter „Einstellungen“ → „Handy“, auf einem Server auch der
-   Installationsbefehl. Sie beginnt mit `https://` und endet mit `:8443`.
-3. Trag sie im Befehl ein und führ ihn auf dem neuen PC aus. Danach fragt die App nach deinem Zugangscode, den es
-   am selben Ort gibt.
+   Läuft unter Linux dort der Agent, braucht Tailscale einmal `sudo tailscale set --operator=$USER`.
+2. Öffne am Gerät mit den Bots „Einstellungen“ → „Geräte“ und klick auf „Code anzeigen“. Dort stehen die Adresse
+   (`https://…:8443`) und ein kurzer Code, der zehn Minuten und einmal gilt. Ist https in deinem Tailscale-Netz
+   noch aus, steht dort ein Link zum Einschalten. Ein Server ohne Bildschirm zeigt Adresse und Zugangscode am Ende
+   seines Installationsbefehls.
+3. Trag die Adresse im Befehl ein und führ ihn auf dem neuen PC aus. Danach fragt die App nach dem Code.
 
 **Windows** (PowerShell):
 
@@ -96,6 +98,9 @@ $env:HARNESS_SERVER='https://ADRESSE:8443'; powershell -ExecutionPolicy ByPass -
 ```bash
 curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | HARNESS_SERVER='https://ADRESSE:8443' sh
 ```
+
+Geht unter Linux kein Fenster auf, zeigt der Befehl, wie du es
+[einmal freigibst](#auf-dem-eigenen-gerät-installieren).
 
 Die Oberfläche kommt vom Server und ist immer so neu wie er. Das Fenster selbst erneuert derselbe Befehl, auch ohne
 Adresse. Entfernen geht wie oben mit `uninstall`. Läuft auf dem PC schon eine eigene Harness, bleibt sie, und du
@@ -236,8 +241,9 @@ Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Nam
 
 Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
 noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
-eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py` und `SCRIPTS` in `apps/invite/invitation.js`. Hat der
-Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
+eigenes Repository nutzt, schaltet Pages dort ein und ersetzt in `apps/` überall die Adresse dieses
+Repositorys. Hat der Server
+keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.

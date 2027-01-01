@@ -31,8 +31,8 @@ def start_empty() -> None:
 
 # Genau der Befehl, den die Seite zeigt, nur mit dem Stand, der geprüft wird. Windows bekommt dabei
 # die Sperre für Skripte, die dort von Haus aus gilt.
-def install() -> None:
-    """Run the command from the invitation page."""
+def install(address: str) -> None:
+    """Run the command from the invitation page for this address."""
     system = "windows" if WINDOWS else "mac"
     invitation = json.dumps({"server": SERVER, "code": CODE})
     script = (
@@ -43,7 +43,11 @@ def install() -> None:
     command = subprocess.run(node, capture_output=True, text=True, check=True).stdout.strip()
     tested = f"akekic2-max/own_harness/{os.environ['HARNESS_REF']}"
     shell = ["powershell", "-ExecutionPolicy", "Restricted", "-c"] if WINDOWS else ["sh", "-c"]
-    subprocess.run([*shell, command.replace(MAIN, tested)], check=True)
+    for given, wanted in ((MAIN, tested), (INVITATION, address)):
+        if given not in command:
+            sys.exit(f"FEHLER: Im Befehl fehlt {given}")
+        command = command.replace(given, wanted)
+    subprocess.run([*shell, command], check=True)
 
 
 def shown() -> bool:
@@ -52,7 +56,7 @@ def shown() -> bool:
 
 
 start_empty()
-install()
+install(INVITATION)
 wait_for("Eigenes Fenster nach der Einladung", shown)
 if answers("http://localhost:8000/api/health") or answers("http://localhost:3000"):
     sys.exit("FEHLER: Auf dem Gerät läuft ein eigener Agent")
@@ -60,6 +64,10 @@ version = HOME / "versions" / (HOME / "current").read_text()
 if (version / "apps/api/.venv").exists() or (version / "apps/web/node_modules").exists():
     sys.exit("FEHLER: Mehr als die App ist installiert")
 print("ok: Nur die App ist installiert", flush=True)
+install(SERVER)
+if SERVER not in (HOME / "settings.env").read_text().split("HARNESS_SERVER_APP=")[1].split():
+    sys.exit("FEHLER: Die Adresse ohne Einladung ist nicht gespeichert")
+print("ok: Nur mit der Adresse des Servers", flush=True)
 before = (HOME / "current").read_text()
 control("install")
 if (HOME / "current").read_text() == before or answers("http://localhost:8000/api/health"):
