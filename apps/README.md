@@ -328,6 +328,15 @@ Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
 Einstellungen unter „Daten“ zurück.
 
+## Workspaces
+
+Jede Person hat auf dem gemeinsamen Server ihren eigenen Workspace mit ihren Bots, Chats, Freigaben und ihrem
+Gedächtnis. Das Menü am eigenen Namen unten links zeigt die Workspaces aller, die Zugang haben.
+
+In einem fremden Workspace siehst du die Bots mit Name und Aufgabe und die Ziele, an denen sie mitarbeiten.
+Öffnen lässt sich ein Bot nur, wenn er für dich freigegeben ist, und der Chat liegt dann in deinem eigenen
+Workspace. Chats, Freigaben und Gedächtnis der anderen zeigt die App nie. Auf dem Handy fehlt das Menü.
+
 ## Ziele
 
 „Ziele“ in der Spalte links zeigt, woran die Bots der Firma arbeiten. Ziele gehören der ganzen Firma, alle

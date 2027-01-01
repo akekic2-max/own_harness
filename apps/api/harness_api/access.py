@@ -16,7 +16,7 @@ _FILE_PATHS = re.compile(
     r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file"
     r"|goals/[^/]+/results/file)$"
 )
-_OPEN_PATHS = {"/api/health"}
+_OPEN_PATHS = {"/api/health", "/api/pair"}
 
 
 class PersonMiddleware:
@@ -64,10 +64,11 @@ def person_of(request: Request) -> Person:
 
 
 # Was der Admin für alle regelt. Lesen dürfen es alle, außer den Listen unter _ADMIN_READS: Dort
-# stehen Hinweise aus fremden Chats und wer welchen Bot nutzen darf.
+# stehen Hinweise aus fremden Chats, wer welchen Bot nutzen darf und die Geräte im Tailscale-Netz.
 _ADMIN_WRITES = ("/api/knowledge/", "/api/providers/", "/api/setup/", "/api/tools/", "/api/update")
 _ADMIN_READS = (
     "/api/people",
+    "/api/pcs/nearby",
     "/api/knowledge/flags",
     "/api/knowledge/changes",
     "/api/knowledge/curator",

@@ -32,9 +32,9 @@ export function WorkspaceList(props: {
 
   return (
     <section>
-      <h2 className="px-3 pt-2 pb-1.5 text-base font-semibold">{t("common.workspaces.title")}</h2>
+      <h2 className="px-2.5 py-2 text-lg font-semibold">{t("common.workspaces.title")}</h2>
       {error && (
-        <p role="alert" className="px-3 pb-2 text-sm text-danger">
+        <p role="alert" className="px-2.5 pb-2 text-sm text-danger">
           {error}
         </p>
       )}
@@ -50,7 +50,7 @@ export function WorkspaceList(props: {
       ))}
       {me.is_admin && (
         <Entry
-          icon={<PersonAddIcon className="mx-2.5 h-5 w-5" />}
+          icon={<PersonAddIcon className="mx-2.5 h-5 w-5 shrink-0" />}
           title={t("common.workspaces.invite")}
           onClick={props.onInvite}
         />
@@ -81,11 +81,11 @@ function Entry(props: {
       type="button"
       onClick={props.onClick}
       aria-current={props.current || undefined}
-      className="flex min-h-13 w-full items-center gap-3 rounded-xl px-3 py-1.5 text-left hover:bg-hover aria-[current=true]:bg-active"
+      className="flex min-h-12.5 w-full items-center gap-3 rounded-2xl py-2 pr-3.5 pl-2.5 text-left hover:bg-hover aria-[current=true]:bg-active"
     >
       {props.icon}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base leading-tight font-medium">{props.title}</span>
+        <span className="block truncate text-base leading-snug font-semibold">{props.title}</span>
         {props.text && <span className="block truncate text-sm text-fg-muted">{props.text}</span>}
       </span>
       {props.current && <CheckIcon className="h-5 w-5 shrink-0" />}

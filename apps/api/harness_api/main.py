@@ -55,6 +55,7 @@ from harness_api.learned_routes import learned_router
 from harness_api.model_access import CHATGPT, CLAUDE_CODE, OPENCODE
 from harness_api.model_routes import model_router
 from harness_api.notices import Notices
+from harness_api.pc_routes import pc_router
 from harness_api.people import People
 from harness_api.people_routes import people_router
 from harness_api.phone import PhoneAccess
@@ -296,6 +297,7 @@ def create_app(
     app.include_router(push_router(push))
     phone = PhoneAccess(settings.web_port, settings.port, settings.phone_url)
     app.include_router(phone_router(phone, people))
+    app.include_router(pc_router(phone, people))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))
     if "slack" in catalog:
         app.include_router(slack_router(bots, people, store, slack, catalog["slack"]))

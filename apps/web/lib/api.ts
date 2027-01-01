@@ -633,6 +633,12 @@ export class AgentError extends Error {
 /** Die Adresse fürs Handy. `code` fehlt auf einem Server, dort hat jede Person ihren eigenen. */
 export type PhoneAccess = { url: string | null; code: string | null };
 
+/** Ein anderer PC im Tailscale-Netz, auf dem eine Harness antwortet. */
+export type NearbyPc = { name: string; url: string };
+
+/** Der kurze Code, mit dem ein anderer PC an diese Bots kommt. */
+export type ShownCode = { url: string; code: string; minutes: number };
+
 /** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
 async function errorOf(response: Response): Promise<Error> {
   const fallback = () =>
@@ -656,7 +662,12 @@ const goalPath = (slug: string, rest = "") => `/api/goals/${encodeURIComponent(s
 
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
-  setup: () => request<Setup>("/api/setup"),
+  setup: (agent?: Address) => request<Setup>("/api/setup", undefined, agent),
+  /** Gesucht wird immer von diesem PC aus, auch wenn die App gerade mit einem anderen arbeitet. */
+  nearbyPcs: () => request<NearbyPc[]>("/api/pcs/nearby", undefined, { url: ownUrl(), code: "" }),
+  showPcCode: () => request<ShownCode>("/api/pcs/code", { method: "POST" }),
+  pair: (url: string, code: string) =>
+    request<{ access_code: string }>("/api/pair", json("POST", { code }), { url, code: "" }),
   finishSetup: () => request<void>("/api/setup/finished", { method: "PUT" }),
   saveMyName: (name: string) => request<{ name: string }>("/api/setup/name", json("PUT", { name })),
   saveProviderKey: (provider: string, key: string) =>

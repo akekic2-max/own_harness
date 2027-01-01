@@ -15,6 +15,7 @@ import {
   saveConnection,
 } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { isAgentElsewhere } from "@/lib/pcs";
 import { MeContext, type Person } from "@/lib/me";
 import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
@@ -25,6 +26,7 @@ import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
 import { StepCard } from "./StepCard";
 import { WelcomeStep } from "./WelcomeStep";
+import { PcAway } from "../pcs/PcAway";
 import { withoutTabs } from "../ui";
 
 type Step =
@@ -32,6 +34,7 @@ type Step =
   | "welcome"
   | "offline"
   | "connect"
+  | "locked"
   | "name"
   | "provider"
   | "wait"
@@ -127,7 +130,8 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
       // Die Verbindung selbst stimmt, wenn nur niemand antwortet. Dann wird gewartet statt gefragt.
       const unreachable = isUnreachable(failure);
       setError(unreachable ? null : (failure as Error).message);
-      setStep(unreachable ? "offline" : "connect");
+      if (unreachable) setStep("offline");
+      else setStep(isAgentElsewhere() && !isOpenedRemotely() ? "locked" : "connect");
     }
   }, [check]);
 
@@ -147,6 +151,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
 
   if (step === "checking") return <LoadingScreen />;
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
+  if (step === "locked") return <PcAway locked />;
   if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") {
     const Step = isOpenedRemotely() ? PhoneConnectStep : ConnectStep;

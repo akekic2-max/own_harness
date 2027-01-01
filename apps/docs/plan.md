@@ -286,6 +286,11 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
      Mitteilungsdienst.
    - Offen: Test mit echtem Tailscale, auf einem echten iPhone und mit den echten Diensten von Apple und Google.
      Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als nicht fertig.
+25. **Workspaces der anderen ansehen** – im Menü am Namen steht, wer in der Firma mit welchen Bots arbeitet.
+   - ✅ `GET /api/workspaces` gibt nur die öffentliche Karte eines Bots heraus (`AgentView.card`), nie Chats,
+     Freigaben, Gedächtnis oder Anweisungen.
+   - ✅ Ansicht eines fremden Workspace mit Bots und Zielen; freigegebene Bots öffnen sich im eigenen Workspace.
+   - Offen: neue Personen per Link einladen, der bis zur eingerichteten Desktop-App führt.
 
 ## Prüfung pro Schritt
 

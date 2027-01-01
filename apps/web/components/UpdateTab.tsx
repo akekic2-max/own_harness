@@ -4,12 +4,13 @@ import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
 import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { currentPc, isAgentElsewhere } from "@/lib/pcs";
 import { useMe } from "@/lib/me";
 import { useUpdate } from "@/lib/useUpdate";
 import { RefreshIcon } from "./Icons";
 
 /**
- * Updates für dieses Gerät und, wenn der Admin mit einem Server verbunden ist, auch für diesen. Auf dem Handy ist
+ * Updates für dieses Gerät und, wenn die Bots auf einem anderen PC oder Server laufen, auch für diesen. Auf dem Handy ist
  * nichts installiert, dort geht es nur um das Gerät, auf dem die Bots laufen.
  */
 export function UpdateTab() {
@@ -19,7 +20,7 @@ export function UpdateTab() {
     <div className="space-y-4">
       <h3 className="text-lg font-semibold">{t("common.settings.tab.update")}</h3>
       {!isOpenedRemotely() && <UpdateCard place="device" />}
-      {(me.team || isOpenedRemotely()) && me.is_admin && <UpdateCard place="server" />}
+      {(me.team || isAgentElsewhere()) && me.is_admin && <UpdateCard place="server" />}
     </div>
   );
 }
@@ -27,13 +28,16 @@ export function UpdateTab() {
 /** Zeigt die installierte Version, ob es eine neuere gibt, und den passenden Knopf. */
 function UpdateCard({ place }: { place: UpdatePlace }) {
   const { t, locale } = useT();
+  const { team } = useMe();
   const { status, error, finished, refresh, start } = useUpdate(place);
   if (status === undefined) return null;
+  const onPc = place === "server" && !team && !isOpenedRemotely();
+  const title = onPc ? currentPc().name : t(`common.update.${place}`);
   const day = (iso: string) =>
     new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
     <section className="rounded-2xl surface p-4">
-      <p className="text-sm font-semibold">{t(`common.update.${place}`)}</p>
+      <p className="text-sm font-semibold">{title}</p>
       {!status ? (
         <CheckForUpdates text={t("common.update.unknown")} onSearch={refresh} />
       ) : !status.managed ? (
