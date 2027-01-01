@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { connection } from "@/lib/connection";
+import { connection, isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { answers, isThisPc, listPcs, switchTo, type Pc } from "@/lib/pcs";
+import { isReachable, isThisPc, listPcs, switchTo, type Pc } from "@/lib/pcs";
 import { CheckIcon, PcIcon, PcOffIcon, PlusIcon } from "../Icons";
 
 /** Der Abschnitt „Deine PCs“ im Menü am Namen. Ein Klick wechselt zu den Bots von diesem PC. */
@@ -17,17 +17,25 @@ export function PcSection({ onAdd }: { onAdd: () => void }) {
           <PcRow key={pc.url} pc={pc} />
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={onAdd}
-        className="flex h-12.5 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-base font-medium hover:bg-hover"
-      >
-        <span className="flex w-10 justify-center">
-          <PlusIcon className="h-5.5 w-5.5" />
-        </span>
-        {t("pcs.add")}
-      </button>
+      {!isOpenedRemotely() && <AddButton onClick={onAdd} />}
     </section>
+  );
+}
+
+/** Öffnet den Dialog, mit dem ein weiterer PC dazukommt. */
+function AddButton({ onClick }: { onClick: () => void }) {
+  const { t } = useT();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-12.5 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-base font-medium hover:bg-hover"
+    >
+      <span className="flex w-10 justify-center">
+        <PlusIcon className="h-5.5 w-5.5" />
+      </span>
+      {t("pcs.add")}
+    </button>
   );
 }
 
@@ -39,7 +47,7 @@ function PcRow({ pc }: { pc: Pc }) {
   const [answering, setAnswering] = useState<boolean | null>(here || null);
 
   useEffect(() => {
-    if (!here) void answers(pc.url).then(setAnswering);
+    if (!here) void isReachable(pc.url).then(setAnswering);
   }, [here, pc.url]);
 
   const state = here

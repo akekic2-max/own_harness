@@ -141,10 +141,10 @@ test.describe("Ohne Namen", () => {
     await page.getByLabel("Dein Name").fill("Mia Berg");
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Gespeichert")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Mia Berg, / })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Mia Berg, Dieser PC/ })).toBeVisible();
 
     // Nach dem Neuladen fragt niemand noch einmal.
     await openApp(page);
-    await expect(page.getByRole("button", { name: /^Mia Berg, / })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Mia Berg, Dieser PC/ })).toBeVisible();
   });
 });

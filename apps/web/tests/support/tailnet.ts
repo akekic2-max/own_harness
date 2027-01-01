@@ -4,6 +4,7 @@ import { request } from "node:http";
 import { createServer, type Server } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { rootCertificates } from "node:tls";
 import { BACKEND_URL, TAILNET_PORT, WEB_URL } from "./addresses";
 
 /**
@@ -13,19 +14,25 @@ import { BACKEND_URL, TAILNET_PORT, WEB_URL } from "./addresses";
 export class Tailnet {
   private readonly folder = mkdtempSync(path.join(tmpdir(), "tailnet-"));
   private readonly file = path.join(this.folder, "serve.txt");
+  private readonly trusted = path.join(this.folder, "trusted.pem");
   private server!: Server;
 
   /** Damit findet der Agent das nachgestellte Programm. */
   readonly env = {
     PATH: `${path.join(__dirname, "bin")}${path.delimiter}${process.env.PATH}`,
     FAKE_TAILSCALE_FILE: this.file,
+    SSL_CERT_FILE: this.trusted,
   };
 
   async start() {
     const [key, cert] = ["key.pem", "cert.pem"].map((name) => path.join(this.folder, name));
-    const subject = ["-subj", "/CN=localhost", "-days", "2"];
+    const subject = ["-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-days", "2"];
     const args = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, ...subject];
     execFileSync("openssl", args, { stdio: "ignore" });
+    // Der Agent traut dem Zertifikat dieses Netzes und weiterhin allen, denen er sonst auch traut.
+    const usual = process.env.SSL_CERT_FILE;
+    const known = usual ? readFileSync(usual, "utf8") : rootCertificates.join("\n");
+    writeFileSync(this.trusted, `${known}\n${readFileSync(cert, "utf8")}`);
     this.server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (incoming, outgoing) => {
       const target = this.targetOf(incoming.url ?? "/");
       if (!target) return void outgoing.writeHead(404).end();

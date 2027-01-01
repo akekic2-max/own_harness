@@ -97,6 +97,24 @@ bereit (`harness_api/phone.py`). Was von dort kommt, braucht immer einen Zugangs
 (`harness_api/access.py`). Antworten laufen im Agent weiter, auch wenn das Handy ausgeht
 (`harness_api/running_answers.py`).
 
+## Zwischen mehreren PCs wechseln
+
+Auf jedem PC laufen eigene Bots. Unten links am Namen wählst du, mit welchen du arbeitest. Tabs und angefangene
+Nachrichten bleiben je PC getrennt.
+
+1. Installiere die Harness und [Tailscale](https://tailscale.com) auf beiden PCs und melde dich bei Tailscale mit
+   demselben Konto an. Unter Linux braucht Tailscale vorher einmal `sudo tailscale set --operator=$USER`.
+2. Öffne am PC mit den Bots „Einstellungen“ → „Geräte“ und klick auf „Code anzeigen“. Ist https in deinem
+   Tailscale-Netz noch aus, steht dort ein Link zum Einschalten.
+3. Klick am anderen PC unten links auf deinen Namen, dann auf „PC hinzufügen“, und tippe den Code ein.
+
+Der kurze Code gilt zehn Minuten und nur einmal. „Neuer Zugangscode“ unter „Handy“ sperrt auch verbundene PCs
+aus. Die Oberfläche muss auf beiden PCs denselben Port nutzen (`HARNESS_WEB_PORT`, sonst 3000), sonst lehnt der
+andere Agent sie ab. Ein Server lässt sich unter „Adresse selbst eingeben“ hinzufügen.
+
+Wie das funktioniert: `harness_api/nearby.py` sucht im Tailscale-Netz, `pairing.py` tauscht den kurzen Code gegen
+den Zugangscode, die Oberfläche merkt sich die PCs (`web/lib/pcs.ts`).
+
 ## Aus dem Projektordner starten
 
 Zum Entwickeln. Du brauchst Python 3.12 oder neuer, [uv](https://docs.astral.sh/uv/) und Node.js 20
@@ -397,9 +415,11 @@ der nächste beendet. Der Text steht dann im Feld, gesendet wird er erst von dir
 
 - **Privat:** Die Erkennung läuft auf deinem Gerät. Die Aufnahme verlässt es nicht und wird nicht
   gespeichert.
-- **Beim ersten Mal** lädt der Browser je Sprache etwa 35 MB von GitHub und behält sie. Danach geht es
-  ohne Internet.
-- **Sprache:** die der Oberfläche, also Deutsch oder Englisch.
+- **Beim ersten Mal** lädt der Browser etwa 40 MB von GitHub und behält sie, für die zweite Sprache noch
+  einmal etwa 35 MB. Danach geht es ohne Internet.
+- **Sprache:** Deutsch oder Englisch. Die App hört selbst, was du sprichst, egal wie die Oberfläche
+  eingestellt ist. Ist ein Diktat dafür zu kurz, etwa nur „Hallo“, gilt die zuletzt gesprochene Sprache,
+  beim allerersten Mal die der Oberfläche.
 - **Genauigkeit:** Laut Hersteller ist im Deutschen etwa jedes elfte bis dreizehnte Wort falsch. Lies vor
   dem Senden kurz nach.
 

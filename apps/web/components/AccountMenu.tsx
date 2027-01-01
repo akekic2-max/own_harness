@@ -25,14 +25,14 @@ export function AccountMenu(props: {
         onClick={() => (open ? close() : show())}
         aria-label={props.label}
         aria-expanded={open}
-        className="flex h-12 max-w-full min-w-0 items-center gap-2 rounded-full pr-2.5 pl-1.5 text-left hover:bg-hover aria-expanded:bg-picked-area"
+        className="flex h-12 max-w-full min-w-0 items-center gap-1.5 rounded-full pr-1.5 pl-1 text-left hover:bg-hover aria-expanded:bg-picked-area"
       >
         <Initial name={props.name} className="h-8.5 w-8.5 text-sm" />
         <span className="min-w-0">
           <span className="block truncate text-base leading-tight font-medium">{props.name}</span>
           <span className="block truncate text-xs text-fg-muted">{props.subline}</span>
         </span>
-        <UpDownIcon className="h-4.5 w-4.5 shrink-0 text-fg-muted" />
+        <UpDownIcon className="h-4 w-4 shrink-0 text-fg-muted" />
       </button>
       {position && (
         <div

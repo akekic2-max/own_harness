@@ -23,7 +23,13 @@ export const SPEECH_DETECTOR: RemoteFile = {
   integrity: "sha256-T0/QlPfQWoUtA3xcGQyR/SwLhwR/T3iNpjrXMi5/vBM=",
 };
 
-/** Ein Modell je Sprache der Oberfläche. */
+/** Erkennt, welche Sprache gesprochen wird. */
+export const LANGUAGE_DETECTOR: RemoteFile = {
+  path: "models/tinylid.bin.gz",
+  integrity: "sha256-PFqE6O8hyCRfB6n+Hz6iwL8TZrKi237MJmaNSR7Pjnk=",
+};
+
+/** Ein Modell je Sprache, in der man diktieren kann. */
 export const MODELS: Record<Language, RemoteFile> = {
   de: {
     path: "models/fr-de.tzf.gz",

@@ -1,12 +1,15 @@
 import { api } from "./api";
 import { connection, isOpenedRemotely, ownUrl, saveConnection, type AgentConnection } from "./connection";
-import { forgetAside, moveTo, stopRemembering } from "./perPc";
+import { forgetAside, moveTo } from "./perPc";
 
 /** Ein PC oder Server, auf dem eigene Bots laufen. Ohne Namen ist es der PC, an dem man sitzt. */
 export type Pc = AgentConnection & { name: string };
 
 const KEY = "pcs";
 const HEALTH_MS = 5000;
+
+/** So viele Ziffern hat der kurze Code, den der andere PC zeigt. */
+export const CODE_LENGTH = 6;
 
 function savedPcs(): Pc[] {
   try {
@@ -24,7 +27,9 @@ const savePcs = (pcs: Pc[]) => localStorage.setItem(KEY, JSON.stringify(pcs));
  */
 export function listPcs(): Pc[] {
   const now = connection();
-  const own: Pc = { name: "", url: ownUrl(), code: "", fileToken: "" };
+  // Über Tailscale geöffnet, etwa auf einem Tablet, gehört die Seite fest zu dem PC in der Adresse.
+  const ownName = isOpenedRemotely() ? window.location.hostname.split(".")[0] : "";
+  const own: Pc = { name: ownName, url: ownUrl(), code: "", fileToken: "" };
   const known = savedPcs();
   const all = known.some((pc) => pc.url === own.url) ? known : [own, ...known];
   if (!all.some((pc) => pc.url === now.url)) all.push({ ...now, name: new URL(now.url).hostname });
@@ -33,13 +38,16 @@ export function listPcs(): Pc[] {
     .sort((a, b) => Number(isThisPc(b)) - Number(isThisPc(a)));
 }
 
-export const isThisPc = (pc: { url: string }) => pc.url === ownUrl();
+export const isThisPc = (pc: { url: string }) => !isOpenedRemotely() && pc.url === ownUrl();
 
 /** Der PC, dessen Bots gerade zu sehen sind. */
 export const currentPc = () => listPcs().find((pc) => pc.url === connection().url)!;
 
 /** Ob die Bots auf einem anderen Gerät laufen als dem, an dem man sitzt. */
-export const isAgentElsewhere = () => isOpenedRemotely() || !isThisPc(connection());
+export const isAgentElsewhere = () => !isThisPc(connection());
+
+/** Ob diese App ihre Bots gerade von einem anderen PC oder Server holt. Auf dem Handy ist das kein Wechsel. */
+export const usesOtherPc = () => isAgentElsewhere() && !isOpenedRemotely();
 
 // Geladen wird neu, damit von den Bots und Chats des bisherigen PCs nichts übrig bleibt.
 /** Zeigt ab jetzt die Bots von diesem PC. */
@@ -52,7 +60,8 @@ export function switchTo({ name: _name, ...next }: Pc) {
 
 /** Ein kurzer Code und eine Einladung gelten nur einmal. Dafür gibt es den richtigen Zugangscode. */
 async function accessCode(url: string, code: string): Promise<string> {
-  if (/^\d{6}$/.test(code)) return (await api.pair(url, code)).access_code;
+  const isShort = code.length === CODE_LENGTH && /^\d+$/.test(code);
+  if (isShort) return (await api.pair(url, code)).access_code;
   if (code.startsWith("inv_")) return (await api.join(url, code)).access_code;
   return code;
 }
@@ -73,26 +82,10 @@ export function removePc(pc: Pc) {
 }
 
 /** Ob die Bots auf diesem PC gerade antworten. */
-export async function answers(url: string): Promise<boolean> {
+export async function isReachable(url: string): Promise<boolean> {
   try {
     return (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(HEALTH_MS) })).ok;
   } catch {
     return false;
   }
-}
-
-/**
- * Wechselt ein anderes Fenster den PC, zieht dieses nach. Die Verbindung gilt für alle Fenster, sonst fragte
- * dieses den neuen PC nach Chats vom alten. Liefert, wie man das Mithören beendet.
- */
-export function followOtherWindows(): () => void {
-  const urlIn = (value: string | null) =>
-    value ? (JSON.parse(value) as AgentConnection).url : ownUrl();
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== "connection" || urlIn(event.oldValue) === urlIn(event.newValue)) return;
-    stopRemembering();
-    window.location.reload();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
 }

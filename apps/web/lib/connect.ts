@@ -52,7 +52,12 @@ export async function connectFromLink(): Promise<boolean> {
 export async function joinFromLink(): Promise<void> {
   const invitation = invitationCode();
   if (!invitation || localStorage.getItem(USED_INVITATION) === invitation) return;
-  const { access_code } = await api.join(ownUrl(), invitation);
-  saveConnection({ url: ownUrl(), code: access_code, fileToken: "" });
+  try {
+    const { access_code } = await api.join(ownUrl(), invitation);
+    saveConnection({ url: ownUrl(), code: access_code, fileToken: "" });
+  } catch (failure) {
+    // War sie schon abgelaufen, kam man mit einem eingetippten Zugangscode hinein. Der gilt dann weiter.
+    if (isUnreachable(failure) || !savedConnection()) throw failure;
+  }
   localStorage.setItem(USED_INVITATION, invitation);
 }

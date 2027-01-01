@@ -628,10 +628,14 @@ export class AgentError extends Error {
   constructor(
     message: string,
     readonly link?: string,
+    readonly status?: number,
   ) {
     super(message);
   }
 }
+
+/** Ob der Agent antwortet, aber den Zugangscode nicht annimmt. */
+export const isLockedOut = (failure: unknown) => failure instanceof AgentError && failure.status === 401;
 
 /** Die Adresse fürs Handy. `code` fehlt auf einem Server, dort hat jede Person ihren eigenen. */
 export type PhoneAccess = { url: string | null; code: string | null };
@@ -648,26 +652,31 @@ async function errorOf(response: Response): Promise<Error> {
     translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
     const body: { detail?: string; link?: string } = await response.json();
-    return new AgentError(body.detail ?? fallback(), body.link);
+    return new AgentError(body.detail ?? fallback(), body.link, response.status);
   } catch {
     // Startet der Agent gerade neu, antwortet Tailscale an seiner Stelle. Für die App ist er dann einfach weg, und
     // das meldet auch der Browser sonst als TypeError.
-    return [502, 503, 504].includes(response.status) ? new TypeError(fallback()) : new AgentError(fallback());
+    return [502, 503, 504].includes(response.status) ? new TypeError(fallback()) : new AgentError(fallback(), undefined, response.status);
   }
 }
+
+const thisDevice = (): Address => ({ url: ownUrl(), code: "" });
 
 // Ist die App mit einem Server verbunden, läuft die Oberfläche trotzdem auf diesem Gerät. Beide
 // lassen sich deshalb getrennt aktualisieren.
 const updateAddress = (place: UpdatePlace) =>
-  place === "device" ? { url: ownUrl(), code: "" } : connection();
+  place === "device" ? thisDevice() : connection();
+
+// Damit beginnt jeder Start. Ist der andere PC aus, soll die App das bald sagen und nicht minutenlang warten.
+const SETUP_MS = 8000;
 
 const goalPath = (slug: string, rest = "") => `/api/goals/${encodeURIComponent(slug)}${rest}`;
 
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
-  setup: (agent?: Address) => request<Setup>("/api/setup", undefined, agent),
+  setup: (agent?: Address) => request<Setup>("/api/setup", { signal: AbortSignal.timeout(SETUP_MS) }, agent),
   /** Gesucht wird immer von diesem PC aus, auch wenn die App gerade mit einem anderen arbeitet. */
-  nearbyPcs: () => request<NearbyPc[]>("/api/pcs/nearby", undefined, { url: ownUrl(), code: "" }),
+  nearbyPcs: () => request<NearbyPc[]>("/api/pcs/nearby", undefined, thisDevice()),
   showPcCode: () => request<ShownCode>("/api/pcs/code", { method: "POST" }),
   pair: (url: string, code: string) =>
     request<{ access_code: string }>("/api/pair", json("POST", { code }), { url, code: "" }),

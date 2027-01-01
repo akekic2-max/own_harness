@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { UpdatePlace } from "@/lib/api";
 import { isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { currentPc, isAgentElsewhere } from "@/lib/pcs";
+import { currentPc, isAgentElsewhere, usesOtherPc } from "@/lib/pcs";
 import { useMe } from "@/lib/me";
 import { useUpdate } from "@/lib/useUpdate";
 import { RefreshIcon } from "./Icons";
@@ -31,7 +31,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
   const { team } = useMe();
   const { status, error, finished, refresh, start } = useUpdate(place);
   if (status === undefined) return null;
-  const onPc = place === "server" && !team && !isOpenedRemotely();
+  const onPc = place === "server" && !team && usesOtherPc();
   const title = onPc ? currentPc().name : t(`common.update.${place}`);
   const day = (iso: string) =>
     new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });

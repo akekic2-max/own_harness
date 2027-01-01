@@ -228,6 +228,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Der Text landet im Feld und wird nicht von selbst gesendet.
    - Programm und Modell lädt der Browser beim ersten Mal in einem festen Stand mit Prüfsumme. So bleibt
      die Installation klein.
+   - Die Sprache erkennt TinyASR aus der Aufnahme (`languageDetector.ts`). Zuerst galt die der Oberfläche,
+     dann wurde aus Deutsch bei englischer Einstellung Unsinn.
    - TinyASR steht erst seit dem 29.12.2026 unter Apache 2.0, davor unter GPL 3. Ältere Stände nicht nutzen.
    - Getestet: in der laufenden App mit abgespielter deutscher Sprache als Mikrofon.
    - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
@@ -286,11 +288,17 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
      Mitteilungsdienst.
    - Offen: Test mit echtem Tailscale, auf einem echten iPhone und mit den echten Diensten von Apple und Google.
      Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als nicht fertig.
-25. **Workspaces der anderen ansehen** – im Menü am Namen steht, wer in der Firma mit welchen Bots arbeitet.
+25. **Zwischen mehreren PCs wechseln** – im Menü am Namen wählt man, mit den Bots welches PCs man arbeitet.
+   - Nutzt den Zugang der Handy-App. Der andere PC wird im Tailscale-Netz gefunden, ein kurzer Code ersetzt
+     das Abtippen des Zugangscodes.
+   - Getestet: zwei echte Agents, dazwischen ein nachgestelltes Tailscale-Netz.
+   - Offen: Test mit echtem Tailscale zwischen zwei PCs. Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als
+     nicht fertig.
+26. **Workspaces der anderen ansehen** – im Menü am Namen steht, wer in der Firma mit welchen Bots arbeitet.
    - ✅ `GET /api/workspaces` gibt nur die öffentliche Karte eines Bots heraus (`AgentView.card`), nie Chats,
      Freigaben, Gedächtnis oder Anweisungen.
    - ✅ Ansicht eines fremden Workspace mit Bots und Zielen; freigegebene Bots öffnen sich im eigenen Workspace.
-26. **Mit einem Link einladen** – er führt bis in den eigenen Workspace in der Desktop-App.
+27. **Mit einem Link einladen** – er führt bis in den eigenen Workspace in der Desktop-App.
    - ✅ Einladung gilt einmal und sieben Tage (`invitations.py`). Erst beim Einlösen entsteht der Zugangscode.
    - ✅ Öffentliche Seite `apps/invite`: Tailscale, dann ein Befehl. Alles Geheime steht hinter `#`.
    - ✅ Nur die App ohne eigenen Agent (`server_app.py`). Die Oberfläche kommt vom Server und passt darum

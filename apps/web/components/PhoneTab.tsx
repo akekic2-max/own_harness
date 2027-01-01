@@ -6,6 +6,7 @@ import { api, type AgentError, type PhoneAccess } from "@/lib/api";
 import { connectTo } from "@/lib/connect";
 import { connection, isAppWindow, isOpenedRemotely, phoneLink, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { ProblemNote } from "./ProblemNote";
 
 /** Am Computer der QR-Code fürs Handy. Auf dem Handy selbst steht, wie die App auf den Home-Bildschirm kommt. */
 export function PhoneTab() {
@@ -75,16 +76,7 @@ function Connect() {
           {t(busy ? "onboarding.connect.busy" : "onboarding.phone.connect")}
         </button>
       )}
-      {problem && (
-        <p role="alert" className="text-sm text-danger">
-          {problem.message}{" "}
-          {problem.link && (
-            <a href={problem.link} target="_blank" rel="noreferrer" className="font-semibold underline">
-              {t("onboarding.phone.openTailscale")}
-            </a>
-          )}
-        </p>
-      )}
+      {problem && <ProblemNote problem={problem} />}
       {access?.url && (
         <div>
           <button

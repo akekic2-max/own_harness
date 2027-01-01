@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, type AgentError, type NearbyPc } from "@/lib/api";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { NearbyPc } from "@/lib/api";
 import { agentUrl, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { addPc, switchTo } from "@/lib/pcs";
+import { addPc, CODE_LENGTH, listPcs, switchTo } from "@/lib/pcs";
+import { useNearbyPcs } from "@/lib/useNearbyPcs";
 import { CheckIcon, CloseIcon, PcIcon } from "../Icons";
 import { Field } from "../onboarding/StepCard";
 import { choiceCard, dialogBackdrop, iconButton } from "../ui";
@@ -24,6 +25,7 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Escape schließt nur diesen Dialog, auch wenn er über den Einstellungen liegt.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -53,7 +55,7 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const complete = name.trim() && (manual ? address.trim() && code.trim() : picked && code.length === 6);
+  const complete = name.trim() && (manual ? address.trim() && code.trim() : picked && code.length === CODE_LENGTH);
   return (
     <div className={`${dialogBackdrop} z-70`}>
       <form
@@ -106,60 +108,39 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Die PCs, auf denen gerade eine Harness antwortet. Der erste ist schon gewählt. */
+/**
+ * Die PCs, auf denen gerade eine Harness antwortet. Der erste neue ist schon gewählt. Bekannte stehen auch da, falls
+ * dort der Zugangscode erneuert wurde.
+ */
 function NearbyPcs({ picked, onPick }: { picked: NearbyPc | null; onPick: (pc: NearbyPc) => void }) {
   const { t } = useT();
-  const [found, setFound] = useState<NearbyPc[] | null>(null);
-  const [problem, setProblem] = useState<AgentError | null>(null);
+  const { found, problem } = useNearbyPcs();
+  const [known] = useState(() => listPcs().map((pc) => pc.url));
+  const firstNew = found?.find((pc) => !known.includes(pc.url));
 
-  const search = useCallback(async () => {
-    setFound(null);
-    setProblem(null);
-    try {
-      const pcs = await api.nearbyPcs();
-      setFound(pcs);
-      if (pcs[0]) onPick(pcs[0]);
-    } catch (failure) {
-      setProblem(failure as AgentError);
-      setFound([]);
-    }
-  }, [onPick]);
+  useEffect(() => {
+    if (!picked && firstNew) onPick(firstNew);
+  }, [picked, firstNew, onPick]);
 
-  useEffect(() => void search(), [search]);
-
-  if (!found) return <Note>{t("pcs.add.searching")}</Note>;
-  if (!found.length) {
-    return (
-      <div className="space-y-3">
-        <Note>{problem?.message ?? t("pcs.add.none")}</Note>
-        <button type="button" className="btn-secondary" onClick={() => void search()}>
-          {t("pcs.add.again")}
-        </button>
-      </div>
-    );
-  }
+  const note = !found ? t("pcs.add.searching") : (problem ?? (firstNew ? null : t("pcs.add.none")));
   return (
-    <div>
-      <p className="mb-2 text-sm font-medium">{t("pcs.add.found")}</p>
-      <div className="space-y-2">
-        {found.map((pc) => (
-          <button
-            key={pc.url}
-            type="button"
-            aria-pressed={pc.url === picked?.url}
-            onClick={() => onPick(pc)}
-            className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left ${choiceCard}`}
-          >
-            <PcIcon className="h-6 w-6 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-base font-semibold">{pc.name}</span>
-            {pc.url === picked?.url && <CheckIcon className="h-5 w-5 shrink-0" />}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-2">
+      {note && <p role="status" className="text-sm text-fg-muted">{note}</p>}
+      {found && found.length > 0 && <p className="text-sm font-medium">{t("pcs.add.found")}</p>}
+      {found?.map((pc) => (
+        <button
+          key={pc.url}
+          type="button"
+          aria-pressed={pc.url === picked?.url}
+          onClick={() => onPick(pc)}
+          className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left ${choiceCard}`}
+        >
+          <PcIcon className="h-6 w-6 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-base font-semibold">{pc.name}</span>
+          {known.includes(pc.url) && <span className="text-sm text-fg-muted">{t("pcs.add.known")}</span>}
+          {pc.url === picked?.url && <CheckIcon className="h-5 w-5 shrink-0" />}
+        </button>
+      ))}
     </div>
   );
 }
-
-const Note = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="text-sm text-fg-muted">{children}</p>
-);

@@ -100,4 +100,11 @@ test("Ein schon benutzter Link erklärt, was zu tun ist", async ({ browser, tail
   const app = await openApp(browser, `${TAILNET_URL}/#einladung=inv_gibtesnicht`);
   await expect(app.getByRole("heading", { name: "Mit dem Server verbinden" })).toBeVisible();
   await expect(app.getByText("Diese Einladung ist abgelaufen oder schon benutzt.")).toBeVisible();
+
+  // Mit einem Zugangscode geht es trotzdem weiter, auch beim nächsten Öffnen.
+  await app.getByLabel("Dein Zugangscode").fill(ADMIN);
+  await app.getByRole("button", { name: "Verbinden", exact: true }).click();
+  await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
+  await app.reload();
+  await expect(app.getByRole("textbox", { name: /^Nachricht an/ })).toBeVisible();
 });

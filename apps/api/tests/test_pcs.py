@@ -21,14 +21,19 @@ URL = f"https://{NAME}:8443"
 ELSEWHERE = {"X-Forwarded-For": "100.64.0.2"}
 
 
-def peer(name: str, system: str = "linux", *, online: bool = True) -> dict[str, object]:
-    return {"DNSName": f"{name}.beispiel.ts.net.", "OS": system, "Online": online}
+def peer(
+    name: str, system: str = "linux", *, online: bool = True, user: int = 1
+) -> dict[str, object]:
+    return {"DNSName": f"{name}.beispiel.ts.net.", "OS": system, "Online": online, "UserID": user}
 
 
 @pytest.fixture(autouse=True)
 def tailscale(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     """Ersetzt das Programm „tailscale“. Was im Netz ist, steht in „Peer“."""
-    status: dict[str, object] = {"BackendState": "Running", "Self": {"DNSName": f"{NAME}."}}
+    status: dict[str, object] = {
+        "BackendState": "Running",
+        "Self": {"DNSName": f"{NAME}.", "UserID": 1},
+    }
 
     async def run(*args: str) -> tuple[bool, str]:
         return True, json.dumps(status if args[0] == "status" else {})
@@ -68,6 +73,7 @@ def test_finds_only_computers_on_which_a_harness_answers(
         "4": peer("telefon", "iOS"),
         "5": peer("ausgeschaltet", online=False),
         "6": peer("laptop", "macOS"),
+        "7": peer("kollegin", user=2),
     }
     assert client.get("/api/pcs/nearby").json() == [
         {"name": "laptop", "url": "https://laptop.beispiel.ts.net:8443"},
@@ -95,6 +101,9 @@ def test_short_code_lets_another_pc_in_once(client: TestClient) -> None:
     assert client.get("/api/agents", headers=ELSEWHERE).status_code == 401
     assert client.get("/api/agents", headers=headers).status_code == 200
     assert pair().status_code == 403
+    stale = client.post("/api/pcs/code").json()["code"]
+    client.post("/api/phone/code")
+    assert client.post("/api/pair", json={"code": stale}).status_code == 403
     # Ein Gast von außen darf sich den Code nicht selbst holen.
     assert client.post("/api/pcs/code", headers=ELSEWHERE).status_code == 401
 
@@ -121,6 +130,13 @@ def test_short_codes_expire_and_cannot_be_guessed() -> None:
     wrong = f"{(int(short) + 1) % 10**6:06}"
     for _ in range(5):
         assert pairing.redeem(wrong) is None
+    assert pairing.redeem(short) is None
+
+    # Wer sich selbst neue Codes holt, darf damit nicht weiterraten.
+    short = pairing.offer("geheim")
+    for _ in range(5):
+        pairing.redeem(wrong if wrong != short else f"{(int(short) + 1) % 10**6:06}")
+        pairing.offer("anderer")
     assert pairing.redeem(short) is None
 
     first, second = pairing.offer("geheim"), pairing.offer("geheim")
