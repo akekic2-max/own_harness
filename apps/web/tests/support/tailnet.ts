@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer, type Server } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { rootCertificates } from "node:tls";
 import { TAILNET_PORT } from "./addresses";
 
 /**
@@ -13,14 +14,14 @@ import { TAILNET_PORT } from "./addresses";
 export class Tailnet {
   private readonly folder = mkdtempSync(path.join(tmpdir(), "tailnet-"));
   private readonly file = path.join(this.folder, "serve.txt");
+  private readonly trusted = path.join(this.folder, "trusted.pem");
   private server!: Server;
 
   /** Damit findet der Agent das nachgestellte Programm. */
   readonly env = {
     PATH: `${path.join(__dirname, "bin")}${path.delimiter}${process.env.PATH}`,
     FAKE_TAILSCALE_FILE: this.file,
-    // Damit traut der Agent dem Zertifikat dieses Netzes.
-    SSL_CERT_FILE: path.join(this.folder, "cert.pem"),
+    SSL_CERT_FILE: this.trusted,
   };
 
   async start() {
@@ -28,6 +29,10 @@ export class Tailnet {
     const subject = ["-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-days", "2"];
     const args = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, ...subject];
     execFileSync("openssl", args, { stdio: "ignore" });
+    // Der Agent traut dem Zertifikat dieses Netzes und weiterhin allen, denen er sonst auch traut.
+    const usual = process.env.SSL_CERT_FILE;
+    const known = usual ? readFileSync(usual, "utf8") : rootCertificates.join("\n");
+    writeFileSync(this.trusted, `${known}\n${readFileSync(cert, "utf8")}`);
     this.server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (incoming, outgoing) => {
       const target = this.targetOf(incoming.url ?? "/");
       if (!target) return void outgoing.writeHead(404).end();

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { connection, isOpenedRemotely } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { answers, isThisPc, listPcs, switchTo, type Pc } from "@/lib/pcs";
+import { isReachable, isThisPc, listPcs, switchTo, type Pc } from "@/lib/pcs";
 import { CheckIcon, PcIcon, PcOffIcon, PlusIcon } from "../Icons";
 
 /** Der Abschnitt „Deine PCs“ im Menü am Namen. Ein Klick wechselt zu den Bots von diesem PC. */
@@ -47,7 +47,7 @@ function PcRow({ pc }: { pc: Pc }) {
   const [answering, setAnswering] = useState<boolean | null>(here || null);
 
   useEffect(() => {
-    if (!here) void answers(pc.url).then(setAnswering);
+    if (!here) void isReachable(pc.url).then(setAnswering);
   }, [here, pc.url]);
 
   const state = here

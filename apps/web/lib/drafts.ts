@@ -2,13 +2,11 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import type { Upload } from "./api";
-import { rememberHere } from "./perPc";
+import { DRAFTS, rememberHere } from "./perPc";
 import { loadTabs } from "./useTabs";
 
 /** Eine angefangene Nachricht. `uploading` zählt die Dateien, die noch hochladen. */
 type Draft = { text: string; files: Upload[]; uploading: number };
-
-const KEY = "drafts";
 
 /** Der Name einer Nachricht: Jeder Tab hat seine eigene, getrennt je Bot oder Gruppe. */
 export const draftKeyOf = (tabKey: string, placeId: string) => `${tabKey}/${placeId}`;
@@ -31,7 +29,7 @@ function subscribe(listener: () => void) {
  */
 function load(): Map<string, Draft> {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "[]") as [string, Draft][];
+    const saved = JSON.parse(localStorage.getItem(DRAFTS) ?? "[]") as [string, Draft][];
     const open = loadTabs().tabs;
     return new Map(saved.filter(([key]) => open.some((tab) => key.startsWith(draftKeyOf(tab.key, "")))));
   } catch {
@@ -43,7 +41,7 @@ function load(): Map<string, Draft> {
 /** Merkt sich alles Angefangene. Ein Upload, der noch läuft, überlebt einen Neustart nicht. */
 function save() {
   const started = [...drafts].filter(([, { text, files }]) => text || files.length);
-  rememberHere(KEY, JSON.stringify(started.map(([key, draft]) => [key, { ...draft, uploading: 0 }])));
+  rememberHere(DRAFTS, JSON.stringify(started.map(([key, draft]) => [key, { ...draft, uploading: 0 }])));
 }
 
 /** Die angefangene Nachricht zu `key`. Sie bleibt auch nach einem Neustart der App erhalten. */

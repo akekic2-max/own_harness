@@ -1,16 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type NearbyPc } from "@/lib/api";
+import type { NearbyPc } from "@/lib/api";
 import { agentUrl, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { addPc, switchTo } from "@/lib/pcs";
+import { addPc, CODE_LENGTH, listPcs, switchTo } from "@/lib/pcs";
+import { useNearbyPcs } from "@/lib/useNearbyPcs";
 import { CheckIcon, CloseIcon, PcIcon } from "../Icons";
 import { Field } from "../onboarding/StepCard";
 import { choiceCard, dialogBackdrop, iconButton } from "../ui";
 import { DigitField } from "./DigitField";
-
-const SEARCH_MS = 3000;
 
 /**
  * Nimmt einen weiteren PC auf: aus den gefundenen wählen, den kurzen Code eintippen, fertig. Danach sind gleich
@@ -26,6 +25,7 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Escape schließt nur diesen Dialog, auch wenn er über den Einstellungen liegt.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -55,7 +55,7 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const complete = name.trim() && (manual ? address.trim() && code.trim() : picked && code.length === 6);
+  const complete = name.trim() && (manual ? address.trim() && code.trim() : picked && code.length === CODE_LENGTH);
   return (
     <div className={`${dialogBackdrop} z-70`}>
       <form
@@ -109,54 +109,38 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * Die PCs, auf denen gerade eine Harness antwortet. Der erste ist schon gewählt. Der andere PC ist erst zu finden,
- * wenn dort der Code zu sehen ist, darum sucht die App weiter, bis sie einen hat.
+ * Die PCs, auf denen gerade eine Harness antwortet. Der erste neue ist schon gewählt. Bekannte stehen auch da, falls
+ * dort der Zugangscode erneuert wurde.
  */
 function NearbyPcs({ picked, onPick }: { picked: NearbyPc | null; onPick: (pc: NearbyPc) => void }) {
   const { t } = useT();
-  const [found, setFound] = useState<NearbyPc[]>([]);
-  const [note, setNote] = useState(() => t("pcs.add.searching"));
+  const { found, problem } = useNearbyPcs();
+  const [known] = useState(() => listPcs().map((pc) => pc.url));
+  const firstNew = found?.find((pc) => !known.includes(pc.url));
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    let stopped = false;
-    const search = async () => {
-      const result = await api.nearbyPcs().catch((failure: Error) => failure);
-      if (stopped) return;
-      if (Array.isArray(result) && result[0]) {
-        setFound(result);
-        onPick(result[0]);
-        return;
-      }
-      setNote(Array.isArray(result) ? t("pcs.add.none") : result.message);
-      timer = setTimeout(search, SEARCH_MS);
-    };
-    void search();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [onPick, t]);
+    if (!picked && firstNew) onPick(firstNew);
+  }, [picked, firstNew, onPick]);
 
-  if (!found.length) return <p role="status" className="text-sm text-fg-muted">{note}</p>;
+  const note = !found ? t("pcs.add.searching") : (problem ?? (firstNew ? null : t("pcs.add.none")));
   return (
-    <div>
-      <p className="mb-2 text-sm font-medium">{t("pcs.add.found")}</p>
-      <div className="space-y-2">
-        {found.map((pc) => (
-          <button
-            key={pc.url}
-            type="button"
-            aria-pressed={pc.url === picked?.url}
-            onClick={() => onPick(pc)}
-            className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left ${choiceCard}`}
-          >
-            <PcIcon className="h-6 w-6 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-base font-semibold">{pc.name}</span>
-            {pc.url === picked?.url && <CheckIcon className="h-5 w-5 shrink-0" />}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-2">
+      {note && <p role="status" className="text-sm text-fg-muted">{note}</p>}
+      {found && found.length > 0 && <p className="text-sm font-medium">{t("pcs.add.found")}</p>}
+      {found?.map((pc) => (
+        <button
+          key={pc.url}
+          type="button"
+          aria-pressed={pc.url === picked?.url}
+          onClick={() => onPick(pc)}
+          className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left ${choiceCard}`}
+        >
+          <PcIcon className="h-6 w-6 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-base font-semibold">{pc.name}</span>
+          {known.includes(pc.url) && <span className="text-sm text-fg-muted">{t("pcs.add.known")}</span>}
+          {pc.url === picked?.url && <CheckIcon className="h-5 w-5 shrink-0" />}
+        </button>
+      ))}
     </div>
   );
 }

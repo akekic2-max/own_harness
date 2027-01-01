@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { rememberHere } from "./perPc";
+import { rememberHere, TABS } from "./perPc";
 
 /** Was gerade zu sehen ist: ein Gruppenchat oder ein Bot mit einem Chat. Ohne Chat ist er noch leer. */
 export type Place = { agentId: string | null; chatId: string | null; groupId: string | null };
@@ -18,7 +18,6 @@ export type Tab = Place & { key: string; title: string | null };
 
 type Tabs = { tabs: Tab[]; active: string };
 
-const KEY = "tabs";
 
 /**
  * Die offenen Tabs. Der aktive Tab folgt dem, was zu sehen ist, egal ob man es über die Liste, die
@@ -42,7 +41,7 @@ export function useTabs(options: {
   function save(next: Tabs) {
     latest.current = next;
     setState(next);
-    rememberHere(KEY, JSON.stringify(next));
+    rememberHere(TABS, JSON.stringify(next));
   }
 
   // Holt beim ersten Mal die gespeicherten Tabs zurück. Danach zieht der aktive Tab bei jedem Wechsel nach.
@@ -142,7 +141,7 @@ function follow({ tabs, active }: Tabs, place: Place): Tabs {
 /** Die Tabs vom letzten Mal. Ist die Angabe beschädigt, geht es ohne sie los. */
 export function loadTabs(): Tabs {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "") as Tabs;
+    const saved = JSON.parse(localStorage.getItem(TABS) ?? "") as Tabs;
     if (Array.isArray(saved.tabs)) return saved;
   } catch {
     // Beim ersten Start gibt es noch keine.

@@ -11,13 +11,20 @@ _WAIT_SECONDS = 4
 _COMPUTERS = {"linux", "windows", "macOS"}
 
 
+# Geräte anderer Personen im selben Netz bleiben außen vor. Sonst landete der kurze Code womöglich
+# bei ihnen.
 async def nearby_pcs(run: Run = run_tailscale) -> list[dict[str, str]]:
     """Return name and address of every other PC whose harness answers right now."""
-    peers = (await network_status(run)).get("Peer") or {}
+    status = await network_status(run)
+    owner = (status.get("Self") or {}).get("UserID")
+    peers = (status.get("Peer") or {}).values()
     names = sorted(
         peer["DNSName"].rstrip(".")
-        for peer in peers.values()
-        if peer.get("Online") and peer.get("OS") in _COMPUTERS and peer.get("DNSName")
+        for peer in peers
+        if peer.get("UserID") == owner
+        and peer.get("Online")
+        and peer.get("OS") in _COMPUTERS
+        and peer.get("DNSName")
     )
     async with httpx.AsyncClient(timeout=_WAIT_SECONDS) as client:
         answers = await asyncio.gather(*(_has_harness(client, name) for name in names))

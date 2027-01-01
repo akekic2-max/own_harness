@@ -20,11 +20,8 @@ import {
 } from "./api";
 import { decidedApproval } from "./approvals";
 import { useT, type MessageKey } from "./i18n";
-import { rememberHere } from "./perPc";
+import { LAST_AGENT, rememberHere } from "./perPc";
 import { useRuns } from "./useRuns";
-
-/** The bot that opens on the next start. */
-export const LAST_AGENT = "lastAgent";
 
 /** Die Antwort, die gleich entsteht. */
 const EMPTY_ANSWER: Message = { role: "assistant", content: "", error: null };

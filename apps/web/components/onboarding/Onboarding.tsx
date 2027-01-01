@@ -5,19 +5,18 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { NewAgentDialog } from "@/components/NewAgentDialog";
 import { ToolsView } from "@/components/ToolsView";
 import { connectFromLink } from "@/lib/connect";
-import { api, type Agent, type Provider } from "@/lib/api";
+import { api, isLockedOut, type Agent, type Provider } from "@/lib/api";
 import {
   isOpenedRemotely,
-  isSwitchingAgent,
   isUnreachable,
   ownUrl,
   savedConnection,
   saveConnection,
 } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { isAgentElsewhere } from "@/lib/pcs";
+import { usesOtherPc } from "@/lib/pcs";
+import { LAST_AGENT } from "@/lib/perPc";
 import { MeContext, type Person } from "@/lib/me";
-import { LAST_AGENT } from "@/lib/useWorkspace";
 import { ConnectStep } from "./ConnectStep";
 import { NameStep } from "./NameStep";
 import { PhoneConnectStep } from "./PhoneConnectStep";
@@ -26,7 +25,7 @@ import { ProviderStep } from "./ProviderStep";
 import { ReadyStep } from "./ReadyStep";
 import { StepCard } from "./StepCard";
 import { WelcomeStep } from "./WelcomeStep";
-import { PcAway } from "../pcs/PcAway";
+import { PcLocked } from "../pcs/PcAway";
 import { withoutTabs } from "../ui";
 
 type Step =
@@ -115,7 +114,6 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
     onReady(person);
   }, [onReady, showBotStep]);
 
-  // Hat man auf „Anderen Agent verbinden“ getippt, geht es ohne Begrüßung zur Auswahl.
   const start = useCallback(async () => {
     try {
       // Auf dem Handy ist die Einrichtung längst erledigt, dort fehlt höchstens der Zugangscode.
@@ -124,14 +122,14 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
         else setStep("connect");
         return;
       }
-      if (savedConnection() || (!isSwitchingAgent() && (await connectToThisDevice()))) await check();
-      else setStep(isSwitchingAgent() ? "connect" : "welcome");
+      if (savedConnection() || (await connectToThisDevice())) await check();
+      else setStep("welcome");
     } catch (failure) {
       // Die Verbindung selbst stimmt, wenn nur niemand antwortet. Dann wird gewartet statt gefragt.
       const unreachable = isUnreachable(failure);
       setError(unreachable ? null : (failure as Error).message);
-      if (unreachable) setStep("offline");
-      else setStep(isAgentElsewhere() && !isOpenedRemotely() ? "locked" : "connect");
+      if (usesOtherPc()) setStep(isLockedOut(failure) ? "locked" : "offline");
+      else setStep(unreachable ? "offline" : "connect");
     }
   }, [check]);
 
@@ -151,7 +149,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
 
   if (step === "checking") return <LoadingScreen />;
   if (step === "welcome") return <WelcomeStep onNext={() => setStep("connect")} />;
-  if (step === "locked") return <PcAway locked />;
+  if (step === "locked") return <PcLocked />;
   if (step === "offline") return <OfflineStep onRetry={start} />;
   if (step === "connect") {
     const Step = isOpenedRemotely() ? PhoneConnectStep : ConnectStep;

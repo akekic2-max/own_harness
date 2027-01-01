@@ -5,10 +5,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from harness_api.nearby import nearby_pcs
-from harness_api.pairing import VALID_SECONDS, Pairing
+from harness_api.pairing import CODE_LENGTH, VALID_SECONDS, Pairing
 from harness_api.people import People
-from harness_api.phone import PhoneAccess, PhoneError
-from harness_api.phone_routes import open_address, problem_answer
+from harness_api.phone import PhoneAccess, PhoneError, open_address
+from harness_api.phone_routes import problem_answer
 
 WRONG_CODE = (
     "Dieser Code stimmt nicht oder ist abgelaufen. Lass dir am anderen PC einen neuen zeigen."
@@ -18,7 +18,7 @@ WRONG_CODE = (
 class ShortCode(BaseModel):
     """The six digits the other PC shows."""
 
-    code: str = Field(min_length=6, max_length=6)
+    code: str = Field(min_length=CODE_LENGTH, max_length=CODE_LENGTH)
 
 
 def pc_router(phone: PhoneAccess, people: People) -> APIRouter:
@@ -47,11 +47,12 @@ def pc_router(phone: PhoneAccess, people: People) -> APIRouter:
         short = pairing.offer(access_code)
         return JSONResponse({"url": url, "code": short, "minutes": VALID_SECONDS // 60})
 
-    # Geht ohne Zugangscode, denn den bekommt man erst hier.
+    # Geht ohne Zugangscode, denn den bekommt man erst hier. Wurde er inzwischen erneuert, zählt
+    # auch der kurze Code nicht mehr.
     @router.post("/api/pair")
-    def pair(body: ShortCode) -> dict[str, str]:
+    async def pair(body: ShortCode) -> dict[str, str]:
         access_code = pairing.redeem(body.code)
-        if access_code is None:
+        if access_code is None or people.by_code(access_code) is None:
             raise HTTPException(403, WRONG_CODE)
         return {"access_code": access_code}
 

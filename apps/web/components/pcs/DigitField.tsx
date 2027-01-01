@@ -1,13 +1,13 @@
 "use client";
 
-const LENGTH = 6;
+import { CODE_LENGTH } from "@/lib/pcs";
 
 /**
  * Sechs Kästchen für den kurzen Code. Dahinter steckt ein einziges unsichtbares Feld, so klappen Einfügen,
  * Löschen und Vorlesen wie gewohnt.
  */
 export function DigitField(props: { label: string; value: string; onChange: (value: string) => void }) {
-  const cursor = Math.min(props.value.length, LENGTH - 1);
+  const cursor = Math.min(props.value.length, CODE_LENGTH - 1);
   return (
     <label className="block text-sm font-medium">
       {props.label}
@@ -16,10 +16,10 @@ export function DigitField(props: { label: string; value: string; onChange: (val
           inputMode="numeric"
           autoComplete="one-time-code"
           value={props.value}
-          onChange={(event) => props.onChange(event.target.value.replace(/\D/g, "").slice(0, LENGTH))}
+          onChange={(event) => props.onChange(event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
           className="absolute inset-0 w-full cursor-text opacity-0"
         />
-        {Array.from({ length: LENGTH }, (_, index) => (
+        {Array.from({ length: CODE_LENGTH }, (_, index) => (
           <span
             key={index}
             aria-hidden

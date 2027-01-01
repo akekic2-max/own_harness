@@ -5,8 +5,9 @@ import { api, type AgentError, type ShownCode } from "@/lib/api";
 import { connection, isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { isThisPc, listPcs, removePc, type Pc } from "@/lib/pcs";
+import { isThisPc, listPcs, removePc, switchTo, type Pc } from "@/lib/pcs";
 import { PcIcon } from "../Icons";
+import { ProblemNote } from "../ProblemNote";
 import { AddPcDialog } from "./AddPcDialog";
 
 /** Welche PCs diese App kennt, und der Code, mit dem ein anderer PC an diese Bots kommt. */
@@ -40,7 +41,7 @@ function OpenedRemotely() {
   );
 }
 
-/** Die Liste der PCs. Entfernen lässt sich jeder, außer diesem und dem gerade benutzten. */
+/** Die Liste der PCs, in schmalen Fenstern auch zum Wechseln. Entfernen lässt sich jeder, außer diesem und dem gerade benutzten. */
 function KnownPcs() {
   const { t } = useT();
   const [pcs, setPcs] = useState(listPcs);
@@ -63,6 +64,11 @@ function KnownPcs() {
               <p className="truncate font-semibold">{pc.name || t("pcs.this")}</p>
               <p className="truncate text-sm text-fg-muted">{isThisPc(pc) ? t("pcs.this.text") : pc.url}</p>
             </div>
+            {pc.url !== now && (
+              <button type="button" className="btn-secondary" onClick={() => switchTo(pc)}>
+                {t("pcs.switchHere")}
+              </button>
+            )}
             {!isThisPc(pc) && pc.url !== now && (
               <button
                 type="button"
@@ -114,16 +120,7 @@ function ShareCode() {
           </p>
         </div>
       )}
-      {problem && (
-        <p role="alert" className="text-sm text-danger">
-          {problem.message}{" "}
-          {problem.link && (
-            <a href={problem.link} target="_blank" rel="noreferrer" className="font-semibold underline">
-              {t("onboarding.phone.openTailscale")}
-            </a>
-          )}
-        </p>
-      )}
+      {problem && <ProblemNote problem={problem} />}
       <button
         type="button"
         className={shown ? "btn-secondary" : "btn-primary"}
