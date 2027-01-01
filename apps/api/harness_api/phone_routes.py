@@ -4,9 +4,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from harness_api.access import person_of
+from harness_api.device_access import open_address
 from harness_api.i18n import language_from, tr
 from harness_api.people import People
-from harness_api.phone import PhoneAccess, PhoneError, open_address
+from harness_api.phone import PhoneAccess, PhoneError
 
 
 def problem_answer(request: Request, problem: PhoneError) -> JSONResponse:

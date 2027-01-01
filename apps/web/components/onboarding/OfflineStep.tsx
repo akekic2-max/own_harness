@@ -36,9 +36,15 @@ export function OfflineStep({ onRetry }: { onRetry: () => Promise<void> }) {
   if (usesOtherPc()) return <PcAway onRetry={() => void onRetry()} />;
   return (
     <StepCard title={t("onboarding.offline.title")} text={t("onboarding.offline.text")}>
-      <button className="btn-secondary" onClick={isOpenedRemotely() ? switchAgent : () => setAdding(true)}>
-        {t(isOpenedRemotely() ? "onboarding.connection.change" : "pcs.add")}
-      </button>
+      {isOpenedRemotely() ? (
+        <button className="btn-secondary" onClick={switchAgent}>
+          {t("onboarding.connection.change")}
+        </button>
+      ) : (
+        <button className="btn-secondary" onClick={() => setAdding(true)}>
+          {t("pcs.add")}
+        </button>
+      )}
       {adding && <AddPcDialog onClose={() => setAdding(false)} />}
     </StepCard>
   );

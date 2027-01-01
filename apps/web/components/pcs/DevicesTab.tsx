@@ -5,7 +5,7 @@ import { api, type AgentError, type ShownCode } from "@/lib/api";
 import { connection, isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
-import { isThisPc, listPcs, removePc, switchTo, type Pc } from "@/lib/pcs";
+import { currentPc, isThisPc, listPcs, removePc, switchTo, usesOtherPc, type Pc } from "@/lib/pcs";
 import { PcIcon } from "../Icons";
 import { ProblemNote } from "../ProblemNote";
 import { AddPcDialog } from "./AddPcDialog";
@@ -112,6 +112,8 @@ function ShareCode() {
     <section className="space-y-3">
       <h3 className="text-xl font-semibold">{t("pcs.devices.share")}</h3>
       <p className="text-sm text-fg-muted">{t("pcs.devices.shareText")}</p>
+      {/* Der Code gehört zu den Bots, die gerade zu sehen sind, und nicht zu dem PC, an dem man sitzt. */}
+      {usesOtherPc() && <p className="text-sm font-medium">{t("pcs.devices.shareOther", { pc: currentPc().name })}</p>}
       {shown && (
         <div className="rounded-2xl surface p-5">
           <p className="text-3xl font-bold tracking-[0.2em] tabular-nums">{shown.code}</p>

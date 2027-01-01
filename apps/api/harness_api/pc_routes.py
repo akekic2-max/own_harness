@@ -4,10 +4,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from harness_api.device_access import open_address
 from harness_api.nearby import nearby_pcs
 from harness_api.pairing import CODE_LENGTH, VALID_SECONDS, Pairing
 from harness_api.people import People
-from harness_api.phone import PhoneAccess, PhoneError, open_address
+from harness_api.phone import PhoneAccess, PhoneError
 from harness_api.phone_routes import problem_answer
 
 WRONG_CODE = (

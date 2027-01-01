@@ -7,9 +7,9 @@ const SEARCH_MS = 3000;
  * Sucht andere PCs im Tailscale-Netz, solange der Dialog offen ist. Zu finden ist einer erst, wenn dort der Code
  * zu sehen ist. `found` ist null, bis die erste Suche vorbei ist.
  */
-export function useNearbyPcs(): { found: NearbyPc[] | null; problem: string | null } {
+export function useNearbyPcs(): { found: NearbyPc[] | null; problem: Error | null } {
   const [found, setFound] = useState<NearbyPc[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
@@ -22,7 +22,7 @@ export function useNearbyPcs(): { found: NearbyPc[] | null; problem: string | nu
       } catch (failure) {
         if (stopped) return;
         setFound([]);
-        setProblem((failure as Error).message);
+        setProblem(failure as Error);
       }
       timer = setTimeout(search, SEARCH_MS);
     };

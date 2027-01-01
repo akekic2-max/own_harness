@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { NearbyPc } from "@/lib/api";
 import { agentUrl, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
-import { addPc, CODE_LENGTH, listPcs, switchTo } from "@/lib/pcs";
+import { addPc, CODE_LENGTH, listPcs, switchTo, type Pc } from "@/lib/pcs";
 import { useNearbyPcs } from "@/lib/useNearbyPcs";
 import { CheckIcon, CloseIcon, PcIcon } from "../Icons";
 import { Field } from "../onboarding/StepCard";
@@ -14,14 +14,15 @@ import { DigitField } from "./DigitField";
 /**
  * Nimmt einen weiteren PC auf: aus den gefundenen wählen, den kurzen Code eintippen, fertig. Danach sind gleich
  * seine Bots zu sehen. Findet die Suche nichts, geht es auch mit einer Adresse, etwa für einen Server.
+ * Mit `again` ist ein bekannter PC schon gewählt, dessen Zugangscode nicht mehr gilt.
  */
-export function AddPcDialog({ onClose }: { onClose: () => void }) {
+export function AddPcDialog({ again, onClose }: { again?: Pc; onClose: () => void }) {
   const { t } = useT();
   const [manual, setManual] = useState(false);
-  const [address, setAddress] = useState("");
-  const [picked, setPicked] = useState<NearbyPc | null>(null);
+  const [address, setAddress] = useState(again?.url ?? "");
+  const [picked, setPicked] = useState<NearbyPc | null>(again ?? null);
   const [code, setCode] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(again?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,10 +33,10 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Der gefundene Name steht gleich im Feld und lässt sich dort ändern.
+  // Der Name steht gleich im Feld und lässt sich dort ändern. Ein bekannter PC behält seinen.
   const pick = useCallback((pc: NearbyPc) => {
     setPicked(pc);
-    setName(pc.name);
+    setName(listPcs().find((known) => known.url === pc.url)?.name || pc.name);
   }, []);
 
   async function connect(event: FormEvent) {
@@ -122,10 +123,16 @@ function NearbyPcs({ picked, onPick }: { picked: NearbyPc | null; onPick: (pc: N
     if (!picked && firstNew) onPick(firstNew);
   }, [picked, firstNew, onPick]);
 
-  const note = !found ? t("pcs.add.searching") : (problem ?? (firstNew ? null : t("pcs.add.none")));
+  const note = () => {
+    if (!found) return t("pcs.add.searching");
+    // Gesucht wird vom eigenen Agent aus. Läuft er nicht, hilft nur die Adresse.
+    if (problem) return isUnreachable(problem) ? t("pcs.add.cannotSearch") : problem.message;
+    return firstNew || picked ? null : t("pcs.add.none");
+  };
+  const text = note();
   return (
     <div className="space-y-2">
-      {note && <p role="status" className="text-sm text-fg-muted">{note}</p>}
+      {text && <p role="status" className="text-sm text-fg-muted">{text}</p>}
       {found && found.length > 0 && <p className="text-sm font-medium">{t("pcs.add.found")}</p>}
       {found?.map((pc) => (
         <button

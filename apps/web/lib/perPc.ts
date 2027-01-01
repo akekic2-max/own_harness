@@ -1,11 +1,10 @@
-export const TABS = "tabs";
-export const DRAFTS = "drafts";
-export const LAST_AGENT = "lastAgent";
-
 /**
  * Was zu den Bots eines bestimmten PCs gehört: offene Tabs, angefangene Nachrichten und der letzte Bot. Beim
  * Wechsel legt `moveTo` das beiseite und holt zurück, was beim letzten Mal auf dem anderen PC offen war.
  */
+export const TABS = "tabs";
+export const DRAFTS = "drafts";
+export const LAST_AGENT = "lastAgent";
 const KEYS = [TABS, DRAFTS, LAST_AGENT];
 
 const asideKey = (key: string, url: string) => `${key}@${url}`;
