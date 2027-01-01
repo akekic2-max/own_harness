@@ -61,7 +61,7 @@ test("Ein Link führt von der Einladung über die Seite bis in den eigenen Works
   await expect(page.getByRole("link", { name: "Zugang annehmen" })).toHaveAttribute("href", SHARE);
   await page.getByRole("button", { name: "Windows" }).click();
   const command = await page.locator("#command").innerText();
-  const address = /HARNESS_INVITATION='([^']+)'; powershell /.exec(command)![1].replace(SERVER, TAILNET_URL);
+  const address = /HARNESS_SERVER='([^']+)'; powershell /.exec(command)![1].replace(SERVER, TAILNET_URL);
 
   const app = await openApp(browser, address);
   await expect(app.getByRole("heading", { name: "Willkommen in deinem Workspace, Mia" })).toBeVisible();

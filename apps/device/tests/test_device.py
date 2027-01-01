@@ -315,29 +315,37 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_invitation_installs_only_the_window(steps, monkeypatch) -> None:
-    monkeypatch.setenv("HARNESS_INVITATION", LINK)
+    monkeypatch.setenv("HARNESS_SERVER", LINK)
     monkeypatch.setenv("HARNESS_REF", "probe")
     cli.install()
     assert steps == ["prepare-app probe", "activate_app", "remove_old", "add", LINK]
 
     # Das Symbol öffnet später dasselbe, und ohne Einladung erneuert der Befehl nur das Fenster.
-    monkeypatch.delenv("HARNESS_INVITATION")
+    monkeypatch.delenv("HARNESS_SERVER")
     steps.clear()
     cli.open_app()
     cli.install()
     assert (steps[:2], steps[-1]) == ([LINK, "prepare-app probe"], LINK)
 
 
+# So verbindet sich auch ein weiterer eigener PC. Den Zugangscode fragt dann die App.
+def test_address_alone_is_enough(steps, monkeypatch) -> None:
+    server = LINK.partition("/#")[0]
+    monkeypatch.setenv("HARNESS_SERVER", f"{server}/")
+    cli.install()
+    assert steps[-1] == server
+
+
 @pytest.mark.parametrize("link", ["http://a.ts.net/#einladung=x", f"{LINK}\nA=b", f'{LINK}" x'])
 def test_strange_invitation_is_refused(steps, monkeypatch, link) -> None:
-    monkeypatch.setenv("HARNESS_INVITATION", link)
+    monkeypatch.setenv("HARNESS_SERVER", link)
     with pytest.raises(SystemExit, match="stimmt nicht"):
         cli.install()
     assert steps == []
 
 
 def test_invitation_leaves_an_own_harness_alone(steps, tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("HARNESS_INVITATION", LINK)
+    monkeypatch.setenv("HARNESS_SERVER", LINK)
     monkeypatch.setattr(server_app, "current_version", lambda: tmp_path)
     with pytest.raises(SystemExit, match="Zugangscode: inv_abc-123"):
         cli.install()

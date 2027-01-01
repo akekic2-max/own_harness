@@ -36,8 +36,8 @@ def say(text: str) -> None:
 # neue Version fertig ist.
 def install() -> None:
     """Install the newest version, start it and open it."""
-    # Wer eingeladen wurde, braucht nur das Fenster. Die Bots laufen auf dem Server.
-    if link := os.environ.get("HARNESS_INVITATION") or server_app.address():
+    # Laufen die Bots auf einem Server, braucht dieses Gerät nur das Fenster.
+    if link := os.environ.get("HARNESS_SERVER") or server_app.address():
         server_app.install(link)
         return
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)

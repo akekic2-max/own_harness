@@ -58,7 +58,7 @@ def prepare(folder: Path) -> None:
     prepare_app(folder)
 
 
-# Wer eingeladen wurde, bekommt nur das Fenster. Agent und Oberfläche laufen auf dem Server.
+# Nur das Fenster, wenn Agent und Oberfläche auf einem Server laufen.
 def prepare_app(folder: Path) -> None:
     """Install the window of the app."""
     env = with_node(app_environment())

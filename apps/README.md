@@ -39,6 +39,8 @@ curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/d
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
+Laufen deine Bots schon auf einem anderen Gerät, nimm stattdessen [Nur die App](#nur-die-app).
+
 - **Öffnen:** über „Marketing Harness“, unter Windows im Startmenü oder auf dem Desktop, am Mac im
   Launchpad oder über Spotlight, unter Linux im Programmmenü. Am Mac liegt die App im Ordner „Programme“
   deines Benutzers und lässt sich ins Dock ziehen. Das Fenster
@@ -70,6 +72,34 @@ weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert m
 
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
+
+## Nur die App
+
+Die Bots laufen auf einem Gerät, das an bleibt, etwa einem Server oder einem Linux-PC. Auf jedem weiteren PC
+reicht dann das Fenster, ohne eigenen Agent und ohne etwas im Hintergrund. Teammitglieder bekommen es über
+[ihren Einladungslink](#team). Für einen weiteren eigenen PC:
+
+1. Installiere [Tailscale](https://tailscale.com/download) auf beiden Geräten und melde dich mit demselben Konto an.
+2. Die Adresse zeigt das Gerät mit den Bots unter „Einstellungen“ → „Handy“, auf einem Server auch der
+   Installationsbefehl. Sie beginnt mit `https://` und endet mit `:8443`.
+3. Trag sie im Befehl ein und führ ihn auf dem neuen PC aus. Danach fragt die App nach deinem Zugangscode, den es
+   am selben Ort gibt.
+
+**Windows** (PowerShell):
+
+```powershell
+$env:HARNESS_SERVER='https://ADRESSE:8443'; powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.ps1 | iex"
+```
+
+**Mac und Linux** (Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | HARNESS_SERVER='https://ADRESSE:8443' sh
+```
+
+Die Oberfläche kommt vom Server und ist immer so neu wie er. Das Fenster selbst erneuert derselbe Befehl, auch ohne
+Adresse. Entfernen geht wie oben mit `uninstall`. Läuft auf dem PC schon eine eigene Harness, bleibt sie, und du
+nimmst den Server dort über „PC hinzufügen“ auf.
 
 ## Handy-App
 
@@ -206,8 +236,7 @@ Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Nam
 
 Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
 noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
-eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py` und `SCRIPTS` in `apps/invite/invitation.js`. Denselben Befehl führt man noch
-einmal aus, um das Fenster zu erneuern. Entfernen geht wie bei jeder Installation mit `uninstall`. Hat der
+eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py` und `SCRIPTS` in `apps/invite/invitation.js`. Hat der
 Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht

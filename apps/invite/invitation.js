@@ -26,6 +26,6 @@ export function readInvitation(hash) {
 export function commandFor(system, { server, code }) {
   const link = `${server}/#einladung=${code}`;
   return system === "windows"
-    ? `$env:HARNESS_INVITATION='${link}'; powershell -ExecutionPolicy ByPass -c "irm ${SCRIPTS}/install-device.ps1 | iex"`
-    : `curl -fsSL ${SCRIPTS}/install-device.sh | HARNESS_INVITATION='${link}' sh`;
+    ? `$env:HARNESS_SERVER='${link}'; powershell -ExecutionPolicy ByPass -c "irm ${SCRIPTS}/install-device.ps1 | iex"`
+    : `curl -fsSL ${SCRIPTS}/install-device.sh | HARNESS_SERVER='${link}' sh`;
 }
