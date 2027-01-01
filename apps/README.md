@@ -376,9 +376,11 @@ der nächste beendet. Der Text steht dann im Feld, gesendet wird er erst von dir
 
 - **Privat:** Die Erkennung läuft auf deinem Gerät. Die Aufnahme verlässt es nicht und wird nicht
   gespeichert.
-- **Beim ersten Mal** lädt der Browser je Sprache etwa 35 MB von GitHub und behält sie. Danach geht es
-  ohne Internet.
-- **Sprache:** die der Oberfläche, also Deutsch oder Englisch.
+- **Beim ersten Mal** lädt der Browser etwa 40 MB von GitHub und behält sie, für die zweite Sprache noch
+  einmal etwa 35 MB. Danach geht es ohne Internet.
+- **Sprache:** Deutsch oder Englisch. Die App hört selbst, was du sprichst, egal wie die Oberfläche
+  eingestellt ist. Ist ein Diktat dafür zu kurz, etwa nur „Hallo“, gilt die zuletzt gesprochene Sprache,
+  beim allerersten Mal die der Oberfläche.
 - **Genauigkeit:** Laut Hersteller ist im Deutschen etwa jedes elfte bis dreizehnte Wort falsch. Lies vor
   dem Senden kurz nach.
 
@@ -521,7 +523,8 @@ ihn allein nutzt. Hat jemand anderes einen Zugangscode, antwortet das Abo nicht 
 
 **Claude-Abo statt Schlüssel:** Ist auf dem eigenen Gerät Claude Code installiert und angemeldet, können
 Bots darüber mit deinem Claude-Abo antworten. Wähle dafür das Claude-Abo in der Einrichtung oder später beim Bot. Die
-Antworten zählen auf die Limits deines Abos. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
+Antworten zählen auf die Limits deines Abos. Zur Wahl steht jede Version, die Claude Code für dein Abo nennt,
+etwa Opus 5.5, und je Reihe „immer das neueste“. Der Bot nutzt sein Gedächtnis und das Wissen und legt Entwürfe ab.
 Eigene Routinen und das nächtliche Dreaming laufen auch über das Abo. Verbundene Apps mit Freigaben,
 Bilder, Fragen an andere Bots, Unteragenten, das Melden von Wissenslücken und die tägliche Arbeit an
 Zielen fehlen noch, ebenso der Kurator. Neue Bots und das Markenprofil gehen auch nur mit dem Abo. Mit
