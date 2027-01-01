@@ -21,6 +21,7 @@ NOT_SIGNED_IN = (
 NO_SUBSCRIPTION = (
     "Claude Code ist nicht mit einem Abo angemeldet. Die Antworten können extra Geld kosten."
 )
+NO_MODEL = "Dieses Modell gibt es mit deinem Claude-Abo nicht. Bitte wähle ein anderes."
 
 # Die eigenen Einstellungen, Skills und Apps der Person aus Claude Code gehören nicht in die Bots.
 # Was nicht ausdrücklich erlaubt ist, wird abgelehnt.
@@ -82,12 +83,15 @@ async def read_models(program: str) -> list[dict[str, Any]]:
         try:
             data = json.loads(line)
             if data["type"] == "control_response":
-                return data["response"]["response"]["models"]
+                models = data["response"]["response"]["models"]
+                return [model for model in models if isinstance(model, dict)]
         except (ValueError, KeyError, TypeError):
             continue
     return []
 
 
+# Schweigt Claude Code, kommt ein leerer Text statt eines Fehlers. So gehen die Einstellungen auf
+# und die anderen Anbieter bleiben wählbar.
 async def _ask(program: str, *args: str, message: str = "") -> str:
     """Return what Claude Code prints for one call, or nothing when it fails to answer."""
     try:
@@ -109,3 +113,13 @@ async def _ask(program: str, *args: str, message: str = "") -> str:
         if process.returncode is None:
             process.kill()
             await process.wait()
+
+
+# Beides kann die Person selbst beheben. Ein klarer Satz hilft dabei mehr als die englische Meldung.
+def explain(details: str) -> str | None:
+    """Return a readable sentence for an error the person can fix, or None."""
+    if "/login" in details:
+        return NOT_SIGNED_IN
+    if "issue with the selected model" in details:
+        return NO_MODEL
+    return None

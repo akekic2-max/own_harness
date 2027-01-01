@@ -78,7 +78,8 @@ class ProviderInfo:
         data["description"] = tr(self.description, language)
         data["hint"] = tr(self.hint, language)
         data["models"] = [
-            {**asdict(model), "label": tr(model.label, language)} for model in self.models
+            {**asdict(model), "label": model.label.replace(LATEST, tr(LATEST, language))}
+            for model in self.models
         ]
         return data
 
@@ -89,11 +90,14 @@ LABELS = {
     OPENAI: ("OpenAI", "GPT-Modelle mit einem API-Schlüssel von OpenAI"),
     GEMINI: ("Gemini", "Gemini-Modelle mit einem API-Schlüssel aus Google AI Studio"),
 }
+DATE_DIGITS = len("20251001")
+LATEST = "immer das neueste"
+CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 # Diese Kurznamen kennt jedes Claude Code. Sie bleiben, falls es seine Auswahl einmal nicht nennt.
 CLAUDE_FALLBACK = [
-    Model("opus", "Claude Opus (immer das neueste)"),
-    Model("sonnet", "Claude Sonnet (immer das neueste)"),
-    Model("haiku", "Claude Haiku (immer das neueste)"),
+    Model("opus", f"Claude Opus ({LATEST})", CLAUDE_EFFORTS),
+    Model("sonnet", f"Claude Sonnet ({LATEST})", CLAUDE_EFFORTS),
+    Model("haiku", f"Claude Haiku ({LATEST})"),
 ]
 
 
@@ -312,7 +316,7 @@ def parse_claude(offered: list[dict[str, Any]]) -> list[Model]:
         family = name.split()[0]
         models = families.setdefault(family, {})
         if alias == family.lower():
-            models[alias] = Model(alias, f"Claude {family} (immer das neueste)", efforts)
+            models[alias] = Model(alias, f"Claude {family} ({LATEST})", efforts)
         models.setdefault(model_id, Model(model_id, f"Claude {name}", efforts))
     return [model for models in families.values() for model in models.values()]
 
@@ -321,7 +325,7 @@ def parse_claude(offered: list[dict[str, Any]]) -> list[Model]:
 def claude_name(model_id: str) -> str:
     """Turn `claude-haiku-4-5-20251001` into `Haiku 4.5`."""
     family, *numbers = model_id.removeprefix("claude-").split("-")
-    version = ".".join(number for number in numbers if len(number) < 8)  # noqa: PLR2004
+    version = ".".join(number for number in numbers if len(number) < DATE_DIGITS)
     return f"{family.capitalize()} {version}"
 
 

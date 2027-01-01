@@ -292,10 +292,7 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     ),
     # Claude Code
     "Claude-Abo": "Claude plan",
-    "Claude Sonnet (immer das neueste)": "Claude Sonnet (always the latest)",
-    "Claude Opus (immer das neueste)": "Claude Opus (always the latest)",
-    "Claude Haiku (immer das neueste)": "Claude Haiku (always the latest)",
-    "Claude Fable (immer das neueste)": "Claude Fable (always the latest)",
+    "immer das neueste": "always the latest",
     "Claude-Modelle über dein Abo, mit Claude Code auf diesem Gerät. "
     "Noch ohne Apps, Bilder, Fragen an andere Bots, Kurator und tägliche Arbeit an Zielen.": (
         "Claude models on your plan, with Claude Code on this device. "

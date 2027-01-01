@@ -309,15 +309,18 @@ def test_every_version_of_the_plan_can_be_chosen(settings: Settings, claude: Fak
     ]
 
 
+@pytest.mark.parametrize("models", [None, ["kaputt"], [{"value": "opus"}]])
 def test_the_newest_models_stay_when_the_list_is_missing(
-    settings: Settings, claude: FakeClaude
+    settings: Settings, claude: FakeClaude, models: object
 ) -> None:
-    claude.prints({"loggedIn": True, "authMethod": "claude.ai"})
+    answer = {"type": "control_response", "response": {"response": {"models": models}}}
+    claude.prints({"loggedIn": True, "authMethod": "claude.ai", **answer})
     info = plan(settings)
     assert info is not None
     assert [model.id for model in info.models] == ["opus", "sonnet", "haiku"]
-    models: Any = info.public("en")["models"]
-    assert models[0]["label"] == "Claude Opus (always the latest)"
+    assert "high" in info.models[0].efforts
+    shown: Any = info.public("en")["models"]
+    assert shown[0]["label"] == "Claude Opus (always the latest)"
 
 
 # Auf einem Server fürs Team liefen sonst die Fragen aller über das Abo einer Person.
@@ -350,6 +353,8 @@ def test_goals_are_found_and_changed_where_they_really_are(
 def test_rule_paths_follow_claude_code_on_windows_and_unix() -> None:
     assert _rule_path(PureWindowsPath(r"C:\Daten\ziele\messe")) == "//c/Daten/ziele/messe"
     assert _rule_path(PurePosixPath("/daten/ziele/messe")) == "//daten/ziele/messe"
+
+
 # Damit legt die Einrichtung auch nur mit dem Abo einen Bot an.
 def test_single_questions_use_the_plan_without_any_tools(
     settings: Settings, claude: FakeClaude
@@ -362,10 +367,19 @@ def test_single_questions_use_the_plan_without_any_tools(
     assert value_of(call["args"], "--tools") == ""
 
 
-def test_single_questions_explain_a_missing_sign_in(settings: Settings, claude: FakeClaude) -> None:
-    claude.prints({"type": "result", "is_error": True, "result": "Please run /login"})
+@pytest.mark.parametrize(
+    ("result", "message"),
+    [
+        ("Please run /login", "Claude Code ist nicht angemeldet"),
+        ("There's an issue with the selected model (x).", "Dieses Modell gibt es mit deinem"),
+    ],
+)
+def test_single_questions_explain_what_to_fix(
+    settings: Settings, claude: FakeClaude, result: str, message: str
+) -> None:
+    claude.prints({"type": "result", "is_error": True, "result": result})
     model = chat_model(settings, ModelRef("claude-code", "sonnet"), "s")
-    with pytest.raises(RuntimeError, match="Claude Code ist nicht angemeldet"):
+    with pytest.raises(RuntimeError, match=message):
         model.invoke("Hallo")
 
 

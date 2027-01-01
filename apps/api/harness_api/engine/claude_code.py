@@ -17,8 +17,8 @@ from harness_api.chat_models import RECOMMENDED
 from harness_api.claude_login import (
     ISOLATED,
     NOT_INSTALLED,
-    NOT_SIGNED_IN,
     claude_environment,
+    explain,
     find_claude,
 )
 from harness_api.claude_model import as_message
@@ -39,7 +39,6 @@ LINE_LIMIT = 16 * 1024 * 1024
 SAVE_SECONDS = 5.0
 
 CHAT_GONE = "Claude Code hat diesen Chat nicht mehr gespeichert. Bitte beginne einen neuen Chat."
-NO_MODEL = "Dieses Modell gibt es mit deinem Claude-Abo nicht. Bitte wähle ein anderes."
 NO_GOAL_RUNS = (
     "Die tägliche Arbeit an Zielen geht mit dem Claude-Abo noch nicht. Bitte wähle für diesen Bot "
     "ein anderes Modell."
@@ -248,14 +247,12 @@ def _rule_path(folder: PurePath) -> str:
     return f"/{'/' + drive if drive else ''}{folder.as_posix().removeprefix(folder.drive)}"
 
 
-# Diese Fehler kann die Person selbst beheben, dafür gibt es klare Sätze. Alles andere, etwa ein
-# erreichtes Limit, sagt Claude Code selbst.
+# Was die Person selbst beheben kann, steht in klaren Sätzen. Alles andere, etwa ein erreichtes
+# Limit, sagt Claude Code selbst.
 def error_event(details: str, language: str) -> EngineEvent:
     """Return the error event for a failed turn."""
-    if "/login" in details:
-        return EngineEvent("error", tr(NOT_SIGNED_IN, language))
     if "No conversation found" in details:
         return EngineEvent("error", tr(CHAT_GONE, language))
-    if "issue with the selected model" in details:
-        return EngineEvent("error", tr(NO_MODEL, language))
+    if sentence := explain(details):
+        return EngineEvent("error", tr(sentence, language))
     return EngineEvent("error", tr(f"Der Agent ist auf einen Fehler gestoßen: {details}", language))
