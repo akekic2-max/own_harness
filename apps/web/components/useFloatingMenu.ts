@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 const GAP = 8;
 const MAX_HEIGHT = 360;
 
-type Position = { right: number; top?: number; bottom?: number; maxHeight: number };
+type Position = { left?: number; right?: number; top?: number; bottom?: number; maxHeight: number };
 
 /**
  * Ein Auswahlmenü, das fest über der Seite liegt: Es öffnet dort, wo Platz ist, und schließt beim Klick
- * daneben oder wenn sein Knopf wegrollt. Was im Menü steht, bestimmt der Aufrufer.
+ * daneben oder wenn sein Knopf wegrollt. Was im Menü steht und an welcher Kante des Knopfs es liegt, bestimmt
+ * der Aufrufer.
  */
-export function useFloatingMenu(placement: "up" | "down") {
+export function useFloatingMenu(placement: "up" | "down", align: "left" | "right" = "right") {
   const [position, setPosition] = useState<Position | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -49,7 +50,7 @@ export function useFloatingMenu(placement: "up" | "down") {
     const up =
       placement === "up" ? above >= Math.min(MAX_HEIGHT, below) : below < Math.min(MAX_HEIGHT, above);
     setPosition({
-      right: window.innerWidth - rect.right,
+      ...(align === "left" ? { left: rect.left } : { right: window.innerWidth - rect.right }),
       ...(up ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }),
       maxHeight: Math.min(MAX_HEIGHT, up ? above : below),
     });
