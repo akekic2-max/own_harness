@@ -310,7 +310,7 @@ def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         (shortcuts, "add"),
     ):
         monkeypatch.setattr(module, name, lambda *_, name=name: done.append(name))
-    monkeypatch.setattr(window, "opens", lambda url: done.append(url) or True)
+    monkeypatch.setattr(window, "try_open", lambda url: done.append(url) or True)
     return done
 
 
@@ -338,10 +338,17 @@ def test_address_alone_is_enough(steps, monkeypatch) -> None:
 
 def test_blocked_window_explains_how_to_unlock_it(steps, monkeypatch, capsys) -> None:
     monkeypatch.setenv("HARNESS_SERVER", LINK)
-    monkeypatch.setattr(window, "opens", lambda _: False)
-    monkeypatch.setattr(window, "show", lambda _: pytest.fail("the browser would use it up"))
+    monkeypatch.setattr(window, "try_open", lambda _: False)
+    monkeypatch.setattr(server_app, "WINDOWS", False)
+    monkeypatch.setattr(server_app, "MAC", False)
     cli.install()
     assert "allow-linux.sh | sh" in capsys.readouterr().out
+
+    # Das Symbol öffnet ersatzweise den Browser. Die Einladung bekommt er nicht.
+    opened: list[str] = []
+    monkeypatch.setattr(window.webbrowser, "open", opened.append)
+    cli.open_app()
+    assert opened == [f"{LINK.partition('#')[0]}"]
 
 
 @pytest.mark.parametrize("link", ["http://a.ts.net/#einladung=x", f"{LINK}\nA=b", f'{LINK}" x'])

@@ -4,7 +4,7 @@ import re
 import sys
 
 from harness_device import settings, shortcuts, versions, window
-from harness_device.places import HOME, current_version
+from harness_device.places import HOME, MAC, WINDOWS, current_version
 from harness_device.releases import latest
 
 # Steht diese Angabe in den Einstellungen, gibt es auf dem Gerät keinen eigenen Agent. Auf dem Mac
@@ -14,8 +14,8 @@ _ADDRESS = "HARNESS_SERVER_APP"
 # Sie landet in einer Datei und in einem Befehl, darum ist nur das Nötigste erlaubt.
 _LINK = re.compile(r"(https://[a-z0-9.-]+:\d+)(?:/#einladung=([\w-]+))?", re.ASCII)
 
-# Der Browser springt hier nicht ein: Er würde die Einladung verbrauchen, die danach in der App
-# fehlt.
+# Der Browser hilft hier nicht weiter, denn der Zugang gehört in die App.
+_RETRY = "Sie ging nicht auf. Führ den Befehl bitte noch einmal aus."
 _UNLOCK = (
     "https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/desktop/allow-linux.sh"
 )
@@ -59,5 +59,5 @@ def install(link: str) -> None:
     versions.remove_old(*filter(None, (folder, previous)))
     shortcuts.add(shortcuts.START_MENU, shortcuts.DESKTOP)
     print("\nFertig. Die App geht gleich auf und heißt „Marketing Harness“.", flush=True)
-    if not window.opens(link):
-        print(_BLOCKED)
+    if not window.try_open(link):
+        print(_RETRY if WINDOWS or MAC else _BLOCKED)

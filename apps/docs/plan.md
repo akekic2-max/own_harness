@@ -303,7 +303,7 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - ✅ Öffentliche Seite `apps/invite`: Tailscale, dann ein Befehl. Alles Geheime steht hinter `#`.
    - ✅ Nur die App ohne eigenen Agent (`server_app.py`). Die Oberfläche kommt vom Server und passt darum
      immer zu ihm. Mit der Adresse allein geht das auch für einen weiteren eigenen PC, dann fragt die App nach dem
-     Zugangscode.
+     kurzen Code von dort oder dem Zugangscode.
    - Entschieden: erst der Befehl. Ein Installer zum Anklicken braucht bezahlte Signaturen für Mac und Windows.
    - Offen: Test mit echtem Tailscale und zwei Konten. Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als
      nicht fertig. Das Fenster selbst erneuert sich noch nicht von selbst,

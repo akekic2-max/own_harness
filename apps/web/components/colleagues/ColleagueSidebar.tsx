@@ -32,7 +32,7 @@ export function ColleagueSidebar(props: {
     onClick: () => props.onOpen(area),
   });
   return (
-    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.75rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.75rem+var(--mac-buttons-height))]">
+    <div className="flex h-full w-full min-w-0 flex-col px-3 pt-[calc(0.875rem+var(--top-gap))] md:w-(--sidebar-width) md:pt-[calc(0.875rem+var(--mac-buttons-height))]">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-3 [scrollbar-width:none]">
         <AreaRow
           icon={<BackIcon />}

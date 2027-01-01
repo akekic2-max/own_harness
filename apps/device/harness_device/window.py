@@ -15,14 +15,15 @@ _FAILS_WITHIN = 3
 
 
 # Die App hat ein eigenes Fenster (apps/desktop). Fehlt es oder startet es nicht, etwa weil ein
-# Virenschutz es gelöscht hat, zeigt der Browser die Oberfläche.
+# Virenschutz es gelöscht hat, zeigt der Browser die Oberfläche. Eine Einladung bekommt er nicht: Er
+# würde sie verbrauchen, und in der App fehlte sie danach.
 def show(url: str) -> None:
     """Open the interface in its own window, or in the browser where there is none."""
-    if not opens(url):
-        webbrowser.open(url)
+    if not try_open(url):
+        webbrowser.open(url.partition("#")[0])
 
 
-def opens(url: str) -> bool:
+def try_open(url: str) -> bool:
     """Open the interface in its own window; tell whether that worked."""
     version = current_version()
     return version is not None and _open_window(version / "apps" / "desktop", url)

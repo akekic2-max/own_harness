@@ -76,7 +76,7 @@ test("Ein Link führt von der Einladung über die Seite bis in den eigenen Works
   });
   await app.reload();
   await expect(app.getByRole("textbox", { name: "Nachricht an Texter" })).toBeVisible();
-  await expect(app.getByRole("button", { name: /^Mia, Auf dem Server/ })).toBeVisible();
+  await expect(app.getByRole("button", { name: /^Mia, Server/ })).toBeVisible();
 });
 
 test("Aus einem gefälschten Link macht die Seite keinen Befehl", async ({ browser }) => {

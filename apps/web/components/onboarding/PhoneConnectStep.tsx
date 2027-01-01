@@ -27,7 +27,10 @@ export function PhoneConnectStep(props: {
     setError(null);
     try {
       const url = window.location.origin;
-      await connectTo(url, await accessCode(url, code.trim()));
+      // Der eingetippte Code ist danach verbraucht. Bricht die Verbindung ab, gilt beim nächsten Versuch der richtige.
+      const access = await accessCode(url, code.trim());
+      setCode(access);
+      await connectTo(url, access);
       await props.onConnected();
     } catch (failure) {
       setError(isUnreachable(failure) ? t("onboarding.phone.unreachable") : (failure as Error).message);

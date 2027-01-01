@@ -242,8 +242,8 @@ Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Nam
 Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
 noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
 eigenes Repository nutzt, schaltet Pages dort ein und ersetzt in `apps/` überall die Adresse dieses
-Repositorys. Hat der Server
-keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
+Repositorys. Hat der Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum
+Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
