@@ -64,7 +64,7 @@ function Connect() {
   useEffect(() => void run(api.phone), []);
 
   // Auf einem Server meldet sich das Handy mit demselben Zugangscode an wie dieser Computer.
-  const code = access?.code ?? connection().code;
+  const code = connection().code || (access?.code ?? "");
   return (
     <>
       <p className="text-sm text-fg-muted">{t("onboarding.phone.text")}</p>

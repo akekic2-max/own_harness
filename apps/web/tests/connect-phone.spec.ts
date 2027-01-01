@@ -106,5 +106,11 @@ test.describe("Auf einem Server", () => {
     expect(await status(await copied(page))).toBe(200);
     await page.reload();
     await expect(sidebar(page)).toBeVisible();
+
+    // Der Schlüssel für Bilder und Downloads gehört jetzt auch zum neuen Code.
+    const code = await copied(page);
+    const setup = await request.get(`${BACKEND_URL}/api/setup`, { headers: { Authorization: `Bearer ${code}` } });
+    const { file_token } = (await setup.json()) as { file_token: string };
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain(file_token);
   });
 });

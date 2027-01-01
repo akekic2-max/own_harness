@@ -65,9 +65,10 @@ install_app() {
   bash "$APP/apps/update.sh" build_agent
 }
 
-# Tailscale behält die Adresse auch nach einem Neustart. Zugemacht wird nur, was die Installation selbst geöffnet hat.
+# Tailscale behält die Adresse auch nach einem Neustart. Zugemacht wird sie nur, wenn sie zu
+# diesem Port führt.
 close_phone_address() {
-  if grep -qs '^HARNESS_PHONE_URL=https' "$CONFIG"; then
+  if tailscale serve status 2>/dev/null | grep "127.0.0.1:$WEB_PORT" >/dev/null; then
     tailscale serve --https=8443 --yes off || echo "Schließe die Adresse bitte selbst: tailscale serve reset"
   fi
 }

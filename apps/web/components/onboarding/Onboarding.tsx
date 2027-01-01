@@ -89,6 +89,9 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
   // ohne Bots hätte die App nichts zu zeigen, dann geht es immer beim ersten Bot weiter.
   const check = useCallback(async () => {
     const setup = await api.setup();
+    // Mit einem neuen Zugangscode ändert sich auch der Schlüssel für Bilder und Downloads.
+    const saved = savedConnection();
+    if (saved && saved.fileToken !== setup.file_token) saveConnection({ ...saved, fileToken: setup.file_token });
     const person = { ...setup.person, team: setup.team };
     setMe(person);
     if (setup.named === false) {
