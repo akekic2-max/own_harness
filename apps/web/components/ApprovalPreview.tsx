@@ -26,6 +26,8 @@ export function ApprovalPreview(props: {
   disabled: boolean;
   onDecide: (decision: ApprovalDecision) => void;
   onClose: () => void;
+  /** Warum der Bot fragt, in seinen Worten. Im Chat steht das schon daneben. */
+  note?: string;
   /** Führt zum Chat, aus dem die Anfrage kommt. Fehlt, wenn man schon dort ist. */
   onOpenChat?: () => void;
 }) {
@@ -43,7 +45,10 @@ export function ApprovalPreview(props: {
   }, []);
   const disabled = props.disabled || guarded;
 
-  const more = [
+  const mail = !exact && approval.args.some(isHtml);
+
+  // Solange ein Formular offen ist, gilt nur dieses. Sonst liefe die alte Fassung, obwohl man sie gerade ändert.
+  const more = form ? [] : [
     { label: t("chat.approval.respond"), disabled, onClick: () => setForm("respond") },
     // „Immer“ gilt für alle, die den Bot nutzen. Das entscheidet nur, wem er gehört.
     ...(agent.owned
@@ -68,9 +73,9 @@ export function ApprovalPreview(props: {
       <PaneHeader
         figure={<Avatar agent={agent} size={46} />}
         title={t("chat.approval.preview", { action: approval.action })}
-        text={approval.app}
+        text={[approval.app, props.note].filter(Boolean).join(": ")}
       >
-        <ApprovalMore entries={more} />
+        {more.length > 0 && <ApprovalMore entries={more} />}
         <button
           type="button"
           onClick={props.onClose}
@@ -83,15 +88,16 @@ export function ApprovalPreview(props: {
       </PaneHeader>
       <section
         aria-label={t("chat.approval.title", { name: agent.name })}
-        className="relative flex min-h-0 flex-1 flex-col"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 md:px-11"
       >
-        {/* Das Blatt läuft unter der Leiste bis zum Rand. Unten bleibt so viel frei, wie sie verdeckt. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 md:px-11">
-          <div
-            className={`flex min-h-full shrink-0 flex-col rounded-t-[1.375rem] bg-sheet px-4 pt-4.5 pb-44 shadow-[0_2px_14px_rgb(0_0_0/0.08)] md:px-6 md:pb-28 ${
-              form !== "edit" && !exact && approval.args.some(isHtml) ? "paper" : ""
-            }`}
-          >
+        {/* Die Leiste steht am Ende des Blatts und bleibt beim Scrollen unten im Bild. So verdeckt sie nie den
+            Schluss, egal wie hoch sie ist. */}
+        <div
+          className={`flex min-h-full shrink-0 flex-col pt-4.5 pb-[max(0.75rem,var(--bottom-gap,0px))] md:pb-4 sheet ${
+            mail && form !== "edit" ? "[--sheet:#fff]" : ""
+          }`}
+        >
+          <div className={`flex flex-1 flex-col pb-5 ${mail && form !== "edit" ? "paper" : ""}`}>
             {form === "edit" ? (
               <EditForm
                 approval={approval}
@@ -104,32 +110,32 @@ export function ApprovalPreview(props: {
               <ApprovalContent approval={approval} exact={exact} />
             )}
           </div>
-        </div>
-        {form !== "edit" && (
-          <div className="absolute inset-x-3 bottom-[max(0.75rem,var(--bottom-gap,0px))] rounded-3xl bg-bar p-4 pl-5.5 shadow-[0_14px_40px_rgb(0_0_0/0.22)] [--card:var(--bar-button)] [--field:var(--bar-button)] md:inset-x-4 md:bottom-4">
-            {form === "respond" ? (
-              <RespondForm
-                agentName={agent.name}
-                disabled={disabled}
-                onSubmit={(message) => onDecide({ decision: "responded", message })}
-                onCancel={() => setForm(null)}
-              />
-            ) : (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-                <div className="min-w-40 flex-1">
-                  <p className="text-lg font-semibold break-words">{actionQuestion(approval)}</p>
-                  <p className="truncate text-sm text-fg-muted">{factLine(approval)}</p>
-                </div>
-                <ApprovalButtons
-                  approval={approval}
+          {form !== "edit" && (
+            <div className="sticky bottom-[max(0.75rem,var(--bottom-gap,0px))] -mx-4 rounded-3xl bg-bar p-4 pl-5.5 shadow-[0_14px_40px_rgb(0_0_0/0.22)] [--card:var(--bar-button)] [--field:var(--bar-button)] md:bottom-4 md:-mx-13">
+              {form === "respond" ? (
+                <RespondForm
+                  agentName={agent.name}
                   disabled={disabled}
-                  onDecide={onDecide}
-                  onForm={setForm}
+                  onSubmit={(message) => onDecide({ decision: "responded", message })}
+                  onCancel={() => setForm(null)}
                 />
-              </div>
-            )}
-          </div>
-        )}
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+                  <div className="min-w-40 flex-1">
+                    <p className="text-lg font-semibold break-words">{actionQuestion(approval)}</p>
+                    <p className="truncate text-sm text-fg-muted">{factLine(approval)}</p>
+                  </div>
+                  <ApprovalButtons
+                    approval={approval}
+                    disabled={disabled}
+                    onDecide={onDecide}
+                    onForm={setForm}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </section>
     </>
   );

@@ -34,8 +34,8 @@ function valuesOf(profile: BrandProfile): BrandValues {
 }
 
 /**
- * The brand on one page: first how it looks and sounds, then the rest. Every part is changed in place.
- * Parts without content are buttons at the end.
+ * Die Marke auf einer Seite: zuerst wie sie aussieht und klingt, dann der Rest. Jeder Teil wird an Ort und Stelle
+ * geändert. Teile ohne Inhalt stehen als Knöpfe am Ende.
  */
 export function BrandSheet({
   profile,
@@ -274,11 +274,11 @@ function Examples({ examples }: { examples: BrandValues["examples"] }) {
       {examples.map((example) => (
         <div key={example.bad}>
           <p>
-            <span className="text-fg-muted">{t("knowledge.brand.instead")}</span> „{example.bad}“
+            <span className="text-fg-muted">{t("knowledge.brand.instead")}</span> {t("knowledge.brand.quote", { text: example.bad })}
           </p>
           <p>
             <span className="text-fg-muted">{t("knowledge.brand.better")}</span>{" "}
-            <strong className="font-bold">„{example.good}“</strong>
+            <strong className="font-bold">{t("knowledge.brand.quote", { text: example.good })}</strong>
           </p>
         </div>
       ))}

@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { api, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { usePreferences } from "@/lib/preferences";
+import { isSendKey } from "@/lib/sendKey";
 import { Avatar } from "../Avatar";
 import { questionCard } from "../ui";
 import { actingBot } from "./groups";
 import { parseQuestion } from "./question";
 
-/** The bot's question with an answer field; the bot continues right after the answer. */
+/** Die Frage des Bots mit einem Feld für die Antwort. Danach macht er sofort weiter. */
 export function GoalQuestion({
   goal,
   onAnswered,
@@ -16,10 +18,11 @@ export function GoalQuestion({
 }: {
   goal: DashboardGoal;
   onAnswered: () => Promise<void>;
-  /** In the overview the line above the question leads to the goal. */
+  /** In der Übersicht führt die Zeile über der Frage zum Ziel. */
   onOpen?: () => void;
 }) {
   const { t } = useT();
+  const { prefs } = usePreferences();
   const [answer, setAnswer] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,13 +62,13 @@ export function GoalQuestion({
         <div className="mt-0.5 mb-3.5 max-w-170 text-question font-semibold">
           <QuestionText text={goal.last_update?.needs_user ?? ""} />
         </div>
-        {/* Das Feld wächst mit der Antwort. Wie im Chat sendet Enter, mit Umschalt beginnt eine neue Zeile. */}
+        {/* Das Feld wächst mit der Antwort. Welche Taste sendet, gilt wie im Chat. */}
         <div className="flex items-end gap-2 rounded-3xl bg-field py-1.25 pr-1.25 pl-5">
           <textarea
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              if (!isSendKey(event, prefs.sendKey)) return;
               event.preventDefault();
               void send();
             }}

@@ -111,6 +111,8 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
     <OverlayWindow
       label={t("agent.new.title")}
       onClose={onClose}
+      // Im letzten Schritt führt „Zurück“ weiter, davor bricht das Kreuz ab.
+      closable={step < 3}
       scrollKey={`${step}-${current}`}
     >
       <div className="relative flex flex-1 flex-col">

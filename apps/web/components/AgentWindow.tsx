@@ -51,12 +51,16 @@ export function AgentWindow(props: Props) {
   const [chosen, setChosen] = useState<Tab | null>(null);
   const tab = (tabs.find((entry) => entry.key === chosen) ?? tabs[0])?.key;
 
-  // Der Name steht hier, damit die Überschrift schon beim Tippen mitzieht.
+  // Name und Titel stehen hier: Die Überschrift zieht schon beim Tippen mit, und beides übersteht den Wechsel des
+  // Reiters.
+  const task = agentTask(agent);
   const [nameInput, setNameInput] = useState(agent.name);
+  const [titleInput, setTitleInput] = useState(task);
 
   useEffect(() => {
     setNameInput(agent.name);
-  }, [agent.id, agent.name]);
+    setTitleInput(task);
+  }, [agent.id, agent.name, task]);
 
   // Formulare und Texte bleiben schmal, damit man sie gut lesen kann. Listen nutzen die ganze Seite.
   const fullWidth = tab === "general" || tab === "routines" || tab === "goals";
@@ -114,7 +118,7 @@ export function AgentWindow(props: Props) {
       {/* Bei einem anderen Bot beginnt jeder Reiter neu, ohne alte Hinweise und Eingaben. */}
       <div key={agent.id} className={fullWidth ? "flex flex-1 flex-col" : "max-w-[52rem] space-y-8"}>
         {tab === "general" && (
-          <GeneralTab {...props} name={nameInput} onNameChange={setNameInput}>
+          <GeneralTab {...props} name={nameInput} onNameChange={setNameInput} title={titleInput} onTitleChange={setTitleInput}>
             {phoneSections}
           </GeneralTab>
         )}

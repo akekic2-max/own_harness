@@ -19,7 +19,7 @@ export const canStart = (goal: DashboardGoal) => !goal.started && goal.may_start
 export const needsPerson = (goal: DashboardGoal) =>
   !isClosed(goal) && (goal.waiting || canStart(goal) || Boolean(askedBot(goal)));
 
-/** Sort goals by what they need from the person. The list and the summary above it both use this. */
+/** Ordnet die Ziele danach, was sie von der Person brauchen. */
 export function groupGoals(goals: DashboardGoal[]) {
   const open = goals.filter((goal) => !needsPerson(goal) && !isClosed(goal));
   const started = open.filter((goal) => goal.started);

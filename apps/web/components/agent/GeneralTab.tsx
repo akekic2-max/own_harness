@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Agent, AgentPatch, ModelChoice, Provider } from "@/lib/api";
 import { agentTask } from "@/lib/conversations";
 import { figureOf, figureText } from "@/lib/creature";
@@ -13,7 +13,7 @@ import { DeleteButton } from "./DeleteButton";
 import { ImageRow } from "./ImageRow";
 import { StatusText } from "./shared";
 import { useConnectedApps } from "./useConnectedApps";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "../useSubmit";
 
 /** Was das Fenster an diesen Reiter weitergibt. Gespeichert wird außerhalb, damit die Seitenleiste mitzieht. */
 export type GeneralActions = {
@@ -32,15 +32,16 @@ type Props = GeneralActions & {
   providers: Provider[];
   name: string;
   onNameChange: (name: string) => void;
+  title: string;
+  onTitleChange: (title: string) => void;
   /** Die Abschnitte fürs Handy. Sie ersetzen dort die Apps und das Wissen. */
   children?: ReactNode;
 };
 
 /** Name, Aussehen, Apps, Wissen und Modell des Bots, dazu das Löschen. */
 export function GeneralTab(props: Props) {
-  const { agent, providers, name } = props;
+  const { agent, providers, name, title } = props;
   const { t } = useT();
-  const [title, setTitle] = useState(agentTask(agent));
   const { saving, hint, setHint, submit } = useSubmit();
   const apps = useConnectedApps(agent.id);
 
@@ -89,7 +90,7 @@ export function GeneralTab(props: Props) {
           <span className={formLabel}>{t("agent.common.title")}</span>
           <input
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => props.onTitleChange(event.target.value)}
             maxLength={120}
             disabled={!agent.custom}
             className={`disabled:text-fg-muted ${formField}`}

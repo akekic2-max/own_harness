@@ -662,19 +662,22 @@ video,
   --card: var(--inset);
 }
 
-/* Weißes Blatt auch im dunklen Design, denn so kommt eine E-Mail an. */
+/* Dunkle Schrift auf weißem Blatt, auch im dunklen Design. So kommt eine E-Mail an. */
 @utility paper {
-  --sheet: #ffffff;
   --fg: #14161a;
   --fg-muted: #5d626c;
   color: var(--fg);
 }
 
-/* Blatt auf dem Grund der Vorschau. */
+/* Blatt in der Vorschau und der Bibliothek. Es läuft unten bis zum Rand. */
 @utility sheet {
-  border-radius: var(--radius-3xl);
+  border-radius: 1.375rem 1.375rem 0 0;
   background-color: var(--sheet);
-  box-shadow: 0 2px 12px -4px rgb(20 22 26 / 0.1);
+  box-shadow: 0 2px 14px rgb(0 0 0 / 0.08);
+  padding-inline: 1rem;
+  @variant md {
+    padding-inline: 1.5rem;
+  }
 }
 
 /* Listen blenden nacheinander ein. */

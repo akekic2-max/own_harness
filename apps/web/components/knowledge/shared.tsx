@@ -19,14 +19,6 @@ export function documentKind(name: string): DocumentKind | null {
   return null;
 }
 
-export function formatSize(bytes: number, locale: string): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
-}
-
 export function formatDate(value: string, locale: string): string {
   return new Date(value).toLocaleDateString(locale, {
     day: "2-digit",

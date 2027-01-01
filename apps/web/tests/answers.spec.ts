@@ -1,4 +1,4 @@
-import { expect, openApp, send, startGroup, test } from "./support/harness";
+import { expect, openApp, send, startGroup, tabs, test } from "./support/harness";
 
 test("Nach dem Neuladen geht die laufende Antwort weiter", async ({ page, model }) => {
   await openApp(page);
@@ -52,6 +52,8 @@ test("Auch im Gruppenchat geht die laufende Antwort nach dem Neuladen weiter", a
   await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();
   await dialog.getByRole("textbox", { name: "Titel des Gruppenchats" }).fill("Sommeraktion");
   await dialog.getByRole("button", { name: "Erstellen" }).click();
+  // Erst wenn die Gruppe offen ist, geht die Nachricht auch an sie.
+  await expect(tabs(page)).toHaveText(["Sommeraktion"]);
 
   model.willReply("Ich male eine Sonne.");
   const finish = model.pause();

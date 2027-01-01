@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
 import { formatMoment } from "@/lib/dates";
-import { fileParts } from "@/lib/files";
+import { fileParts, formatSize } from "@/lib/files";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
 import { CloseIcon, FileIcon } from "./Icons";
 import { WORK_SIZE, PaneHeader, SidePane } from "./SidePane";
 import { iconBox, iconButton, listRow } from "./ui";
-import { formatSize } from "./knowledge/shared";
 
 type Props = {
   agent: Agent;
@@ -74,7 +73,7 @@ export function AgentPanel(props: Props) {
         </button>
       </PaneHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-6.5">
-        <div className="min-h-full rounded-t-[1.375rem] bg-sheet px-4 py-6 shadow-[0_2px_14px_rgb(0_0_0/0.08)] md:px-6">
+        <div className="sheet min-h-full py-6">
         {libraryError && (
           <p className="mb-2 text-sm text-danger">{libraryError}</p>
         )}

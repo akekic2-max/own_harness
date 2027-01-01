@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { TextField } from "./BrandFields";
-import { useSave } from "./useSave";
+import { useSubmit } from "../useSubmit";
 
 /** So viel nimmt das Backend für alle Regeln zusammen an, samt Überschrift der Datei. */
-const MAX_LENGTH = 49_800;
+const MAX_LENGTH = 50_000 - 200;
 
-/** Edits all rules as one text. */
+/** Alle Regeln als ein Text. */
 export function RulesForm({
   initial,
   onSave,
@@ -20,12 +20,12 @@ export function RulesForm({
 }) {
   const { t } = useT();
   const [text, setText] = useState(initial);
-  const { saving, error, run } = useSave();
+  const { saving, hint, submit } = useSubmit();
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        void run(() => onSave(text));
+        void submit(() => onSave(text));
       }}
       className="space-y-4"
     >
@@ -44,9 +44,9 @@ export function RulesForm({
           {t("knowledge.shared.cancel")}
         </button>
       </div>
-      {error && (
+      {hint && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {hint.text}
         </p>
       )}
     </form>

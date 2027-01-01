@@ -58,6 +58,7 @@ export function ApprovalsWindow(props: Props) {
         key={shown.id}
         approval={shown}
         agent={shownAgent}
+        note={shown.note}
         disabled={props.runs[shown.chat_id]?.state === "running"}
         onDecide={(decision) => props.onDecide(shown, decision)}
         onClose={() => setChosenId(null)}
@@ -89,6 +90,8 @@ export function ApprovalsWindow(props: Props) {
             key={items[0].chat_id}
             items={items}
             agent={props.agents.find((agent) => agent.id === items[0].agent_id)}
+            // Fragt ein Bot aus mehreren Chats, sagt erst der Titel, worum es geht.
+            withTitle={chats.filter(([first]) => first.agent_id === items[0].agent_id).length > 1}
             run={props.runs[items[0].chat_id]}
             previewIds={previewable.map((item) => item.id)}
             shownId={shown?.id ?? null}
@@ -108,6 +111,7 @@ export function ApprovalsWindow(props: Props) {
 function ChatApprovals({
   items,
   agent,
+  withTitle,
   run,
   previewIds,
   shownId,
@@ -117,6 +121,7 @@ function ChatApprovals({
 }: {
   items: PendingApproval[];
   agent: Agent | undefined;
+  withTitle: boolean;
   run: ApprovalRun | undefined;
   /** Diese Anfragen zeigt die Vorschau. In der Liste steht dann nur, worum es geht. */
   previewIds: string[];
@@ -153,7 +158,7 @@ function ChatApprovals({
               key={item.id}
               approval={item}
               agent={agent}
-              name={name}
+              name={withTitle ? `${name}: ${latest.chat_title}` : name}
               current={item.id === shownId}
               onShow={() => onShow(item.id)}
             />

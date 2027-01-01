@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { UploadIcon } from "../Icons";
 import { ActionRow } from "../ActionRow";
 import { StatusText } from "./shared";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "../useSubmit";
 
 type Props = {
   agent: Agent;

@@ -42,6 +42,7 @@ export function RoutineRow(props: Props) {
   return (
     <ListRow
       className="min-h-22!"
+      locked={props.editing}
       icon={
         <span
           className={`w-16 shrink-0 text-[1.625rem] leading-none font-bold md:w-19.5 ${

@@ -21,9 +21,10 @@ type Editing = "text" | "new" | number | null;
 export function RulesPage({ head }: { head: PageHead }) {
   const { t } = useT();
   const { is_admin: canEdit } = useMe();
-  const [version, setVersion] = useState(0);
+  // Was gerade gespeichert wurde. Die nächste Änderung baut darauf auf, ohne auf neues Laden zu warten.
+  const [saved, setSaved] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
-  const { data, error, retry } = useLoaded(api.knowledgeRules, version);
+  const { data, error, retry } = useLoaded(api.knowledgeRules, 0);
 
   if (error || !data) {
     return (
@@ -38,14 +39,15 @@ export function RulesPage({ head }: { head: PageHead }) {
     );
   }
 
-  const { content } = data;
+  const content = saved ?? data.content;
   const body = rulesBody(content);
   // Ohne Liste, etwa bei eigenen Überschriften, lässt sich nur der ganze Text bearbeiten.
   const rules = parseRules(content);
   const close = () => setEditing(null);
   async function save(text: string) {
-    await api.saveKnowledgeRules(withBody(content, text));
-    setVersion((value) => value + 1);
+    const next = withBody(content, text);
+    await api.saveKnowledgeRules(next);
+    setSaved(next);
     close();
   }
   const saveRules = (next: string[]) => save(rulesToBody(next));
@@ -65,7 +67,8 @@ export function RulesPage({ head }: { head: PageHead }) {
     );
   }
 
-  const actions = canEdit && editing !== "text" && (
+  // Solange jemand schreibt, gibt es keinen anderen Weg als „Speichern“ oder „Abbrechen“, damit kein Text verloren geht.
+  const actions = canEdit && editing === null && (
     <>
       <button type="button" onClick={() => setEditing("text")} className="btn-secondary btn-large">
         {t("knowledge.rules.asText")}
@@ -99,7 +102,7 @@ export function RulesPage({ head }: { head: PageHead }) {
             canEdit
               ? {
                   label: t("knowledge.shared.edit"),
-                  onEdit: setEditing,
+                  onEdit: editing === null ? setEditing : undefined,
                   open: typeof editing === "number" ? editing : null,
                   form: typeof editing === "number" && (
                     <RuleForm

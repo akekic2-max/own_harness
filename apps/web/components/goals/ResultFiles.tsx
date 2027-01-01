@@ -13,7 +13,7 @@ const row = `${listRow} w-[calc(100%+1.75rem)] hover:bg-hover`;
 
 export type ResultFile = { name: string; url: string };
 
-/** Finished files as rows. Texts open right here, other files in a new tab. */
+/** Fertige Dateien als Zeilen. Texte öffnen sich gleich hier, andere Dateien in einem neuen Tab. */
 export function ResultFiles({ files }: { files: ResultFile[] }) {
   const { t } = useT();
   const [open, setOpen] = useState<{ name: string; text: string } | null>(null);

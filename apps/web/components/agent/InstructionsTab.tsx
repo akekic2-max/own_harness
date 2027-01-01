@@ -3,7 +3,7 @@ import { api, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { BaseRules } from "../BaseRules";
 import { Section, StatusText } from "./shared";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "../useSubmit";
 
 /** Anweisungen des Bots. Darunter stehen die Grundregeln, die für alle Bots gelten. */
 export function InstructionsTab({ agent }: { agent: Agent }) {

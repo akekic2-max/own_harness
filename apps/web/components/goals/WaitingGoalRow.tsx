@@ -26,7 +26,8 @@ export function WaitingGoalRow({
   if (goal.waiting) {
     return (
       <li>
-        <GoalQuestion goal={goal} onAnswered={onChanged} onOpen={onOpen} />
+        {/* Eine neue Frage beginnt mit leerem Feld, sonst ginge die alte Antwort an sie. */}
+        <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} onOpen={onOpen} />
       </li>
     );
   }

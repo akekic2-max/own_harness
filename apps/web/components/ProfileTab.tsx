@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { StatusText } from "./agent/shared";
-import { useSubmit } from "./agent/useSubmit";
+import { useSubmit } from "./useSubmit";
 import { Field } from "./onboarding/StepCard";
 import { settingsHeading } from "./ui";
 

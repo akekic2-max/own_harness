@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Routine, RoutinePatch, RoutinePayload } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { StatusText, type Hint } from "./shared";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "../useSubmit";
 
 /** Dieselbe Regel prüft auch der Server. Hier kommt die Meldung schon vor dem Absenden. */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;

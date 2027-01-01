@@ -119,7 +119,11 @@ export function PaneHeader(props: {
       {props.figure}
       <div className="min-w-0 flex-1">
         <h2 className={`truncate font-semibold ${props.figure ? "text-xl" : "text-xl md:text-lg"}`}>{props.title}</h2>
-        {props.text && <p className="truncate text-sm text-fg-muted">{props.text}</p>}
+        {props.text && (
+          <p title={props.text} className="truncate text-sm text-fg-muted">
+            {props.text}
+          </p>
+        )}
       </div>
       {props.children}
     </header>

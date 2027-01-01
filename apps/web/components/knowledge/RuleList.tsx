@@ -5,7 +5,7 @@ import { Entry } from "./Entry";
 // Eine kurze Regel steht groß da. Ein ganzer Absatz wäre in dieser Größe zu unruhig.
 const SHORT_RULE = 110;
 
-/** The rules, one line each. With `edit`, a pencil at the end changes that one rule. */
+/** Die Regeln, eine je Zeile. Mit `edit` ändert ein Stift am Ende genau diese Regel. */
 export function RuleList({
   rules,
   edit,
@@ -13,7 +13,8 @@ export function RuleList({
   rules: string[];
   edit?: {
     label: string;
-    onEdit: (index: number) => void;
+    /** Fehlt, solange schon etwas geschrieben wird. */
+    onEdit?: (index: number) => void;
     /** Die Regel, an der gerade geschrieben wird, und ihr Formular. */
     open: number | null;
     form: React.ReactNode;
@@ -37,10 +38,10 @@ export function RuleList({
             >
               <Entry text={rule} />
             </div>
-            {edit && (
+            {edit?.onEdit && (
               <button
                 type="button"
-                onClick={() => edit.onEdit(index)}
+                onClick={() => edit.onEdit?.(index)}
                 aria-label={`${edit.label}: ${rule}`}
                 title={edit.label}
                 className={`text-fg-muted! ${iconButton}`}

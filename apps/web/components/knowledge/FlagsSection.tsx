@@ -9,7 +9,7 @@ import { ListRow } from "../ListRow";
 import { BotIcon } from "./BotIcon";
 import { ListSection } from "./ListSection";
 import { useLoaded } from "./useLoaded";
-import { useSave } from "./useSave";
+import { useSubmit } from "../useSubmit";
 
 /** Die Schlüssel sind die Werte aus der Datenbank und deshalb Deutsch. */
 const KINDS: Record<FlagKind, MessageKey> = {
@@ -28,7 +28,7 @@ const when = (flag: Flag) => flag.resolved_at ?? flag.created_at;
 type Props = { agents: Agent[]; version: number; onChanged: () => void };
 type RowProps = Omit<Props, "version"> & { flag: Flag };
 
-/** What bots found missing or wrong, each as a card at the top of the page. */
+/** Was den Bots fehlt oder sich widerspricht, je eine Karte oben auf der Seite. */
 export function OpenFlags({ version, ...props }: Props) {
   const { t } = useT();
   const open = useLoaded(loadOpen, version);
@@ -160,14 +160,14 @@ function Details({ entries }: { entries: Detail[] }) {
 /** Verwirft eine offene Meldung oder öffnet eine verworfene wieder. */
 function FlagAction({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
   const { t } = useT();
-  const { saving, error, run } = useSave();
+  const { saving, hint, submit } = useSubmit();
   const isOpen = flag.status === "offen";
   return (
     <>
       <button
         type="button"
         onClick={() =>
-          void run(async () => {
+          void submit(async () => {
             await api.updateFlag(flag.id, isOpen ? "verworfen" : "offen");
             onChanged();
           })
@@ -177,9 +177,9 @@ function FlagAction({ flag, onChanged }: { flag: Flag; onChanged: () => void }) 
       >
         {t(isOpen ? "knowledge.flags.dismiss" : "knowledge.flags.reopen")}
       </button>
-      {error && (
+      {hint && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {hint.text}
         </p>
       )}
     </>

@@ -5,7 +5,7 @@ import { api, type Agent, type CatalogTool, type SlackMembership } from "@/lib/a
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { JoinSlack } from "./JoinSlack";
-import { AppIcon } from "./ToolsView";
+import { AppIcon } from "./AppIcon";
 import { listRow } from "./ui";
 
 const CHECK_MS = 3000;

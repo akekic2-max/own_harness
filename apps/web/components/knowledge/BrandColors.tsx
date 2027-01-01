@@ -48,7 +48,7 @@ function useCopyColor(color: BrandColor) {
   };
 }
 
-/** Colours with a role of their own share one wide band, gradient and other colours are dots below. */
+/** Farben mit eigener Aufgabe teilen sich ein breites Band, Verläufe und andere Farben sind Punkte darunter. */
 export function BrandColors({ colors }: { colors: BrandColor[] }) {
   const withRole = colors.filter((color) => color.role && !GRADIENT_ROLES.includes(color.role));
   const main = withRole.length > 0 ? withRole : colors;

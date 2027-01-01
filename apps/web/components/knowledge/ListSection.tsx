@@ -5,7 +5,7 @@ import { useT } from "@/lib/i18n";
 import { listHeading } from "../ui";
 import { ErrorCard } from "./shared";
 
-/** A list in the knowledge window that starts short. Loading, errors and "nothing here" look the same everywhere. */
+/** Eine Liste im Fenster „Wissen“, die kurz beginnt. Laden, Fehler und „nichts da“ sehen überall gleich aus. */
 export function ListSection<Item>({
   title,
   items,

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { listRow } from "./ui";
 
-/** One row: a title and, if needed, one line about it. A click opens the rest right below. */
+/** Eine Zeile mit Titel und höchstens einem Satz dazu. Ein Klick klappt den Rest darunter auf. */
 export function ListRow({
   icon,
   title,
@@ -11,6 +11,7 @@ export function ListRow({
   meta,
   action,
   startOpen = false,
+  locked = false,
   className = "",
   children,
 }: {
@@ -21,8 +22,10 @@ export function ListRow({
   /** Ein eigener Knopf am Ende der Zeile. */
   action?: ReactNode;
   startOpen?: boolean;
+  /** Bleibt offen, etwa solange jemand darin schreibt. */
+  locked?: boolean;
   className?: string;
-  /** Built only while the row is open. */
+  /** Wird erst gebaut, wenn die Zeile offen ist. */
   children: () => ReactNode;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -32,7 +35,7 @@ export function ListRow({
         {/* Anklicken lässt sich die ganze Zeile. Nur der Knopf am Ende liegt darüber. */}
         <button
           type="button"
-          onClick={() => setOpen(!open)}
+          onClick={() => !locked && setOpen(!open)}
           aria-expanded={open}
           className="-mx-3.5 -my-2.5 flex min-w-0 flex-1 items-center gap-4 rounded-2xl px-3.5 py-2.5 text-left"
         >

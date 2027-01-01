@@ -314,7 +314,7 @@ Bereiche:
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
   erkannt und unter `~/.marketing-harness/wissen/markenprofil.json` sowie `markenprofil.md`
   gespeichert. Alles steht auf einer Seite; „Neu auslesen“ aktualisiert das Profil, ebenso jeder
-  Upload und jedes Löschen. Über „Ändern“ passt der Admin jeden Abschnitt selbst an. Diese Angaben
+  Upload und jedes Löschen. Über den Stift passt der Admin jeden Abschnitt selbst an, fehlende ergänzt er über die Knöpfe mit dem Plus. Diese Angaben
   liegen in `markenprofil-aenderungen.json` und bleiben beim Neu-Auslesen erhalten; „Wieder aus den
   Dokumenten“ verwirft sie. Jeder Agent liest `markenprofil.md` als Gedächtnis.
 - **Regeln:** feste Vorgaben für jedes Gespräch, gespeichert in
@@ -327,7 +327,7 @@ Bereiche:
 - **Gelerntes:** Was aus Chats gelernt wurde, eine Zeile je Thema mit dem Bot, von dem es kommt.
   Aufgeklappt steht dort der Inhalt und für den Admin der Verlauf mit „Rückgängig“. Den Bot nennt der
   Curator in seinem Protokoll als `Bot <Name> (<bot-id>)`; fehlt die Angabe, bleibt er weg. Der Admin
-  sieht darunter, was den Bots fehlt oder sich widerspricht, und die tägliche Prüfung durch den Curator.
+  sieht dort, was den Bots fehlt oder sich widerspricht, und die tägliche Prüfung durch den Curator.
 
 Jeder Agent liest zusätzlich die Unternehmensregeln und alle Dokumente unter `/wissen/` sowie sein
 eigenes Gedächtnis unter `/memories/user/AGENTS.md`. Das Gedächtnis eines Agents setzt du in den
@@ -489,10 +489,10 @@ zu machen. Eine gestaltete E-Mail siehst du so, wie sie ankommt. Bilder aus dem 
 der Absender beim Ansehen nichts erfährt. Du hast vier Möglichkeiten:
 
 - **Erlauben:** Die Aktion läuft wie vorgeschlagen.
-- **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
+- **Ändern:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
   Agent erfährt, was du geändert hast.
 - **Ablehnen:** Die Aktion läuft nicht, und der Agent versucht es nicht erneut.
-- **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
+- **Antworten** (im Menü mit den drei Punkten): Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
   Beispiel mit einem neuen Vorschlag.
 
 „Freigaben“ in der Spalte links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
@@ -503,7 +503,7 @@ schließt. Die App selbst muss offen bleiben, bis er fertig ist.
 - **Ohne Karte** laufen Tools, die der MCP-Server als nur lesend markiert (`readOnlyHint`), sowie die
   Tools, die in `mcp_catalog.json` unter `no_approval` stehen (derzeit nur die Bilderzeugung von
   Magnific). Fehlt die Markierung, fragt der Agent vorsichtshalber.
-- **Immer** erlaubt genau diese Aktion für genau diesen Agent dauerhaft. Die Liste steht unter „Apps
+- **Immer erlauben** (im selben Menü) erlaubt genau diese Aktion für genau diesen Agent dauerhaft. Die Liste steht unter „Apps
   verbinden“ bei der jeweiligen App; ein Klick auf den Eintrag lässt den Agent wieder nachfragen.
   Beim Trennen der App wird sie gelöscht.
 - **Neue Nachricht statt Entscheidung:** Offene Karten verfallen, nichts davon wird ausgeführt.

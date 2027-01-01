@@ -6,12 +6,13 @@ import { signIn } from "@/lib/appLogin";
 import { fileUrl } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
+import { AppIcon } from "./AppIcon";
 import { Avatar } from "./Avatar";
 import { KeyForm } from "./onboarding/KeyForm";
 import { OwnAppForm } from "./OwnAppForm";
 import { PageTitle } from "./PageTitle";
 import { SlackMember } from "./SlackMember";
-import { formField, iconBox, listHeading, listRow, twoColumns } from "./ui";
+import { formField, listHeading, listRow, twoColumns } from "./ui";
 
 /**
  * Apps eines Bots verbinden und trennen. Die Liste kommt vom Server aus mcp_catalog.json, hier
@@ -312,26 +313,6 @@ function AppCard(props: {
         </div>
       )}
     </div>
-  );
-}
-
-/** Das Logo der App im grauen Feld. Lässt es sich nicht laden, steht der Anfangsbuchstabe da. */
-export function AppIcon({ name, src }: { name: string; src?: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span aria-hidden className={iconBox}>
-      {src && !failed ? (
-        // Viele Logos sind dunkel und durchsichtig. Im dunklen Design brauchen sie einen hellen Grund.
-        <img
-          src={src}
-          alt=""
-          onError={() => setFailed(true)}
-          className="h-6.5 w-6.5 rounded-md object-contain dark:bg-white dark:p-0.5"
-        />
-      ) : (
-        name.charAt(0)
-      )}
-    </span>
   );
 }
 

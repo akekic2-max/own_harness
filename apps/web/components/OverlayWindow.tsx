@@ -79,18 +79,6 @@ export function OverlayWindow({
       }`}
     >
       <div className="relative flex min-w-0 flex-1 flex-col lg:min-w-(--chat-min-width)">
-        {!phone && closable && (
-          <button
-            ref={closeButton}
-            type="button"
-            onClick={onClose}
-            aria-label={t("common.close")}
-            title={t("common.close")}
-            className={windowCloseButton}
-          >
-            <CloseIcon className="h-5 w-5" />
-          </button>
-        )}
         {phone && !main && (
           <div className="flex shrink-0 items-center gap-1 py-2 pr-3 pl-1">
             <button
@@ -108,8 +96,21 @@ export function OverlayWindow({
         <div ref={scroller} className="flex-1 overflow-y-auto">
           {/* Mindestens so hoch wie das Fenster, damit eine Leiste am Ende der Seite ganz unten steht. */}
           <div
-            className={`mx-auto flex min-h-full w-full max-w-[80rem] flex-col px-5 pt-4 pb-16 md:pt-8 md:pb-6 ${padding}`}
+            className={`mx-auto relative flex min-h-full w-full max-w-[80rem] flex-col px-5 pt-4 pb-16 md:pt-8 md:pb-6 ${padding}`}
           >
+            {/* Das Kreuz scrollt mit dem Titel weg, sonst läge es über den Knöpfen der Seite. */}
+            {!phone && closable && (
+              <button
+                ref={closeButton}
+                type="button"
+                onClick={onClose}
+                aria-label={t("common.close")}
+                title={t("common.close")}
+                className={windowCloseButton}
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            )}
             {children}
           </div>
         </div>

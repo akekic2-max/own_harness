@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { formField } from "../ui";
-import { useSave } from "./useSave";
+import { useSubmit } from "../useSubmit";
 
-/** Writes one rule: a new one, or the one in this line. */
+/** Schreibt eine Regel: eine neue oder die in dieser Zeile. */
 export function RuleForm({
   initial,
   onSave,
@@ -20,8 +20,8 @@ export function RuleForm({
 }) {
   const { t } = useT();
   const [rule, setRule] = useState(initial);
-  const { saving, error, run } = useSave();
-  const save = () => rule.trim() && run(() => onSave(rule.trim()));
+  const { saving, hint, submit } = useSubmit();
+  const save = () => rule.trim() && submit(() => onSave(rule.trim()));
 
   return (
     <form
@@ -57,7 +57,10 @@ export function RuleForm({
         {onDelete && (
           <button
             type="button"
-            onClick={() => void run(onDelete)}
+            onClick={() => {
+              // Eine Regel gilt für alle Bots, darum geht sie nicht mit einem einzigen Klick weg.
+              if (window.confirm(t("knowledge.rules.deleteConfirm", { rule: initial }))) void submit(onDelete);
+            }}
             disabled={saving}
             className="btn-quiet ml-auto text-danger!"
           >
@@ -65,9 +68,9 @@ export function RuleForm({
           </button>
         )}
       </div>
-      {error && (
+      {hint && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {hint.text}
         </p>
       )}
     </form>

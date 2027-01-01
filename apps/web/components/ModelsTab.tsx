@@ -135,7 +135,7 @@ function ProviderRow({ provider, onChanged }: { provider: Provider; onChanged: (
   );
 }
 
-/** Renders `code` spans written with backticks in a text. */
+/** Zeigt Stellen in `Backticks` als Code, etwa einen Befehl. */
 function CodeSpans({ text }: { text: string }) {
   const parts = text.split("`");
   return (

@@ -3,7 +3,7 @@ import { api, type Agent } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { Section, StatusText } from "./shared";
-import { useSubmit } from "./useSubmit";
+import { useSubmit } from "../useSubmit";
 
 /** Was sich der Bot über seine Person gemerkt hat. Man kann es ändern oder leeren. */
 export function MemoryTab({ agent }: { agent: Agent }) {

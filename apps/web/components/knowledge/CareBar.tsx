@@ -13,14 +13,16 @@ const TIMES = Array.from(
   (_, index) => `${String(Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`,
 );
 
-/** The daily check in one bar at the end of the page: how it went last time and when it runs. */
+/** Die tägliche Prüfung in einer Leiste am Ende der Seite: wie sie zuletzt lief und wann sie läuft. */
 export function CareBar({ curator, error, saving, load, save }: ReturnType<typeof useCurator>) {
   const { t, locale } = useT();
   const last = curator?.last_run;
   const failed = last?.status === "error" && !curator?.running;
 
   function state(): string {
-    if (curator?.running) return t("knowledge.curator.running");
+    // Ohne Antwort vom Server steht hier nichts Falsches. Warum sie fehlt, sagt die Zeile darunter.
+    if (!curator) return error ? "" : t("knowledge.shared.loading");
+    if (curator.running) return t("knowledge.curator.running");
     if (!last) return t("knowledge.curator.noRun");
     return t(failed ? "knowledge.curator.lastFailed" : "knowledge.curator.lastRun", {
       day: dayWord(last.started_at, locale) ?? formatDay(last.started_at, locale),

@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { api, type KnowledgeDocument } from "@/lib/api";
 import { formatDay } from "@/lib/dates";
-import { fileParts } from "@/lib/files";
+import { fileParts, formatSize } from "@/lib/files";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { EmptyHint } from "../EmptyHint";
@@ -12,7 +12,7 @@ import { FileIcon, UploadIcon } from "../Icons";
 import { iconBox } from "../ui";
 import { DocumentFilters } from "./DocumentFilters";
 import { ListSection } from "./ListSection";
-import { documentKind, formatSize, type PageHead } from "./shared";
+import { documentKind, type PageHead } from "./shared";
 import type { KnowledgeDocumentsState, UploadTask } from "./useKnowledgeDocuments";
 import { useLoaded } from "./useLoaded";
 
@@ -70,7 +70,7 @@ export function DocumentsPage({ head, docs }: { head: PageHead; docs: KnowledgeD
         <EmptyHint title={t("knowledge.documents.emptyTitle")} text={t("knowledge.documents.empty")} />
       ) : (
         <>
-          <DocumentFilters docs={docs} withTypes={count >= FILTER_FROM} />
+          <DocumentFilters docs={docs} withTypes={count >= FILTER_FROM || docs.docFilter !== "all"} />
           <ListSection
             items={documents && docs.filteredDocuments}
             error={docs.documentsError}

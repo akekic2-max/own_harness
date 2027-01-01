@@ -12,6 +12,7 @@ import { CloseIcon, PaperclipIcon, PlusIcon, SendIcon, StopIcon } from "./Icons"
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
 import { iconButton } from "./ui";
+import { RoundButton } from "./RoundButton";
 
 type Props = {
   /** Unter diesem Namen bleibt die angefangene Nachricht liegen. */
@@ -214,26 +215,4 @@ export function Composer(props: Props) {
 /** Was gerade zu melden ist, etwa eine zu große Datei. Womit man sendet, steht am Knopf. */
 export function ComposerHint({ text }: { text: string | null }) {
   return text && <p className="mt-2 text-center text-sm text-fg-muted">{text}</p>;
-}
-
-/** Runder Knopf für Senden und Stoppen. */
-function RoundButton(props: {
-  label: string;
-  /** Was beim Darüberfahren steht, sonst der Name. */
-  title?: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={props.onClick}
-      disabled={props.disabled}
-      aria-label={props.label}
-      title={props.title ?? props.label}
-      className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-send-off disabled:text-fg-muted [&>svg]:size-5"
-    >
-      {props.children}
-    </button>
-  );
 }
