@@ -14,8 +14,7 @@ const de = {
 
   "add.found": "In deinem Tailscale-Netz gefunden",
   "add.searching": "Sucht in deinem Tailscale-Netz …",
-  "add.none": "Kein anderer PC gefunden. Ist die Harness dort gestartet und der Code schon zu sehen?",
-  "add.again": "Erneut suchen",
+  "add.none": "Noch kein anderer PC gefunden. Sobald dort der Code zu sehen ist, erscheint er hier.",
   "add.code": "Code vom anderen PC",
   "add.codeHint": "Öffne am anderen PC „Einstellungen“, dann „Geräte“ und klick auf „Code anzeigen“. Du brauchst ihn nur dieses eine Mal.",
   "add.name": "Name",
@@ -57,8 +56,7 @@ const en: Record<keyof typeof de, string> = {
 
   "add.found": "Found in your Tailscale network",
   "add.searching": "Looking in your Tailscale network …",
-  "add.none": "No other PC found. Is the harness running there and is the code already showing?",
-  "add.again": "Search again",
+  "add.none": "No other PC found yet. It appears here as soon as the code is showing there.",
   "add.code": "Code from the other PC",
   "add.codeHint": "On the other PC open “Settings”, then “Devices”, and click “Show code”. You only need it this once.",
   "add.name": "Name",

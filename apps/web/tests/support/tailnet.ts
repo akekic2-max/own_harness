@@ -19,11 +19,13 @@ export class Tailnet {
   readonly env = {
     PATH: `${path.join(__dirname, "bin")}${path.delimiter}${process.env.PATH}`,
     FAKE_TAILSCALE_FILE: this.file,
+    // Damit traut der Agent dem Zertifikat dieses Netzes.
+    SSL_CERT_FILE: path.join(this.folder, "cert.pem"),
   };
 
   async start() {
     const [key, cert] = ["key.pem", "cert.pem"].map((name) => path.join(this.folder, name));
-    const subject = ["-subj", "/CN=localhost", "-days", "2"];
+    const subject = ["-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-days", "2"];
     const args = ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, ...subject];
     execFileSync("openssl", args, { stdio: "ignore" });
     this.server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (incoming, outgoing) => {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, type AgentError, type NearbyPc } from "@/lib/api";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api, type NearbyPc } from "@/lib/api";
 import { agentUrl, isUnreachable } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { addPc, switchTo } from "@/lib/pcs";
@@ -9,6 +9,8 @@ import { CheckIcon, CloseIcon, PcIcon } from "../Icons";
 import { Field } from "../onboarding/StepCard";
 import { choiceCard, dialogBackdrop, iconButton } from "../ui";
 import { DigitField } from "./DigitField";
+
+const SEARCH_MS = 3000;
 
 /**
  * Nimmt einen weiteren PC auf: aus den gefundenen wählen, den kurzen Code eintippen, fertig. Danach sind gleich
@@ -106,38 +108,37 @@ export function AddPcDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Die PCs, auf denen gerade eine Harness antwortet. Der erste ist schon gewählt. */
+/**
+ * Die PCs, auf denen gerade eine Harness antwortet. Der erste ist schon gewählt. Der andere PC ist erst zu finden,
+ * wenn dort der Code zu sehen ist, darum sucht die App weiter, bis sie einen hat.
+ */
 function NearbyPcs({ picked, onPick }: { picked: NearbyPc | null; onPick: (pc: NearbyPc) => void }) {
   const { t } = useT();
-  const [found, setFound] = useState<NearbyPc[] | null>(null);
-  const [problem, setProblem] = useState<AgentError | null>(null);
+  const [found, setFound] = useState<NearbyPc[]>([]);
+  const [note, setNote] = useState(() => t("pcs.add.searching"));
 
-  const search = useCallback(async () => {
-    setFound(null);
-    setProblem(null);
-    try {
-      const pcs = await api.nearbyPcs();
-      setFound(pcs);
-      if (pcs[0]) onPick(pcs[0]);
-    } catch (failure) {
-      setProblem(failure as AgentError);
-      setFound([]);
-    }
-  }, [onPick]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const search = async () => {
+      const result = await api.nearbyPcs().catch((failure: Error) => failure);
+      if (stopped) return;
+      if (Array.isArray(result) && result[0]) {
+        setFound(result);
+        onPick(result[0]);
+        return;
+      }
+      setNote(Array.isArray(result) ? t("pcs.add.none") : result.message);
+      timer = setTimeout(search, SEARCH_MS);
+    };
+    void search();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [onPick, t]);
 
-  useEffect(() => void search(), [search]);
-
-  if (!found) return <Note>{t("pcs.add.searching")}</Note>;
-  if (!found.length) {
-    return (
-      <div className="space-y-3">
-        <Note>{problem?.message ?? t("pcs.add.none")}</Note>
-        <button type="button" className="btn-secondary" onClick={() => void search()}>
-          {t("pcs.add.again")}
-        </button>
-      </div>
-    );
-  }
+  if (!found.length) return <p role="status" className="text-sm text-fg-muted">{note}</p>;
   return (
     <div>
       <p className="mb-2 text-sm font-medium">{t("pcs.add.found")}</p>
@@ -159,7 +160,3 @@ function NearbyPcs({ picked, onPick }: { picked: NearbyPc | null; onPick: (pc: N
     </div>
   );
 }
-
-const Note = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="text-sm text-fg-muted">{children}</p>
-);

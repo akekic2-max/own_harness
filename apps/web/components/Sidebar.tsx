@@ -78,17 +78,19 @@ export function Sidebar(props: Props) {
           )}
         </nav>
       </div>
-      <footer className="hidden items-center justify-between gap-2 py-3 md:flex">
+      <footer className="hidden items-center justify-between gap-1 py-3 md:flex">
         <AccountMenu name={owner} subline={pc} label={t("pcs.menu", { name: owner, pc })}>
           <PcSection onAdd={() => setAddingPc(true)} />
         </AccountMenu>
         <button
           type="button"
           onClick={props.onOpenSettings}
-          className="flex h-10 shrink-0 items-center gap-2 rounded-full px-3 text-base font-medium hover:bg-hover"
+          aria-label={t("common.settings.title")}
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-base font-medium hover:bg-hover"
         >
           <SettingsIcon className="h-5 w-5" />
-          {t("common.settings.title")}
+          {/* In schmalen Fenstern bliebe sonst kein Platz für den Namen und den PC. */}
+          <span className="hidden lg:inline">{t("common.settings.title")}</span>
         </button>
       </footer>
       {addingPc && <AddPcDialog onClose={() => setAddingPc(false)} />}

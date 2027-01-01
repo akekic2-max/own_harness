@@ -24,7 +24,9 @@ const savePcs = (pcs: Pc[]) => localStorage.setItem(KEY, JSON.stringify(pcs));
  */
 export function listPcs(): Pc[] {
   const now = connection();
-  const own: Pc = { name: "", url: ownUrl(), code: "", fileToken: "" };
+  // Über Tailscale geöffnet, etwa auf einem Tablet, gehört die Seite fest zu dem PC in der Adresse.
+  const ownName = isOpenedRemotely() ? window.location.hostname.split(".")[0] : "";
+  const own: Pc = { name: ownName, url: ownUrl(), code: "", fileToken: "" };
   const known = savedPcs();
   const all = known.some((pc) => pc.url === own.url) ? known : [own, ...known];
   if (!all.some((pc) => pc.url === now.url)) all.push({ ...now, name: new URL(now.url).hostname });
@@ -33,13 +35,13 @@ export function listPcs(): Pc[] {
     .sort((a, b) => Number(isThisPc(b)) - Number(isThisPc(a)));
 }
 
-export const isThisPc = (pc: { url: string }) => pc.url === ownUrl();
+export const isThisPc = (pc: { url: string }) => !isOpenedRemotely() && pc.url === ownUrl();
 
 /** Der PC, dessen Bots gerade zu sehen sind. */
 export const currentPc = () => listPcs().find((pc) => pc.url === connection().url)!;
 
 /** Ob die Bots auf einem anderen Gerät laufen als dem, an dem man sitzt. */
-export const isAgentElsewhere = () => isOpenedRemotely() || !isThisPc(connection());
+export const isAgentElsewhere = () => !isThisPc(connection());
 
 // Geladen wird neu, damit von den Bots und Chats des bisherigen PCs nichts übrig bleibt.
 /** Zeigt ab jetzt die Bots von diesem PC. */
