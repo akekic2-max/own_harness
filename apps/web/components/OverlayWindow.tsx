@@ -9,12 +9,14 @@ import { chatSurface, iconButton, windowCloseButton } from "./ui";
 
 /**
  * Ein Bereich wie Ziele oder Wissen. Er liegt wie der Chat neben der Liste, so bleibt der Wechsel ein Klick.
- * Die Tabs sind solange ausgeblendet. Auf dem Handy füllt er den Bildschirm.
+ * Die Tabs sind solange ausgeblendet. Auf dem Handy füllt er den Bildschirm. Man verlässt ihn über die Spalte
+ * links oder mit Escape, ein Kreuz hat nur, was über einem Chat aufging (`closable`).
  */
 export function OverlayWindow({
   label,
   onClose,
-  width = "max-w-[64rem]",
+  closable = false,
+  padding = "md:px-11",
   scrollKey,
   aside,
   heading,
@@ -23,7 +25,9 @@ export function OverlayWindow({
 }: {
   label: string;
   onClose: () => void;
-  width?: string;
+  closable?: boolean;
+  /** Der Rand links und rechts vom Inhalt. */
+  padding?: string;
   /** Scrolls back to the top whenever this value changes. */
   scrollKey?: string;
   /** Steht rechts neben dem Inhalt, zum Beispiel eine Vorschau. */
@@ -48,7 +52,7 @@ export function OverlayWindow({
   // Escape schließt das Fenster; danach liegt der Fokus wieder dort, wo er vorher war.
   // Liegt noch ein Dialog darüber, gilt Escape nur ihm.
   useEffect(() => {
-    if (!dialog.current?.contains(document.activeElement)) closeButton.current?.focus();
+    if (!dialog.current?.contains(document.activeElement)) (closeButton.current ?? dialog.current)?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || document.querySelector('[aria-modal="true"]')) return;
       closeRef.current();
@@ -68,13 +72,14 @@ export function OverlayWindow({
     <div
       ref={dialog}
       role="dialog"
+      tabIndex={-1}
       aria-label={label}
-      className={`fixed inset-0 flex animate-fade pt-(--top-gap) text-fg md:top-(--tabs-height) md:right-(--frame-gap) md:bottom-(--frame-gap) md:left-(--sidebar-width) md:z-10 md:pt-0 ${chatSurface} ${
+      className={`fixed inset-0 flex animate-fade pt-(--top-gap) text-fg outline-none md:top-(--tabs-height) md:right-(--frame-gap) md:bottom-(--frame-gap) md:left-(--sidebar-width) md:z-10 md:pt-0 ${chatSurface} ${
         main ? "z-30 max-md:bg-chrome max-md:pb-(--bottom-bar-height)" : "z-40"
       }`}
     >
       <div className="relative flex min-w-0 flex-1 flex-col lg:min-w-(--chat-min-width)">
-        {!phone && (
+        {!phone && closable && (
           <button
             ref={closeButton}
             type="button"
@@ -101,7 +106,12 @@ export function OverlayWindow({
           </div>
         )}
         <div ref={scroller} className="flex-1 overflow-y-auto">
-          <div className={`mx-auto w-full ${width} px-5 pt-4 pb-16 md:pt-8 md:pr-20 md:pl-11`}>{children}</div>
+          {/* Mindestens so hoch wie das Fenster, damit eine Leiste am Ende der Seite ganz unten steht. */}
+          <div
+            className={`mx-auto flex min-h-full w-full max-w-[80rem] flex-col px-5 pt-4 pb-16 md:pt-8 md:pb-6 ${padding}`}
+          >
+            {children}
+          </div>
         </div>
       </div>
       {aside}

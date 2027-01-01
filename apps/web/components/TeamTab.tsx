@@ -5,6 +5,7 @@ import { api, type SharedBot, type TeamPerson } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { connection } from "@/lib/connection";
 import { Field } from "./onboarding/StepCard";
+import { settingsHeading } from "./ui";
 
 /** The admin invites people and shares single bots with them. */
 export function TeamTab() {
@@ -47,7 +48,7 @@ export function TeamTab() {
   return (
     <div className="space-y-8">
       <section>
-        <h3 className="text-lg font-semibold">{t("onboarding.team.people")}</h3>
+        <h3 className={settingsHeading}>{t("onboarding.team.people")}</h3>
         <p className="mt-1 text-sm text-fg-muted">{t("onboarding.team.peopleText")}</p>
         <form onSubmit={addPerson} className="mt-4 flex items-end gap-2">
           <Field label={t("onboarding.team.name")} value={name} onChange={setName} />
@@ -97,7 +98,7 @@ export function TeamTab() {
       </section>
       {people.length > 0 && (
         <section>
-          <h3 className="text-lg font-semibold">{t("onboarding.team.bots")}</h3>
+          <h3 className={settingsHeading}>{t("onboarding.team.bots")}</h3>
           <p className="mt-1 text-sm text-fg-muted">{t("onboarding.team.botsText")}</p>
           <ul className="mt-4 space-y-2">
             {bots.map((bot) => (

@@ -7,7 +7,7 @@ const de = {
   "next": "Weiter",
   "done": "Los geht’s",
   "restart": "Tour starten",
-  "restart.hint": "Erklärt noch einmal kurz Ziele, Freigaben und Wissen.",
+  "restart.title": "Tour durch die App",
   "example": "Beispiel",
 
   "goals.title": "Ziele",
@@ -39,7 +39,7 @@ const en: Record<keyof typeof de, string> = {
   "next": "Next",
   "done": "Let’s go",
   "restart": "Start tour",
-  "restart.hint": "Briefly explains goals, approvals and knowledge again.",
+  "restart.title": "Tour of the app",
   "example": "Example",
 
   "goals.title": "Goals",

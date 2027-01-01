@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Agent, Provider } from "@/lib/api";
 import { agentTask } from "@/lib/conversations";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { useMe } from "@/lib/me";
 import { HANDHELD, useMediaQuery } from "@/lib/useMediaQuery";
 import { Avatar } from "./Avatar";
 import { LockIcon } from "./Icons";
@@ -41,6 +42,7 @@ const TABS: { key: Tab; labelKey: MessageKey }[] = [
 export function AgentWindow(props: Props) {
   const { agent, onClose } = props;
   const { t, language } = useT();
+  const me = useMe();
   // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
   const handheld = useMediaQuery(HANDHELD);
   const tabs = (agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals")).filter(
@@ -56,6 +58,9 @@ export function AgentWindow(props: Props) {
     setNameInput(agent.name);
   }, [agent.id, agent.name]);
 
+  // Formulare und Texte bleiben schmal, damit man sie gut lesen kann. Listen nutzen die ganze Seite.
+  const fullWidth = tab === "general" || tab === "routines" || tab === "goals";
+
   const phoneSections = (
     <PhoneSections agent={agent} onOpenLibrary={props.onOpenLibrary} onOpenTools={props.onOpenTools} />
   );
@@ -64,9 +69,10 @@ export function AgentWindow(props: Props) {
     <OverlayWindow
       label={t("agent.window.editLabel")}
       onClose={onClose}
+      closable
       heading={
         <div className="flex min-w-0 items-center gap-3.5 px-2">
-          <Avatar agent={agent} size="list" />
+          <Avatar agent={agent} size={44} />
           <div className="min-w-0">
             <h1 className="truncate text-lg leading-tight font-semibold">{nameInput || agent.name}</h1>
             <p className="truncate text-sm text-fg-muted">{agentTask(agent)}</p>
@@ -75,13 +81,15 @@ export function AgentWindow(props: Props) {
       }
     >
       {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Bild sofort. */}
-      <header className="hidden items-center gap-5 md:flex">
-        <Avatar agent={agent} size="xl" />
+      <header className="mb-4.5 hidden items-center gap-4 pr-14 md:flex">
+        <Avatar agent={agent} size={72} />
         <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-bold">{nameInput || agent.name}</h1>
-          <p className="mt-1 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
-          {agent.owned && (
-            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-fg-muted">
+          <h1 className="truncate text-3xl font-bold">
+            {t("agent.window.edit", { name: nameInput || agent.name })}
+          </h1>
+          {/* Nur auf einem gemeinsamen Server kann es auch Bots geben, die andere sehen. */}
+          {me.team && agent.owned && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-fg-muted">
               <LockIcon className="h-3.5 w-3.5" />
               {t("agent.window.private")}
             </p>
@@ -89,14 +97,14 @@ export function AgentWindow(props: Props) {
         </div>
       </header>
 
-      <div className={`md:mt-6 ${pillTabs}`}>
+      <div className={`mb-6 md:-ml-1 md:gap-0.5 ${pillTabs}`}>
         {tabs.map((entry) => (
           <button
             key={entry.key}
             type="button"
             onClick={() => setChosen(entry.key)}
             aria-current={tab === entry.key ? "page" : undefined}
-            className={pillTab}
+            className={`md:px-3.5 ${pillTab}`}
           >
             {t(entry.labelKey)}
           </button>
@@ -104,7 +112,7 @@ export function AgentWindow(props: Props) {
       </div>
 
       {/* Bei einem anderen Bot beginnt jeder Reiter neu, ohne alte Hinweise und Eingaben. */}
-      <div key={agent.id} className="mt-6 max-w-[52rem] space-y-8">
+      <div key={agent.id} className={fullWidth ? "flex flex-1 flex-col" : "max-w-[52rem] space-y-8"}>
         {tab === "general" && (
           <GeneralTab {...props} name={nameInput} onNameChange={setNameInput}>
             {phoneSections}
@@ -115,7 +123,7 @@ export function AgentWindow(props: Props) {
         {tab === "memory" && <MemoryTab agent={agent} />}
         {tab === "goals" && <GoalsView agents={[agent]} only={agent.id} />}
         {/* Bei einer anderen Sprache schließen sich offene Formulare, damit keine alte Meldung stehen bleibt. */}
-        {tab === "routines" && <RoutinesTab key={language} agentId={agent.id} />}
+        {tab === "routines" && <RoutinesTab key={language} agent={agent} />}
         {tab === "skills" && <SkillsTab agent={agent} />}
       </div>
     </OverlayWindow>

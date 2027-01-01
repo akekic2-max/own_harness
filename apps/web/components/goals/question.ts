@@ -31,9 +31,3 @@ export function parseQuestion(text: string): Question {
   if (tail) items[items.length - 1] = tail[1].replace(/\.$/, "");
   return { intro: parts[0].trim(), items, outro: tail ? tail[2] : "" };
 }
-
-/** The question in one line for the overview, without list markers. */
-export function questionLine(text: string): string {
-  const { intro, items, outro } = parseQuestion(text);
-  return [intro, ...items, outro].filter(Boolean).join(" · ");
-}

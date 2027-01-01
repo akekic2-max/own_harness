@@ -3,15 +3,17 @@
 import { useState, type ReactNode } from "react";
 import type { BrandChanges, BrandField, BrandValues } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { PlusIcon } from "../Icons";
 import { EditButton } from "./shared";
 
 /**
  * One part of the brand page: shows its content and turns into a form when someone edits it.
- * Without content it is only there for people who can fill it.
+ * Without content it is just a button for people who can fill it.
  */
 export function BrandSection({
   title,
-  plainTitle,
+  quiet = false,
+  hideTitle = false,
   fields,
   values,
   edited,
@@ -21,8 +23,10 @@ export function BrandSection({
   children,
 }: {
   title: string;
-  /** Replaces the small heading while reading. */
-  plainTitle?: ReactNode;
+  /** Kleine graue Überschrift, wenn der Inhalt selbst groß dasteht. */
+  quiet?: boolean;
+  /** Der Inhalt spricht für sich. Vorgelesen wird die Überschrift trotzdem. */
+  hideTitle?: boolean;
   fields: BrandField[];
   values: BrandValues;
   edited: BrandField[];
@@ -67,8 +71,8 @@ export function BrandSection({
 
   if (draft) {
     return (
-      <form onSubmit={save} className="space-y-4">
-        <h3 className="text-base font-semibold">{title}</h3>
+      <form onSubmit={save} className="w-full space-y-4">
+        <h3 className="text-lg font-semibold">{title}</h3>
         {form(draft, (patch) => setDraft({ ...draft, ...patch }))}
         <div className="flex flex-wrap items-center gap-2">
           <button type="submit" disabled={saving} className="btn-primary">
@@ -97,26 +101,30 @@ export function BrandSection({
     );
   }
 
-  if (!hasContent(children) && !canEdit && !plainTitle) return null;
+  // Was noch fehlt, ist nur ein Knopf zum Eintragen. So bleibt die Seite auf das Vorhandene beschränkt.
+  if (!children) {
+    return canEdit ? (
+      <button
+        type="button"
+        onClick={() => setDraft(values)}
+        className="btn-quiet inline-flex items-center gap-1.5"
+      >
+        <PlusIcon className="h-4 w-4" />
+        {title}
+      </button>
+    ) : null;
+  }
   return (
-    <section>
-      <div className="mb-2 flex min-h-8 items-center gap-3">
-        {plainTitle ?? <h3 className="text-base font-semibold">{title}</h3>}
-        {own && <span className="text-xs text-fg-subtle">{t("knowledge.brand.own")}</span>}
-        {canEdit && <EditButton name={title} onClick={() => setDraft(values)} />}
+    <section className="group relative">
+      <div className={hideTitle ? "sr-only" : "flex items-baseline gap-3"}>
+        <h3 className={quiet ? "text-fg-muted" : "mb-1.5 text-lg font-semibold"}>{title}</h3>
+        {own && <span className="text-sm text-fg-muted">{t("knowledge.brand.own")}</span>}
       </div>
-      {hasContent(children) || plainTitle ? (
-        children
-      ) : (
-        <p className="text-fg-subtle">{t("knowledge.brand.nothing")}</p>
-      )}
+      {children}
+      {/* Der Stift liegt über der Ecke des Abschnitts und stört so beim Lesen nicht. */}
+      {canEdit && <EditButton name={title} onClick={() => setDraft(values)} />}
     </section>
   );
-}
-
-/** Ob in dem Abschnitt etwas steht. Mehrere leere Teile zählen zusammen auch als leer. */
-function hasContent(children: ReactNode): boolean {
-  return Array.isArray(children) ? children.some(Boolean) : Boolean(children);
 }
 
 /** Leere Zeilen einer Liste sind beim Tippen erlaubt, gespeichert werden sie nicht. */

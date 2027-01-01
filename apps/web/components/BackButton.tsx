@@ -18,9 +18,9 @@ export function BackButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`-ml-2 inline-flex h-8 items-center gap-1 rounded-lg pr-3 pl-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg ${className}`}
+      className={`-ml-2 inline-flex h-8 items-center gap-1.5 self-start rounded-full pr-3 pl-2 text-base font-medium hover:bg-hover ${className}`}
     >
-      <ChevronIcon className="h-4 w-4 rotate-90" />
+      <ChevronIcon className="h-4.5 w-4.5 rotate-90" />
       {children}
     </button>
   );

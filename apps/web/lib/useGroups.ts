@@ -25,6 +25,8 @@ export type GroupViewMessage = {
   error: string | null;
   media: MediaItem[] | null;
   pending: boolean;
+  /** Fehlt bei einer Nachricht, die gerade erst geschrieben wurde. */
+  created_at?: string;
 };
 
 /** Macht aus einer gespeicherten Nachricht eine für den Bildschirm, mit dem Namen des Bots. */
@@ -40,6 +42,7 @@ function toView(message: GroupMessage, agents: Agent[]): GroupViewMessage {
     error: message.error,
     media: message.media,
     pending: false,
+    created_at: message.created_at,
   };
 }
 

@@ -5,9 +5,9 @@ import { api, type Agent, type DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { BackButton } from "../BackButton";
 import { PlusIcon } from "../Icons";
+import { PageTitle } from "../PageTitle";
 import { GoalDetail } from "./GoalDetail";
 import { GoalList } from "./GoalList";
-import { GoalsSummary } from "./GoalsSummary";
 import { needsPerson } from "./groups";
 import { NewGoal } from "./NewGoal";
 import { StatusLine } from "./StatusLine";
@@ -99,7 +99,7 @@ export function GoalsView({
     const goal = goals.find((item) => item.slug === page.slug);
     return (
       <>
-        <BackButton onClick={() => setPage({ kind: "list" })} className="mb-5">
+        <BackButton onClick={() => setPage({ kind: "list" })} className="mb-1.75 md:-mt-3.25">
           {t("goals.detail.back")}
         </BackButton>
         {problem}
@@ -116,29 +116,23 @@ export function GoalsView({
     );
   }
 
+  const create = (
+    <button
+      type="button"
+      onClick={() => setPage({ kind: "new" })}
+      className="btn-primary btn-large inline-flex items-center gap-1.5"
+    >
+      <PlusIcon className="h-4.5 w-4.5" />
+      {t("goals.new.button")}
+    </button>
+  );
   return (
     <>
-      <header className="mb-8 flex items-start justify-between gap-4">
-        {title ? (
-          <div>
-            <h1 className="text-3xl leading-tight font-bold">{title}</h1>
-            <GoalsSummary goals={goals} />
-          </div>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={() => setPage({ kind: "new" })}
-          className="btn-primary inline-flex items-center gap-1.5"
-        >
-          <PlusIcon className="h-4 w-4" />
-          {t("goals.new.button")}
-        </button>
-      </header>
+      {title ? <PageTitle title={title}>{create}</PageTitle> : <div className="mb-5 flex justify-end">{create}</div>}
       {problem}
       <GoalList
         goals={goals}
+        onChanged={load}
         onOpen={(goal) => setPage({ kind: "goal", slug: goal.slug })}
       />
     </>

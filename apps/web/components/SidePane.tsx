@@ -7,10 +7,10 @@ import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 /** Wie schmal und wie breit ein Bereich rechts werden darf, und womit er beginnt. */
 export type PaneSize = { min: number; max: number; start: number };
 
-/** Bibliothek und Bots einer Gruppe. */
-export const PANEL_SIZE: PaneSize = { min: 280, max: 720, start: DEFAULT_PREFERENCES.panelWidth };
-/** Vorschau: Eine E-Mail oder ein Text braucht mehr Platz zum Lesen. */
-export const PREVIEW_SIZE: PaneSize = { min: 360, max: 1100, start: DEFAULT_PREFERENCES.previewWidth };
+/** Bots einer Gruppe. */
+export const GROUP_SIZE: PaneSize = { min: 280, max: 720, start: DEFAULT_PREFERENCES.groupWidth };
+/** Vorschau und Bibliothek: Eine E-Mail, ein Text oder ein Bild braucht mehr Platz. */
+export const WORK_SIZE: PaneSize = { min: 360, max: 1100, start: DEFAULT_PREFERENCES.sideWidth };
 
 // So schmal darf der Chat daneben höchstens werden. Derselbe Wert steht als „--chat-min-width“ in globals.css.
 const CHAT_MIN_WIDTH = 350;
@@ -111,10 +111,14 @@ export function PaneHeader(props: {
   children?: ReactNode;
 }) {
   return (
-    <header className="flex shrink-0 items-center gap-3.5 py-3 pr-3 pl-5 md:min-h-20 md:pr-4 md:pl-6">
+    <header
+      className={`flex shrink-0 items-center gap-3 py-3 pr-3 pl-5 md:pr-4 ${
+        props.figure ? "md:h-21.5 md:pt-4 md:pb-5 md:pl-6" : "md:pt-6 md:pb-2.5 md:pl-5.5"
+      }`}
+    >
       {props.figure}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-lg leading-tight font-semibold">{props.title}</h2>
+        <h2 className={`truncate font-semibold ${props.figure ? "text-xl" : "text-xl md:text-lg"}`}>{props.title}</h2>
         {props.text && <p className="truncate text-sm text-fg-muted">{props.text}</p>}
       </div>
       {props.children}

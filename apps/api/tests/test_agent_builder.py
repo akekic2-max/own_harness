@@ -344,6 +344,26 @@ def test_custom_agent_chat_uses_its_instructions(
         assert (tmp_path / "agents" / created["id"] / "instructions.md").is_file()
 
 
+def test_tagline_of_a_custom_agent_can_be_changed(
+    settings: Settings, builder_model: ScriptedModel, chat_model: ScriptedModel
+) -> None:
+    with make_client(settings, builder_model, chat_model) as client:
+        agent_id = client.post("/api/agents", json=NEW_AGENT).json()["id"]
+        url = f"/api/agents/{agent_id}"
+
+        changed = client.patch(url, json={"name": "Nils", "tagline": "  Ideen  für Beiträge "})
+        assert changed.json()["template"]["tagline"] == "Ideen für Beiträge"
+        shown = {agent["id"]: agent for agent in client.get("/api/agents").json()}
+        assert shown[agent_id]["template"]["tagline"] == "Ideen für Beiträge"
+        assert shown[agent_id]["name"] == "Nils"
+
+        # Ist eine Angabe ungültig, bleibt auch die andere, wie sie war.
+        assert client.patch(url, json={"name": "Max", "tagline": " "}).status_code == 422
+        fixed = client.patch("/api/agents/kampagnen", json={"name": "Max", "tagline": "Neu"})
+        assert fixed.status_code == 409
+        assert "Max" not in [agent["name"] for agent in client.get("/api/agents").json()]
+
+
 def test_delete_custom_agent_removes_workspace_chats_and_settings(
     settings: Settings, builder_model: ScriptedModel, chat_model: ScriptedModel, tmp_path: Path
 ) -> None:

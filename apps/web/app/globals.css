@@ -33,13 +33,23 @@
   --text-xs--line-height: 1.125rem;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.3125rem;
-  --text-base: 1.0625rem;
-  --text-base--line-height: 1.5rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.4;
+  /* Nachrichten und Felder, darunter die Namen in den Listen der Bereiche. */
+  --text-md: 1.0625rem;
+  --text-md--line-height: 1.4;
+  --text-row: 1.125rem;
+  --text-row--line-height: 1.3;
   --text-lg: 1.1875rem;
-  --text-lg--line-height: 1.6rem;
-  --text-xl: 1.375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.15;
   --text-2xl: 1.5rem;
+  /* Eine Frage oder Aussage, die auf ihrer Seite als Erstes zählt. */
+  --text-question: 1.5625rem;
+  --text-question--line-height: 1.2;
   --text-3xl: 2.25rem;
+  --text-3xl--line-height: 1.1;
   --text-3xl--letter-spacing: -0.015em;
 
   /* Eine Reihe runder Ecken: Felder (lg), Zeilen und Karten (xl), Blasen (2xl), große Flächen (3xl). */
@@ -92,6 +102,7 @@
   --color-own: var(--own);
   --color-own-fg: var(--own-fg);
   --color-bar: var(--bar);
+  --color-send-off: var(--send-off);
   --color-switch-off: var(--switch-off);
   --color-profile: var(--profile);
   --color-on-badge: var(--on-badge);
@@ -143,6 +154,7 @@
   --own-fg: #ffffff;
   --bar: #ffffff;
   --bar-button: #eff1f5;
+  --send-off: #cfd4de;
   --switch-off: #c3c9d4;
 
   /* Zahl und Profil sehen hell und dunkel gleich aus. Beide tragen dunkle Schrift. */
@@ -176,7 +188,7 @@
   --scrim: rgb(20 22 26 / 0.32);
 
   /* Abstand der Chatfläche zum Rand des Fensters. */
-  --frame-gap: 0.5rem;
+  --frame-gap: 0.625rem;
 
   /* Links steht eine Spalte mit Suche, Bereichen und Chats. */
   --sidebar-width: 300px;
@@ -203,6 +215,9 @@
 /* Das Handy hat keine Tabs. Frei bleiben oben die Uhr und unten der Strich zum Wischen. */
 @media (max-width: 767px) {
   :root {
+    /* Auf dem Handy liest man aus der Hand, darum ist die Grundschrift dort eine Stufe größer. */
+    --text-base: 1.0625rem;
+    --text-base--line-height: 1.5rem;
     --top-gap: max(env(safe-area-inset-top, 0px), var(--titlebar-height));
     --tabs-height: var(--top-gap);
     --bottom-gap: env(safe-area-inset-bottom, 0px);
@@ -235,6 +250,7 @@
   --own: #434a57;
   --bar: #343941;
   --bar-button: #474e59;
+  --send-off: #3d434d;
   --switch-off: #4a515d;
 
   --fg: #f0f2f5;
@@ -281,7 +297,7 @@ html[data-font="large"] {
 }
 
 body {
-  @apply bg-chrome text-fg antialiased;
+  @apply bg-chrome text-base text-fg antialiased;
 }
 
 /* Am oberen Streifen lässt sich das App-Fenster verschieben. Alles Anklickbare bleibt anklickbar. */
@@ -443,7 +459,7 @@ video,
 @utility btn {
   flex-shrink: 0;
   border-radius: 999px;
-  padding: 0.5rem 1.125rem;
+  padding: 0.5rem 1rem;
   font-size: var(--text-sm);
   line-height: 1.375rem;
   font-weight: 600;
@@ -470,6 +486,17 @@ video,
   color: var(--fg);
   &:hover:not(:disabled) {
     background-color: color-mix(in srgb, var(--card) 92%, var(--fg));
+  }
+}
+
+/* Der Knopf für das Wichtigste einer Seite, dazu „btn-primary“ oder „btn-secondary“. */
+@utility btn-large {
+  @variant md {
+    padding: 0.75rem 1.1875rem;
+    font-size: var(--text-base);
+    &.btn-primary {
+      padding-inline: 1.5rem;
+    }
   }
 }
 
@@ -533,8 +560,8 @@ video,
   --tw-prose-th-borders: var(--stroke-strong);
   --tw-prose-td-borders: var(--stroke);
 
-  font-size: var(--text-base);
-  line-height: 1.5;
+  font-size: var(--text-md);
+  line-height: 1.4;
 }
 .prose > :first-child {
   margin-top: 0;
@@ -633,6 +660,14 @@ video,
   background-color: var(--soft);
   --field: var(--inset);
   --card: var(--inset);
+}
+
+/* Weißes Blatt auch im dunklen Design, denn so kommt eine E-Mail an. */
+@utility paper {
+  --sheet: #ffffff;
+  --fg: #14161a;
+  --fg-muted: #5d626c;
+  color: var(--fg);
 }
 
 /* Blatt auf dem Grund der Vorschau. */

@@ -167,7 +167,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
       : t("chat.hint.sendCtrlEnter");
 
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5">
+    <div className="mx-auto w-full max-w-(--chat-width) px-3 pb-[max(0.75rem,var(--bottom-gap,0px))] md:px-5 md:pb-4.5">
       <div className="relative">
         {open && (
           <div
@@ -192,7 +192,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
                       index === active ? "bg-active" : "hover:bg-hover"
                     }`}
                   >
-                    <Avatar agent={agent} size="sm" />
+                    <Avatar agent={agent} size={28} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{agent.name}</span>
                       <span className="block truncate text-xs text-fg-muted">
@@ -208,7 +208,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
             </ul>
           </div>
         )}
-        <div className="rounded-3xl surface p-2.5 ring-stroke-strong focus-within:ring-1">
+        <div className="rounded-3xl surface px-2.5 pt-2.5 pb-2 ring-stroke-strong md:pt-3.5 focus-within:ring-1">
           <textarea
             ref={input}
             value={text}
@@ -220,22 +220,19 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
             onKeyDown={onKeyDown}
             onSelect={(event) => detect(event.currentTarget)}
             rows={1}
-            placeholder={t("chat.placeholderTo", { name: groupTitle })}
+            placeholder={t("chat.placeholderGroup")}
             aria-label={t("chat.placeholderTo", { name: groupTitle })}
-            className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-1.5 pb-2 text-base outline-none placeholder:text-fg-subtle"
+            className="block max-h-60 w-full resize-none bg-transparent px-2 text-md outline-none placeholder:text-fg-subtle max-md:pt-1.5"
           />
-          <div className="flex items-center gap-2">
-            <span className="hidden px-2.5 text-xs text-fg-subtle sm:block">
-              {t("chat.mention.hint")}
-            </span>
-            <div className="ml-auto flex items-center gap-2">
+          <div className="mt-3 flex items-center max-md:mt-2">
+            <div className="ml-auto flex items-center gap-0.5">
               <DictateButton status={dictation.status} onClick={() => void dictation.toggle()} />
               {streaming ? (
                 <RoundButton label={t("chat.stop")} onClick={onStop}>
                   <StopIcon />
                 </RoundButton>
               ) : (
-                <RoundButton label={t("chat.send")} onClick={submit} disabled={!text.trim()}>
+                <RoundButton label={t("chat.send")} title={hint} onClick={submit} disabled={!text.trim()}>
                   <SendIcon />
                 </RoundButton>
               )}
@@ -243,7 +240,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
           </div>
         </div>
       </div>
-      <ComposerHint text={dictation.notice} keys={hint} />
+      <ComposerHint text={dictation.notice} />
     </div>
   );
 }
@@ -251,6 +248,8 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
 /** Runder Knopf für Senden und Stoppen. */
 function RoundButton(props: {
   label: string;
+  /** Was beim Darüberfahren steht, sonst der Name. */
+  title?: string;
   onClick: () => void;
   disabled?: boolean;
   children: React.ReactNode;
@@ -261,8 +260,8 @@ function RoundButton(props: {
       onClick={props.onClick}
       disabled={props.disabled}
       aria-label={props.label}
-      title={props.label}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle [&>svg]:size-5"
+      title={props.title ?? props.label}
+      className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-send-off disabled:text-fg-muted [&>svg]:size-5"
     >
       {props.children}
     </button>

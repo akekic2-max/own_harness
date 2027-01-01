@@ -1,3 +1,5 @@
+const TIME_ZONE = "Europe/Berlin";
+
 /** Formate zu bauen ist langsam. Deshalb wird jedes nur einmal je Sprache gebaut. */
 const timestampFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -8,7 +10,7 @@ export function formatTimestamp(value: string, locale: string): string {
   let format = timestampFormats.get(locale);
   if (!format) {
     format = new Intl.DateTimeFormat(locale, {
-      timeZone: "Europe/Berlin",
+      timeZone: TIME_ZONE,
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -17,18 +19,56 @@ export function formatTimestamp(value: string, locale: string): string {
   return format.format(date);
 }
 
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
+const dayFormats = new Map<string, { day: Intl.DateTimeFormat; dayAndYear: Intl.DateTimeFormat; year: Intl.DateTimeFormat }>();
 
-/** Nur das Datum, in deutscher Zeit. */
+/** Nur das Datum, in deutscher Zeit. Das Jahr steht nur dabei, wenn es nicht das laufende ist. */
 export function formatDay(value: string, locale: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  let format = dateFormats.get(locale);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { timeZone: "Europe/Berlin", dateStyle: "medium" });
-    dateFormats.set(locale, format);
+  let formats = dayFormats.get(locale);
+  if (!formats) {
+    const day = { timeZone: TIME_ZONE, day: "numeric", month: "long" } as const;
+    formats = {
+      day: new Intl.DateTimeFormat(locale, day),
+      dayAndYear: new Intl.DateTimeFormat(locale, { ...day, year: "numeric" }),
+      year: new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, year: "numeric" }),
+    };
+    dayFormats.set(locale, formats);
   }
-  return format.format(date);
+  const thisYear = formats.year.format(date) === formats.year.format(new Date());
+  return (thisYear ? formats.day : formats.dayAndYear).format(date);
+}
+
+const DAY_MS = 86_400_000;
+
+/** „heute“ oder „gestern“. Für andere Tage null, dann passt das Datum besser. */
+export function dayWord(value: string, locale: string): string | null {
+  const day = formatDay(value, locale);
+  const now = Date.now();
+  const ago = [0, 1].find((days) => day === formatDay(new Date(now - days * DAY_MS).toISOString(), locale));
+  if (ago === undefined) return null;
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-ago, "day");
+}
+
+/** Wann etwas war: „Heute, 9:36“, „Gestern, 17:00“, davor nur das Datum. */
+export function formatMoment(value: string, locale: string): string {
+  const word = dayWord(value, locale);
+  if (!word) return formatDay(value, locale);
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)}, ${formatTime(value, locale)}`;
+}
+
+const timeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** Nur die Uhrzeit, in deutscher Zeit und ohne Null davor. */
+export function formatTime(value: string, locale: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  let format = timeFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, timeStyle: "short" });
+    timeFormats.set(locale, format);
+  }
+  return format.format(date).replace(/^0/, "");
 }
 
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
@@ -58,21 +98,17 @@ export function formatRelative(value: string, locale: string, now: number = Date
   return formatDay(value, locale);
 }
 
-const shortFormats = new Map<string, { time: Intl.DateTimeFormat; day: Intl.DateTimeFormat }>();
+const shortFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** Zeit für eine schmale Liste, in deutscher Zeit: heute die Uhrzeit, sonst Tag und Monat. */
 export function formatShort(value: string, locale: string, now: Date = new Date()): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  let formats = shortFormats.get(locale);
-  if (!formats) {
-    const timeZone = "Europe/Berlin";
-    formats = {
-      time: new Intl.DateTimeFormat(locale, { timeZone, timeStyle: "short" }),
-      day: new Intl.DateTimeFormat(locale, { timeZone, day: "numeric", month: "short" }),
-    };
-    shortFormats.set(locale, formats);
+  let format = shortFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, day: "numeric", month: "short" });
+    shortFormats.set(locale, format);
   }
-  const day = formats.day.format(date);
-  return day === formats.day.format(now) ? formats.time.format(date) : day;
+  const day = format.format(date);
+  return day === format.format(now) ? formatTime(value, locale) : day;
 }

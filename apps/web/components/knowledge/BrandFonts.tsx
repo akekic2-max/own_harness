@@ -28,10 +28,10 @@ async function isAvailable(font: BrandFont): Promise<boolean> {
 /** The brand's fonts side by side, each name written in its own font. */
 export function BrandFonts({ fonts }: { fonts: BrandFont[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-12 gap-y-5">
+    <ul className="flex flex-wrap gap-x-11 gap-y-4">
       {fonts.map((font, index) => (
         <li key={index} className="max-w-full">
-          <FontName font={font} />
+          <FontName font={font} main={index === 0} />
         </li>
       ))}
     </ul>
@@ -39,7 +39,7 @@ export function BrandFonts({ fonts }: { fonts: BrandFont[] }) {
 }
 
 /** Eine Schrift in ihrem eigenen Aussehen. Fehlt sie auf dem Gerät, steht das dabei. */
-function FontName({ font }: { font: BrandFont }) {
+function FontName({ font, main }: { font: BrandFont; main: boolean }) {
   const { t } = useT();
   const [available, setAvailable] = useState(true);
   useEffect(() => {
@@ -56,13 +56,13 @@ function FontName({ font }: { font: BrandFont }) {
   return (
     <div className="min-w-0">
       <p
-        className="truncate text-2xl leading-snug"
+        className={`truncate leading-[3.15rem] ${main ? "text-[2.625rem] font-bold" : "text-[2.375rem]"}`}
         style={fontOf(font)}
         title={[font.family, ...font.weights].join(" · ")}
       >
         {font.family}
       </p>
-      {font.role && <p className="text-xs text-fg-muted">{font.role}</p>}
+      {font.role && <p className="text-fg-muted">{font.role}</p>}
       {!available && (
         <p className="mt-1 text-xs text-fg-subtle">{t("knowledge.brand.fontFallback")}</p>
       )}

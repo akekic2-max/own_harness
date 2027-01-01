@@ -36,7 +36,7 @@ export function ApprovalRequest(props: {
         aria-label={t("chat.approvals.openChatWith", { name: agent.name })}
         className="flex w-full items-center gap-3 text-left"
       >
-        <Avatar agent={agent} size="list" />
+        <Avatar agent={agent} size={44} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm text-fg-muted">{agent.name}</span>
           <span className="line-clamp-2 leading-tight font-semibold break-words">

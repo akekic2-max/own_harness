@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
+import { formatMoment } from "@/lib/dates";
+import { fileParts } from "@/lib/files";
 import { useT } from "@/lib/i18n";
+import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
 import { CloseIcon, FileIcon } from "./Icons";
-import { PANEL_SIZE, PaneHeader, SidePane } from "./SidePane";
-import { iconButton } from "./ui";
-
-type TFn = ReturnType<typeof useT>["t"];
+import { WORK_SIZE, PaneHeader, SidePane } from "./SidePane";
+import { iconBox, iconButton, listRow } from "./ui";
+import { formatSize } from "./knowledge/shared";
 
 type Props = {
   agent: Agent;
@@ -52,11 +54,15 @@ export function AgentPanel(props: Props) {
   return (
     <SidePane
       label={t("agent.panel.library")}
-      size={PANEL_SIZE}
+      size={WORK_SIZE}
       width={props.width}
       onResize={props.onResize}
     >
-      <PaneHeader title={t("agent.panel.library")} text={agent.name}>
+      <PaneHeader
+        figure={<Avatar agent={agent} size={46} />}
+        title={t("agent.panel.library")}
+        text={t("agent.panel.libraryOf", { name: agent.name })}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -67,7 +73,8 @@ export function AgentPanel(props: Props) {
           <CloseIcon className="h-5 w-5" />
         </button>
       </PaneHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-6.5">
+        <div className="min-h-full rounded-t-[1.375rem] bg-sheet px-4 py-6 shadow-[0_2px_14px_rgb(0_0_0/0.08)] md:px-6">
         {libraryError && (
           <p className="mb-2 text-sm text-danger">{libraryError}</p>
         )}
@@ -79,90 +86,69 @@ export function AgentPanel(props: Props) {
             text={t("agent.panel.empty.text", { name: agent.name })}
           />
         ) : (
-          <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-            {library.map((item) => (
-              <li key={item.path}>
-                <LibraryCard agentId={agent.id} item={item} />
-              </li>
-            ))}
-          </ul>
+          <Library agentId={agent.id} items={library} />
         )}
+        </div>
       </div>
     </SidePane>
   );
 }
 
-/** Eine Datei der Bibliothek: Bilder als Vorschau, alles andere mit Symbol und Namen. */
-function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) {
+/** Oben die Bilder zu zweit nebeneinander, darunter alles andere als Liste. */
+function Library({ agentId, items }: { agentId: string; items: LibraryItem[] }) {
   const { t, locale } = useT();
-  const href = api.libraryFileUrl(agentId, item.path);
-  const meta = `${formatSize(item.size, locale)} · ${relativeDate(item.modified, t, locale)}`;
-  const badge = item.source === "upload" ? t("agent.panel.uploaded") : t("agent.panel.fromAgent");
-  const badgeClass =
-    "w-fit rounded-full bg-active px-1.5 py-0.5 text-2xs leading-none text-fg-muted";
-  if (item.kind === "image") {
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        title={item.name}
-        className="flex flex-col overflow-hidden rounded-2xl bg-sheet hover:bg-hover"
-      >
-        <img
-          src={href}
-          alt={item.name}
-          loading="lazy"
-          className="aspect-square w-full object-cover"
-        />
-        <span className="flex min-w-0 flex-col gap-1 p-2">
-          <span className="truncate text-xs font-medium">{item.name}</span>
-          <span className="truncate text-2xs text-fg-subtle">{meta}</span>
-          <span className={badgeClass}>{badge}</span>
-        </span>
-      </a>
-    );
-  }
+  const images = items.filter((item) => item.kind === "image");
+  const files = items.filter((item) => item.kind !== "image");
+  const origin = (item: LibraryItem) => item.source === "upload" && t("agent.panel.uploaded");
+  const link = (item: LibraryItem) => ({
+    href: api.libraryFileUrl(agentId, item.path),
+    target: "_blank",
+    rel: "noreferrer",
+    title: `${item.name}, ${formatSize(item.size, locale)}`,
+  });
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      title={item.name}
-      className="flex flex-col gap-2 rounded-2xl bg-sheet hover:bg-hover p-3"
-    >
-      <span className="flex h-16 items-center justify-center rounded-lg bg-active text-fg-muted">
-        <FileIcon className="h-7 w-7" />
-      </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-xs font-medium">{item.name}</span>
-        <span className="truncate text-2xs text-fg-subtle">{meta}</span>
-        <span className={badgeClass}>{badge}</span>
-      </span>
-    </a>
+    <>
+      {images.length > 0 && (
+        <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4.5 gap-y-5">
+          {images.map((item) => (
+            <li key={item.path}>
+              <a {...link(item)} className="block rounded-[0.875rem] hover:opacity-85">
+                <img
+                  src={api.libraryFileUrl(agentId, item.path)}
+                  alt=""
+                  loading="lazy"
+                  className="h-34.5 w-full rounded-[0.875rem] object-cover"
+                />
+                <span className="mt-2 block truncate text-md font-semibold">{fileParts(item.name).title}</span>
+                <span className="block truncate text-sm text-fg-muted">
+                  {[origin(item), formatMoment(item.modified, locale)].filter(Boolean).join(", ")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {files.length > 0 && (
+        <ul className={images.length > 0 ? "mt-2" : ""}>
+          {files.map((item) => (
+            <li key={item.path}>
+              <a {...link(item)} className={`${listRow} hover:bg-hover`}>
+                <span className={iconBox}>
+                  <FileIcon />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-row font-semibold">{fileParts(item.name).title}</span>
+                  <span className="block truncate text-fg-muted">
+                    {[fileParts(item.name).type, origin(item), formatMoment(item.modified, locale)]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
-}
-
-function formatSize(bytes: number, locale: string): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  if (bytes < 1024 * 1024) return `${number.format(bytes / 1024)} KB`;
-  return `${number.format(bytes / (1024 * 1024))} MB`;
-}
-
-/** Wie lange etwas her ist, z. B. „vor 5 Min.“. Ab einer Woche steht das Datum da. */
-function relativeDate(iso: string, t: TFn, locale: string): string {
-  const time = new Date(iso).getTime();
-  if (Number.isNaN(time)) return "";
-  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
-  if (seconds < 60) return t("agent.panel.justNow");
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return t("agent.panel.minutesAgo", { n: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t("agent.panel.hoursAgo", { n: hours });
-  const days = Math.floor(hours / 24);
-  if (days < 7) {
-    return days === 1 ? t("agent.panel.oneDayAgo") : t("agent.panel.daysAgo", { n: days });
-  }
-  return new Date(time).toLocaleDateString(locale);
 }

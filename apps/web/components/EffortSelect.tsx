@@ -80,7 +80,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
   const trigger =
     variant === "pill"
       ? "rounded-full bg-hover px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-active hover:text-fg aria-expanded:bg-active aria-expanded:text-fg"
-      : "rounded-full bg-card px-4 py-2 text-sm font-medium hover:bg-active aria-expanded:bg-active";
+      : "h-10 rounded-full bg-card px-4 text-base font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative shrink-0">

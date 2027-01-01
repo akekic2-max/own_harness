@@ -6,6 +6,7 @@ import { EffortSelect } from "../EffortSelect";
 import { FigurePicker } from "../FigurePicker";
 import { ModelSelect } from "../ModelSelect";
 import { InstructionsDraft } from "./InstructionsDraft";
+import { formField, formLabel } from "../ui";
 import { StepHead } from "./StepHead";
 
 /** Alles, was den neuen Bot ausmacht. */
@@ -18,9 +19,6 @@ export type BotDraft = {
   model: ModelChoice;
 };
 
-const headInput =
-  "block w-full rounded-xl border border-transparent bg-transparent px-3 -ml-3 focus-field";
-
 /** Schritt 3: der fertige Entwurf. Jeder Teil lässt sich an Ort und Stelle ändern. */
 export function ReviewStep({
   picture,
@@ -29,6 +27,7 @@ export function ReviewStep({
   busy,
   error,
   onChange,
+  onBack,
   onCreate,
   onRedraft,
 }: {
@@ -38,6 +37,7 @@ export function ReviewStep({
   busy: "draft" | "create" | null;
   error: string | null;
   onChange: (patch: Partial<BotDraft>) => void;
+  onBack: () => void;
   onCreate: () => void;
   onRedraft: () => void;
 }) {
@@ -47,76 +47,79 @@ export function ReviewStep({
     providers,
     onChange: (choice: ModelChoice) => onChange({ model: choice }),
     variant: "field",
-    placement: "down",
+    placement: "up",
   } as const;
 
   return (
     <>
-      <div>
+      <div className="mb-6.5">
         <StepHead step={3} picture={picture}>
+          <h1 className="text-3xl font-bold">{t("agent.new.fits", { name: bot.name || t("agent.new.title") })}</h1>
+        </StepHead>
+      </div>
+      <div className="mb-4 grid gap-4 md:grid-cols-2">
+        <label>
+          <span className={formLabel}>{t("agent.common.name")}</span>
           <input
             value={bot.name}
             onChange={(event) => onChange({ name: event.target.value })}
             maxLength={60}
-            aria-label={t("agent.common.name")}
-            className={`${headInput} mt-0.5 py-0.5 text-3xl leading-tight font-bold`}
+            className={formField}
           />
-          {/* Ein mehrzeiliges Feld, weil der Satz auf dem Handy nicht in eine Zeile passt. */}
-          <textarea
+        </label>
+        <label>
+          <span className={formLabel}>{t("agent.new.tagline")}</span>
+          <input
             value={bot.tagline}
-            onChange={(event) => onChange({ tagline: event.target.value.replace(/\n/g, " ") })}
-            rows={1}
+            onChange={(event) => onChange({ tagline: event.target.value })}
             maxLength={60}
-            aria-label={t("agent.new.tagline")}
-            className={`${headInput} field-sizing-content resize-none py-1 text-base text-balance text-fg-muted`}
+            className={formField}
           />
-          <p className="mt-1 text-xs text-fg-subtle">{t("agent.new.editHint")}</p>
-        </StepHead>
-
-        <div className="mt-8 space-y-10">
-          <section className="surface space-y-6 rounded-3xl px-5 py-6 sm:px-7">
-            <FigurePicker
-              figure={bot.figure}
-              color={bot.color}
-              onChange={(figure) => onChange({ figure })}
-            />
-            <ColorPicker color={bot.color} onChange={(color) => onChange({ color })} />
-          </section>
-          <InstructionsDraft
-            value={bot.instructions}
-            onChange={(instructions) => onChange({ instructions })}
-          />
-          <section className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{t("agent.common.model")}</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <ModelSelect {...model} label={t("agent.common.model")} />
-              <EffortSelect {...model} />
-            </div>
-          </section>
+        </label>
+      </div>
+      <div className="mb-5">
+        <FigurePicker figure={bot.figure} color={bot.color} onChange={(figure) => onChange({ figure })} />
+      </div>
+      <ColorPicker color={bot.color} onChange={(color) => onChange({ color })} />
+      <InstructionsDraft
+        value={bot.instructions}
+        onChange={(instructions) => onChange({ instructions })}
+      />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{t("agent.common.model")}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <ModelSelect {...model} label={t("agent.common.model")} />
+          <EffortSelect {...model} />
         </div>
       </div>
 
       {/* Die Leiste bleibt unten stehen, damit man nicht erst ans Ende scrollen muss. Fehler stehen
           hier, weil man sie weiter oben nicht sehen würde. */}
-      <div className="sticky bottom-0 z-10 mt-10 -mb-16 bg-pane py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onCreate} disabled={busy !== null} className="btn-primary">
-            {busy === "create" ? t("agent.new.creating") : t("agent.new.create")}
-          </button>
-          <button
-            type="button"
-            onClick={onRedraft}
-            disabled={busy !== null}
-            className="btn-quiet"
-          >
-            {busy === "draft" ? t("agent.new.drafting") : t("agent.new.redraft")}
-          </button>
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-        </div>
+      <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 bg-pane pt-5 max-md:pb-4 md:-mb-6 md:pb-6">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={busy !== null}
+          className="btn-secondary btn-large mr-auto"
+        >
+          {t("agent.new.back")}
+        </button>
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <button type="button" onClick={onRedraft} disabled={busy !== null} className="btn-quiet">
+          {busy === "draft" ? t("agent.new.drafting") : t("agent.new.redraft")}
+        </button>
+        <button
+          type="button"
+          onClick={onCreate}
+          disabled={busy !== null}
+          className="btn-primary btn-large"
+        >
+          {busy === "create" ? t("agent.new.creating") : t("agent.new.create")}
+        </button>
       </div>
     </>
   );
@@ -126,9 +129,9 @@ export function ReviewStep({
 function ColorPicker({ color, onChange }: { color: string; onChange: (color: string) => void }) {
   const { t } = useT();
   return (
-    <div role="group" aria-label={t("agent.new.color")}>
-      <span className="block text-xs font-medium text-fg-muted">{t("agent.new.color")}</span>
-      <div className="mt-3 flex flex-wrap gap-x-2.5 gap-y-3 sm:gap-x-3.5">
+    <div role="group" aria-label={t("agent.new.color")} className="mb-5">
+      <span className={formLabel}>{t("agent.new.color")}</span>
+      <div className="flex flex-wrap gap-1 sm:gap-2.5">
         {BOT_COLORS.map((swatch) => (
           <button
             key={swatch}
@@ -136,9 +139,10 @@ function ColorPicker({ color, onChange }: { color: string; onChange: (color: str
             onClick={() => onChange(swatch)}
             aria-label={t("agent.new.colorAria", { color: swatch })}
             aria-pressed={color === swatch}
-            style={{ backgroundColor: swatch }}
-            className="h-6 w-6 rounded-full outline-offset-3 outline-(--fg) aria-pressed:outline-2 sm:h-7 sm:w-7"
-          />
+            className="rounded-full p-1.5 hover:bg-hover aria-pressed:shadow-[inset_0_0_0_2px_var(--fg)]"
+          >
+            <span style={{ backgroundColor: swatch }} className="block size-7 rounded-full sm:size-9.5" />
+          </button>
         ))}
       </div>
     </div>

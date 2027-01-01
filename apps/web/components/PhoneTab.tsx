@@ -6,13 +6,14 @@ import { api, type AgentError, type PhoneAccess } from "@/lib/api";
 import { connectTo } from "@/lib/connect";
 import { connection, isOpenedRemotely, phoneLink, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
+import { settingsHeading } from "./ui";
 
 /** Am Computer der QR-Code fürs Handy. Auf dem Handy selbst steht, wie die App auf den Home-Bildschirm kommt. */
 export function PhoneTab() {
   const { t } = useT();
   return (
     <div className="space-y-4">
-      <h3 className="text-xl font-semibold">{t("onboarding.phone.tab")}</h3>
+      <h3 className={settingsHeading}>{t("onboarding.phone.tab")}</h3>
       {isOpenedRemotely() ? <Install /> : <Connect />}
     </div>
   );

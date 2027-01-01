@@ -1,22 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { iconButton } from "../ui";
 import { PencilIcon, RefreshIcon } from "../Icons";
 
+/** Titel und Auswahl der Bereiche, daneben die Knöpfe der Seite. */
+export type PageHead = (actions?: ReactNode) => ReactNode;
+
 export type DocumentKind = "pdf" | "docx" | "txt" | "md";
-
-export const primaryButton =
-  "btn-primary";
-export const secondaryButton =
-  "btn-secondary";
-
-const TYPE_LABELS: Record<DocumentKind, string> = {
-  pdf: "PDF",
-  docx: "DOCX",
-  txt: "TXT",
-  md: "MD",
-};
 
 /** Dokumenttyp nach der Dateiendung. Andere Typen nimmt das Wissen nicht an. */
 export function documentKind(name: string): DocumentKind | null {
@@ -25,17 +17,6 @@ export function documentKind(name: string): DocumentKind | null {
     return suffix;
   }
   return null;
-}
-
-/** Kachel mit dem Dokumenttyp. Sie steht in der Zeile dort, wo sonst die Figur eines Bots ist. */
-export function TypeTile({ name }: { name: string }) {
-  const { t } = useT();
-  const kind = documentKind(name);
-  return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-hover text-2xs font-semibold text-fg-muted">
-      {kind ? TYPE_LABELS[kind] : t("knowledge.shared.type.file")}
-    </span>
-  );
 }
 
 export function formatSize(bytes: number, locale: string): string {
@@ -129,7 +110,7 @@ export function ErrorCard({
     <div className="rounded-2xl surface p-5" role="alert">
       <p className="text-sm text-danger">{children}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry} className={`${secondaryButton} mt-3`}>
+        <button type="button" onClick={onRetry} className={`btn-secondary mt-3`}>
           {t("knowledge.shared.retry")}
         </button>
       )}
@@ -137,7 +118,7 @@ export function ErrorCard({
   );
 }
 
-/** Leiser Knopf „Ändern“ rechts neben einer Überschrift. */
+/** Stift oben rechts an einem Abschnitt (`group relative`). Er erscheint unter der Maus und mit der Tastatur. */
 export function EditButton({ name, onClick }: { name: string; onClick: () => void }) {
   const { t } = useT();
   return (
@@ -145,10 +126,10 @@ export function EditButton({ name, onClick }: { name: string; onClick: () => voi
       type="button"
       onClick={onClick}
       aria-label={t("knowledge.shared.editAria", { name })}
-      className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+      title={t("knowledge.shared.edit")}
+      className={`absolute -top-2 right-0 bg-pane! row-active:opacity-100 hover:bg-hover! [@media(hover:hover)]:opacity-0 ${iconButton}`}
     >
-      <PencilIcon className="h-3.5 w-3.5" />
-      {t("knowledge.shared.edit")}
+      <PencilIcon className="h-5 w-5" />
     </button>
   );
 }
@@ -163,8 +144,8 @@ export function RefreshButton({
 }) {
   const { t } = useT();
   return (
-    <button type="button" onClick={onRefresh} disabled={refreshing} className={secondaryButton}>
-      <RefreshIcon className={`mr-1.5 inline h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+    <button type="button" onClick={onRefresh} disabled={refreshing} className="btn-secondary btn-large inline-flex items-center gap-1.5">
+      <RefreshIcon className={`h-4.5 w-4.5 ${refreshing ? "animate-spin" : ""}`} />
       {refreshing ? t("knowledge.shared.refreshing") : t("knowledge.shared.refresh")}
     </button>
   );

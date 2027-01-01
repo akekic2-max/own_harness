@@ -158,8 +158,8 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
 
   const trigger =
     variant === "pill"
-      ? "rounded-full py-1.5 pr-2 pl-3 font-medium text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
-      : "rounded-full bg-card px-4 py-2 font-medium hover:bg-active aria-expanded:bg-active";
+      ? "rounded-full text-sm py-1.5 pr-2 pl-3 font-medium hover:bg-hover aria-expanded:bg-hover"
+      : "h-10 rounded-full bg-card pr-3 pl-4 text-base font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative min-w-0">
@@ -173,10 +173,10 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
         aria-activedescendant={open && active ? `${listId}-${active}` : undefined}
         onClick={() => (open ? close() : openMenu())}
         onKeyDown={onKeyDown}
-        className={`flex max-w-full cursor-pointer items-center gap-1 text-sm ${trigger}`}
+        className={`flex max-w-full cursor-pointer items-center gap-2 ${trigger}`}
       >
         <span className="truncate">{currentLabel}</span>
-        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 opacity-60 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronIcon className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && position && (
         <ul

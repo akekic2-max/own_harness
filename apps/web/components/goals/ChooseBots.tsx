@@ -90,7 +90,7 @@ export function ChooseBots({
           return (
             <li key={bot.id} className="rounded-xl px-2 py-2 hover:bg-hover">
               <label className="flex cursor-pointer items-center gap-3">
-                <Avatar agent={bot} size="md" />
+                <Avatar agent={bot} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{bot.name}</span>
                   <span className="block truncate text-sm text-fg-muted">

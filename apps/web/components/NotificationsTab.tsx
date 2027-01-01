@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { canNotify, isNotifying, startNotifying, stopNotifying } from "@/lib/notifications";
+import { settingsHeading } from "./ui";
 
 /** Schaltet die Mitteilungen auf diesem Gerät ein und aus. */
 export function NotificationsTab() {
@@ -30,7 +31,7 @@ export function NotificationsTab() {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold">{t("common.settings.tab.notifications")}</h3>
+      <h3 className={settingsHeading}>{t("common.settings.tab.notifications")}</h3>
       <p className="text-sm text-fg-muted">{t("common.notifications.hint")}</p>
       {canNotify() ? (
         <button className="btn-secondary" disabled={on === null || busy} onClick={() => void toggle()}>

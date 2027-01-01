@@ -7,6 +7,7 @@ import { useMe } from "@/lib/me";
 import { StatusText } from "./agent/shared";
 import { useSubmit } from "./agent/useSubmit";
 import { Field } from "./onboarding/StepCard";
+import { settingsHeading } from "./ui";
 
 /** Der Name, mit dem die Bots die Person ansprechen. Eingeladene Personen benennt der Admin. */
 export function ProfileTab() {
@@ -26,7 +27,7 @@ export function ProfileTab() {
 
   return (
     <form onSubmit={save} className="space-y-4">
-      <h3 className="text-lg font-semibold">{t("common.settings.tab.profile")}</h3>
+      <h3 className={settingsHeading}>{t("common.settings.tab.profile")}</h3>
       <Field label={t("onboarding.name.label")} value={name} maxLength={60} onChange={setName} />
       <p className="text-sm text-fg-muted">{t("onboarding.name.text")}</p>
       <button type="submit" disabled={saving} className="btn-primary">

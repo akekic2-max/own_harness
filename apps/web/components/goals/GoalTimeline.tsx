@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type DashboardGoal, type GoalUpdate } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { formatDay, formatRelative } from "@/lib/dates";
-import { ResultFiles } from "./ResultFiles";
+import { formatDay, formatMoment } from "@/lib/dates";
 
 const FIRST_STEPS = 4;
 
@@ -37,25 +36,15 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   const hidden = steps.length - shown.length;
   return (
     <ol>
-      {shown.map((update, index) => (
+      {shown.map((update) => (
         <Step
           key={update.id}
-          when={[several && update.agent_name, formatRelative(update.created_at, locale)]
-            .filter(Boolean)
-            .join(" · ")}
-          latest={index === 0}
+          when={formatMoment(update.created_at, locale)}
+          who={several ? update.agent_name : undefined}
         >
           <p className="whitespace-pre-wrap">{update.done}</p>
-          {update.id === latestId && (
-            <ResultFiles
-              files={goal.result_files.map((path) => ({
-                name: path.split("/").pop() ?? path,
-                url: api.libraryFileUrl(update.agent_id, path),
-              }))}
-            />
-          )}
           {update.answer && (
-            <p className="mt-1 text-fg-muted">{t(several ? "goals.timeline.answerTeam" : "goals.timeline.answer", { text: update.answer })}</p>
+            <p>{t(several ? "goals.timeline.answerTeam" : "goals.timeline.answer", { text: update.answer })}</p>
           )}
         </Step>
       ))}
@@ -66,36 +55,20 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
           </button>
         </Step>
       )}
-      <Step when={formatDay(goal.created, locale)} last>
-        <p className="text-fg-muted">{t("goals.timeline.created")}</p>
-      </Step>
+      <Step when={formatDay(goal.created, locale)}>{t("goals.timeline.created")}</Step>
     </ol>
   );
 }
 
-/** Ein Punkt auf der Linie. Der neueste ist gefüllt, damit man sofort sieht, wo es weitergeht. */
-function Step({
-  when,
-  latest = false,
-  last = false,
-  children,
-}: {
-  when?: string;
-  latest?: boolean;
-  last?: boolean;
-  children: React.ReactNode;
-}) {
+/** Ein Schritt: links wann und von wem, rechts was. */
+function Step({ when, who, children }: { when?: string; who?: string; children: React.ReactNode }) {
   return (
-    <li className={`relative pl-7 text-sm leading-6 ${last ? "" : "pb-6"}`}>
-      {!last && <span aria-hidden className="absolute top-3 -bottom-3 left-[5px] w-px bg-stroke-strong" />}
-      <span
-        aria-hidden
-        className={`absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full border-2 ${
-          latest ? "border-fg bg-fg" : "border-stroke-strong bg-pane"
-        }`}
-      />
-      {when && <p className="text-xs leading-6 text-fg-subtle">{when}</p>}
-      {children}
+    <li className="grid py-2.25 text-md sm:grid-cols-[8.125rem_1fr]">
+      <span className="text-fg-muted">
+        {when}
+        {who && <span className="block text-sm max-sm:ml-2 max-sm:inline">{who}</span>}
+      </span>
+      <div className="min-w-0 wrap-anywhere">{children}</div>
     </li>
   );
 }
