@@ -1,6 +1,6 @@
 "use client";
 
-import type { Agent, DashboardGoal } from "@/lib/api";
+import type { DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { EmptyHint } from "../EmptyHint";
 import { GoalRow } from "./GoalRow";
@@ -9,22 +9,20 @@ import { WaitingGoalRow } from "./WaitingGoalRow";
 
 type Props = {
   goals: DashboardGoal[];
-  agents: Agent[];
   onOpen: (goal: DashboardGoal) => void;
 };
 
 /** All goals as a calm list. Open questions come first, because the bot cannot continue without them. */
-export function GoalList({ goals, agents, onOpen }: Props) {
+export function GoalList({ goals, onOpen }: Props) {
   const { t } = useT();
   if (goals.length === 0)
     return <EmptyHint title={t("goals.empty.title")} text={t("goals.empty.text")} />;
 
-  const { waiting, running, paused, closed } = groupGoals(goals);
+  const { waiting, running, paused, proposed, closed } = groupGoals(goals);
   const row = (Row: typeof GoalRow) => (goal: DashboardGoal) => (
     <Row
-      key={`${goal.agent_id}:${goal.slug}`}
+      key={goal.slug}
       goal={goal}
-      agent={agents.find((agent) => agent.id === goal.agent_id)}
       onOpen={() => onOpen(goal)}
     />
   );
@@ -39,6 +37,7 @@ export function GoalList({ goals, agents, onOpen }: Props) {
       {[
         { title: t("goals.group.running"), goals: running },
         { title: t("goals.group.paused"), goals: paused },
+        { title: t("goals.group.proposed"), goals: proposed },
         { title: t("goals.group.closed"), goals: closed },
       ]
         .filter((group) => group.goals.length > 0)

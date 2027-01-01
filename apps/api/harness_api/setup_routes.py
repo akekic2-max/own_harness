@@ -79,9 +79,9 @@ def setup_router(
 
     # Den Namen fragt die Einrichtung ab, später ändert ihn der Admin in den Einstellungen.
     @router.put("/api/setup/name")
-    def save_name(body: PersonName) -> dict[str, str]:
+    def save_name(request: Request, body: PersonName) -> dict[str, str]:
         name = body.cleaned()
-        people.name_admin(name)
+        people.rename(person_of(request), name)
         return {"name": name}
 
     # Meldet die Oberfläche am Ende der Einrichtung, damit sie in keinem Fenster noch einmal kommt.

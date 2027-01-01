@@ -9,6 +9,7 @@ LIBRARY_EXCLUDED_TOP = {
     "skills",
     "subagents",
     "memories",
+    "ziele",
     "large_tool_results",
     "conversation_history",
 }

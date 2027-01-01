@@ -266,6 +266,16 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Getestet: der ganze Weg in der App samt Werkzeug gegen ein nachgestelltes OpenAI.
    - Offen: Test mit echtem ChatGPT-Abo und mit echtem OpenAI-Schlüssel. Bis dahin gilt beides nach der
      Test-Regel in `CLAUDE.md` als nicht fertig.
+23. **Gemeinsame Unternehmensziele** – an einem Ziel arbeiten mehrere Bots verschiedener Personen. Das ist eine
+    Fassung zum Ausprobieren: `python -m probe` startet sie mit einem erfundenen Team.
+   - ✅ Ablage: Ein Ziel gehört der Firma, nicht mehr einem Bot. Es liegt unter `ziele/<slug>/ziel.md` und
+     bleibt eine Datei, weil beide Engines sie so bearbeiten können (`goal_book.py`). Ersetzt den Ort aus 4d.
+   - Wer daran arbeitet, steht in der Tabelle `goal_bots`. In der Datei könnte ein Bot sich selbst eintragen.
+   - ✅ Ablauf: Jede Person schlägt vor, ein Admin startet, wem der Bot gehört, der stimmt zu (`goal_rights.py`).
+     Ein Bot koordiniert und schreibt als einziger die Zieldatei, die anderen melden mit `ziel_update`.
+   - ✅ Von selbst weiterarbeiten mit Tageslimit, Prüfung durch ein zweites Modell, Messwert.
+   - ✅ Oberfläche: Bots auswählen, zustimmen, Zielseite für alle.
+   - Offen: mit echten Modellen erproben. Mit dem Claude-Abo arbeiten Bots noch nicht an Zielen.
 
 ## Prüfung pro Schritt
 

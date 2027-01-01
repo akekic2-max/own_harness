@@ -436,7 +436,7 @@ def test_new_goal_default_state_is_translated_for_display(
     payload = {"title": "Launch", "desired_outcome": "Seite ist live", "next_step": "Planen"}
     created = client.post("/api/agents/kampagnen/goals", json=payload, headers=EN).json()
     assert created["current_state"] == "Not started yet."
-    goal_file = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "goals" / "launch.md"
+    goal_file = tmp_path / "ziele" / "launch" / "ziel.md"
     assert "Noch nicht begonnen." in goal_file.read_text(encoding="utf-8")
 
     german = client.get("/api/agents/kampagnen/goals").json()

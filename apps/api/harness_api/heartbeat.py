@@ -4,6 +4,9 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from harness_api import goals as goals_module
+from harness_api.goal_book import GoalBook
+from harness_api.goal_briefing import Briefing
+from harness_api.goal_check import GoalCheck
 from harness_api.goals import Goal
 from harness_api.routine_task import Ask, NothingToDoError, RoutineTask
 from harness_api.store import Routine, Store
@@ -13,7 +16,7 @@ HEARTBEAT_KIND = "heartbeat"
 NO_ACTIVE_GOALS_MESSAGE = "Keine aktiven Ziele."
 HEARTBEAT_PROMPT_TEMPLATE = (
     "Heartbeat ({heute}): Treibe deine aktiven Ziele voran. Es liest gerade niemand mit; stelle "
-    "keine Rückfragen im Chat. Für jedes Ziel mit status active in /memories/user/goals/: "
+    "keine Rückfragen im Chat. Für jedes Ziel mit status active in /ziele/<slug>/ziel.md: "
     "1) Erledige den Next step, wenn du ihn ohne die Person schaffst (interne Arbeit wie "
     "Recherche im Firmenwissen, Entwürfe, Pläne, Auswertungen). Lege Ergebnisse als Datei unter "
     "/entwuerfe/<name>.md ab (nicht unter /memories/), damit sie in deiner Bibliothek erscheinen, "
@@ -48,6 +51,11 @@ ANSWER_TEMPLATE = (
 )
 
 
+NOT_STARTED_TEMPLATE = (
+    "\n\nDiese Ziele sind erst vorgeschlagen und noch nicht gestartet, lass sie aus: {slugs}."
+)
+
+
 def heartbeat_prompt(day: str | None = None) -> str:
     """Return the fixed German heartbeat task for one day (default: today in Berlin)."""
     return HEARTBEAT_PROMPT_TEMPLATE.format(heute=day or goals_module.today())
@@ -61,31 +69,57 @@ class Heartbeat(RoutineTask):
     fresh_thread = False
     reports_goals = True
 
-    def __init__(self, store: Store) -> None:
-        """Keep the store, which holds the person's answers about goals."""
+    def __init__(self, store: Store, goals: GoalBook, briefing: Briefing, check: GoalCheck) -> None:
+        """Keep the goals to work on and the store with the person's answers about them."""
         self.store = store
+        self.goals = goals
+        self.briefing = briefing
+        self.check = check
 
     # Der Auftrag enthält das heutige Datum. Er wird gespeichert, damit die App den aktuellen zeigt.
     def message(self, routine: Routine, workspace: Path) -> str:
         """Store and return today's task with new answers; skip without active goals."""
-        active = [goal for goal in goals_module.list_goals(workspace) if goal.status == "active"]
+        del workspace
+        active = self.goals.open_for_work(routine.agent_id)
         if not active:
             raise NothingToDoError(NO_ACTIVE_GOALS_MESSAGE)
+        # Dieser Lauf erledigt die Termine. Was währenddessen dazukommt, gilt für den nächsten.
+        for goal in active:
+            self.goals.schedule.plan(goal.slug, routine.agent_id, None)
         prompt = heartbeat_prompt()
         if prompt != routine.prompt:
             self.store.update_routine(routine.id, prompt=prompt)
-        return prompt + self.answers(routine.agent_id, active)
+        return prompt + self._skipped(routine.agent_id) + self.background(routine.agent_id, active)
 
+    # Die Prüfung hängt hier, weil jeder Lauf an Zielen hier beginnt: der tägliche, der auf
+    # Knopfdruck und der von selbst gestartete. Geht einer nach einer Freigabe weiter, prüft
+    # `Conversations.decide`. Was die Person selbst oder im Chat mit dem Bot auf „erreicht“ setzt,
+    # prüft niemand nach.
     async def run(
         self, routine: Routine, workspace: Path, message: str, ask: Ask
     ) -> tuple[str, str | None]:
-        """Let the bot work, then keep its goal files in the right format."""
-        del routine
-        result = await ask(message)
-        # Der Bot schreibt manchmal eine Bemerkung hinter ein Datum. Die App könnte es dann nicht
-        # lesen.
-        goals_module.normalize_goal_files(workspace)
+        """Let the bot work, then check every goal it calls reached."""
+        check = self.check.watch(routine.agent_id)
+        result = await super().run(routine, workspace, message, ask)
+        await check()
         return result
+
+    # Ein vorgeschlagenes Ziel sieht der Bot schon, es hat aber noch niemand gestartet.
+    def _skipped(self, agent_id: str) -> str:
+        """Return which active goals the bot must leave alone."""
+        waiting = [
+            goal.slug
+            for goal in self.goals.of(agent_id)
+            if goal.status == "active" and not self.goals.teams.is_started(goal.slug)
+        ]
+        return NOT_STARTED_TEMPLATE.format(slugs=", ".join(waiting)) if waiting else ""
+
+    def background(self, agent_id: str, goals: Iterable[Goal]) -> str:
+        """Return what the bot must know besides the goal files: answers and the other bots."""
+        listed = list(goals)
+        return self.answers(agent_id, listed) + "".join(
+            self.briefing.text(agent_id, goal) for goal in listed
+        )
 
     # Antworten, zu denen der Bot noch nichts Neues gemeldet hat, stehen im nächsten Auftrag.
     def answers(self, agent_id: str, goals: Iterable[Goal]) -> str:

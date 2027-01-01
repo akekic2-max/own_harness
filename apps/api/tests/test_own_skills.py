@@ -106,6 +106,19 @@ def test_running_chat_knows_a_new_skill_and_forgets_a_deleted_one(
     assert SKILL["description"] not in str(bot_model.prompts[-1])
 
 
+def test_running_chat_knows_a_goal_added_later(
+    client: TestClient, bot_model: ScriptedModel
+) -> None:
+    chat = new_chat(client)
+    send(client, chat, "Hallo")
+    goal = {"title": "Messe", "desired_outcome": "80 Termine am Stand", "next_step": "Los"}
+    assert client.post("/api/agents/kampagnen/goals", json=goal).status_code == 201
+
+    send(client, chat, "Und jetzt?")
+
+    assert "80 Termine am Stand" in str(bot_model.prompts[-1])
+
+
 def test_bot_reads_the_saved_steps(client: TestClient, bot_model: ScriptedModel) -> None:
     client.post("/api/agents/kampagnen/skills", json=SKILL)
     call = {"name": "read_file", "args": {"file_path": f"/skills/{NAME}/SKILL.md"}, "id": "1"}

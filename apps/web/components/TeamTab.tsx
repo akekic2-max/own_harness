@@ -62,10 +62,21 @@ export function TeamTab() {
             >
               <span className="flex-1 text-sm font-medium">
                 {person.name}
+                {person.admin && <span className="ml-2 text-fg-muted">{t("onboarding.team.admin")}</span>}
                 {!person.active && (
                   <span className="ml-2 text-fg-muted">{t("onboarding.team.locked")}</span>
                 )}
               </span>
+              <button
+                className="btn-secondary"
+                onClick={() => {
+                  // Ein Admin darf fast alles. Ein Klick aus Versehen soll dafür nicht reichen.
+                  const sure = person.admin || window.confirm(t("onboarding.team.confirmAdmin", { name: person.name }));
+                  if (sure) void run(() => api.setAdmin(person.id, !person.admin));
+                }}
+              >
+                {t(person.admin ? "onboarding.team.removeAdmin" : "onboarding.team.makeAdmin")}
+              </button>
               <button
                 className="btn-secondary"
                 onClick={() => void run(async () => setInvite(await api.newPersonCode(person.id)))}

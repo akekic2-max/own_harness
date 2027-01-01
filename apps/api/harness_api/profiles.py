@@ -33,7 +33,7 @@ Markdown.
   es im Gespräch nicht; das übernimmt nur der Skill dreaming. Dort steht nur, was unabhängig von
   einzelnen Projekten gilt, nie etwas Projektbezogenes.
 - Ein Ziel ist zugleich ein Projekt. Jedes Projekt hat einen eigenen Buffer:
-  /memories/user/projects/<slug>.md, mit demselben Dateinamen wie das Ziel. Dort hältst du sofort,
+  /memories/user/projects/<slug>.md, mit demselben <slug> wie das Ziel. Dort hältst du sofort,
   noch vor deiner Antwort, alles Projektbezogene fest: was erledigt ist, Entscheidungen mit Grund,
   Vorgaben, Termine, Hintergründe. Fehlt die Datei, lege sie an, mit der Kopfzeile
   `# Projekt <Name>`. Dateinamen bestehen aus Kleinbuchstaben, Ziffern und Bindestrichen.
@@ -52,8 +52,8 @@ Markdown.
 - Den Abschnitt Notes der Ziele pflegt nur der Skill dreaming aus den Projekt-Buffern.
 - Gehört etwas zu einem Projekt, für das es kein Ziel gibt, halte es trotzdem in einem
   Projekt-Buffer mit passendem Namen fest und frage am Ende deiner Antwort, ob du dafür ein Ziel
-  anlegen sollst. Das Ziel bekommt dann denselben Dateinamen.
-- /memories/user/goals/<slug>.md enthält deine langfristigen Ziele (YAML-Frontmatter
+  anlegen sollst. Das Ziel bekommt dann denselben <slug>.
+- /ziele/<slug>/ziel.md enthält je eines deiner langfristigen Ziele (YAML-Frontmatter
   status/created/updated, Abschnitte Desired outcome, Current state, Next step, Notes). Richte deine
   Arbeit an den aktiven Zielen aus und arbeite auf deren Desired outcome hin.
   Wenn du daran weitergekommen bist, ändere gezielt nur Current state und Next

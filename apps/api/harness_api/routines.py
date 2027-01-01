@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
@@ -215,29 +215,22 @@ class RoutineRunner:
 
 
 class SchedulerWorker(Protocol):
-    """Anything the scheduler ticks besides routines, e.g. the curator."""
+    """Anything the scheduler ticks: the routines, the goals or the curator."""
 
     async def tick(self) -> object:
         """Run whatever is due now."""
         ...
 
 
-async def run_scheduler(
-    runner: RoutineRunner, interval: float, curator: SchedulerWorker | None = None
-) -> None:
-    """Tick routines and the curator immediately, then every `interval` seconds until cancelled."""
+# Fällt einer aus, sollen die anderen weiterlaufen. Deshalb fängt jeder seinen Fehler für sich.
+async def run_scheduler(workers: Sequence[SchedulerWorker], interval: float) -> None:
+    """Tick all workers immediately, then every `interval` seconds until cancelled."""
     while True:
-        try:
-            await runner.tick()
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - the scheduler loop must keep running
-            logger.exception("Routine scheduler tick failed")
-        if curator is not None:
+        for worker in workers:
             try:
-                await curator.tick()
+                await worker.tick()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - the scheduler loop must keep running
-                logger.exception("Curator scheduler tick failed")
+                logger.exception("Scheduler tick of %s failed", type(worker).__name__)
         await asyncio.sleep(interval)
