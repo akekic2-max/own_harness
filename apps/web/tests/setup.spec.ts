@@ -1,6 +1,6 @@
 import { MODEL_KEY } from "./support/fakeModel";
 import { FakeOpenAI } from "./support/fakeOpenAI";
-import { expect, openApp, rail, send, sidebar, tabs, test } from "./support/harness";
+import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
 
 test.describe("Erster Start", () => {
   test.use({ hasModelKey: false });
@@ -136,15 +136,15 @@ test.describe("Ohne Namen", () => {
     await page.goto("/");
     await page.getByLabel("Dein Name").fill("Mia");
     await page.getByRole("button", { name: "Weiter", exact: true }).click();
-    await rail(page).getByRole("button", { name: "Mia: Einstellungen öffnen" }).click();
+    await page.getByRole("button", { name: "Mia: Einstellungen öffnen" }).click();
     await page.getByRole("button", { name: "Profil", exact: true }).click();
     await page.getByLabel("Dein Name").fill("Mia Berg");
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Gespeichert")).toBeVisible();
-    await expect(rail(page).getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
 
     // Nach dem Neuladen fragt niemand noch einmal.
     await openApp(page);
-    await expect(rail(page).getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
   });
 });

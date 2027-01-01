@@ -55,6 +55,7 @@ export function useWorkspace() {
       // Der Bot kann dabei Dateien erstellt haben, und ein neuer Chat hat jetzt einen Titel.
       setLibraryTick((n) => n + 1);
       if (selectedAgent.current) refreshChats(selectedAgent.current).catch(() => {});
+      refreshAgents().catch(() => {});
     },
   });
   const [libraryTick, setLibraryTick] = useState(0);
@@ -113,6 +114,11 @@ export function useWorkspace() {
     if (selectedAgent.current === id) setChats(list);
   }, []);
 
+  // Holt die Bots neu, damit die Liste links ihre letzte Nachricht kennt. Scheitert das, bleibt die alte.
+  const refreshAgents = useCallback(async () => {
+    await api.agents().then(setAgents, () => {});
+  }, [language]);
+
   // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.
   const reloadChat = useCallback(
     (id: string) => {
@@ -134,9 +140,9 @@ export function useWorkspace() {
       answers.drop(id);
       await api.deleteChat(id);
       if (id === shownChat.current) newChat();
-      if (agentId) await refreshChats(agentId);
+      await Promise.all([agentId && refreshChats(agentId), refreshAgents()]);
     },
-    [agentId, answers.drop, newChat, refreshChats],
+    [agentId, answers.drop, newChat, refreshChats, refreshAgents],
   );
 
   // Ein neuer Chat entsteht erst mit der ersten Nachricht oder Datei. So bleiben keine leeren
@@ -271,8 +277,9 @@ export function useWorkspace() {
         newChat();
         await refreshChats(id);
       }
+      await refreshAgents();
     },
-    [agentId, answers.drop, chats, newChat, refreshChats],
+    [agentId, answers.drop, chats, newChat, refreshChats, refreshAgents],
   );
 
   // Schreibt die Antwort in ihren eigenen Verlauf, egal welcher Chat gerade zu sehen ist.
@@ -325,6 +332,7 @@ export function useWorkspace() {
     loadError,
     show,
     reloadChat,
+    refreshAgents,
     decide,
     deleteChat,
     deleteAllChats,

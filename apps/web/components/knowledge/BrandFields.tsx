@@ -8,7 +8,7 @@ import { CloseIcon, PlusIcon } from "../Icons";
 
 /** Eingabefelder der Markenseite. Sie zeigen einen Entwurf, gespeichert wird im Abschnitt. */
 
-const field = "min-w-0 rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
+const field = "min-w-0 rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field";
 
 const COLOR_ROLES = ["primary", "secondary", "accent", "background", "text", "gradient"] as const;
 const FONT_ROLES = ["headlines", "body"] as const;
@@ -108,7 +108,7 @@ export function LineFields({
 }) {
   return (
     <div className="space-y-1.5">
-      {!hideLabel && <p className="text-[0.8125rem] font-medium text-fg-muted">{label}</p>}
+      {!hideLabel && <p className="text-xs font-medium text-fg-muted">{label}</p>}
       <Rows items={lines} blank="" onChange={onChange}>
         {(line, set, add, isNew) => (
           <textarea
@@ -149,7 +149,7 @@ export function ColorFields({
             value={/^#[0-9a-f]{6}$/i.test(color.hex) ? color.hex : "#808080"}
             onChange={(event) => set({ ...color, hex: event.target.value.toUpperCase() })}
             aria-label={t("knowledge.brand.colorPick")}
-            className="h-8.5 w-10 cursor-pointer rounded-lg border border-stroke bg-field p-1"
+            className="h-8.5 w-10 cursor-pointer rounded-lg border border-transparent bg-field p-1"
           />
           <input
             value={color.hex}

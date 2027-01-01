@@ -53,7 +53,7 @@ export function InstructionsTab({ agent }: { agent: Agent }) {
           disabled={instructions === null}
           aria-label={t("agent.instructions.aria")}
           spellCheck={false}
-          className="min-h-[50vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
+          className="min-h-[50vh] w-full resize-y rounded-xl border border-transparent bg-field p-3 font-mono text-sm leading-relaxed focus-field"
         />
         <div className="flex items-center gap-3">
           <button

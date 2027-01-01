@@ -21,7 +21,7 @@ function linkMentions(text: string): string {
     .join("");
 }
 
-/** Plain text with @handles highlighted in the accent colour. */
+/** Eigener Text mit fett gesetzten @Namen. Die Akzentfarbe wäre auf der dunklen Blase nicht zu lesen. */
 export function MentionText({ text }: { text: string }) {
   const nodes: React.ReactNode[] = [];
   let last = 0;
@@ -32,7 +32,7 @@ export function MentionText({ text }: { text: string }) {
     const start = index + lead.length;
     if (start > last) nodes.push(text.slice(last, start));
     nodes.push(
-      <span key={start} className="font-medium text-accent">
+      <span key={start} className="font-bold">
         {handle}
       </span>,
     );

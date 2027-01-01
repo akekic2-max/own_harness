@@ -60,7 +60,7 @@ export function MemoryTab({ agent }: { agent: Agent }) {
           disabled={memory === null}
           aria-label={t("agent.memory.aria", { owner })}
           spellCheck={false}
-          className="min-h-[40vh] w-full resize-y rounded-xl border border-stroke bg-field p-3 font-mono text-sm leading-relaxed focus-field"
+          className="min-h-[40vh] w-full resize-y rounded-xl border border-transparent bg-field p-3 font-mono text-sm leading-relaxed focus-field"
         />
         <div className="flex items-center gap-3">
           <button

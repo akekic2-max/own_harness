@@ -86,7 +86,7 @@ function ItemRow({ item, agents, onChanged }: Omit<Props, "version"> & { item: C
         <div className="space-y-4">
           {item.topic && <TopicText topic={item.topic} />}
           {item.changes.length > 0 && (
-            <ul className="divide-y divide-stroke border-t border-stroke">
+            <ul>
               {item.changes.map((change) => (
                 <ListRow
                   key={change.id}

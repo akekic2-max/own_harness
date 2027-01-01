@@ -28,7 +28,7 @@ function UpdateCard({ place }: { place: UpdatePlace }) {
   const day = (iso: string) =>
     new Date(iso).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
-    <section className="rounded-xl border border-stroke bg-card p-4">
+    <section className="rounded-2xl surface p-4">
       <p className="text-sm font-semibold">{t(`common.update.${place}`)}</p>
       {!status ? (
         <CheckForUpdates text={t("common.update.unknown")} onSearch={refresh} />

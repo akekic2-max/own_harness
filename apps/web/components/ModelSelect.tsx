@@ -159,7 +159,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
   const trigger =
     variant === "pill"
       ? "rounded-full py-1.5 pr-2 pl-3 font-medium text-fg-muted hover:bg-hover hover:text-fg aria-expanded:bg-hover aria-expanded:text-fg"
-      : "rounded-lg border border-stroke-strong bg-card px-3 py-[0.3125rem] font-medium hover:bg-active aria-expanded:bg-active";
+      : "rounded-full bg-card px-4 py-2 font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative min-w-0">
@@ -184,7 +184,7 @@ export function ModelSelect({ value, providers, onChange, label, variant = "fiel
           role="listbox"
           aria-label={label}
           style={position}
-          className="fixed z-50 w-72 overflow-y-auto rounded-xl border border-stroke bg-raised p-1 shadow-pop animate-pop"
+          className="fixed z-50 w-72 overflow-y-auto rounded-xl bg-raised p-1.5 shadow-pop animate-pop"
         >
           {groups.map((group) => (
             <li key={group.key} role="presentation">

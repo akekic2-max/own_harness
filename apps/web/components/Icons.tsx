@@ -10,7 +10,7 @@ export function Svg({ className, children }: IconProps & { children: React.React
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className ?? "h-4 w-4"}
@@ -152,5 +152,26 @@ export const SkillIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6 3h12v18l-6-4-6 4z" />
     <path d="M12 7v6M9 10h6" />
+  </Svg>
+);
+
+export const ClockIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Svg>
+);
+
+export const BotIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="5" width="16" height="14" rx="5" />
+    <path d="M9.5 11v2M14.5 11v2" />
+  </Svg>
+);
+
+export const EyeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
   </Svg>
 );

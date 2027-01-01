@@ -132,8 +132,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
 4g. ✅ **UI-Veredelung** (Branch feat/web-polish) – Struktur, Texte und Funktionen unverändert.
    - Tokens in `app/globals.css`: Flächen (chrome, pane, raised, field), Text (fg, muted, subtle),
      Linien, Statusfarben (danger, success, warning), Schatten-Ebenen, Radien, Typo-Stufe `text-2xs`.
-   - Schrift Inter + JetBrains Mono, lokal eingebettet (`@fontsource-variable/*`).
-   - Primäraktionen monochrom (`btn-primary`), Blau nur für Links, Badges und Fokus.
+   - Schrift Gabarito + JetBrains Mono, lokal eingebettet (`@fontsource-variable/*`).
+   - Primäraktionen monochrom (`btn-primary`), auch Links, Auswahl und Fokus sind neutral.
    - Gemeinsame Klassen `btn-primary/-secondary/-danger`, `focus-field`, `scrim`; Fenster-Banner
      und Schließen-Knopf in `components/ui.ts`.
    - Einheitliche Übergänge, Fokusring, Scrollbars, Markdown (Code-Chips, Tabellen, Überschriften).
@@ -167,13 +167,16 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Auswahl beim Anlegen und Bearbeiten, sonst Aussehen aus der ID.
    - Wer arbeitet, zählt der Server an einer Stelle (`activity.py`); die Oberfläche fragt alle 1,5 Sekunden.
 11. ✅ **Neue Optik** – die Oberfläche ist bei jedem Bot gleich neutral, Farbe bringen nur die Figuren.
-   - `.tinted` in `globals.css` mischt alle Töne aus einem Grau (`--tint`). Nur Karten zu einem Ziel
-     tragen die Farbe ihres Bots.
-   - Ganz links wechselt eine schmale Leiste (`NavRail.tsx`) zwischen Chats, Wissen, Ziele, Freigaben
-     und Apps, darunter Einstellungen und Profil. Den Namen zeigt jedes Symbol beim Drüberfahren,
-     auf dem Handy und ohne Maus steht er darunter (nur nicht beim Profil).
-     Daneben stehen Bots und Chats. Unter jedem Bot steht seine Aufgabe, ein Punkt zeigt, ob er arbeitet
-     oder wartet.
+   - Farben, Radien und Knöpfe stehen als gemeinsame Werte oben in `globals.css`, je einmal hell und dunkel.
+     Die Farbe eines Bots füllt nie eine ganze Fläche.
+   - Links steht eine einzige Spalte (`Sidebar.tsx`): Suche, Bereiche (`AreaNav.tsx`) und Chats, die Wartenden
+     zuerst (`conversations.ts`). Unter jedem Bot steht seine letzte Nachricht. Ältere Chats eines Bots stehen
+     im Chat unter „Verlauf“.
+   - Will ein Bot etwas abschicken, zeigt der Chat rechts die Vorschau mit den Knöpfen dazu
+     (`ApprovalPreview.tsx`). Ihre Breite lässt sich mit der Maus ziehen und bleibt gespeichert (`SidePane.tsx`).
+     Auf schmalen Bildschirmen steht stattdessen die Karte im Chat.
+   - HTML in der Vorschau läuft abgeschottet: keine Skripte und nichts aus dem Internet, damit das Ansehen
+     niemandem etwas verrät.
    - Chat und Fenster liegen auf einer hellen Fläche mit runden Ecken (`chatSurface` in `ui.ts`).
    - Ziele, Wissen, Freigaben und das Bot-Fenster liegen neben der Seitenleiste, immer nur eines.
    - Ziele sind eine ruhige Liste. Ein geöffnetes Ziel zeigt Stand, nächsten Schritt und den Verlauf.
@@ -230,8 +233,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Offen: Test mit echtem Mikrofon unter Windows. Bis dahin gilt es nach der Test-Regel in `CLAUDE.md`
      als nicht fertig.
 19. ✅ **Tabs** – oben stehen die offenen Chats, auch Gruppenchats (`TabBar.tsx`, `useTabs.ts`).
-   - Der aktive Tab geht ohne Linie in die Chatfläche über (`.tab-shape` in `globals.css`).
-     Darum gibt es über dem Chat keine Titel-Pille mehr. Auf dem Handy steht der Name in der Kopfzeile.
+   - Der aktive Tab ist eine helle Pille über der Chatfläche. Der Name des Bots steht darunter in der Kopfzeile
+     (`ChatHeader.tsx`).
    - Der aktive Tab folgt dem, was zu sehen ist. Wer etwas öffnet, muss die Tabs darum nicht kennen.
    - Bots antworten weiter, während man in einem anderen Tab ist (`useRuns.ts`). Lädt die Seite neu, bricht
      eine laufende Antwort weiterhin ab.

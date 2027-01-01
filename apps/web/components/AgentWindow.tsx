@@ -12,6 +12,7 @@ import { MemoryTab } from "./agent/MemoryTab";
 import { RoutinesTab } from "./agent/RoutinesTab";
 import { SkillsTab } from "./agent/SkillsTab";
 import { GoalsView } from "./goals/GoalsView";
+import { pillTab } from "./ui";
 
 type Props = GeneralActions & { agent: Agent; providers: Provider[] };
 
@@ -49,31 +50,30 @@ export function AgentWindow(props: Props) {
     <OverlayWindow
       label={t("agent.window.editLabel")}
       onClose={onClose}
-      width="max-w-[52rem]"
     >
       {/* Der Bot steht oben über allem. So sieht man jede Änderung an Name und Bild sofort. */}
-      <header className="flex flex-col items-center text-center">
-        <Avatar agent={agent} size="2xl" />
-        <h1 className="mt-4 text-3xl leading-tight font-semibold">{nameInput || agent.name}</h1>
-        <p className="mt-1.5 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
-        {agent.owned && (
-          <p className="mt-2.5 flex items-center gap-1.5 text-xs text-fg-muted">
-            <LockIcon className="h-3.5 w-3.5" />
-            {t("agent.window.private")}
-          </p>
-        )}
+      <header className="flex items-center gap-5">
+        <Avatar agent={agent} size="xl" />
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-bold">{nameInput || agent.name}</h1>
+          <p className="mt-1 text-base text-balance text-fg-muted">{agent.template.tagline}</p>
+          {agent.owned && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-xs text-fg-muted">
+              <LockIcon className="h-3.5 w-3.5" />
+              {t("agent.window.private")}
+            </p>
+          )}
+        </div>
       </header>
 
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-0.5">
+      <div className="mt-6 flex flex-wrap items-center gap-1">
         {tabs.map((entry) => (
           <button
             key={entry.key}
             type="button"
             onClick={() => setTab(entry.key)}
-            aria-pressed={tab === entry.key}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${
-              tab === entry.key ? "bg-active text-fg" : "text-fg-muted hover:bg-hover hover:text-fg"
-            }`}
+            aria-current={tab === entry.key ? "page" : undefined}
+            className={pillTab}
           >
             {t(entry.labelKey)}
           </button>
@@ -81,7 +81,7 @@ export function AgentWindow(props: Props) {
       </div>
 
       {/* Bei einem anderen Bot beginnt jeder Reiter neu, ohne alte Hinweise und Eingaben. */}
-      <div key={agent.id} className="mt-9 space-y-8">
+      <div key={agent.id} className="mt-8 max-w-[52rem] space-y-8">
         {tab === "general" && (
           <GeneralTab {...props} name={nameInput} onNameChange={setNameInput} />
         )}
