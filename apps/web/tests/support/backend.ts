@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { BACKEND_PORT, BACKEND_URL, MODEL_URL, OPENAI_URL, TAILNET_URL, WEB_URL } from "./addresses";
+import { BACKEND_PORT, MODEL_URL, OPENAI_URL, TAILNET_URL, WEB_URL } from "./addresses";
 import { MODEL_KEY, MODEL_NAME } from "./fakeModel";
 import { startPython, type Program } from "./process";
 
@@ -14,14 +14,16 @@ export async function startBackend(options: {
   hasName: boolean;
   accessCode: string;
   env: Record<string, string>;
+  port?: number;
 }): Promise<Program> {
+  const port = options.port ?? BACKEND_PORT;
   const dataFolder = await mkdtemp(path.join(tmpdir(), "harness-test-"));
   const removeData = () => rm(dataFolder, { recursive: true, force: true });
   try {
-    const program = await startPython(["harness-api"], `${BACKEND_URL}/api/health`, {
+    const program = await startPython(["harness-api"], `http://localhost:${port}/api/health`, {
       HARNESS_DATA_DIR: dataFolder,
       HARNESS_HOST: "127.0.0.1",
-      HARNESS_PORT: String(BACKEND_PORT),
+      HARNESS_PORT: String(port),
       HARNESS_WEB_ORIGIN: WEB_URL,
       HARNESS_CATALOG_FILE: path.join(__dirname, "catalog.json"),
       // Fest vorgegeben, damit eigene Einstellungen auf dem Rechner die Tests nicht verändern.

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { type Agent, type ModelChoice, type Provider } from "@/lib/api";
-import { connection, isOpenedRemotely, switchAgent } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { Avatar } from "./Avatar";
@@ -10,13 +9,14 @@ import { DisplayTab } from "./DisplayTab";
 import { ModelsTab } from "./ModelsTab";
 import { OverlayWindow } from "./OverlayWindow";
 import { NotificationsTab } from "./NotificationsTab";
+import { DevicesTab } from "./pcs/DevicesTab";
 import { PhoneTab } from "./PhoneTab";
 import { ProfileTab } from "./ProfileTab";
 import { TeamTab } from "./TeamTab";
 import { UpdateTab } from "./UpdateTab";
 import { pillTab, pillTabs, settingsHeading } from "./ui";
 
-export type SettingsTab = "models" | "profile" | "display" | "notifications" | "phone" | "data" | "connection" | "team" | "update";
+export type SettingsTab = "models" | "profile" | "display" | "notifications" | "phone" | "data" | "devices" | "team" | "update";
 
 type Props = {
   tab: SettingsTab;
@@ -50,7 +50,7 @@ export function SettingsWindow(props: Props) {
     { key: "notifications", label: t("common.settings.tab.notifications") },
     { key: "phone", label: t("onboarding.phone.tab") },
     { key: "data", label: t("common.settings.tab.data") },
-    { key: "connection", label: t("onboarding.connection.tab") },
+    { key: "devices", label: t("pcs.devices.tab") },
     ...(me.team && me.is_admin
       ? [{ key: "team" as const, label: t("onboarding.team.tab") }]
       : []),
@@ -84,35 +84,12 @@ export function SettingsWindow(props: Props) {
           {props.tab === "notifications" && <NotificationsTab />}
           {props.tab === "phone" && <PhoneTab />}
           {props.tab === "data" && <DataTab {...props} agents={ownAgents} />}
-          {props.tab === "connection" && <ConnectionTab />}
+          {props.tab === "devices" && <DevicesTab />}
           {props.tab === "team" && <TeamTab />}
           {props.tab === "update" && <UpdateTab />}
         </section>
       </div>
     </OverlayWindow>
-  );
-}
-
-/** Zeigt, wo der Agent läuft, und trennt auf Wunsch die Verbindung. */
-function ConnectionTab() {
-  const { t } = useT();
-  const me = useMe();
-  return (
-    <div className="space-y-4">
-      <h3 className={settingsHeading}>{t("onboarding.connection.tab")}</h3>
-      <p className="text-sm text-fg-muted">
-        {me.team || isOpenedRemotely()
-          ? t("onboarding.connection.remote", { address: connection().url })
-          : t("onboarding.connection.local")}{" "}
-        {me.team && t("onboarding.connection.person", { name: me.name })}
-      </p>
-      <button
-        className="btn-secondary"
-        onClick={switchAgent}
-      >
-        {t("onboarding.connection.change")}
-      </button>
-    </div>
   );
 }
 

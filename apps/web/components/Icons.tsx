@@ -26,6 +26,21 @@ export const PlusIcon = (p: IconProps) => (
     <path d="M12 5v14M5 12h14" />
   </Svg>
 );
+export const PcIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 5h17v11h-17zM12 16v4M8 20h8" />
+  </Svg>
+);
+export const PcOffIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 5h17v11h-17zM12 16v4M8 20h8M4 21L20 3" />
+  </Svg>
+);
+export const UpDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />
+  </Svg>
+);
 export const ChatIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.3A8 8 0 1 1 20 11.5z" />

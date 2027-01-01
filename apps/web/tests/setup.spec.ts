@@ -136,15 +136,15 @@ test.describe("Ohne Namen", () => {
     await page.goto("/");
     await page.getByLabel("Dein Name").fill("Mia");
     await page.getByRole("button", { name: "Weiter", exact: true }).click();
-    await page.getByRole("button", { name: "Mia: Einstellungen öffnen" }).click();
+    await page.getByRole("button", { name: "Einstellungen", exact: true }).click();
     await page.getByRole("button", { name: "Profil", exact: true }).click();
     await page.getByLabel("Dein Name").fill("Mia Berg");
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Gespeichert")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Mia Berg, Dieser PC/ })).toBeVisible();
 
     // Nach dem Neuladen fragt niemand noch einmal.
     await openApp(page);
-    await expect(page.getByRole("button", { name: "Mia Berg: Einstellungen öffnen" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Mia Berg, Dieser PC/ })).toBeVisible();
   });
 });
