@@ -1,39 +1,12 @@
 // Die Seite, auf die ein Einladungslink führt. Wer sie öffnet, hat noch kein Tailscale und käme nicht auf den
 // Server der Firma. Darum liegt sie im offenen Internet. Was in der Einladung steht, bleibt hinter „#“ und
-// verlässt den Browser nie. Den Link baut apps/api/harness_api/invitations.py.
+// verlässt den Browser nie.
+import { commandFor, readInvitation } from "./invitation.js";
 import { texts } from "./texts.js";
-
-const SCRIPTS = "https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps";
-
-// Jeder kann einen Link zu dieser Seite bauen, und was darin steht, landet in einem Befehl. Darum gilt nur, was
-// genau so aussieht wie erwartet. Der Server muss ein Gerät in einem Tailscale-Netz sein.
-const EXPECTED = {
-  server: /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net(:\d{1,5})?$/,
-  code: /^inv_[A-Za-z0-9_-]{20,80}$/,
-  tailscale: /^https:\/\/login\.tailscale\.com\/[A-Za-z0-9_/-]+$/,
-};
-
-/** Liest die Einladung aus der Adresse. „null“, wenn etwas fehlt oder anders aussieht als erwartet. */
-export function readInvitation(hash) {
-  const parts = new URLSearchParams(hash.slice(1));
-  const [server, code, tailscale] = ["server", "code", "tailscale"].map((name) => parts.get(name));
-  const valid =
-    EXPECTED.server.test(server ?? "") &&
-    EXPECTED.code.test(code ?? "") &&
-    (tailscale === null || EXPECTED.tailscale.test(tailscale));
-  return valid ? { server, code, tailscale } : null;
-}
-
-/** Der Befehl, der die App installiert und mit der Einladung öffnet. */
-export function commandFor(system, { server, code }) {
-  const link = `${server}/#einladung=${code}`;
-  return system === "windows"
-    ? `$env:HARNESS_INVITATION='${link}'; irm ${SCRIPTS}/install-device.ps1 | iex`
-    : `curl -fsSL ${SCRIPTS}/install-device.sh | HARNESS_INVITATION='${link}' sh`;
-}
 
 const SYSTEMS = { windows: "Windows", mac: "Mac", linux: "Linux" };
 
+/** Welches System gleich gewählt ist. Umschalten kann man immer. */
 function ownSystem() {
   if (/Mac/.test(navigator.userAgent)) return "mac";
   return /Linux/.test(navigator.userAgent) ? "linux" : "windows";
@@ -41,6 +14,7 @@ function ownSystem() {
 
 const byId = (id) => document.getElementById(id);
 
+/** Füllt beide Schritte: den Link zu Tailscale und den Befehl für das gewählte System. */
 function showSteps(invitation, text) {
   byId("share").hidden = byId("share-hint").hidden = !invitation.tailscale;
   if (invitation.tailscale) byId("share").href = invitation.tailscale;
@@ -68,6 +42,7 @@ function showSteps(invitation, text) {
   });
 }
 
+/** Setzt alle Texte ein und zeigt die Schritte oder, bei einem kaputten Link, den Hinweis darauf. */
 function show() {
   const language = navigator.language.startsWith("de") ? "de" : "en";
   const text = texts[language];

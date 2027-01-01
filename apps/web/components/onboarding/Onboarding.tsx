@@ -211,11 +211,11 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
     );
   }
   // Wer eingeladen wurde, kommt in eine bestehende Firma und richtet dort den eigenen Workspace ein.
-  const text = me?.team && !me.is_admin ? "workspace" : "bot";
+  const texts = me?.team && !me.is_admin ? "workspace" : "bot";
   return (
     <StepCard
-      title={t(`onboarding.${text}.title`, { name: me?.name ?? "" })}
-      text={t(`onboarding.${text}.text`)}
+      title={t(`onboarding.${texts}.title`, { name: me?.name ?? "" })}
+      text={t(`onboarding.${texts}.text`)}
     >
       <button className="btn-primary" onClick={() => setCreating(true)}>
         {t("onboarding.bot.create")}

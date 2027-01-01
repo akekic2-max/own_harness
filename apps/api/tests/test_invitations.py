@@ -95,6 +95,22 @@ def test_new_link_or_lock_takes_the_old_one_back(client: TestClient) -> None:
     assert join(client, second).status_code == 403
 
 
+def test_own_new_code_and_withdrawing_close_an_open_link(client: TestClient) -> None:
+    code = join(client, invite(client)["link"]).json()["access_code"]
+    path = f"/api/people/{person(client)['id']}/invitation"
+    again = client.post(path, headers=ADMIN).json()
+    assert again["replaces"] is True
+    member = {"Authorization": f"Bearer {code}"}
+    code = client.post("/api/phone/code", headers=member).json()["code"]
+    assert join(client, again["link"]).status_code == 403
+
+    link = client.post(path, headers=ADMIN).json()["link"]
+    client.delete(path, headers=ADMIN)
+    assert join(client, link).status_code == 403
+    member = {"Authorization": f"Bearer {code}"}
+    assert client.get("/api/agents", headers=member).status_code == 200
+
+
 # Wer ein neues Gerät verbindet, soll am alten nicht schon vorher ausgesperrt sein.
 def test_access_stays_until_the_new_link_is_used(client: TestClient) -> None:
     old = join(client, invite(client)["link"]).json()["access_code"]

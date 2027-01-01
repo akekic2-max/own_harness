@@ -36,6 +36,13 @@ class SharedWith(BaseModel):
     person_ids: list[str] = Field(max_length=200)
 
 
+def found_or_404(person: Person | None) -> Person:
+    """Return the person, or say that there is none."""
+    if person is None:
+        raise HTTPException(404, "Person nicht gefunden")
+    return person
+
+
 def people_router(
     people: People,
     invitations: Invitations,
@@ -47,16 +54,13 @@ def people_router(
 
     # Holt eine Person aus dem Team oder meldet, dass es sie nicht gibt.
     def member_or_404(person_id: str) -> Person:
-        for person in people.members():
-            if person.id == person_id:
-                return person
-        raise HTTPException(404, "Person nicht gefunden")
+        return found_or_404(people.member(person_id))
 
     # „active“ heißt: Die Person hat einen gültigen Zugangscode und ist nicht gesperrt. „invited“:
     # Ihr Einladungslink gilt noch.
     @router.get("")
     def list_people() -> list[dict[str, object]]:
-        invited = invitations.open_for()
+        invited = invitations.invited()
         return [
             {
                 "id": item.id,

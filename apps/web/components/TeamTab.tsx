@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type Invitation, type SharedBot, type TeamPerson } from "@/lib/api";
+import { api, type Invitation, type InvitationSettings, type SharedBot, type TeamPerson } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { connection } from "@/lib/connection";
 import { Field } from "./onboarding/StepCard";
@@ -14,7 +14,7 @@ export function TeamTab() {
   const [bots, setBots] = useState<SharedBot[]>([]);
   const [name, setName] = useState("");
   const [invite, setInvite] = useState<Invitation | null>(null);
-  const [links, setLinks] = useState<Awaited<ReturnType<typeof api.invitations>> | null>(null);
+  const [links, setLinks] = useState<InvitationSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -59,7 +59,7 @@ export function TeamTab() {
           <Field label={t("onboarding.team.name")} value={name} onChange={setName} />
           <button type="submit" disabled={!links} className="btn-primary">{t("onboarding.team.invite")}</button>
         </form>
-        {invite && <InviteCard {...invite} />}
+        {invite && <InviteCard invitation={invite} />}
         {links?.possible && (
           <ShareLinkForm key={links.share_link} saved={links.share_link} onSaved={refresh} />
         )}
@@ -72,7 +72,7 @@ export function TeamTab() {
               <span className="flex-1 text-sm font-medium">
                 {person.name}
                 {person.admin && <span className="ml-2 text-fg-muted">{t("onboarding.team.admin")}</span>}
-                {!person.active && (
+                {(person.invited || !person.active) && (
                   <span className="ml-2 text-fg-muted">
                     {t(person.invited ? "onboarding.team.invited" : "onboarding.team.locked")}
                   </span>
@@ -94,12 +94,20 @@ export function TeamTab() {
               >
                 {t(byLink ? "onboarding.team.newLink" : "onboarding.team.newCode")}
               </button>
-              {(person.active || person.invited) && (
+              {person.invited && (
+                <button
+                  className="btn-secondary"
+                  onClick={() => void run(() => api.withdrawInvitation(person.id))}
+                >
+                  {t("onboarding.team.withdraw")}
+                </button>
+              )}
+              {person.active && (
                 <button
                   className="btn-secondary"
                   onClick={() => void run(() => api.lockPerson(person.id))}
                 >
-                  {t(person.active ? "onboarding.team.lock" : "onboarding.team.withdraw")}
+                  {t("onboarding.team.lock")}
                 </button>
               )}
             </li>
@@ -128,14 +136,23 @@ export function TeamTab() {
 }
 
 /** Was die neue Person braucht: den Link oder Adresse und Code. Zu sehen ist es nur dieses eine Mal. */
-function InviteCard({ name, link, code = "", days = 0 }: Invitation) {
+function InviteCard({ invitation }: { invitation: Invitation }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
-  const text = link ?? t("onboarding.team.message", { address: connection().url, code });
+  const { name } = invitation;
+  const byLink = "link" in invitation;
+  const text = byLink
+    ? invitation.link
+    : t("onboarding.team.message", { address: connection().url, code: invitation.code });
   return (
     <div className="mt-4 rounded-xl border border-accent bg-card p-4">
       <p className="text-sm font-semibold">{t("onboarding.team.codeFor", { name })}</p>
-      <p className="mt-1 text-sm text-fg-muted">{link ? t("onboarding.team.linkHint", { days, name }) : t("onboarding.team.once")}</p>
+      <p className="mt-1 text-sm text-fg-muted">
+        {byLink ? t("onboarding.team.linkHint", { days: invitation.days, name }) : t("onboarding.team.once")}
+      </p>
+      {byLink && invitation.replaces && (
+        <p className="mt-1 text-sm text-fg-muted">{t("onboarding.team.replaces", { name })}</p>
+      )}
       <pre className="mt-3 rounded-lg bg-active p-3 text-xs break-all whitespace-pre-wrap">{text}</pre>
       <button
         className="btn-secondary mt-3"

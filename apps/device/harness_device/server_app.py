@@ -10,7 +10,8 @@ from harness_device.releases import latest
 # Steht diese Angabe in den Einstellungen, gibt es auf dem Gerät keinen eigenen Agent. Auf dem Mac
 # liest sie auch apps/desktop/macApp.js.
 _ADDRESS = "HARNESS_SERVER_APP"
-# Der Link kommt von der Einladungsseite und landet in einer Datei und in einem Befehl.
+# Der Link kommt von der Einladungsseite (apps/invite/invitation.js). Er landet in einer Datei und
+# in einem Befehl.
 _LINK = re.compile(r"https://[a-z0-9.-]+(:\d+)?/#einladung=[\w-]+", re.ASCII)
 
 
@@ -37,8 +38,9 @@ def install(link: str) -> None:
     values = settings.save_from_environment()
     print("Lädt die App. Das dauert ein, zwei Minuten …", flush=True)
     folder = versions.fetch(latest(values["HARNESS_REF"]), "prepare-app")
-    versions.activate_app(folder)
+    # Zuerst die Adresse: Bricht es danach ab, erkennt der nächste Versuch, dass es nur die App ist.
     settings.save(values | {_ADDRESS: link})
+    versions.activate_app(folder)
     versions.remove_old(*filter(None, (folder, previous)))
     shortcuts.add(shortcuts.START_MENU, shortcuts.DESKTOP)
     print("\nFertig. Die App geht gleich auf und heißt „Marketing Harness“.", flush=True)

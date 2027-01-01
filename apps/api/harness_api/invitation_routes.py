@@ -4,8 +4,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from harness_api.invitations import VALID_DAYS, Invitations, is_share_link
-from harness_api.people import People
-from harness_api.people_routes import PersonName
+from harness_api.people import People, Person
+from harness_api.people_routes import PersonName, found_or_404
 from harness_api.phone import PhoneAccess
 
 NO_ADDRESS = (
@@ -33,21 +33,28 @@ def invitation_router(invitations: Invitations, people: People, phone: PhoneAcce
     router = APIRouter()
 
     # Die Desktop-App der neuen Person öffnet den Server über https, genau wie ein Handy. Diese
-    # Adresse richtet das Installationsskript ein.
-    def address() -> str:
-        if people.admin_hash is None or not phone.fixed_url:
+    # Adresse richtet das Installationsskript ein. Ohne sie bleibt nur der Zugangscode zum Abtippen.
+    def address() -> str | None:
+        return None if people.admin_hash is None else phone.fixed_url
+
+    def address_or_409() -> str:
+        url = address()
+        if url is None:
             raise HTTPException(409, NO_ADDRESS)
-        return phone.fixed_url
+        return url
 
-    def answer(person_id: str, name: str) -> dict[str, object]:
-        link = invitations.link_for(person_id, address())
-        return {"name": name, "link": link, "days": VALID_DAYS}
+    # „replaces“: Mit dem neuen Zugangscode sind die bisherigen Geräte der Person abgemeldet.
+    def new_link(person: Person) -> dict[str, object]:
+        return {
+            "name": person.name,
+            "link": invitations.link_for(person.id, address_or_409()),
+            "days": VALID_DAYS,
+            "replaces": people.has_access(person.id),
+        }
 
-    # Ohne https-Adresse bleibt nur der Zugangscode zum Abtippen. Das fragt die Oberfläche vorher.
     @router.get("/api/people/invitations")
     def settings() -> dict[str, object]:
-        possible = people.admin_hash is not None and phone.fixed_url is not None
-        return {"possible": possible, "share_link": invitations.share_link}
+        return {"possible": address() is not None, "share_link": invitations.share_link}
 
     @router.put("/api/people/invitations/share-link", status_code=204)
     def save_share_link(body: ShareLink) -> None:
@@ -59,24 +66,26 @@ def invitation_router(invitations: Invitations, people: People, phone: PhoneAcce
     @router.post("/api/people/invitations", status_code=201)
     def invite(body: PersonName) -> dict[str, object]:
         name = body.cleaned()
-        address()  # Sonst stünde die Person in der Liste und hätte keinen Link.
-        return answer(people.add(name).id, name)
+        address_or_409()  # Sonst stünde die Person in der Liste und hätte keinen Link.
+        return new_link(people.add(name))
 
     # Für ein neues Gerät oder wenn der erste Link abgelaufen ist. Ein bisheriger Zugang gilt
     # weiter, bis der neue Link eingelöst ist.
     @router.post("/api/people/{person_id}/invitation")
     def invite_again(person_id: str) -> dict[str, object]:
-        for person in people.members():
-            if person.id == person_id:
-                return answer(person.id, person.name)
-        raise HTTPException(404, "Person nicht gefunden")
+        return new_link(found_or_404(people.member(person_id)))
+
+    # Nur der Link gilt nicht mehr. Wer schon Zugang hat, behält ihn.
+    @router.delete("/api/people/{person_id}/invitation", status_code=204)
+    def withdraw(person_id: str) -> None:
+        invitations.withdraw(person_id)
 
     # Geht ohne Zugangscode, denn den bekommt man erst hier.
     @router.post("/api/join")
     def join(body: InvitationCode) -> dict[str, str]:
-        person_id = invitations.redeem(body.code)
-        if person_id is None:
+        access_code = invitations.redeem(body.code)
+        if access_code is None:
             raise HTTPException(403, USED_UP)
-        return {"access_code": people.new_code(person_id)}
+        return {"access_code": access_code}
 
     return router

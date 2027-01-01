@@ -58,6 +58,7 @@ def prepare(folder: Path) -> None:
     prepare_app(folder)
 
 
+# Wer eingeladen wurde, bekommt nur das Fenster. Agent und Oberfläche laufen auf dem Server.
 def prepare_app(folder: Path) -> None:
     """Install the window of the app."""
     env = with_node(app_environment())
@@ -82,6 +83,7 @@ def activate(folder: Path) -> None:
     autostart.enable(folder)
 
 
+# Das Symbol öffnet ab jetzt diese Version. Beim Anmelden startet damit noch nichts.
 def activate_app(folder: Path) -> None:
     """Make a version the one the icon opens."""
     if MAC:

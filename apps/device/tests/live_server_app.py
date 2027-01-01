@@ -4,15 +4,20 @@ Runs after live_check.py, which removed the harness from this device. The server
 does not exist. So the window says that it cannot reach it, and everything else is real.
 """
 
+import json
 import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import live_window
 from live_check import HOME, answers, control, wait_for, window_shown
 
-INVITATION = "https://localhost:8443/#einladung=inv_test"
+SERVER, CODE = "https://localhost:8443", "inv_test"
+INVITATION = f"{SERVER}/#einladung={CODE}"
+MAIN = "akekic2-max/own_harness/main"
+PAGE = Path(__file__).resolve().parents[2] / "invite" / "invitation.js"
 WINDOWS = os.name == "nt"
 
 
@@ -24,15 +29,21 @@ def start_empty() -> None:
     wait_for("Alte Installation ist weg", lambda: shutil.rmtree(HOME) or True)
 
 
+# Genau der Befehl, den die Seite zeigt, nur mit dem Stand, der geprüft wird. Windows bekommt dabei
+# die Sperre für Skripte, die dort von Haus aus gilt.
 def install() -> None:
     """Run the command from the invitation page."""
-    source = f"{os.environ['RAW']}/{os.environ['HARNESS_REF']}/apps/install-device"
-    command = (
-        ["powershell", "-ExecutionPolicy", "ByPass", "-c", f"irm {source}.ps1 | iex"]
-        if WINDOWS
-        else ["sh", "-c", f"curl -fsSL {source}.sh | sh"]
+    system = "windows" if WINDOWS else "mac"
+    invitation = json.dumps({"server": SERVER, "code": CODE})
+    script = (
+        f"import {{ commandFor }} from {json.dumps(PAGE.as_uri())};"
+        f"console.log(commandFor({json.dumps(system)}, {invitation}))"
     )
-    subprocess.run(command, env=os.environ | {"HARNESS_INVITATION": INVITATION}, check=True)
+    node = ["node", "--input-type=module", "-e", script]
+    command = subprocess.run(node, capture_output=True, text=True, check=True).stdout.strip()
+    tested = f"akekic2-max/own_harness/{os.environ['HARNESS_REF']}"
+    shell = ["powershell", "-ExecutionPolicy", "Restricted", "-c"] if WINDOWS else ["sh", "-c"]
+    subprocess.run([*shell, command.replace(MAIN, tested)], check=True)
 
 
 def shown() -> bool:

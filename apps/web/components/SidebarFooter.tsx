@@ -28,8 +28,8 @@ export function SidebarFooter(props: {
   const { t } = useT();
   const me = useMe();
   const [addingPc, setAddingPc] = useState(false);
-  // Von einem Server geöffnet, gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
-  const onlyServer = isOpenedRemotely();
+  // Nach einer Einladung gibt es auf diesem Gerät keine eigenen Bots und nichts umzuschalten.
+  const onlyServer = isOpenedRemotely() && me.team;
   const pc = onlyServer ? t("common.workspaces.server") : currentPc().name || t("pcs.this");
   const { visited } = props.colleagues;
   // In einem fremden Workspace zählt zuerst, wer man selbst ist.

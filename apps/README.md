@@ -206,7 +206,8 @@ Einstellungen unter „Team“ weitere Personen ein, auch über das Menü am Nam
 
 Die Seite hinter dem Link (`apps/invite`) liegt über GitHub Pages im offenen Internet, weil man ohne Tailscale
 noch nicht auf den Server kommt. Adresse und Code stehen hinter `#` und verlassen den Browser nicht. Wer ein
-eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py`. Hat der
+eigenes Repository nutzt, schaltet Pages dort ein und ändert `PAGE` in `harness_api/invitations.py` und `SCRIPTS` in `apps/invite/invitation.js`. Denselben Befehl führt man noch
+einmal aus, um das Fenster zu erneuern. Entfernen geht wie bei jeder Installation mit `uninstall`. Hat der
 Server keine https-Adresse, zeigt „Einladen“ stattdessen Adresse und Zugangscode zum Abtippen.
 
 - **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht

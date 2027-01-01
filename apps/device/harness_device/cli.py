@@ -110,6 +110,8 @@ def _require_free_ports() -> None:
 
 def start() -> None:
     """Start the installed version in the background."""
+    if server_app.address():
+        sys.exit("Die Bots laufen auf dem Server. Hier gibt es nur die App, öffne sie mit „open“.")
     folder = current_version()
     if folder is None:
         sys.exit("Die Harness ist nicht installiert.")
@@ -159,7 +161,8 @@ def uninstall() -> None:
     stop()
     shortcuts.remove()
     say(f"Die Harness ist beendet und startet nicht mehr. Lösch jetzt den Ordner {HOME}.")
-    say(f"Deine Bots und Chats bleiben in {Path.home() / '.marketing-harness'}.")
+    where = "auf dem Server" if server_app.address() else f"in {Path.home() / '.marketing-harness'}"
+    say(f"Deine Bots und Chats bleiben {where}.")
 
 
 def prepare() -> None:

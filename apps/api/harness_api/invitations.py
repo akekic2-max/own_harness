@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from harness_api.database import open_database
-from harness_api.people import hash_code
+from harness_api.people import hash_code, new_access_code
 
 VALID_DAYS = 7
 # Auch jemand ohne Tailscale muss die Seite öffnen können. Darum liegt sie im offenen Internet und
@@ -76,24 +76,30 @@ class Invitations:
             parts["tailscale"] = share_link
         return f"{PAGE}#{urlencode(parts)}"
 
-    # Nachsehen und Löschen passieren in einem Schritt, damit zwei gleichzeitige Anfragen nicht
-    # beide hineinkommen.
+    # Einlösen und Freischalten passieren in einem Schritt. So kommen zwei gleichzeitige Anfragen
+    # nicht beide hinein, und wer gerade gesperrt wird, ist danach auch wirklich gesperrt.
     def redeem(self, code: str) -> str | None:
-        """Return who was invited with this code, once."""
+        """Give the invited person an access code and return it, once."""
+        access_code = new_access_code()
         with open_database(self.path) as db:
             row = db.execute(
                 "DELETE FROM invitations WHERE code_hash = ? AND expires_at > ?"
                 " RETURNING person_id",
                 (hash_code(code), datetime.now(UTC).isoformat()),
             ).fetchone()
-        return row[0] if row else None
+            if row is None:
+                return None
+            db.execute(
+                "UPDATE people SET code_hash = ? WHERE id = ?", (hash_code(access_code), row[0])
+            )
+        return access_code
 
     def withdraw(self, person_id: str) -> None:
         """Make this person's link useless."""
         with open_database(self.path) as db:
             db.execute("DELETE FROM invitations WHERE person_id = ?", (person_id,))
 
-    def open_for(self) -> set[str]:
+    def invited(self) -> set[str]:
         """Return everyone whose link still works."""
         with open_database(self.path) as db:
             now = datetime.now(UTC).isoformat()

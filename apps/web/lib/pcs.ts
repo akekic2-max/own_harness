@@ -1,5 +1,12 @@
 import { api } from "./api";
-import { connection, isOpenedRemotely, ownUrl, saveConnection, type AgentConnection } from "./connection";
+import {
+  connection,
+  INVITATION_PREFIX,
+  isOpenedRemotely,
+  ownUrl,
+  saveConnection,
+  type AgentConnection,
+} from "./connection";
 import { forgetAside, moveTo } from "./perPc";
 
 /** Ein PC oder Server, auf dem eigene Bots laufen. Ohne Namen ist es der PC, an dem man sitzt. */
@@ -62,7 +69,7 @@ export function switchTo({ name: _name, ...next }: Pc) {
 async function accessCode(url: string, code: string): Promise<string> {
   const isShort = code.length === CODE_LENGTH && /^\d+$/.test(code);
   if (isShort) return (await api.pair(url, code)).access_code;
-  if (code.startsWith("inv_")) return (await api.join(url, code)).access_code;
+  if (code.startsWith(INVITATION_PREFIX)) return (await api.join(url, code)).access_code;
   return code;
 }
 

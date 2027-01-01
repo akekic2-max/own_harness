@@ -12,6 +12,7 @@ export function PhoneConnectStep(props: {
   onConnected: () => Promise<void>;
 }) {
   const { t } = useT();
+  const device = isAppWindow() ? "server" : "phone";
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(props.initialError);
@@ -30,9 +31,9 @@ export function PhoneConnectStep(props: {
   }
 
   return (
-    <StepCard 
-      title={t(isAppWindow() ? "onboarding.server.connect" : "onboarding.phone.connect")}
-      text={t(isAppWindow() ? "onboarding.server.codeHint" : "onboarding.phone.codeHint")}
+    <StepCard
+      title={t(`onboarding.${device}.connect`)}
+      text={t(`onboarding.${device}.codeHint`)}
     >
       <form onSubmit={(event) => void connect(event)} className="w-full space-y-4">
         <Field label={t("onboarding.connect.code")} value={code} secret onChange={setCode} />

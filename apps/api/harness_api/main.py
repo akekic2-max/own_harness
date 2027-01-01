@@ -299,7 +299,7 @@ def create_app(
     app.include_router(group_router(store, people, bots, groups, running))
     app.include_router(push_router(push))
     phone = PhoneAccess(settings.web_port, settings.port, settings.phone_url)
-    app.include_router(phone_router(phone, people))
+    app.include_router(phone_router(phone, people, invitations))
     app.include_router(invitation_router(invitations, people, phone))
     app.include_router(pc_router(phone, people))
     app.include_router(app_router(settings.data_dir, store, bots, catalog))

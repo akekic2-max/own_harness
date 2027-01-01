@@ -304,7 +304,8 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - ✅ Nur die App ohne eigenen Agent (`server_app.py`). Die Oberfläche kommt vom Server und passt darum
      immer zu ihm.
    - Entschieden: erst der Befehl. Ein Installer zum Anklicken braucht bezahlte Signaturen für Mac und Windows.
-   - Offen: Test mit echtem Tailscale und zwei Konten. Das Fenster selbst erneuert sich noch nicht von selbst,
+   - Offen: Test mit echtem Tailscale und zwei Konten. Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als
+     nicht fertig. Das Fenster selbst erneuert sich noch nicht von selbst,
      dafür führt man den Befehl noch einmal aus.
 
 ## Prüfung pro Schritt

@@ -12,8 +12,8 @@ export const CONNECTION = "connection";
 const LOCAL_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 /**
- * Ob diese Seite über Tailscale von einem anderen Gerät kommt, meist einem Handy. Nur dann läuft sie über https.
- * Dort, wo sie installiert ist, öffnet man sie immer über localhost.
+ * Ob diese Seite über Tailscale von einem anderen Gerät kommt: auf dem Handy oder nach einer Einladung. Nur dann
+ * läuft sie über https. Dort, wo der Agent installiert ist, öffnet man sie immer über localhost.
  */
 export const isOpenedRemotely = () => window.location.protocol === "https:";
 
@@ -25,7 +25,10 @@ export const ownUrl = () => (isOpenedRemotely() ? window.location.origin : LOCAL
 
 // Was hinter „#“ steht, schickt der Browser nie an einen Server. So bleibt der Code zwischen den Geräten.
 const CODE_MARK = "#code=";
+// Steht auch in apps/invite/invitation.js und apps/device/harness_device/server_app.py.
 const INVITATION_MARK = "#einladung=";
+/** So beginnt jeder Einladungscode, siehe apps/api/harness_api/invitations.py. */
+export const INVITATION_PREFIX = "inv_";
 
 /** Die Adresse im QR-Code. Sie bringt den Zugangscode gleich mit. */
 export const phoneLink = (url: string, code: string) => `${url}/${CODE_MARK}${encodeURIComponent(code)}`;
