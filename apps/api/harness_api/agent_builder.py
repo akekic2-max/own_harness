@@ -262,7 +262,7 @@ class AgentBuilder:
         thread_id = f"agent-builder-{uuid.uuid4().hex}"
         return self.model_factory(helper_model(self.settings).model, thread_id, None)
 
-    def _complete(
+    def ask(
         self,
         messages: list[BaseMessage],
         schema: type[ModelT],
@@ -300,7 +300,7 @@ class AgentBuilder:
     def follow_up_questions(self, description: str) -> list[str]:
         """Return one or two short German questions that clarify the described agent."""
         text = _clean_description(description)
-        result = self._complete(
+        result = self.ask(
             [SystemMessage(content=QUESTIONS_SYSTEM), HumanMessage(content=text)],
             _QuestionList,
             QUESTIONS_ERROR,
@@ -319,7 +319,7 @@ class AgentBuilder:
         )
         # Die festen Abschnitte wie „Ziele“ fehlen hier mit Absicht. Sie kommen beim Speichern
         # dazu und würden beim Prüfen des Entwurfs nur verwirren.
-        return self._complete(
+        return self.ask(
             [SystemMessage(content=DRAFT_SYSTEM), HumanMessage(content=prompt)],
             AgentDraft,
             DRAFT_ERROR,
@@ -343,7 +343,7 @@ class AgentBuilder:
 
     def draft_skill(self, agent_name: str, transcript: str) -> SkillDraft:
         """Turn a chat that went well into the draft of a reusable skill."""
-        return self._complete(
+        return self.ask(
             [
                 SystemMessage(content=SKILL_SYSTEM.replace("{name}", agent_name)),
                 HumanMessage(content=f"<chat>\n{transcript}\n</chat>"),
@@ -377,7 +377,7 @@ class AgentBuilder:
         required: Callable[[GoalAssist], bool] | None = (
             (lambda result: result.draft is not None) if answers else None
         )
-        return self._complete(
+        return self.ask(
             [SystemMessage(content=system), HumanMessage(content=prompt)],
             GoalAssist,
             GOAL_ASSIST_ERROR,

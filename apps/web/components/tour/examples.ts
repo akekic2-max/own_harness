@@ -24,8 +24,16 @@ function goal(agent: Agent, values: Partial<DashboardGoal>): DashboardGoal {
     waiting: false,
     last_update: null,
     result_files: [],
+    results: [],
     working: false,
     run_error: null,
+    started: true,
+    proposed_by: null,
+    may_start: false,
+    may_edit: false,
+    may_run: false,
+    measure: null,
+    team: [{ ...agent, task: "", leads: true, should_lead: true, state: "idle", next_at: null, may_agree: false }],
     ...values,
   };
 }
@@ -39,6 +47,8 @@ export const waitingGoal = (t: T, agent: Agent) =>
     waiting: true,
     last_update: {
       id: 0,
+      agent_id: agent.id,
+      agent_name: agent.name,
       created_at: NOW(),
       done: "",
       state: "",

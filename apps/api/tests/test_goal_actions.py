@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -86,6 +87,32 @@ def test_answer_reaches_the_bot_at_once_and_ends_the_waiting(tmp_path: Path) -> 
         assert "Welches Budget?" in prompt and "5.000 Euro" in prompt
         assert "nur das Ziel „Messe“" in prompt
         assert goal(client, other)["last_update"] is None
+
+
+# Der Lauf wird genau dann fertig, wenn die Seite die Berichte gerade gelesen hat. Sie darf dann
+# nicht „fertig“ mit dem alten Bericht zeigen, sonst fragt die Oberfläche nicht mehr nach.
+@pytest.mark.parametrize("url", ["/api/goals", GOALS])
+def test_run_ending_while_the_page_loads_still_counts_as_working(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    with make_client(tmp_path, scripted("Fertig.")) as client:
+        slug = add_goal(client, "Messe")
+        app: Any = client.app
+        active = app.state.goal_runs.active
+        active.add(("kampagnen", slug))
+        read_reports = Store.latest_goal_updates
+
+        def run_ends_after_reading(store: Store) -> Any:
+            reports = read_reports(store)
+            active.clear()
+            return reports
+
+        monkeypatch.setattr(Store, "latest_goal_updates", run_ends_after_reading)
+
+        [shown] = client.get(url).json()
+
+        assert shown["working"] is True
+        assert shown["team"][0]["state"] == "working"
 
 
 def test_goal_run_leaves_the_daily_run_untouched(tmp_path: Path) -> None:
@@ -173,7 +200,7 @@ def test_answer_and_run_reject_goals_that_do_not_fit(tmp_path: Path) -> None:
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "Ja"}).status_code == 409
         ask(client, slug)
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "  "}).status_code == 422
-        client.patch(f"{GOALS}/{slug}", json={"status": "paused"})
+        client.patch(f"/api/goals/{slug}", json={"status": "paused"})
         assert client.post(f"{GOALS}/{slug}/run").status_code == 409
         assert client.post(f"{GOALS}/{slug}/answer", json={"answer": "Ja"}).status_code == 409
 
@@ -182,7 +209,7 @@ def test_goal_links_only_existing_visible_files(tmp_path: Path) -> None:
     with make_client(tmp_path, scripted()) as client:
         slug = add_goal(client, "Messe")
         workspace = tmp_path / "agents" / "kampagnen"
-        (workspace / "entwuerfe").mkdir(exist_ok=True)
+        (workspace / "entwuerfe").mkdir(parents=True)
         (workspace / "entwuerfe" / "plan-märz.md").write_text("# Plan", encoding="utf-8")
         store_of(client).create_goal_update(
             "kampagnen",
@@ -211,12 +238,12 @@ def test_deleting_a_goal_removes_its_notes_but_keeps_finished_files(tmp_path: Pa
         draft.parent.mkdir(exist_ok=True)
         draft.write_text("# Plan", encoding="utf-8")
 
-        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+        assert client.delete(f"/api/goals/{slug}").status_code == 204
 
         assert [item["slug"] for item in client.get("/api/goals").json()] == [other]
         assert [path.stem for path in buffers.glob("*.md")] == [other]
         assert draft.is_file()
-        assert client.delete(f"{GOALS}/{slug}").status_code == 404
+        assert client.delete(f"/api/goals/{slug}").status_code == 404
         # Ein neues Ziel mit gleichem Namen beginnt ohne die alte Frage.
         assert add_goal(client, "Messe") == slug
         assert goal(client, slug)["last_update"] is None
@@ -229,20 +256,19 @@ def test_goal_cannot_be_deleted_while_the_bot_works_on_goals(tmp_path: Path) -> 
         runner = app.state.routines
         goal_runs = app.state.goal_runs
         goal_runs.active.add(("kampagnen", slug))
-        assert client.delete(f"{GOALS}/{slug}").status_code == 409
+        assert client.delete(f"/api/goals/{slug}").status_code == 409
         goal_runs.active.clear()
 
         for routine in store_of(client).list_routines("kampagnen"):
             runner.running.add(routine.id)
-            assert client.delete(f"{GOALS}/{slug}").status_code == 409, routine.kind
+            assert client.delete(f"/api/goals/{slug}").status_code == 409, routine.kind
             runner.running.clear()
 
-        assert client.delete(f"{GOALS}/{slug}").status_code == 204
+        assert client.delete(f"/api/goals/{slug}").status_code == 204
 
 
 def test_delete_goal_never_leaves_the_goal_folder(tmp_path: Path) -> None:
     with make_client(tmp_path, scripted()) as client:
-        memory = tmp_path / "agents" / "kampagnen" / "memories" / "user" / "AGENTS.md"
         add_goal(client, "Messe")
-        assert client.delete(f"{GOALS}/..%2FAGENTS").status_code == 404
-        assert memory.is_file()
+        assert client.delete("/api/goals/..%2Fmesse").status_code == 404
+        assert (tmp_path / "ziele" / "messe" / "ziel.md").is_file()

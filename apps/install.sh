@@ -68,8 +68,10 @@ install_app() {
 # Tailscale behält die Adresse auch nach einem Neustart. Zugemacht wird sie nur, wenn sie zu
 # diesem Port führt.
 close_phone_address() {
-  if tailscale serve status 2>/dev/null | grep "127.0.0.1:$WEB_PORT" >/dev/null; then
-    tailscale serve --https=8443 --yes off || echo "Schließe die Adresse bitte selbst: tailscale serve reset"
+  # Andere Adressen in „tailscale serve“ gehören jemand anderem und bleiben, wie sie sind.
+  if tailscale serve status 2>/dev/null | sed -n '/^https:.*:8443/,/^$/p' |
+    grep -E "127\.0\.0\.1:$WEB_PORT(/|$)" >/dev/null; then
+    tailscale serve --https=8443 --yes off || echo "Schließe sie bitte selbst: tailscale serve --https=8443 off"
   fi
 }
 

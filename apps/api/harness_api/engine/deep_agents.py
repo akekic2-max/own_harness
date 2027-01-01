@@ -2,26 +2,29 @@
 
 Each agent runs on its own folder: `/instructions.md` holds its fixed role, `/skills/` holds
 skills, `/subagents/<name>/` defines subagents and `/memories/user/` holds the bot's own
-memory and goals. The backend routes `/wissen/` to the shared, read-only company knowledge
-folder and everything else to the bot's workspace, where the role file, skills, subagents and
-knowledge stay read-only. The chat model comes from `chat_models.chat_model`.
+memory. The backend routes `/wissen/` to the shared, read-only company knowledge folder,
+`/ziele/<slug>/` to each goal the bot works on, and everything else to the bot's workspace, where
+the role file, skills, subagents and knowledge stay read-only. The chat model comes from
+`chat_models.chat_model`.
 """
 
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from deepagents import FilesystemPermission, SubAgent, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend
+from langchain.agents.middleware import AgentMiddleware, AgentState, before_agent
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from langgraph.runtime import Runtime
 from langgraph.types import Checkpointer, Command
 
 from harness_api import approvals, media
@@ -38,7 +41,7 @@ from harness_api.consult import (
 )
 from harness_api.engine.base import EngineEvent, McpServer, TurnRequest
 from harness_api.fal_orders import ORDER_TOOL
-from harness_api.goals import goal_paths
+from harness_api.goals import GOALS_PATH, goal_path
 from harness_api.i18n import normalize_language, tr
 from harness_api.knowledge import ensure_knowledge
 from harness_api.model_access import CHATGPT, OPENCODE, ModelRef
@@ -55,12 +58,15 @@ MEMORY_PATHS = [
     # So kennt der Bot auch die Notizen von heute.
     "/memories/user/buffer.md",
 ]
+# Am alten Ort der Ziele darf kein Bot mehr eines anlegen: Dort gälte es sofort als gestartet, ohne
+# dass jemand zustimmt.
 PROTECTED_PATHS = [
     "/instructions.md",
     "/agent.json",
     "/skills/**",
     "/subagents/**",
     "/wissen/**",
+    "/memories/user/goals/**",
 ]
 AUTH_ERROR_MARKERS = (
     "api_key",
@@ -92,6 +98,7 @@ ACTIVITY_LABELS = {
     "task": "Gibt eine Teilaufgabe ab",
     "wissen_melden": "Meldet eine Wissenslücke",
     "ziel_update": "Meldet Fortschritt zu einem Ziel",
+    "ziel_auftrag": "Gibt einem anderen Bot eine Aufgabe",
     OFFER_TOOL_NAME: "Macht dir einen Vorschlag",
 }
 ACTIVITY_LABELS_EN = {
@@ -105,14 +112,18 @@ ACTIVITY_LABELS_EN = {
     "task": "Assigns a subtask",
     "wissen_melden": "Reports a knowledge gap",
     "ziel_update": "Reports progress on a goal",
+    "ziel_auftrag": "Gives another bot a task",
     OFFER_TOOL_NAME: "Makes you a suggestion",
 }
 
 
 # Gilt für jede Engine, damit ein Bot nach einem Wechsel des Modells dasselbe weiß.
-def known_paths(workspace: Path) -> list[str]:
+def known_paths(request: TurnRequest) -> list[str]:
     """Return the files a bot always has in its prompt."""
-    return [*MEMORY_PATHS, *goal_paths(workspace), *project_buffer_paths(workspace)]
+    goals = [goal_path(slug) for slug in request.goals]
+    if request.foreign:
+        return [*(path for path in MEMORY_PATHS if not path.startswith("/memories/")), *goals]
+    return [*MEMORY_PATHS, *goals, *project_buffer_paths(request.workspace)]
 
 
 def activity_labels(language: str | None = "de") -> dict[str, str]:
@@ -135,15 +146,57 @@ def protected_write_permissions() -> list[FilesystemPermission]:
     ]
 
 
-def agent_backend(workspace: Path, data_dir: Path) -> CompositeBackend:
-    """Route `/wissen/` to shared storage and everything else to the bot's workspace."""
+# Fragt der Bot einer anderen Person, reicht eine Bitte um Diskretion im Auftrag nicht. Die erste
+# passende Regel gilt, darum stehen die Ausnahmen vor dem Verbot.
+def _shared_reads_only() -> list[FilesystemPermission]:
+    """Let a bot read only what everyone in the company may read, and its own skills."""
+    shared = ["/wissen", "/wissen/**", GOALS_PATH, f"{GOALS_PATH}/**", "/skills", "/skills/**"]
+    return [
+        FilesystemPermission(operations=["read"], paths=shared, mode="allow"),
+        FilesystemPermission(operations=["read"], paths=["/", "/**"], mode="deny"),
+    ]
+
+
+# Nur die Ziele des Bots werden eingehängt, jedes einzeln. Von anderen Zielen erfährt er so nichts.
+def agent_backend(workspace: Path, data_dir: Path, goals: Mapping[str, Path]) -> CompositeBackend:
+    """Route knowledge and goals to shared storage and everything else to the bot's workspace."""
     ensure_knowledge(data_dir)
     return CompositeBackend(
         default=FilesystemBackend(root_dir=workspace, virtual_mode=True),
         routes={
             "/wissen/": FilesystemBackend(root_dir=data_dir / "wissen", virtual_mode=True),
+            **{
+                f"{GOALS_PATH}/{slug}/": FilesystemBackend(root_dir=folder, virtual_mode=True)
+                for slug, folder in goals.items()
+            },
         },
     )
+
+
+# Der Inhalt zu `known_paths`, für beide Engines gleich gelesen.
+def known_files(request: TurnRequest, data_dir: Path) -> dict[str, str]:
+    """Return the text of each file a bot always has in its prompt, by path."""
+    paths = known_paths(request)
+    files = agent_backend(request.workspace, data_dir, request.goals).download_files(paths)
+    return {
+        path: file.content.decode("utf-8")
+        for path, file in zip(paths, files, strict=True)
+        if file.content is not None
+    }
+
+
+# Deep Agents lädt Gedächtnis und Ziele nur einmal je Chat. Ein laufender Chat wüsste sonst nichts
+# von einem Ziel, das später dazukommt. „memory_contents“ ist der Name, unter dem Deep Agents sie
+# ablegt; ändert er sich dort, meldet es der Test `test_running_chat_knows_a_goal_added_later`.
+def _fresh_memory(request: TurnRequest, data_dir: Path) -> AgentMiddleware[Any, Any]:
+    """Return a step that reads memory and goals again at the start of every turn."""
+
+    @before_agent
+    def load_again(state: AgentState[Any], runtime: Runtime[Any]) -> dict[str, Any]:
+        del state, runtime
+        return {"memory_contents": known_files(request, data_dir)}
+
+    return load_again
 
 
 def resolve_tools(names: list[str]) -> list[dict[str, Any]]:
@@ -216,11 +269,30 @@ class DeepAgentsEngine:
         model_id = resolve_model_id(request.model, template_model, fallback)
         model = self.build_model(model_id, request.thread_id, request.effort)
         permissions = protected_write_permissions()
+        if request.locked_goals:
+            permissions.append(
+                FilesystemPermission(
+                    operations=["write"],
+                    # Auch die Kurzform ohne Ordner, denn sie ersetzt das Ziel genauso.
+                    paths=[
+                        path
+                        for slug in sorted(request.locked_goals)
+                        for path in (goal_path(slug), f"{GOALS_PATH}/{slug}.md")
+                    ],
+                    mode="deny",
+                )
+            )
         if request.consulted_by is not None:
             permissions = [
                 *permissions,
-                FilesystemPermission(operations=["write"], paths=["/memories/**"], mode="deny"),
+                FilesystemPermission(
+                    operations=["write"],
+                    paths=["/memories/**", f"{GOALS_PATH}/**"],
+                    mode="deny",
+                ),
             ]
+        if request.foreign:
+            permissions = [*permissions, *_shared_reads_only()]
         consult = request.consult if request.consulted_by is None else None
         exempt = {
             f"{key}_{name}"
@@ -240,8 +312,7 @@ class DeepAgentsEngine:
         tools: list[Any] = [*resolve_tools(config.get("tools", [])), *mcp_tools]
         if request.flags is not None:
             tools.append(request.flags)
-        if request.goal_updates is not None:
-            tools.append(request.goal_updates)
+        tools.extend(request.goal_tools)
         if consult is not None:
             tools.append(consult.tool(request.profile))
         system_prompt = request.profile.system_prompt()
@@ -265,13 +336,14 @@ class DeepAgentsEngine:
         if blocked:
             unavailable = approvals.UNAVAILABLE_PROMPT.format(tools=", ".join(blocked))
             system_prompt = f"{system_prompt}\n\n{unavailable}"
-        backend = agent_backend(request.workspace, self.settings.data_dir)
+        backend = agent_backend(request.workspace, self.settings.data_dir, request.goals)
         return create_deep_agent(
             model=model,
             tools=tools,
             system_prompt=system_prompt,
             backend=backend,
-            memory=known_paths(request.workspace),
+            memory=known_paths(request),
+            middleware=[_fresh_memory(request, self.settings.data_dir)],
             permissions=permissions,
             skills=["/skills/"],
             subagents=[

@@ -113,7 +113,7 @@ export function AgentWindow(props: Props) {
         {!tab && phoneSections}
         {tab === "instructions" && <InstructionsTab agent={agent} />}
         {tab === "memory" && <MemoryTab agent={agent} />}
-        {tab === "goals" && <GoalsView agents={[agent]} />}
+        {tab === "goals" && <GoalsView agents={[agent]} only={agent.id} />}
         {/* Bei einer anderen Sprache schließen sich offene Formulare, damit keine alte Meldung stehen bleibt. */}
         {tab === "routines" && <RoutinesTab key={language} agentId={agent.id} />}
         {tab === "skills" && <SkillsTab agent={agent} />}

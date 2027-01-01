@@ -15,12 +15,13 @@ from harness_api.agent_builder import GOAL_ASSIST_ERROR, AgentBuilder
 from harness_api.config import API_ROOT, Settings, load_settings
 from harness_api.dreaming import DREAMING_KIND
 from harness_api.engine.deep_agents import ACTIVITY_LABELS, DeepAgentsEngine
+from harness_api.goal_book import GoalBook
 from harness_api.goal_updates import (
     GOAL_UPDATE_TOOL_NAME,
     UPDATE_SAVED,
     build_goal_update_tool,
 )
-from harness_api.goals import write_goal
+from harness_api.goals import GoalCreate
 from harness_api.heartbeat import (
     HEARTBEAT_KIND,
     HEARTBEAT_NAME,
@@ -32,7 +33,6 @@ from harness_api.main import create_app
 from harness_api.profiles import load_profiles
 from harness_api.standard_routines import ensure_default_routines
 from harness_api.store import GoalUpdateRecord, Routine, Store
-from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, make_settings, scripted
 
 TEAM = load_profiles(API_ROOT / "team.toml", API_ROOT / "agents")
@@ -364,7 +364,7 @@ def test_heartbeat_skips_without_active_goals_without_model_call(tmp_path: Path)
         created = client.post("/api/agents/kampagnen/goals", json=GOAL_BODY)
         assert created.status_code == 201
         slug = created.json()["slug"]
-        paused = client.patch(f"/api/agents/kampagnen/goals/{slug}", json={"status": "paused"})
+        paused = client.patch(f"/api/goals/{slug}", json={"status": "paused"})
         assert paused.status_code == 200
 
         store = app.state.routines.store
@@ -392,7 +392,7 @@ def test_heartbeat_runs_with_fake_model_updating_goal_and_storing_update(
                         {
                             "name": "write_file",
                             "args": {
-                                "file_path": "/memories/user/goals/newsletter-rhythmus.md",
+                                "file_path": "/ziele/newsletter-rhythmus/ziel.md",
                                 "content": UPDATED_GOAL,
                             },
                             "id": "call-write",
@@ -448,18 +448,10 @@ def test_heartbeat_runs_with_fake_model_updating_goal_and_storing_update(
         assert chat is not None and chat.title == "Routine: Heartbeat"
         messages = client.get(f"/api/chats/{chat.id}/messages").json()
         assert messages[0]["content"] == heartbeat_prompt("2026-12-21")
-        goal_path = (
-            tmp_path
-            / "agents"
-            / "kampagnen"
-            / "memories"
-            / "user"
-            / "goals"
-            / "newsletter-rhythmus.md"
-        )
+        goal_path = tmp_path / "ziele" / "newsletter-rhythmus" / "ziel.md"
         assert goal_path.read_text(encoding="utf-8") == UPDATED_GOAL
 
-        updates = store.list_goal_updates("kampagnen", "newsletter-rhythmus")
+        updates = store.reports_on_goal("newsletter-rhythmus")
         assert len(updates) == 1
         update = updates[0]
         assert update.title == "Newsletter-Rhythmus"
@@ -470,10 +462,12 @@ def test_heartbeat_runs_with_fake_model_updating_goal_and_storing_update(
         assert update.routine_run_at is not None
         assert datetime.fromisoformat(update.created_at)
 
-        history = client.get("/api/agents/kampagnen/goals/newsletter-rhythmus/updates").json()
+        history = client.get("/api/goals/newsletter-rhythmus/updates").json()
         assert history == [
             {
                 "id": update.id,
+                "agent_id": "kampagnen",
+                "agent_name": "Kampagnen-Agent",
                 "created_at": update.created_at,
                 "done": update.done,
                 "state": update.state,
@@ -549,14 +543,9 @@ def test_heartbeat_continues_thread_while_dreaming_stays_fresh(tmp_path: Path) -
 def test_ziel_update_tool_stores_updates_and_rejects_invalid_input(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     store = Store(tmp_path / "harness.sqlite")
-    workspace = prepare_workspace(settings.data_dir, KAMPAGNEN)
-    goal = write_goal(
-        workspace,
-        "Newsletter-Rhythmus",
-        "Jeden Monat erscheint ein fertiger Newsletter.",
-        "Redaktionsplan entwerfen.",
-    )
-    tool = build_goal_update_tool("kampagnen", store, workspace)
+    goals = GoalBook(settings.data_dir, store, lambda _: False)
+    goal = goals.create("kampagnen", GoalCreate(**GOAL_BODY))
+    tool = build_goal_update_tool("kampagnen", store, goals)
 
     assert tool.name == GOAL_UPDATE_TOOL_NAME == "ziel_update"
     assert ACTIVITY_LABELS["ziel_update"] == "Meldet Fortschritt zu einem Ziel"
@@ -576,7 +565,7 @@ def test_ziel_update_tool_stores_updates_and_rejects_invalid_input(tmp_path: Pat
     for payload in invalid_cases:
         result = tool.invoke(payload)
         assert result.startswith("Update nicht gespeichert:"), payload
-    assert store.list_goal_updates("kampagnen", goal.slug) == []
+    assert store.reports_on_goal(goal.slug) == []
 
     saved_slug = tool.invoke(
         {
@@ -597,7 +586,7 @@ def test_ziel_update_tool_stores_updates_and_rejects_invalid_input(tmp_path: Pat
     )
     assert saved_title == UPDATE_SAVED
 
-    updates = store.list_goal_updates("kampagnen", goal.slug)
+    updates = store.reports_on_goal(goal.slug)
     assert len(updates) == 2
     newest, oldest = updates
     assert isinstance(oldest, GoalUpdateRecord)
@@ -767,7 +756,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
         ).json()
         assert (
             client.patch(
-                f"/api/agents/visuals/goals/{abandoned['slug']}",
+                f"/api/goals/{abandoned['slug']}",
                 json={"status": "abandoned"},
             ).status_code
             == 200
@@ -782,9 +771,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             },
         ).json()
         assert (
-            client.patch(
-                f"/api/agents/visuals/goals/{paused['slug']}", json={"status": "paused"}
-            ).status_code
+            client.patch(f"/api/goals/{paused['slug']}", json={"status": "paused"}).status_code
             == 200
         )
         store.create_goal_update(
@@ -807,7 +794,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
         ).json()
         assert (
             client.patch(
-                f"/api/agents/konkurrenz/goals/{completed['slug']}",
+                f"/api/goals/{completed['slug']}",
                 json={"status": "completed"},
             ).status_code
             == 200
@@ -852,7 +839,7 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
             "working",
             "run_error",
         }
-        assert all(set(entry) == expected_keys for entry in entries)
+        assert all(set(entry) >= expected_keys for entry in entries)
         by_slug = {entry["slug"]: entry for entry in entries}
         assert by_slug[waiting_new["slug"]]["waiting"] is True
         assert by_slug[waiting_new["slug"]]["agent_id"] == "kampagnen"
@@ -860,6 +847,8 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
         assert by_slug[waiting_new["slug"]]["status"] == "active"
         assert by_slug[waiting_new["slug"]]["last_update"] == {
             "id": by_slug[waiting_new["slug"]]["last_update"]["id"],
+            "agent_id": "kampagnen",
+            "agent_name": "Kampagnen-Agent",
             "created_at": "2026-12-01T10:00:00+00:00",
             "done": "Entwurf erstellt.",
             "state": "Entwurf liegt vor.",
@@ -869,6 +858,8 @@ def test_goal_dashboard_lists_all_goals_sorted_with_waiting(
         }
         assert set(by_slug[waiting_new["slug"]]["last_update"]) == {
             "id",
+            "agent_id",
+            "agent_name",
             "created_at",
             "done",
             "state",
@@ -903,7 +894,7 @@ def test_goal_updates_history_and_404s(tmp_path: Path) -> None:
         slug = created.json()["slug"]
         store = app.state.store
 
-        history_url = f"/api/agents/kampagnen/goals/{slug}/updates"
+        history_url = f"/api/goals/{slug}/updates"
         empty = client.get(history_url)
         assert empty.status_code == 200 and empty.json() == []
 
@@ -944,6 +935,8 @@ def test_goal_updates_history_and_404s(tmp_path: Path) -> None:
         ]
         assert set(history[0]) == {
             "id",
+            "agent_id",
+            "agent_name",
             "created_at",
             "done",
             "state",
@@ -957,9 +950,9 @@ def test_goal_updates_history_and_404s(tmp_path: Path) -> None:
         assert history[1]["created_at"] == "2026-12-02T09:00:00+00:00"
         assert history[2]["created_at"] == "2026-12-01T09:00:00+00:00"
 
-        assert client.get("/api/agents/nope/goals/x/updates").status_code == 404
-        assert client.get("/api/agents/kampagnen/goals/unbekannt/updates").status_code == 404
-        assert client.get("/api/agents/kampagnen/goals/..%2Fx/updates").status_code == 404
+        assert client.get("/api/goals/x/updates").status_code == 404
+        assert client.get("/api/goals/unbekannt/updates").status_code == 404
+        assert client.get("/api/goals/..%2Fx/updates").status_code == 404
 
 
 def test_delete_agent_removes_goal_updates(tmp_path: Path) -> None:
@@ -980,32 +973,9 @@ def test_delete_agent_removes_goal_updates(tmp_path: Path) -> None:
             done="Getan.",
             state="Stand.",
         )
-        assert len(store.list_goal_updates(agent_id, slug)) == 1
+        assert len(store.reports_on_goal(slug)) == 1
 
         deleted = client.delete(f"/api/agents/{agent_id}")
         assert deleted.status_code == 204
-        assert store.list_goal_updates(agent_id, slug) == []
+        assert store.reports_on_goal(slug) == []
         assert (agent_id, slug) not in store.latest_goal_updates()
-
-
-def test_goal_dates_with_notes_are_normalized(tmp_path: Path) -> None:
-    from harness_api.goals import goals_dir, list_goals, normalize_goal_files
-
-    folder = goals_dir(tmp_path)
-    folder.mkdir(parents=True)
-    path = folder / "ziel.md"
-    path.write_text(
-        "---\nstatus: active\ncreated: 2026-12-21\n"
-        "updated: 2026-12-22 (Entwurf erstellt)\n---\n\n"
-        "# Ziel\n\n## Desired outcome\nFertig.\n\n"
-        "## Current state\nHalb.\n\n## Next step\nWeiter.\n",
-        encoding="utf-8",
-    )
-
-    assert list_goals(tmp_path)[0].updated == "2026-12-22"
-    normalize_goal_files(tmp_path)
-
-    text = path.read_text(encoding="utf-8")
-    assert "updated: 2026-12-22\n" in text
-    assert "Entwurf erstellt" not in text
-    assert "## Current state\nHalb." in text

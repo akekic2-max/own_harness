@@ -54,7 +54,7 @@ def work(task: Task, model: ScriptedModel, tmp_path: Path, keep: Path | None = N
 
 def finish(task: Task, slug: str, text: str) -> list[AIMessage]:
     """Script a bot that writes the file and completes its goal."""
-    goal = f"/memories/user/goals/{slug}.md"
+    goal = f"/ziele/{slug}/ziel.md"
     return [
         call("write_file", file_path=f"/entwuerfe/{task.datei}", content=text),
         call("read_file", file_path=goal),
