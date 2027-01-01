@@ -47,7 +47,10 @@ def install(address: str) -> None:
         if given not in command:
             sys.exit(f"FEHLER: Im Befehl fehlt {given}")
         command = command.replace(given, wanted)
-    subprocess.run([*shell, command], check=True)
+    # Die Prüfung läuft in PowerShell 7. Dessen Module kann das PowerShell von Windows nicht laden, und
+    # in einem frisch geöffneten Fenster gäbe es diese Angabe nicht.
+    fresh = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+    subprocess.run([*shell, command], check=True, env=fresh)
 
 
 def shown() -> bool:
