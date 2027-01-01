@@ -7,19 +7,23 @@ import { figureOf } from "@/lib/creature";
 import { useIsWorking } from "@/lib/useActivity";
 import { Creature } from "./Creature";
 
-type Size = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
+type Size = "xs" | "sm" | "md" | "list" | "lg" | "xl" | "2xl";
 
 const SIZES: Record<Size, string> = {
   xs: "h-5 w-5",
   sm: "h-7 w-7",
   md: "h-9 w-9",
+  list: "h-11 w-11",
   lg: "h-12 w-12",
   xl: "h-20 w-20",
-  "2xl": "h-28 w-28",
+  "2xl": "h-[96px] w-[96px]",
 };
 
+/** Was ein Bild braucht. So passt auch ein fremder Bot, von dem nicht mehr bekannt ist. */
+type BotLook = Pick<Agent, "id" | "avatar_url" | "figure" | "template">;
+
 /** Bild eines Bots: das hochgeladene Bild oder, ohne Bild, seine Figur. */
-export function Avatar({ agent, size = "md" }: { agent: Agent; size?: Size }) {
+export function Avatar({ agent, size = "md" }: { agent: BotLook; size?: Size }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [agent.avatar_url]);
   const working = useIsWorking(agent.id);
@@ -72,7 +76,7 @@ export function AvatarStack({
   size = "xs",
   max = 4,
 }: {
-  agents: Agent[];
+  agents: BotLook[];
   size?: Size;
   max?: number;
 }) {
@@ -88,7 +92,7 @@ export function AvatarStack({
   return (
     <span className="flex shrink-0 items-center">
       {shown.map((agent, index) => (
-        <span key={agent.id} className={index > 0 ? "-ml-1" : ""}>
+        <span key={agent.id} className={index > 0 ? (size === "lg" ? "-ml-4" : "-ml-1") : ""}>
           <Avatar agent={agent} size={size} />
         </span>
       ))}
@@ -97,6 +101,25 @@ export function AvatarStack({
           className={`${bubble} ml-0.5 inline-flex items-center justify-center rounded-full bg-active font-medium text-fg-muted`}
         >
           +{extra}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Zwei Figuren versetzt auf dem Platz von einer. So fluchten Gruppen in Listen mit einzelnen Bots. */
+export function AvatarPair({ agents }: { agents: Agent[] }) {
+  const [first, second] = agents;
+  return (
+    <span aria-hidden className="relative h-11 w-11 shrink-0">
+      {first && (
+        <span className="absolute top-0 left-0 flex">
+          <Avatar agent={first} size="sm" />
+        </span>
+      )}
+      {second && (
+        <span className="absolute right-0 bottom-0 flex">
+          <Avatar agent={second} size="sm" />
         </span>
       )}
     </span>

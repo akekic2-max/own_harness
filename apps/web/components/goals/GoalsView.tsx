@@ -8,23 +8,30 @@ import { PlusIcon } from "../Icons";
 import { GoalDetail } from "./GoalDetail";
 import { GoalList } from "./GoalList";
 import { GoalsSummary } from "./GoalsSummary";
+import { needsPerson } from "./groups";
 import { NewGoal } from "./NewGoal";
 import { StatusLine } from "./StatusLine";
 
 const POLL_WHILE_WORKING_MS = 3000;
+// Bots fangen auch von selbst an, und andere Personen stimmen zu. Das soll ohne Neuladen erscheinen.
+const POLL_QUIET_MS = 20_000;
 
-type Page = { kind: "list" } | { kind: "new" } | { kind: "goal"; agentId: string; slug: string };
+type Page = { kind: "list" } | { kind: "new" } | { kind: "goal"; slug: string };
 
 /**
- * Goals of the given bots: overview, one goal and creating a goal.
- * The goals window shows all bots, the agent window only its own bot.
+ * Goals of the company: overview, one goal and creating a goal.
+ * The goals window shows all of them, the agent window only those of its bot.
  */
 export function GoalsView({
   agents,
+  only,
   title,
   onWaiting,
 }: {
+  /** The bots a new goal can start with. */
   agents: Agent[];
+  /** Show only the goals this bot works on. */
+  only?: string;
   title?: string;
   /** Reports which bot each waiting goal belongs to, one entry per goal. */
   onWaiting?: (agentIds: string[]) => void;
@@ -49,20 +56,20 @@ export function GoalsView({
   }, [load]);
 
   const goals = useMemo(
-    () => all?.filter((goal) => agents.some((agent) => agent.id === goal.agent_id)) ?? null,
-    [all, agents],
+    () => all?.filter((goal) => !only || goal.team.some((bot) => bot.id === only)) ?? null,
+    [all, only],
   );
 
-  // Solange ein Bot arbeitet, wird regelmäßig nachgesehen, damit das Ergebnis von selbst erscheint.
+  // Solange ein Bot arbeitet, wird öfter nachgesehen, damit das Ergebnis gleich erscheint.
   const working = goals?.some((goal) => goal.working) ?? false;
   useEffect(() => {
-    if (!working) return;
-    const timer = setInterval(() => void load(), POLL_WHILE_WORKING_MS);
+    const pause = working ? POLL_WHILE_WORKING_MS : POLL_QUIET_MS;
+    const timer = setInterval(() => void load(), pause);
     return () => clearInterval(timer);
   }, [working, load]);
 
   useEffect(() => {
-    if (goals) onWaiting?.(goals.filter((goal) => goal.waiting).map((goal) => goal.agent_id));
+    if (goals) onWaiting?.(goals.filter(needsPerson).map((goal) => goal.agent_id));
   }, [goals, onWaiting]);
 
   const problem = error && (
@@ -80,16 +87,16 @@ export function GoalsView({
       <NewGoal
         agents={agents}
         onCancel={() => setPage({ kind: "list" })}
-        onCreated={async (agentId, slug) => {
+        onCreated={async (slug) => {
           await load();
-          setPage({ kind: "goal", agentId, slug });
+          setPage({ kind: "goal", slug });
         }}
       />
     );
   }
 
   if (page.kind === "goal") {
-    const goal = goals.find((item) => item.agent_id === page.agentId && item.slug === page.slug);
+    const goal = goals.find((item) => item.slug === page.slug);
     return (
       <>
         <BackButton onClick={() => setPage({ kind: "list" })} className="mb-5">
@@ -99,7 +106,6 @@ export function GoalsView({
         {goal ? (
           <GoalDetail
             goal={goal}
-            agent={agents.find((agent) => agent.id === goal.agent_id)}
             onChanged={load}
             onDeleted={() => setPage({ kind: "list" })}
           />
@@ -115,7 +121,7 @@ export function GoalsView({
       <header className="mb-8 flex items-start justify-between gap-4">
         {title ? (
           <div>
-            <h1 className="text-3xl leading-tight font-semibold">{title}</h1>
+            <h1 className="text-3xl leading-tight font-bold">{title}</h1>
             <GoalsSummary goals={goals} />
           </div>
         ) : (
@@ -133,8 +139,7 @@ export function GoalsView({
       {problem}
       <GoalList
         goals={goals}
-        agents={agents}
-        onOpen={(goal) => setPage({ kind: "goal", agentId: goal.agent_id, slug: goal.slug })}
+        onOpen={(goal) => setPage({ kind: "goal", slug: goal.slug })}
       />
     </>
   );

@@ -33,7 +33,7 @@ function Head({ title, children }: { title: string; children?: ReactNode }) {
   const { t } = useT();
   return (
     <header className="mb-8 flex items-center gap-3">
-      <h1 className="text-3xl leading-tight font-semibold">{title}</h1>
+      <h1 className="text-3xl leading-tight font-bold">{title}</h1>
       <span className="rounded-full bg-warning/12 px-2.5 py-0.5 text-xs font-medium text-warning">
         {t("tour.example")}
       </span>
@@ -55,7 +55,6 @@ function Goals({ agents }: { agents: Agent[] }) {
       </Head>
       <div data-tour>
         <GoalList
-          agents={agents}
           goals={[waitingGoal(t, agents[agents.length - 1]), runningGoal(t, agents[0])]}
           onOpen={nothing}
         />

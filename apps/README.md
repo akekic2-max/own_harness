@@ -14,8 +14,7 @@ OpenAI oder Google (Gemini). Das verbindest du beim ersten Start in der Oberflä
 ## Auf dem eigenen Gerät installieren
 
 Ein Befehl installiert Agent und Oberfläche samt Python und Node.js, startet beides und öffnet die
-Oberfläche, unter Windows als eigene App, sonst im Browser. Das dauert ein paar Minuten und braucht
-keine Adminrechte.
+Oberfläche als eigene App. Das dauert ein paar Minuten und braucht keine Adminrechte.
 
 **Windows** (PowerShell oder Eingabeaufforderung):
 
@@ -29,19 +28,31 @@ powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/ake
 curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/install-device.sh | sh
 ```
 
+**Linux, einmalig:** Ubuntu ab 24.04 und manche andere Systeme sperren den Schutz, mit dem die App
+Webseiten vom Rest des Geräts trennt. Dann öffnet sich die Harness im Browser. Diese Freigabe für das eigene
+Fenster braucht dein Admin-Passwort:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/akekic2-max/own_harness/main/apps/desktop/allow-linux.sh | sh
+```
+
 Danach läuft die Harness unter http://localhost:3000 und startet bei jeder Anmeldung am Gerät von
 selbst im Hintergrund.
 
-- **Öffnen:** unter Windows über „Marketing Harness“ im Startmenü oder auf dem Desktop. Das Fenster
+- **Öffnen:** über „Marketing Harness“, unter Windows im Startmenü oder auf dem Desktop, am Mac im
+  Launchpad oder über Spotlight, unter Linux im Programmmenü. Am Mac liegt die App im Ordner „Programme“
+  deines Benutzers und lässt sich ins Dock ziehen. Das Fenster
   ist ein eigenes Programm (`apps/desktop/`, mit Electron), denn Edge und Chrome können ihren Balken
-  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`).
+  oben nicht weglassen. Die kleinen Fensterknöpfe oben rechts zeichnet es selbst (`windowButtons.cjs`), am Mac
+  bleiben die gewohnten oben links.
   Schließt du es, arbeitet der Agent weiter. Ist die Harness beendet, startet das Symbol sie wieder.
 - **Aktualisieren:** in den Einstellungen unter „Updates“. Dort suchst du nach einer neuen Version auf
   `main` und installierst sie. Die neue Version entsteht neben der laufenden, davor werden die Daten gesichert.
   Läuft sie, schließt sich das Fenster der App und öffnet sich mit ihr wieder (`apps/desktop/newVersion.js`).
   Eine laufende Antwort wartet es ab, angefangene Nachrichten bleiben erhalten. Startet die neue Version
   nicht, läuft die bisherige weiter. Der Installationsbefehl aktualisiert ebenfalls und repariert eine
-  kaputte Installation.
+  kaputte Installation. Wer am Mac oder unter Linux von einer Version ohne eigene App kommt, führt ihn
+  einmal aus.
 - **Beenden und starten:** `~/.marketing-harness-app/harness stop` und `start`, unter Windows
   `%USERPROFILE%\.marketing-harness-app\harness.cmd stop` und `start`.
 - **Entfernen:** denselben Befehl mit `uninstall`, danach den Ordner `.marketing-harness-app` löschen.
@@ -52,6 +63,10 @@ selbst im Hintergrund.
   Installationsbefehl neu ausführen.
 - **Fehlersuche:** Protokolle in `.marketing-harness-app/logs`, Sicherungen in `backups`. Die
   Sicherungen enthalten Schlüssel, gib sie nicht weiter.
+
+**Mac ohne Apple-Konto:** Die App entsteht bei der Installation auf dem Gerät selbst
+(`apps/device/harness_device/mac_app.py`). Darum öffnet macOS sie ohne Warnung. Wer sie stattdessen als Datei
+weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert macOS sie beim Empfänger.
 
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
@@ -135,18 +150,22 @@ Auf einem Server können mehrere Personen arbeiten. Wer ihn einrichtet, ist Admi
 Einstellungen unter „Team“ weitere Personen ein. Jede bekommt einen eigenen Zugangscode und legt beim
 ersten Start ihren eigenen Bot an. Sie braucht dafür die Oberfläche und Zugang zum Tailscale-Netz.
 
-- **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats, Ziele und Freigaben. Der Admin sieht
+- **Privat:** Jede Person sieht nur ihre Bots, Chats, Gruppenchats und Freigaben. Der Admin sieht
   Name und Besitzer aller Bots, aber keine fremden Chats. Der Kurator liest nur die Chats des Admins.
 - **Freischalten:** Der Admin kann einen Bot für weitere Personen freischalten. Alle haben eigene Chats,
-  teilen sich aber Gedächtnis, Ziele, Dateien und verbundene Apps des Bots. Ändern oder löschen kann ihn
+  teilen sich aber Gedächtnis, Dateien und verbundene Apps des Bots. Ziele können sie mit ihm nur
+  vorschlagen. Ändern oder löschen kann ihn
   nur der Besitzer.
-- **Gemeinsam:** Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
+- **Weitere Admins:** Unter „Team“ macht ein Admin andere Personen zum Admin. Wer den Server eingerichtet
+  hat, bleibt es immer.
+- **Gemeinsam:** Ziele, Regeln, Markenprofil, Fachwissen und Dokumente. Dokumente hochladen können alle, den Rest
   ändert der Admin, ebenso den KI-Anbieter.
 - **Sperren:** Der Code gilt sofort nicht mehr, Bots und Chats bleiben erhalten. Die täglichen
   Läufe ihrer Bots ruhen bis zu einem neuen Code. Wem ein Bot freigeschaltet ist, kann ihn weiter
   nutzen.
 
-Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage.
+Geprüft werden die Rechte auf dem Server (`harness_api/access.py`), vor jeder Anfrage. Wer was mit einem Ziel
+darf, steht in `goal_rights.py`.
 
 ## Aufbau des Agents
 
@@ -160,6 +179,16 @@ Der Code liegt in `apps/api/harness_api/`. `main.py` setzt die Teile nur zusamme
   dürfen.
 - **`bots.py`:** findet einen Bot mit Name und Ordner. **`shared_documents.py`** hält das Markenprofil aktuell,
   wenn sich Dokumente ändern.
+- **`goal_book.py`:** verwaltet alle Ziele der Firma. Nur dieses Modul weiß, wo sie liegen und welche Bots
+  daran arbeiten.
+  Darin stecken `goal_team.py` (wer arbeitet mit, hat die Person zugestimmt), `goal_schedule.py` (wann geht es
+  weiter) und `goal_measure.py` (der Messwert). Diese drei kennen einander nicht.
+- **`goal_start.py`:** was beim Auswählen, Starten und Zustimmen passiert.
+- **`goal_rights.py`:** wer ein Ziel starten, ändern und für einen Bot zustimmen darf. Soll das anders sein,
+  reicht eine Änderung hier.
+- **`goal_worker.py`:** lässt Bots von selbst weiterarbeiten, höchstens so oft am Tag wie eingestellt.
+  **`goal_briefing.py`** sagt ihnen, was die anderen tun, **`goal_tasks.py`** ist das Werkzeug, mit dem ein Bot
+  Arbeit verteilt, **`goal_check.py`** prüft, ob ein gemeldetes Ziel erreicht ist.
 - **`engine/`:** die Anbindung an Deep Agents.
 
 ## Deep Agents aktuell halten
@@ -202,7 +231,7 @@ nur, wem der Bot gehört.
 
 ## Neuer Bot
 
-„Neuer Bot“ über der Liste der Bots legt einen eigenen Agenten an:
+Der Knopf mit dem Plus oben links und dann „Neuer Bot“ legt einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Höchstens zwei kurze Rückfragen beantworten; was du überspringst, ergänzt die KI sinnvoll.
@@ -245,7 +274,7 @@ anderen Bereichen, bei den Apps oder in den Einstellungen.
 
 ## Wissen
 
-In der schmalen Leiste ganz links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
+Links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
 Bereiche:
 
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
@@ -272,13 +301,28 @@ Einstellungen unter „Daten“ zurück.
 
 ## Ziele
 
-„Ziele“ in der Leiste ganz links zeigt, woran die Bots arbeiten. Oben steht, was deine Antwort braucht,
-darunter was läuft und was abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe
-für einen Bot.
+„Ziele“ in der Spalte links zeigt, woran die Bots der Firma arbeiten. Ziele gehören der ganzen Firma, alle
+Personen sehen sie. Oben steht, was auf dich wartet, darunter was läuft, was vorgeschlagen und was
+abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe für einen Bot.
 
 - **Neues Ziel:** In einem Satz beschreiben, was besser werden soll. Nennst du nur eine Aufgabe, fragt
   die KI nach dem Zweck. Sie fragt auch sonst bei Bedarf nach und macht einen Vorschlag,
   den du prüfst und speicherst.
+- **Vorschlagen und starten:** Jede Person kann ein Ziel vorschlagen. Ein Admin wählt die Bots aus, auf Wunsch
+  schlägt die KI passende vor, und startet es. Legt ein Admin das Ziel mit einem eigenen Bot an, muss es
+  niemand mehr starten: Der Bot nimmt es in den täglichen Lauf, mit „Jetzt daran arbeiten“ auch sofort.
+- **Zustimmen:** Gehört ein Bot jemand anderem, arbeitet er erst mit, wenn diese Person zustimmt. Sie kann ihn
+  jederzeit wieder herausnehmen. Freigaben und Fragen gehen immer an die Person, der der Bot gehört.
+- **Gemeinsam arbeiten:** Ein Bot koordiniert. Nur er ändert Stand und nächsten Schritt und verteilt
+  Aufgaben. Die anderen melden, was sie getan haben. Fällt er aus, übernimmt ein anderer. Fertige Dateien liegen unter „Gemeinsame Ergebnisse“.
+  Alle Beteiligten lesen diese Berichte, aber nicht das Gedächtnis oder die Chats der anderen Bots. Fragt ein
+  Bot dabei den Bot einer anderen Person, antwortet dieser ohne Apps, Gedächtnis und eigene Dateien.
+- **Von selbst weitermachen:** Ein Bot legt fest, wann er weiterarbeitet, höchstens viermal am Tag je Ziel
+  (`HARNESS_GOAL_RUNS_PER_DAY`), dazu kommt der tägliche Lauf. Braucht er dich, hält er an und fragt.
+- **Prüfung:** Meldet ein Bot ein Ziel als erreicht, vergleicht ein zweites Modell das mit Berichten und Dateien.
+  Fehlt etwas, geht die Arbeit weiter. Fällt die Prüfung aus, steht das im Verlauf.
+- **Messwert:** Auf Wunsch hat ein Ziel einen Wert heute und einen Zielwert. Die Bots tragen den aktuellen Wert
+  ein, die Zielseite zeigt den Fortschritt.
 - **Antworten:** Hat der Bot eine Frage, antwortest du direkt am Ziel. Er macht danach sofort weiter.
 - **Jetzt daran arbeiten:** startet den Bot sofort für dieses eine Ziel. Der tägliche Lauf um 08:00
   findet trotzdem statt.
@@ -286,8 +330,12 @@ für einen Bot.
   Projekts fest (`memories/user/projects/<ziel>.md`). Nachts pflegt er sie ins Ziel ein. Sein
   allgemeines Gedächtnis (`AGENTS.md`) enthält nur, was unabhängig von Projekten gilt. Gibt es zu
   einem Projekt noch kein Ziel, fragt der Bot, ob er eines anlegen soll.
-- **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten und
-  offenen Fragen. Fertige Dateien bleiben in der Bibliothek. Solange der Bot an seinen Zielen arbeitet,
+- **Ablage:** Jedes Ziel liegt einmal für die ganze Firma unter `<Datenordner>/ziele/<ziel>/ziel.md`. Welche
+  Bots daran arbeiten, steht in der Datenbank, gemeinsame Dateien im Ordner `ergebnisse/` daneben. Ein Bot liest
+  nur Ziele, an denen er mitarbeitet. Ziele aus älteren
+  Versionen ziehen von selbst um, die alten Dateien bleiben unter `ziele-vorher/`, bis der Bot gelöscht wird.
+- **Löschen:** entfernt das Ziel nach einer Rückfrage endgültig, samt Projekt-Notizen, Berichten,
+  offenen Fragen und gemeinsamen Ergebnissen. Dateien in der Bibliothek eines Bots bleiben. Solange ein Bot daran arbeitet,
   ist Löschen gesperrt.
 - **Offene Freigabe:** Wartet im Heartbeat-Chat noch eine Freigabe-Karte, entscheidest du zuerst
   darüber. Deine Antwort bleibt gespeichert.
@@ -362,8 +410,8 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
 
 ## Tools anbinden
 
-Unten in der Leiste ganz links öffnet „Apps" den Katalog für den gewählten Agent.
-Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick auf eine Kachel.
+Links öffnet „Apps" den Katalog. Oben wählst du den Agent, für den die App gelten soll.
+Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick bei einer App auf „Verbinden“.
 Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für diesen Agent verbunden.
 Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die gibt die Anmeldung an den Agent
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
@@ -372,9 +420,9 @@ weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Kat
 **Slack** als App ist etwas anderes als ein Bot in Slack: Der Bot sucht und schreibt dann in deinem Namen.
 Slack lässt dafür nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
 
-1. Auf der Kachel „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
+1. Bei der App „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
    dort nur noch den Workspace wählen und bestätigen.
-2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Kachel eintragen und
+2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Harness eintragen und
    „Verbinden“ klicken.
 
 Danach meldet sich jede Person für ihren Bot nur noch bei Slack an. Der Bot durchsucht und liest Kanäle,
@@ -383,8 +431,8 @@ nach einer Freigabe. Ist ein Bot für andere freigeschaltet, nutzen sie dieselbe
 Rechte stehen in `apps/api/mcp_catalog.json` unter `manifest`. Je nach Einstellung muss ein
 Slack-Admin die App erst zulassen.
 
-**fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick auf der
-Kachel auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
+**fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick bei der
+App auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
 trag ihn dort ein. Er wird bei fal.ai geprüft und gilt nur für diesen Agent. fal.ai rechnet jede
 Erstellung einzeln ab, deshalb fragt der Agent davor mit einer Freigabe-Karte. „Immer“ erlaubt danach
 jedes Modell bei fal.ai ohne Nachfrage, auch teure Videomodelle.
@@ -399,7 +447,10 @@ Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat 
 ### Freigaben
 
 Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
-ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vier Möglichkeiten:
+ausgibt, hält er an. Rechts neben dem Chat öffnet sich eine Vorschau mit allen Angaben, auf schmalen
+Bildschirmen steht sie als Karte im Chat. Den Rand der Vorschau kannst du ziehen, um sie breiter oder schmaler
+zu machen. Eine gestaltete E-Mail siehst du so, wie sie ankommt. Bilder aus dem Internet fehlen dabei, damit
+der Absender beim Ansehen nichts erfährt. Du hast vier Möglichkeiten:
 
 - **Erlauben:** Die Aktion läuft wie vorgeschlagen.
 - **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
@@ -408,7 +459,7 @@ ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vie
 - **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
   Beispiel mit einem neuen Vorschlag.
 
-„Freigaben“ in der Leiste ganz links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
+„Freigaben“ in der Spalte links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
 in den Chat springen. Nach einer Entscheidung arbeitet der Bot weiter, auch wenn du das Fenster
 schließt. Die App selbst muss offen bleiben, bis er fertig ist.
@@ -489,6 +540,23 @@ jedem Pull Request.
 
 `.github/workflows/installation.yml` führt die Installationsbefehle und den Update-Knopf auf frischen
 Rechnern mit Windows, Mac und Linux wirklich aus.
+
+## Mit erfundenem Team ausprobieren
+
+`apps/api/probe/` startet die echte App mit drei erfundenen Personen, ihren Bots, einer erfundenen Firma und einem
+vorgeschlagenen Ziel. So lässt sich der ganze Ablauf gemeinsamer Ziele auf einem Gerät durchspielen.
+
+```bash
+cd apps/api
+uv run --env-file .env python -m probe          # ohne .env die Option weglassen
+uv run --env-file .env python -m probe --neu    # von vorn beginnen
+```
+
+Der Befehl zeigt für jede Person eine Adresse und einen Zugangscode. Jede öffnest du in einem eigenen Tab. Eine
+Harness auf demselben Gerät kann weiterlaufen, denn Ports und Ordner (`~/.marketing-harness-probe`) sind andere.
+Übernommen wird nur der hinterlegte KI-Schlüssel, die Antworten kosten also wie sonst auch. Ein Abo
+reicht nicht, weil es nur eine Person nutzen darf. Die App „Testpost“ tut nur so, als würde sie E-Mails verschicken, und fragt trotzdem um Freigabe.
+Personen, Bots und Ziel stehen in `probe/seed.py`.
 
 ## Bots evaluieren
 

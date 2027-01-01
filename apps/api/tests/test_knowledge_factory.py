@@ -1038,7 +1038,7 @@ def test_curator_records_error_and_scheduler_survives_errors(tmp_path: Path) -> 
     async def scenario() -> tuple[int, int]:
         routines = FakeRoutines()
         flaky = FlakyCurator()
-        task = asyncio.create_task(run_scheduler(routines, 0.01, curator=flaky))
+        task = asyncio.create_task(run_scheduler([routines, flaky], 0.01))
         await asyncio.sleep(0.06)
         task.cancel()
         with suppress(asyncio.CancelledError):

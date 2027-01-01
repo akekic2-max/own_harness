@@ -104,7 +104,7 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
       figure={bot.figure}
       color={bot.color}
       working={busy === "draft"}
-      className="h-28 w-28"
+      className="h-20 w-20 shrink-0"
     />
   );
   return (
@@ -116,7 +116,7 @@ export function NewAgentDialog({ providers, hidden = false, onClose, onCreated }
     >
       <div className="relative">
         {step > 1 && (
-          <BackButton onClick={goBack} disabled={busy !== null} className="absolute top-0 left-0">
+          <BackButton onClick={goBack} disabled={busy !== null} className="mb-5">
             {t("agent.new.back")}
           </BackButton>
         )}

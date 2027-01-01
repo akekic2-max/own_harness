@@ -15,6 +15,7 @@ from harness_api.bot_turns import BotTurns
 from harness_api.bots import Bots
 from harness_api.config import Settings
 from harness_api.conversations import Conversations
+from harness_api.goal_book import GoalBook
 from harness_api.group_conversations import GroupConversations
 from harness_api.i18n import language_from
 from harness_api.model_routes import ModelChoice
@@ -101,6 +102,7 @@ def agent_router(
     conversations: Conversations,
     groups: GroupConversations,
     slack: SlackBots,
+    goals: GoalBook,
     builder: AgentBuilder,
     working: Mapping[str, int],
 ) -> APIRouter:
@@ -193,6 +195,7 @@ def agent_router(
         _refuse_while_working(agent_id)
         profiles.remove(profile)
         store.delete_agent(agent_id)
+        goals.forget_bot(agent_id)
         people.forget_bot(agent_id)
         for path in (settings.data_dir / "avatars").glob(f"{agent_id}.*"):
             path.unlink(missing_ok=True)

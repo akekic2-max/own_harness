@@ -82,7 +82,7 @@ export function BrandSection({
               type="button"
               onClick={reset}
               disabled={saving}
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+              className="btn-quiet"
             >
               {t("knowledge.brand.reset")}
             </button>

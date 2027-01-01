@@ -1,0 +1,6 @@
+# Der Bot der Admin-Person. Die anderen Bots stehen in seed.py, weil sie eingeladenen Personen gehören.
+
+[[agents]]
+id = "kampagnen"
+name = "Kampagnen-Bot"
+template = "kampagnen"

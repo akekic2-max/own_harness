@@ -67,6 +67,23 @@ def test_conversation_streams_and_resumes(client: TestClient, tmp_path: Path) ->
     assert (workspace / "skills" / "kampagnenplan" / "SKILL.md").exists()
 
 
+def test_agent_shows_how_its_latest_chat_ended(client: TestClient) -> None:
+    def last_chat() -> dict[str, str] | None:
+        agents = client.get("/api/agents").json()
+        return next(a["last_chat"] for a in agents if a["id"] == "kampagnen")
+
+    assert last_chat() is None
+    chat = client.post("/api/agents/kampagnen/chats").json()
+    assert last_chat() is None
+
+    client.post(f"/api/chats/{chat['id']}/messages", json={"content": "Plan A"})
+    shown = last_chat()
+    assert shown is not None
+    assert shown["id"] == chat["id"]
+    assert shown["content"] == "Fertig."
+    assert shown["updated_at"] > chat["updated_at"]
+
+
 def test_failed_turn_reports_error(
     client: TestClient, model: ScriptedModel, tmp_path: Path
 ) -> None:
@@ -343,7 +360,7 @@ def test_library_lists_finished_drafts_but_no_internal_notes(
         "entwuerfe/herbst/plan.md",
         "entwuerfe/daten.json",
         "notizen.md",
-        "memories/user/goals/ziel.md",
+        "ziele/messe/ziel.md",
         "memories/user/entwuerfe/notiz.md",
         "skills/texten/SKILL.md",
     ):

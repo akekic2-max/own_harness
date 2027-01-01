@@ -47,13 +47,22 @@ class Person:
     """Someone who uses the bots."""
 
     id: str
-    # Wer jemand ist, entscheidet nur die id. Der Name kann sich während einer Antwort ändern.
+    # Wer jemand ist, entscheidet nur die id. Der Name kann sich während einer Antwort ändern, und
+    # wer zum Admin ernannt wird, behält die eigenen Bots.
     name: str = field(compare=False)
+    appointed: bool = field(default=False, compare=False)
+
+    # Ernannte Admins haben dieselben Rechte. Einiges gehört aber nur der Person, die den Server
+    # eingerichtet hat, etwa alles ohne eigenen Besitzer.
+    @property
+    def is_host(self) -> bool:
+        """Whether this person set up the server."""
+        return self.id == ADMIN_ID
 
     @property
     def is_admin(self) -> bool:
-        """Whether this person set up the server."""
-        return self.id == ADMIN_ID
+        """Whether this person set up the server or was made admin."""
+        return self.is_host or self.appointed
 
 
 def hash_code(code: str) -> str:
@@ -76,6 +85,8 @@ class People:
         self.admin_hash = hash_code(admin_code) if admin_code else None
         with open_database(self.path) as db:
             db.executescript(SCHEMA)
+            if "admin" not in {row[1] for row in db.execute("PRAGMA table_info(people)")}:
+                db.execute("ALTER TABLE people ADD COLUMN admin INTEGER NOT NULL DEFAULT 0")
             row = db.execute("SELECT name FROM admin_name").fetchone()
         name = row[0] if row else admin_name
         self.named = bool(name)
@@ -88,6 +99,15 @@ class People:
         self.named = True
         self.admin = Person(ADMIN_ID, name)
 
+    # Der Name der Person, die den Server eingerichtet hat, steht woanders als die der anderen.
+    def rename(self, person: Person, name: str) -> None:
+        """Save what a person wants to be called."""
+        if person.is_host:
+            self.name_admin(name)
+            return
+        with open_database(self.path) as db:
+            db.execute("UPDATE people SET name = ? WHERE id = ?", (name, person.id))
+
     # --- Personen und Codes ---
 
     def by_code(self, code: str) -> Person | None:
@@ -96,8 +116,10 @@ class People:
         if self.admin_hash and hmac.compare_digest(given, self.admin_hash):
             return self.admin
         with open_database(self.path) as db:
-            row = db.execute("SELECT id, name FROM people WHERE code_hash = ?", (given,)).fetchone()
-        return Person(*row) if row else None
+            row = db.execute(
+                "SELECT id, name, admin FROM people WHERE code_hash = ?", (given,)
+            ).fetchone()
+        return Person(row[0], row[1], bool(row[2])) if row else None
 
     # Bilder und Downloads öffnet der Browser über eine einfache Adresse. Damit dort nie der
     # Zugangscode steht, gibt es einen abgeleiteten Schlüssel, der nur Dateien öffnet.
@@ -117,8 +139,19 @@ class People:
     def members(self) -> list[Person]:
         """Return everyone the admin invited, oldest first."""
         with open_database(self.path) as db:
-            rows = db.execute("SELECT id, name FROM people ORDER BY created_at").fetchall()
-        return [Person(*row) for row in rows]
+            rows = db.execute("SELECT id, name, admin FROM people ORDER BY created_at").fetchall()
+        return [Person(person_id, name, bool(admin)) for person_id, name, admin in rows]
+
+    # Wer den Server eingerichtet hat, steht nicht in der Tabelle und bleibt immer Admin. So kann
+    # sich niemand versehentlich selbst aussperren.
+    def set_admin(self, person_id: str, *, admin: bool) -> None:
+        """Give an invited person the rights of an admin, or take them away."""
+        with open_database(self.path) as db:
+            db.execute("UPDATE people SET admin = ? WHERE id = ?", (admin, person_id))
+
+    def name_of(self, person_id: str) -> str:
+        """Return the name of a person."""
+        return self._person(person_id).name
 
     # Davon hängt ab, ob ein Abo antworten darf.
     def is_alone(self) -> bool:
@@ -208,7 +241,7 @@ class People:
     def is_resting(self, agent_id: str) -> bool:
         """Whether the bot's owner is locked, so it must not start work by itself."""
         owner = self.bot_owner(agent_id)
-        return not owner.is_admin and not self.has_access(owner.id)
+        return not owner.is_host and not self.has_access(owner.id)
 
     def chat_person(self, chat_id: str, agent_id: str) -> Person:
         """Return whose chat this is; chats of daily runs belong to the bot's owner."""

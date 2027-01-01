@@ -175,11 +175,7 @@ def test_foreign_bots_chats_and_groups_do_not_exist(
 
 def test_lists_leave_out_what_belongs_to_others(admin: Caller, mia: Caller) -> None:
     bots = [mia.new_bot(), mia.new_bot()]
-    goal = {"title": "Newsletter", "desired_outcome": "Er ist raus", "next_step": "Thema"}
-    mia("POST", f"/agents/{bots[0]}/goals", json=goal)
     mia("POST", "/groups", json={"title": "Team", "agent_ids": bots})
-    assert len(mia("GET", "/goals").json()) == 1
-    assert admin("GET", "/goals").json() == []
     assert len(mia("GET", "/groups").json()) == 1
     assert admin("GET", "/groups").json() == []
 
@@ -219,6 +215,19 @@ def test_chats_with_a_shared_bot_stay_private(admin: Caller, mia: Caller) -> Non
     assert admin("GET", f"/chats/{foreign}/messages").status_code == 404
     mia("DELETE", "/agents/kampagnen/chats")
     assert admin("GET", f"/chats/{own}/messages").status_code == 200
+
+
+def test_bot_list_shows_only_the_own_last_message(admin: Caller, mia: Caller) -> None:
+    admin("PUT", "/people/bots/kampagnen", json={"person_ids": [mia.id]})
+    chat = admin.new_chat("kampagnen")
+    admin("POST", f"/chats/{chat}/messages", json={"content": "Nur für mich"})
+
+    def last_chat(person: Caller) -> object:
+        bots = person("GET", "/agents").json()
+        return next(bot["last_chat"] for bot in bots if bot["id"] == "kampagnen")
+
+    assert last_chat(admin) is not None
+    assert last_chat(mia) is None
 
 
 def test_shared_bot_can_be_used_but_not_changed(admin: Caller, mia: Caller) -> None:

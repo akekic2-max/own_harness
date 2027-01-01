@@ -11,6 +11,8 @@ type Mail = { to: string; text: string };
 type Fixtures = {
   /** Ist schon ein Schlüssel hinterlegt? Ohne beginnt die App mit der Einrichtung. */
   hasModelKey: boolean;
+  /** Mit Zugangscode läuft der Agent wie auf einem Server, auf dem mehrere Personen arbeiten. */
+  accessCode: string;
   /** Weiß der Agent schon, wie die Person heißt? Ohne fragt die App zuerst danach. */
   hasName: boolean;
   model: FakeModel;
@@ -22,6 +24,7 @@ type Fixtures = {
 /** Jeder Test bekommt einen frischen Agent und ein eigenes nachgestelltes KI-Modell. */
 export const test = base.extend<Fixtures>({
   hasModelKey: [true, { option: true }],
+  accessCode: ["", { option: true }],
   hasName: [true, { option: true }],
 
   model: async ({}, use) => {
@@ -32,8 +35,8 @@ export const test = base.extend<Fixtures>({
   },
 
   backend: [
-    async ({ hasModelKey, hasName, model: _model }, use, info) => {
-      const backend = await startBackend({ hasModelKey, hasName });
+    async ({ hasModelKey, hasName, accessCode, model: _model }, use, info) => {
+      const backend = await startBackend({ hasModelKey, hasName, accessCode });
       await use();
       await backend.stop();
       // Ohne das Protokoll des Agents ist ein Fehler auf GitHub schwer zu verstehen.
@@ -78,8 +81,20 @@ export async function send(page: Page, text: string) {
 export const tabs = (page: Page) =>
   page.getByRole("navigation", { name: "Geöffnete Tabs" }).locator("li > button:first-of-type");
 
-/** Die Liste mit Bots, Gruppen und Verlauf. */
+/** Die Liste mit Bots und Gruppenchats. */
 export const sidebar = (page: Page) => page.getByRole("navigation", { name: "Chats", exact: true });
 
-/** Die Symbolleiste ganz links. */
+/** Öffnet das Plus links oben und legt von dort einen Gruppenchat an. */
+export async function startGroup(page: Page) {
+  await page.getByRole("button", { name: "Neuer Bot oder Gruppenchat" }).click();
+  await page.getByRole("button", { name: "Neuer Gruppenchat" }).click();
+}
+
+/** Alle Chats mit dem offenen Bot. Sie stehen hinter dem Knopf „Verlauf“. */
+export async function openHistory(page: Page) {
+  await page.getByRole("button", { name: "Verlauf" }).click();
+  return page.getByRole("group", { name: "Verlauf" });
+}
+
+/** Die Bereiche links über der Liste. */
 export const rail = (page: Page) => page.getByRole("navigation", { name: "Bereiche" });

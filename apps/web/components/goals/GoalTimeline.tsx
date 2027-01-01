@@ -15,20 +15,22 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   const [all, setAll] = useState(false);
 
   // Der letzte Schritt ist schon da. Schlägt das Nachladen fehl, bleibt wenigstens er stehen.
-  // Neu geladen wird nach jedem neuen Schritt und sobald eine Frage beantwortet ist.
+  // Neu geladen wird nach jedem neuen Schritt, bei neuem Status und sobald eine Frage beantwortet ist.
   const latestId = goal.last_update?.id;
   const latestAnswer = goal.last_update?.answer;
   useEffect(() => {
     let active = true;
     api
-      .goalUpdates(goal.agent_id, goal.slug)
+      .goalUpdates(goal.slug)
       .then((list) => active && setUpdates(list))
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [goal.agent_id, goal.slug, latestId, latestAnswer]);
+  }, [goal.slug, goal.status, latestId, latestAnswer]);
 
+  // Bei mehreren Bots gehört zu jedem Schritt, wer ihn getan hat.
+  const several = goal.team.length > 1;
   const steps = updates.filter((update) => update.done);
   // Für einen einzigen weiteren Schritt lohnt sich kein Knopf.
   const shown = all || steps.length <= FIRST_STEPS + 1 ? steps : steps.slice(0, FIRST_STEPS);
@@ -36,13 +38,24 @@ export function GoalTimeline({ goal }: { goal: DashboardGoal }) {
   return (
     <ol>
       {shown.map((update, index) => (
-        <Step key={update.id} when={formatRelative(update.created_at, locale)} latest={index === 0}>
+        <Step
+          key={update.id}
+          when={[several && update.agent_name, formatRelative(update.created_at, locale)]
+            .filter(Boolean)
+            .join(" · ")}
+          latest={index === 0}
+        >
           <p className="whitespace-pre-wrap">{update.done}</p>
           {update.id === latestId && (
-            <ResultFiles agentId={goal.agent_id} paths={goal.result_files} />
+            <ResultFiles
+              files={goal.result_files.map((path) => ({
+                name: path.split("/").pop() ?? path,
+                url: api.libraryFileUrl(update.agent_id, path),
+              }))}
+            />
           )}
           {update.answer && (
-            <p className="mt-1 text-fg-muted">{t("goals.timeline.answer", { text: update.answer })}</p>
+            <p className="mt-1 text-fg-muted">{t(several ? "goals.timeline.answerTeam" : "goals.timeline.answer", { text: update.answer })}</p>
           )}
         </Step>
       ))}
@@ -73,12 +86,12 @@ function Step({
   children: React.ReactNode;
 }) {
   return (
-    <li className={`relative pl-7 text-[0.9375rem] leading-6 ${last ? "" : "pb-6"}`}>
+    <li className={`relative pl-7 text-sm leading-6 ${last ? "" : "pb-6"}`}>
       {!last && <span aria-hidden className="absolute top-3 -bottom-3 left-[5px] w-px bg-stroke-strong" />}
       <span
         aria-hidden
         className={`absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full border-2 ${
-          latest ? "border-(--tint) bg-(--tint)" : "border-stroke-strong bg-pane"
+          latest ? "border-fg bg-fg" : "border-stroke-strong bg-pane"
         }`}
       />
       {when && <p className="text-xs leading-6 text-fg-subtle">{when}</p>}

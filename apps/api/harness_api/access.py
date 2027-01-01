@@ -13,7 +13,8 @@ from harness_api.people import People, Person
 from harness_api.store import Store
 
 _FILE_PATHS = re.compile(
-    r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file)$"
+    r"^/api/(agents/[^/]+/(avatar|library/file)|tools/[^/]+/icon|knowledge/documents/[^/]+/file"
+    r"|goals/[^/]+/results/file)$"
 )
 _OPEN_PATHS = {"/api/health"}
 
@@ -71,9 +72,9 @@ _ADMIN_READS = (
 )
 # Ausnahmen davon: Dokumente beitragen und die eigene Einrichtung abschließen.
 _MEMBER_WRITES = {("POST", "/api/knowledge/documents"), ("PUT", "/api/setup/finished")}
-# Was jemand an einem freigeschalteten Bot darf: chatten und an Zielen arbeiten. Rolle, Gedächtnis,
-# Apps, Modell und Löschen bleiben beim Besitzer.
-_SHARED_WRITES = re.compile(r"^/api/agents/[^/]+/(chats|goals(/.*)?)$")
+# Was jemand an einem freigeschalteten Bot darf: chatten und Ziele vorschlagen. Rolle, Gedächtnis,
+# Apps, Modell, Löschen und die Arbeit an Zielen bleiben beim Besitzer.
+_SHARED_WRITES = re.compile(r"^/api/agents/[^/]+/(chats|goals(/assist)?)$")
 
 
 class Permissions:

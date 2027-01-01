@@ -58,6 +58,8 @@ export type Agent = {
   owned: boolean;
   template: Template;
   model: ModelChoice;
+  /** Womit der letzte Chat der Person mit diesem Bot endete. */
+  last_chat: { id: string; content: string; updated_at: string } | null;
 };
 
 export type BuilderAnswer = { question: string; answer: string };
@@ -78,9 +80,57 @@ export type Instructions = {
 
 export type GoalStatus = "active" | "paused" | "completed" | "abandoned";
 
-export type GoalUpdateSource = "heartbeat" | "chat";
+/**
+ * „check“ ist die Prüfung, ob ein gemeldetes Ziel wirklich erreicht ist, „unchecked“ ihr Ausfall.
+ */
+export type GoalUpdateSource = "heartbeat" | "chat" | "check" | "unchecked";
+
+/** What a person sets to measure a goal. */
+export type GoalMeasureInput = { unit: string; start: number; target: number };
+
+export type GoalMeasure = GoalMeasureInput & {
+  current: number;
+  reported_at: string | null;
+  reported_by: string | null;
+};
+
+/** The public part of a bot, also of one that belongs to somebody else. */
+export type BotCard = Pick<
+  Agent,
+  "id" | "name" | "owner" | "owned" | "avatar_url" | "figure" | "template"
+>;
+
+/** „off“ und „limit“: Der Bot wäre dran, darf aber heute oder überhaupt nicht von selbst anfangen. */
+export type GoalBotState =
+  | "asked"
+  | "declined"
+  | "working"
+  | "approval"
+  | "question"
+  | "failed"
+  | "off"
+  | "limit"
+  | "planned"
+  | "idle";
+
+/** A bot on a goal and what it is doing for it right now. */
+export type GoalBot = BotCard & {
+  task: string;
+  /** Who coordinates right now; a stand-in when the chosen bot does not work by itself. */
+  leads: boolean;
+  /** Who was chosen to coordinate. */
+  should_lead: boolean;
+  state: GoalBotState;
+  next_at: string | null;
+  /** Whether the person decides if this bot takes part. */
+  may_agree: boolean;
+};
+
+export type ChosenBot = { agent_id: string; task: string; leads: boolean };
 
 export type GoalUpdate = {
+  agent_id: string;
+  agent_name: string;
   id: number;
   created_at: string;
   done: string;
@@ -92,6 +142,7 @@ export type GoalUpdate = {
 };
 
 export type DashboardGoal = {
+  /** The bot through which the person deals with the goal; their own one if there is any. */
   agent_id: string;
   agent_name: string;
   slug: string;
@@ -110,8 +161,17 @@ export type DashboardGoal = {
   last_update: GoalUpdate | null;
   /** Files from the last report that exist in the bot's workspace. */
   result_files: string[];
+  /** Names of the results all bots of the goal share. */
+  results: string[];
   working: boolean;
   run_error: string | null;
+  started: boolean;
+  proposed_by: string | null;
+  may_start: boolean;
+  may_edit: boolean;
+  may_run: boolean;
+  measure: GoalMeasure | null;
+  team: GoalBot[];
 };
 
 export type GoalAssistAnswer = { question: string; answer: string };
@@ -132,6 +192,7 @@ export type GoalPayload = {
   desired_outcome: string;
   next_step: string;
   current_state?: string;
+  measure?: GoalMeasureInput | null;
 };
 
 export type GoalPatch = Partial<{
@@ -140,6 +201,7 @@ export type GoalPatch = Partial<{
   desired_outcome: string;
   current_state: string;
   next_step: string;
+  measure: GoalMeasureInput | null;
 }>;
 
 export type RoutineKind = "dreaming" | "heartbeat" | "custom";
@@ -233,7 +295,7 @@ export type Setup = {
   team: boolean;
 };
 
-export type TeamPerson = { id: string; name: string; active: boolean };
+export type TeamPerson = { id: string; name: string; active: boolean; admin: boolean };
 
 export type SharedBot = {
   id: string;
@@ -565,6 +627,8 @@ async function errorText(response: Response): Promise<string> {
 const updateAddress = (place: UpdatePlace) =>
   place === "device" ? { url: LOCAL_URL, code: "" } : connection();
 
+const goalPath = (slug: string, rest = "") => `/api/goals/${encodeURIComponent(slug)}${rest}`;
+
 /** Alle Aufrufe an den Agent an einem Ort. Kein anderer Teil der Oberfläche kennt die Adressen. */
 export const api = {
   setup: () => request<Setup>("/api/setup"),
@@ -595,6 +659,8 @@ export const api = {
   newPersonCode: (id: string) =>
     request<{ name: string; code: string }>(`/api/people/${id}/code`, { method: "POST" }),
   lockPerson: (id: string) => request<void>(`/api/people/${id}`, { method: "DELETE" }),
+  setAdmin: (id: string, admin: boolean) =>
+    request<void>(`/api/people/${id}/admin`, json("PUT", { admin })),
   teamBots: () => request<SharedBot[]>("/api/people/bots"),
   shareBot: (id: string, personIds: string[]) =>
     request<void>(`/api/people/bots/${id}`, json("PUT", { person_ids: personIds })),
@@ -697,17 +763,19 @@ export const api = {
     request<GoalAssist>(`/api/agents/${agentId}/goals/assist`, json("POST", payload)),
   addGoal: (agentId: string, payload: GoalPayload) =>
     request<{ slug: string }>(`/api/agents/${agentId}/goals`, json("POST", payload)),
-  updateGoal: (agentId: string, slug: string, patch: GoalPatch) =>
-    request<unknown>(
-      `/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`,
-      json("PATCH", patch),
-    ),
-  deleteGoal: (agentId: string, slug: string) =>
-    request<void>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}`, {
-      method: "DELETE",
-    }),
-  goalUpdates: (agentId: string, slug: string) =>
-    request<GoalUpdate[]>(`/api/agents/${agentId}/goals/${slug}/updates`),
+  updateGoal: (slug: string, patch: GoalPatch) =>
+    request<unknown>(goalPath(slug), json("PATCH", patch)),
+  deleteGoal: (slug: string) => request<void>(goalPath(slug), { method: "DELETE" }),
+  goalUpdates: (slug: string) => request<GoalUpdate[]>(goalPath(slug, "/updates")),
+  goalResultUrl: (slug: string, name: string) =>
+    fileUrl(goalPath(slug, `/results/file?name=${encodeURIComponent(name)}`)),
+  goalCandidates: (slug: string) => request<BotCard[]>(goalPath(slug, "/candidates")),
+  suggestGoalBots: (slug: string) =>
+    request<ChosenBot[]>(goalPath(slug, "/suggestion"), { method: "POST" }),
+  chooseGoalBots: (slug: string, bots: ChosenBot[]) =>
+    request<unknown>(goalPath(slug, "/bots"), json("PUT", { bots })),
+  letBotJoin: (slug: string, agentId: string, agreed: boolean) =>
+    request<unknown>(goalPath(slug, `/bots/${agentId}/consent`), json("PUT", { agreed })),
   runGoal: (agentId: string, slug: string) =>
     request<unknown>(`/api/agents/${agentId}/goals/${encodeURIComponent(slug)}/run`, {
       method: "POST",
@@ -783,8 +851,8 @@ export const api = {
   revertChange: (id: number) =>
     request<KnowledgeChange>(`/api/knowledge/changes/${id}/revert`, { method: "POST" }),
   library: (agentId: string) => request<LibraryItem[]>(`/api/agents/${agentId}/library`),
-  libraryText: async (agentId: string, path: string) => {
-    const response = await fetch(api.libraryFileUrl(agentId, path));
+  fileText: async (url: string) => {
+    const response = await fetch(url);
     if (!response.ok) throw new Error(response.statusText);
     return response.text();
   },

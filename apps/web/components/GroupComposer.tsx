@@ -171,7 +171,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
         {open && (
           <div
             aria-label={t("chat.mention.list")}
-            className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl border border-stroke bg-raised py-1 shadow-pop animate-pop"
+            className="absolute bottom-full left-2 z-20 mb-2 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-xl bg-raised py-1.5 shadow-pop animate-pop"
           >
             <p className="px-3 pt-1 pb-1 text-2xs font-medium text-fg-muted">
               {t("chat.mention.title")}
@@ -207,7 +207,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
             </ul>
           </div>
         )}
-        <div className="rounded-3xl border border-stroke bg-raised p-2 shadow-composer focus-within:border-stroke-strong">
+        <div className="rounded-3xl surface p-2.5 ring-stroke-strong focus-within:ring-1">
           <textarea
             ref={input}
             value={text}
@@ -219,9 +219,9 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
             onKeyDown={onKeyDown}
             onSelect={(event) => detect(event.currentTarget)}
             rows={1}
-            placeholder={t("chat.placeholder")}
+            placeholder={t("chat.placeholderTo", { name: groupTitle })}
             aria-label={t("chat.placeholderTo", { name: groupTitle })}
-            className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-2 pb-1.5 text-[0.9375rem] leading-relaxed outline-none placeholder:text-fg-subtle"
+            className="max-h-60 w-full resize-none bg-transparent px-2.5 pt-1.5 pb-2 text-base outline-none placeholder:text-fg-subtle"
           />
           <div className="flex items-center gap-2">
             <span className="hidden px-2.5 text-xs text-fg-subtle sm:block">
@@ -242,7 +242,7 @@ export function GroupComposer({ draftKey, groupTitle, members, streaming, onSend
           </div>
         </div>
       </div>
-      <p className="mt-2 text-center text-2xs text-fg-subtle">{dictation.notice ?? hint}</p>
+      <p className="mt-2 text-center text-xs text-fg-subtle">{dictation.notice ?? hint}</p>
     </div>
   );
 }
@@ -261,7 +261,7 @@ function RoundButton(props: {
       disabled={props.disabled}
       aria-label={props.label}
       title={props.label}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg hover:opacity-90 active:scale-95 disabled:bg-active disabled:text-fg-subtle [&>svg]:size-5"
     >
       {props.children}
     </button>

@@ -39,10 +39,11 @@ jobs:
     name: Gerät (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # Zwei Macs: „latest“ hat einen Chip von Apple, der andere einen von Intel.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +61,14 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         run: powershell -ExecutionPolicy ByPass -c "irm %RAW%/%HARNESS_REF%/apps/install-device.ps1 | iex"
+      # Der Rechner hat keinen Bildschirm, hier bekommt er einen gedachten. Die Freigabe ist die aus README.md.
+      - name: Bildschirm und Freigabe (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy xvfb x11-utils libgtk-3-bin
+          Xvfb :99 -screen 0 1440x900x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          sh apps/desktop/allow-linux.sh
       - name: Installieren (Mac und Linux)
         if: runner.os != 'Windows'
         run: curl -fsSL "$RAW/$HARNESS_REF/apps/install-device.sh" | sh
@@ -92,7 +101,7 @@ jobs:
       - name: Update über den Knopf
         run: |
           code="$(sudo sed -n 's/^HARNESS_ACCESS_CODE=//p' /etc/marketing-harness.env)"
-          sudo python3 apps/device/tests/live_check.py --api http://127.0.0.1:8000 --code "$code"
+          sudo python3 apps/device/tests/live_check.py --api http://127.0.0.1:8000 --code="$code"
       - name: Protokolle
         if: failure()
         run: sudo journalctl -u 'marketing-harness*' -n 100 --no-pager

@@ -1,6 +1,8 @@
+import asyncio
 import json
 import sqlite3
-from collections.abc import Iterator
+import time
+from collections.abc import AsyncIterator, Iterator
 from contextlib import closing
 from typing import Any
 
@@ -14,11 +16,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from harness_api.config import Settings
 from harness_api.engine import deep_agents as deep_agents_module
 from harness_api.engine.deep_agents import DeepAgentsEngine
-from harness_api.goals import write_goal
 from harness_api.main import create_app
 from harness_api.routines import WAITING_MESSAGE
 from harness_api.store import Store
-from harness_api.workspace import prepare_workspace
 from tests.conftest import ScriptedModel, scripted
 
 SEND = "mail_send-email"
@@ -385,13 +385,8 @@ def test_group_chat_offers_only_always_allowed_actions(
 def test_heartbeat_pauses_and_reports_that_it_waits(
     client: TestClient, app: FastAPI, settings: Settings, model: ScriptedModel, outbox: Outbox
 ) -> None:
-    profile = app.state.routines.bots.profiles["kampagnen"]
-    write_goal(
-        prepare_workspace(settings.data_dir, profile),
-        title="Newsletter",
-        desired_outcome="Versendet",
-        next_step="Senden",
-    )
+    goal = {"title": "Newsletter", "desired_outcome": "Versendet", "next_step": "Senden"}
+    client.post("/api/agents/kampagnen/goals", json=goal)
     model.replies = iter([asks(call(SEND, "c1", to="a")), AIMessage(content="Gesendet.")])
     routine = next(
         r for r in client.get("/api/agents/kampagnen/routines").json() if r["kind"] == "heartbeat"
@@ -406,6 +401,54 @@ def test_heartbeat_pauses_and_reports_that_it_waits(
     assert pending["chat_id"] == result.chat_id
     assert text(events(decide(client, pending["chat_id"], pending, "approved"))) == "Gesendet."
     assert outbox.ran == [(SEND, {"to": "a"})]
+
+
+# Nach einer Freigabe geht der Lauf im Chat weiter. Auch dann zählt ein Ziel erst nach der Prüfung
+# als erreicht. Hier hat das prüfende Modell keinen Schlüssel, der Ausfall steht dann im Verlauf.
+def test_a_goal_reached_after_an_approval_is_checked_too(
+    client: TestClient, app: FastAPI, model: ScriptedModel, outbox: Outbox
+) -> None:
+    goal = {"title": "Newsletter", "desired_outcome": "Versendet", "next_step": "Senden"}
+    client.post("/api/agents/kampagnen/goals", json=goal)
+    path = "/ziele/newsletter/ziel.md"
+    done = call("edit_file", "c2", file_path=path, old_string="active", new_string="completed")
+    replies = [asks(call(SEND, "c1", to="a")), asks(done), AIMessage(content="Gesendet.")]
+    model.replies = iter(replies)
+    routines = client.get("/api/agents/kampagnen/routines").json()
+    routine = next(item for item in routines if item["kind"] == "heartbeat")
+    assert client.portal is not None
+    client.portal.call(app.state.routines.run_routine, app.state.store.get_routine(routine["id"]))
+
+    (pending,) = client.get("/api/approvals").json()
+    decide(client, pending["chat_id"], pending, "approved")
+
+    deadline = time.monotonic() + 10
+    while not (updates := client.get("/api/goals/newsletter/updates").json()):
+        assert time.monotonic() < deadline, "goal was not checked"
+        time.sleep(0.05)
+    assert [item["source"] for item in updates] == ["unchecked"]
+    assert client.get("/api/goals").json()[0]["status"] == "completed"
+
+
+# Schließt die Person das Fenster, bevor der Bot fertig ist, bliebe das Ziel sonst ungeprüft.
+def test_the_check_runs_even_when_the_person_leaves_early(app: FastAPI) -> None:
+    checked = []
+
+    async def answer() -> AsyncIterator[str]:
+        yield "eins"
+        yield "zwei"
+
+    async def check() -> None:
+        checked.append(True)
+
+    async def leave_early() -> None:
+        events = app.state.conversations._then(answer(), check)
+        assert await anext(events) == "eins"
+        await events.aclose()
+        await asyncio.sleep(0)
+
+    asyncio.run(leave_early())
+    assert checked == [True]
 
 
 def test_catalog_exempts_only_named_tools(settings: Settings, client: TestClient) -> None:
