@@ -100,7 +100,7 @@ export function Tour(props: {
         )}
         <section
           style={spot ? cardPosition(spot) : undefined}
-          className="absolute rounded-2xl border border-stroke bg-raised p-5 shadow-dialog"
+          className="absolute rounded-3xl bg-raised p-5 shadow-dialog"
         >
           <div aria-live="polite">
             <p className="text-xs font-medium text-fg-subtle">

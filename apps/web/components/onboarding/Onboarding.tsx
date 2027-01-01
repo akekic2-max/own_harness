@@ -155,10 +155,10 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
       <div className="flex h-dvh flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
           <MeContext.Provider value={{ ...me, rename: () => {} }}>
-            <ToolsView agent={bot} />
+            <ToolsView agent={bot} agents={[bot]} onSelectAgent={() => {}} />
           </MeContext.Provider>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-stroke bg-raised px-6 py-3">
+        <div className="flex items-center justify-between gap-4 px-6 py-3">
           <p className="text-sm text-fg-muted">{t("onboarding.apps.text")}</p>
           <button className="btn-primary" onClick={() => showReady(bot)}>
             {t("onboarding.apps.done")}
@@ -176,7 +176,7 @@ export function Onboarding({ onReady }: { onReady: (me: Person, withTour?: boole
       // Abstand zum Rand und lässt oben die Fensterknöpfe der App frei.
       <div
         style={{ ...withoutTabs, "--sidebar-width": "var(--frame-gap)" } as CSSProperties}
-        className="tinted min-h-dvh"
+        className="min-h-dvh"
       >
         <NewAgentDialog
           providers={providers}

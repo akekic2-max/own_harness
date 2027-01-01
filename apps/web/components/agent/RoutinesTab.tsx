@@ -57,7 +57,7 @@ export function RoutinesTab({ agentId }: { agentId: string }) {
               <ul className="space-y-2">
                 {routines.map((routine) =>
                   editing === routine.id ? (
-                    <li key={routine.id} className="rounded-xl border border-stroke bg-pane p-3.5">
+                    <li key={routine.id} className="rounded-2xl surface p-3.5">
                       <EditRoutineForm
                         routine={routine}
                         onSave={async (patch) => {

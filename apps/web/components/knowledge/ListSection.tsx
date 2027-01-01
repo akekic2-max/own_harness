@@ -89,7 +89,7 @@ export function ListSection<Item>({
 }
 
 export const quietButton =
-  "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50";
+  "btn-quiet";
 
 /** One row: a title and, if needed, one line about it. A click opens the rest right below. */
 export function ListRow({

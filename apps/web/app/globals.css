@@ -4,12 +4,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Nur im eigenen Fenster der App. */
 @custom-variant app-window (&:where([data-app-window], [data-app-window] *));
-/* Die Leiste ganz links zeigt nur Symbole. Das geht nur mit Maus, sonst kämen die Namen nie zum Vorschein. */
-@custom-variant icon-rail {
-  @media (min-width: 768px) and (hover: hover) {
-    @slot;
-  }
-}
 /* Zeile einer Liste (`group`), deren Knöpfe zu sehen sind: unter der Maus oder bei der Bedienung mit der
    Tastatur. Ohne Maus, also auf dem Handy, ist es die gewählte Zeile. */
 @custom-variant row-active {
@@ -29,25 +23,31 @@
 }
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Gabarito Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  /* Smallest step of the type scale (badges, keyboard hints, meta lines). */
-  --text-2xs: 0.6875rem;
+  /* Gabarito läuft schmal. Darum ist jede Stufe etwas größer als üblich, Überschriften stehen enger. */
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.3125rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--letter-spacing: -0.015em;
 
-  /* Larger sizes tighten up so headings read as one shape. */
-  --text-lg--letter-spacing: -0.014em;
-  --text-xl--letter-spacing: -0.018em;
-  --text-2xl--letter-spacing: -0.022em;
-  --text-3xl--letter-spacing: -0.026em;
-
-  /* One radius scale: controls (lg), cards (xl), panes and dialogs (2xl), the composer (3xl). */
+  /* Eine Reihe runder Ecken: Felder (lg), Zeilen und Karten (xl), Blasen (2xl), große Flächen (3xl). */
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.875rem;
-  --radius-2xl: 1.125rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
   --radius-3xl: 1.5rem;
 
   --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
@@ -79,7 +79,13 @@
 @theme inline {
   --color-chrome: var(--chrome);
   --color-picked: var(--picked);
-  --color-count: var(--count);
+  --color-picked-area: var(--picked-area);
+  --color-ground: var(--ground);
+  --color-sheet: var(--sheet);
+  --color-own: var(--own);
+  --color-own-fg: var(--own-fg);
+  --color-bar: var(--bar);
+  --color-switch-off: var(--switch-off);
   --color-profile: var(--profile);
   --color-on-badge: var(--on-badge);
   --color-pane: var(--pane);
@@ -101,76 +107,74 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
-  --color-tint: var(--tint);
-
-  --shadow-pane: var(--elev-pane);
-  --shadow-picked: var(--elev-picked);
   --shadow-pop: var(--elev-pop);
   --shadow-dialog: var(--elev-dialog);
   --shadow-control: var(--elev-control);
-  --shadow-composer: var(--elev-composer);
 }
 
 :root {
   color-scheme: light;
-  --tint: #434b5a;
 
-  /* Surfaces, from the app background up to floating layers. */
-  --chrome: #f4f4f2;
+  /* Flächen: der Hintergrund mit der Leiste, darauf der Chat, daneben der Grund der Vorschau mit einem Blatt. */
+  --chrome: #e9ecf1;
   --pane: #ffffff;
+  --ground: #f5f6f9;
+  --sheet: #ffffff;
   --raised: #ffffff;
-  --field: #ffffff;
 
-  /* Leiste, Menü und Tabs liegen direkt auf dem Hintergrund. So gibt es nur zwei Flächen: den Hintergrund
-     (`--chrome`) und den Chat (`--pane`). Der gewählte Eintrag in Leiste und Menü hebt sich hell ab, damit
-     man ihn sofort findet. Der gewählte Tab gehört zur Chatfläche. */
+  /* Graue Füllung für Felder, Karten, graue Knöpfe und die Blasen der Bots. */
+  --soft: #eff1f5;
+  --field: var(--soft);
+  --card: var(--soft);
+  --inset: #ffffff;
+
+  /* Gewählter Chat in der Liste und gewählter Bereich darüber. */
   --picked: #ffffff;
-  --elev-picked: 0 1px 3px rgb(24 24 26 / 0.1);
+  --picked-area: #d9dee7;
 
-  /* Zahl und Profil in der Leiste sehen hell und dunkel gleich aus. Beide tragen dunkle Schrift. */
-  --count: #efb458;
+  /* Eigene Nachrichten und die Leiste, auf der man entscheidet. */
+  --own: #14161a;
+  --own-fg: #ffffff;
+  --bar: #ffffff;
+  --bar-button: #eff1f5;
+  --switch-off: #c3c9d4;
+
+  /* Zahl und Profil sehen hell und dunkel gleich aus. Beide tragen dunkle Schrift. */
   --profile: #8b90a0;
   --on-badge: #111112;
 
   /* Text. Auch der schwächste Ton bleibt auf allen Flächen gut lesbar (Kontrast mindestens 4,5 zu 1). */
-  --fg: #18181a;
-  --fg-muted: color-mix(in srgb, #18181a 78%, transparent);
-  --fg-subtle: color-mix(in srgb, #18181a 64%, transparent);
+  --fg: #14161a;
+  --fg-muted: #5d626c;
+  --fg-subtle: #5d626c;
 
-  /* Lines and translucent fills that work on every surface. */
-  --stroke: color-mix(in srgb, #18181a 10%, transparent);
-  --stroke-strong: color-mix(in srgb, #18181a 20%, transparent);
-  --hover: color-mix(in srgb, #18181a 5%, transparent);
-  --active: color-mix(in srgb, #18181a 8%, transparent);
-  --card: color-mix(in srgb, #18181a 3.5%, transparent);
+  /* Linien gibt es kaum. Was unter der Maus liegt, wird nur etwas dunkler. */
+  --stroke: color-mix(in srgb, #14161a 7%, transparent);
+  --stroke-strong: color-mix(in srgb, #14161a 18%, transparent);
+  --hover: color-mix(in srgb, #14161a 5%, transparent);
+  --active: color-mix(in srgb, #14161a 9%, transparent);
 
-  /* Primary actions are monochrome; the accent stays for links, badges and focus. */
-  --primary: #18181a;
+  /* Die Oberfläche ist neutral, Farbe bringen nur die Figuren. */
+  --primary: #14161a;
   --primary-fg: #ffffff;
-  --accent: #2b68d9;
+  --accent: #14161a;
   --accent-fg: #ffffff;
-  --ring: color-mix(in srgb, #2b68d9 45%, transparent);
+  --ring: color-mix(in srgb, #14161a 55%, transparent);
 
-  --danger: #c93a32;
-  --success: #1d8a52;
-  --warning: #a8610b;
+  --danger: #b91c1c;
+  --success: #15803d;
+  --warning: #96540a;
 
-  --elev-pane: 0 0 0 1px rgb(24 24 26 / 0.06), 0 1px 2px rgb(24 24 26 / 0.04), 0 8px 24px -12px rgb(24 24 26 / 0.08);
-  --elev-pop: 0 0 0 1px rgb(24 24 26 / 0.05), 0 2px 6px rgb(24 24 26 / 0.06), 0 12px 32px -6px rgb(24 24 26 / 0.16);
-  --elev-dialog: 0 0 0 1px rgb(24 24 26 / 0.05), 0 8px 20px rgb(24 24 26 / 0.08), 0 32px 72px -16px rgb(24 24 26 / 0.28);
-  --elev-control: 0 1px 2px rgb(24 24 26 / 0.06);
-  --elev-composer: 0 1px 2px rgb(24 24 26 / 0.04), 0 10px 28px -14px rgb(24 24 26 / 0.14);
-  --scrim: rgb(24 24 26 / 0.32);
+  --elev-pop: 0 2px 6px rgb(20 22 26 / 0.06), 0 12px 32px -6px rgb(20 22 26 / 0.18);
+  --elev-dialog: 0 8px 20px rgb(20 22 26 / 0.08), 0 32px 72px -16px rgb(20 22 26 / 0.28);
+  --elev-control: 0 1px 2px rgb(20 22 26 / 0.1);
+  --scrim: rgb(20 22 26 / 0.32);
 
   /* Abstand der Chatfläche zum Rand des Fensters. */
   --frame-gap: 0.5rem;
 
-  /* Links stehen die schmale Leiste mit den Bereichen und daneben die Liste mit Bots und Chats. */
-  --rail-width: 5.5rem;
-  --list-width: 280px;
-  --sidebar-width: calc(var(--rail-width) + var(--list-width));
-  --panel-width: 320px;
-  --radius-bubble: 18px;
+  /* Links steht eine Spalte mit Suche, Bereichen und Chats. */
+  --sidebar-width: 300px;
   /* So passen Leiste, Liste, Chat und Seitenleiste auch mit großer Schrift in ein Fenster mit 1024 Pixeln. */
   --chat-min-width: 350px;
 
@@ -186,58 +190,58 @@
   --mac-buttons-height: 0px;
 
   /* Zeile mit den Tabs. Sie ist mindestens so hoch wie die Fensterknöpfe, damit nichts unter ihnen liegt. */
-  --tabs-height: max(2.25rem, var(--titlebar-height));
+  --tabs-height: max(3.25rem, var(--titlebar-height));
 }
 
-/* Ohne Namen braucht die Leiste weniger Platz. */
-@variant icon-rail {
-  :root {
-    --rail-width: 3.75rem;
-  }
-}
-
-/* In mittleren Fenstern wird die Liste schmaler, damit dem Chat genug Platz bleibt. */
+/* In mittleren Fenstern wird die Leiste schmaler, damit dem Chat genug Platz bleibt. */
 @media (min-width: 768px) and (max-width: 1023px) {
   :root {
-    --list-width: 208px;
+    --sidebar-width: 248px;
   }
 }
 
 .dark {
   color-scheme: dark;
 
-  --chrome: #18181a;
-  --picked: #313136;
-  --elev-picked: none;
-  --pane: #242427;
-  --raised: #303034;
-  --field: #1d1d1f;
+  --chrome: #14161a;
+  --pane: #1e2126;
+  --ground: #181a1f;
+  --sheet: #272b31;
+  --raised: #272b31;
 
-  --fg: #ededee;
-  --fg-muted: color-mix(in srgb, #ededee 78%, transparent);
-  --fg-subtle: color-mix(in srgb, #ededee 64%, transparent);
+  --soft: #2a2e35;
+  --inset: #3a404a;
 
-  --stroke: color-mix(in srgb, #ededee 9%, transparent);
-  --stroke-strong: color-mix(in srgb, #ededee 18%, transparent);
-  --hover: color-mix(in srgb, #ededee 6%, transparent);
-  --active: color-mix(in srgb, #ededee 10%, transparent);
-  --card: color-mix(in srgb, #ededee 4%, transparent);
+  --picked: #2c3037;
+  --picked-area: #2c3037;
 
-  --primary: #ededee;
-  --primary-fg: #111112;
-  --accent: #7ab0ff;
-  --accent-fg: #0b1220;
-  --ring: color-mix(in srgb, #7ab0ff 50%, transparent);
+  --own: #434a57;
+  --bar: #343941;
+  --bar-button: #474e59;
+  --switch-off: #4a515d;
 
-  --danger: #ff7f76;
-  --success: #57c98f;
+  --fg: #f0f2f5;
+  --fg-muted: #a3a9b4;
+  --fg-subtle: #a3a9b4;
+
+  --stroke: color-mix(in srgb, #f0f2f5 8%, transparent);
+  --stroke-strong: color-mix(in srgb, #f0f2f5 20%, transparent);
+  --hover: color-mix(in srgb, #f0f2f5 6%, transparent);
+  --active: color-mix(in srgb, #f0f2f5 11%, transparent);
+
+  --primary: #f0f2f5;
+  --primary-fg: #14161a;
+  --accent: #f0f2f5;
+  --accent-fg: #14161a;
+  --ring: color-mix(in srgb, #f0f2f5 60%, transparent);
+
+  --danger: #ff8a80;
+  --success: #5fd08a;
   --warning: #efb458;
 
-  --elev-pane: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px -16px rgb(0 0 0 / 0.6);
-  --elev-pop: 0 0 0 1px rgb(0 0 0 / 0.5), 0 4px 10px rgb(0 0 0 / 0.3), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-  --elev-dialog: 0 0 0 1px rgb(0 0 0 / 0.5), 0 12px 28px rgb(0 0 0 / 0.4), 0 40px 88px -16px rgb(0 0 0 / 0.75);
+  --elev-pop: 0 4px 10px rgb(0 0 0 / 0.3), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --elev-dialog: 0 12px 28px rgb(0 0 0 / 0.4), 0 40px 88px -16px rgb(0 0 0 / 0.75);
   --elev-control: 0 1px 2px rgb(0 0 0 / 0.4);
-  --elev-composer: 0 12px 32px -16px rgb(0 0 0 / 0.7);
   --scrim: rgb(0 0 0 / 0.56);
 }
 
@@ -248,7 +252,6 @@ body {
 
 html {
   --chat-width: 48rem;
-  font-feature-settings: "cv11", "ss03", "calt";
   text-rendering: optimizeLegibility;
 }
 html[data-width="wide"] {
@@ -263,7 +266,6 @@ html[data-font="large"] {
 
 body {
   @apply bg-chrome text-fg antialiased;
-  letter-spacing: -0.011em;
 }
 
 /* Am oberen Streifen lässt sich das App-Fenster verschieben. Alles Anklickbare bleibt anklickbar. */
@@ -421,67 +423,56 @@ video,
   }
 }
 
-/* Shared controls. Buttons keep their display so callers can still lay them out. */
-@utility btn-primary {
+/* Knöpfe sind ganz rund. Sie behalten ihr „display“, damit jede Stelle sie selbst anordnen kann. */
+@utility btn {
   flex-shrink: 0;
-  border-radius: var(--radius-lg);
-  background-color: var(--primary);
-  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  padding: 0.5rem 1.125rem;
   font-size: var(--text-sm);
-  line-height: 1.25rem;
-  font-weight: 550;
-  color: var(--primary-fg);
-  box-shadow: var(--elev-control);
-  &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--primary) 86%, var(--pane));
-  }
+  line-height: 1.375rem;
+  font-weight: 600;
   &:active:not(:disabled) {
     transform: scale(0.98);
   }
   &:disabled {
-    opacity: 0.4;
-    box-shadow: none;
+    opacity: 0.45;
+  }
+}
+
+@utility btn-primary {
+  @apply btn;
+  background-color: var(--primary);
+  color: var(--primary-fg);
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--primary) 86%, var(--pane));
   }
 }
 
 @utility btn-secondary {
-  flex-shrink: 0;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--stroke-strong);
+  @apply btn;
   background-color: var(--card);
-  padding: 0.3125rem 0.8125rem;
-  font-size: var(--text-sm);
-  line-height: 1.25rem;
-  font-weight: 500;
   color: var(--fg);
   &:hover:not(:disabled) {
-    background-color: var(--active);
-  }
-  &:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-  &:disabled {
-    opacity: 0.45;
+    background-color: color-mix(in srgb, var(--card) 92%, var(--fg));
   }
 }
 
 @utility btn-danger {
-  flex-shrink: 0;
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
-  padding: 0.3125rem 0.8125rem;
-  font-size: var(--text-sm);
-  line-height: 1.25rem;
-  font-weight: 500;
+  @apply btn;
+  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
   &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--danger) 12%, transparent);
+    background-color: color-mix(in srgb, var(--danger) 18%, transparent);
   }
-  &:active:not(:disabled) {
-    transform: scale(0.98);
-  }
-  &:disabled {
-    opacity: 0.45;
+}
+
+/* Leiser Knopf ohne Fläche, für alles, was selten gebraucht wird. */
+@utility btn-quiet {
+  @apply btn;
+  color: var(--fg-muted);
+  &:hover:not(:disabled) {
+    background-color: var(--hover);
+    color: var(--fg);
   }
 }
 
@@ -495,8 +486,8 @@ video,
     border-color: var(--stroke-strong);
   }
   &:focus {
-    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 1px var(--ring);
   }
 }
 
@@ -511,7 +502,7 @@ video,
   --tw-prose-body: var(--fg);
   --tw-prose-headings: var(--fg);
   --tw-prose-lead: var(--fg-muted);
-  --tw-prose-links: var(--accent);
+  --tw-prose-links: var(--fg);
   --tw-prose-bold: var(--fg);
   --tw-prose-counters: var(--fg-subtle);
   --tw-prose-bullets: var(--fg-subtle);
@@ -526,8 +517,8 @@ video,
   --tw-prose-th-borders: var(--stroke-strong);
   --tw-prose-td-borders: var(--stroke);
 
-  font-size: 0.9375rem;
-  line-height: 1.7;
+  font-size: var(--text-base);
+  line-height: 1.5;
 }
 .prose > :first-child {
   margin-top: 0;
@@ -540,7 +531,6 @@ video,
 .prose h3,
 .prose h4 {
   font-weight: 600;
-  letter-spacing: -0.018em;
 }
 .prose h1 {
   font-size: 1.375rem;
@@ -592,7 +582,6 @@ video,
   content: none;
 }
 .prose pre {
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-xl);
   padding: 0.875rem 1rem;
   font-size: 0.8125rem;
@@ -623,112 +612,22 @@ video,
   margin: 1.75em 0;
 }
 
-/* Die Oberfläche bleibt bei jedem Bot gleich neutral grau, Farbe bringt nur seine Figur.
-   Alle Töne werden aus `--tint` gemischt. Nur Karten zu einem Ziel setzen dort die Farbe ihres Bots. */
-.tinted {
-  --ink: color-mix(in oklab, var(--tint) 84%, #000);
-  --chrome: color-mix(in oklab, var(--tint) 5%, #fafafa);
-  --hover: color-mix(in oklab, var(--tint) 8%, transparent);
-  --active: color-mix(in oklab, var(--tint) 14%, transparent);
-  --primary: var(--ink);
-  --primary-fg: #ffffff;
-  --accent: var(--ink);
-  --ring: color-mix(in srgb, var(--tint) 45%, transparent);
-  --surface-line: color-mix(in oklab, var(--tint) 10%, rgb(24 24 26 / 0.06));
-  --elev-card: 0 1px 2px rgb(24 24 26 / 0.05), 0 8px 24px -10px color-mix(in oklab, var(--tint) 26%, rgb(24 24 26 / 0.12));
-  --elev-card-hover: 0 2px 4px rgb(24 24 26 / 0.06), 0 16px 34px -12px color-mix(in oklab, var(--tint) 40%, rgb(24 24 26 / 0.18));
-  background-color: var(--chrome);
-}
-.dark .tinted {
-  --ink: color-mix(in oklab, var(--tint) 62%, #fff);
-  --chrome: color-mix(in oklab, var(--tint) 9%, #141414);
-  --pane: color-mix(in oklab, var(--tint) 5%, #222224);
-  --raised: color-mix(in oklab, var(--tint) 7%, #2e2e31);
-  --hover: color-mix(in oklab, var(--tint) 14%, transparent);
-  --active: color-mix(in oklab, var(--tint) 26%, transparent);
-  --primary-fg: #0d0f14;
-  --accent-fg: #0d0f14;
-  --surface-line: rgb(255 255 255 / 0.08);
-  --elev-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -12px rgb(0 0 0 / 0.7);
-  --elev-card-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -12px rgb(0 0 0 / 0.85);
-}
-
-/* Name eines Symbols in der Leiste ganz links: ein Hinweis rechts daneben, sofort beim Drüberfahren und mit der
-   Tab-Taste. „fixed“, weil die Leiste ihn sonst am Rand abschneidet. Der Anker hält ihn auf Höhe seines Symbols, auch wenn
-   die Leiste in einem niedrigen Fenster verschoben ist. */
-@variant icon-rail {
-  :has(> .rail-name) {
-    anchor-name: --rail-item;
-    anchor-scope: --rail-item;
-  }
-  .rail-name {
-    position: fixed;
-    position-anchor: --rail-item;
-    align-self: anchor-center;
-    left: calc(var(--rail-width) + 0.375rem);
-    z-index: 50;
-    padding: 0.5rem 0.625rem;
-    border: 1px solid var(--stroke);
-    border-radius: 0.5rem;
-    background-color: var(--raised);
-    box-shadow: var(--elev-pop);
-    color: var(--fg);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-  }
-  :is(:hover, :focus-visible) > .rail-name {
-    opacity: 1;
-  }
-}
-
-/* Form des gewählten Tabs: oben rund, unten offen. Die beiden Füße führen seine Linie im Bogen in die Linie
-   der Chatfläche, damit Tab und Fläche wie ein Stück wirken. */
-.tab-shape {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 1px solid var(--stroke-strong);
-  border-bottom: 0;
-  border-radius: 0.75rem 0.75rem 0 0;
-  background-color: var(--pane);
-}
-.tab-shape::before,
-.tab-shape::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
-  background:
-    radial-gradient(circle at var(--foot) 0, transparent 7px, var(--stroke-strong) 7.5px, transparent 8px),
-    radial-gradient(circle at var(--foot) 0, transparent 7px, var(--pane) 7.5px);
-}
-.tab-shape::before {
-  --foot: 0;
-  right: 100%;
-}
-.tab-shape::after {
-  --foot: 100%;
-  left: 100%;
-}
-
-/* Karte auf farbigem Grund. Anklickbare Karten heben sich beim Drüberfahren leicht an. */
+/* Graue Karte. Felder und graue Knöpfe darin sind hell, sonst gingen sie im Grau unter. */
 @utility surface {
-  border: 1px solid var(--surface-line);
-  background-color: var(--raised);
-  box-shadow: var(--elev-card);
+  background-color: var(--soft);
+  --field: var(--inset);
+  --card: var(--inset);
 }
 button.surface:hover:not(:disabled),
 a.surface:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--elev-card-hover);
+  background-color: var(--active);
 }
 
-/* Fläche in der Farbe des Bots für das eine, was gerade zählt, zum Beispiel eine offene Frage. */
-.tint-card {
-  background-color: color-mix(in oklab, var(--tint) 9%, var(--pane));
+/* Blatt auf dem Grund der Vorschau. */
+@utility sheet {
+  border-radius: var(--radius-3xl);
+  background-color: var(--sheet);
+  box-shadow: 0 2px 12px -4px rgb(20 22 26 / 0.1);
 }
 
 /* Listen blenden nacheinander ein. */

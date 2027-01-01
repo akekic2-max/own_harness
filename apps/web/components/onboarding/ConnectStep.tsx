@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { agentUrl, forgetConnection, isUnreachable, LOCAL_URL, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 import { Field, StepCard } from "./StepCard";
+import { choiceCard } from "../ui";
 
 type Place = "device" | "server";
 
@@ -55,7 +56,7 @@ export function ConnectStep(props: {
             type="button"
             onClick={() => setPlace(key)}
             aria-pressed={place === key}
-            className="w-full rounded-xl border border-stroke bg-card p-4 text-left hover:border-stroke-strong aria-pressed:border-accent"
+            className={`w-full p-4 text-left ${choiceCard}`}
           >
             <span className="block text-sm font-semibold">{t(`onboarding.connect.${key}`)}</span>
             <span className="mt-1 block text-sm text-fg-muted">

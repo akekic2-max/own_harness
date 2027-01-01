@@ -54,12 +54,12 @@ export function AskPage({
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-[42rem] flex-col justify-center">
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[42rem] flex-col justify-center">
       <StepHead step={step} picture={picture}>
-        <h1 className="mt-1 text-3xl leading-tight font-semibold wrap-anywhere">{title}</h1>
+        <h1 className="mt-1 text-3xl leading-tight font-bold wrap-anywhere">{title}</h1>
         <p className="mt-1.5 text-base text-balance text-fg-muted">{hint}</p>
       </StepHead>
-      <div className="mt-8 rounded-3xl border border-stroke bg-raised p-2 shadow-composer focus-within:border-stroke-strong">
+      <div className="mt-8 rounded-3xl surface p-2.5 ring-stroke-strong focus-within:ring-1">
         <textarea
           autoFocus
           value={value}
@@ -82,14 +82,14 @@ export function AskPage({
             type="button"
             onClick={onNext}
             disabled={locked}
-            className="btn-primary rounded-full! px-5!"
+            className="btn-primary"
           >
             {button}
           </button>
         </div>
       </div>
       {error && (
-        <p role="alert" className="mt-4 text-center text-sm text-danger">
+        <p role="alert" className="mt-4 text-sm text-danger">
           {error}
         </p>
       )}

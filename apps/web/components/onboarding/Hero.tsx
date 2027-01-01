@@ -11,7 +11,7 @@ export function Hero(props: {
   children: ReactNode;
 }) {
   return (
-    <main className="tinted flex min-h-dvh flex-col items-center justify-center px-6 py-12 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-6 py-12 text-center">
       <div className="stagger flex flex-col items-center">
         <div className="flex items-end justify-center">{props.picture}</div>
         <h1 className="mt-10 max-w-[56rem] text-4xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance sm:text-5xl sm:whitespace-pre-line">

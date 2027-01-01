@@ -1,0 +1,47 @@
+import type { Agent, Group } from "./api";
+
+/** Ein Eintrag der Liste links: ein Bot oder ein Gruppenchat. */
+export type Conversation = { key: string; updatedAt: string | null } & (
+  | { kind: "bot"; agent: Agent; waitingFor: string | null }
+  | { kind: "group"; group: Group; members: Agent[] }
+);
+
+export const isWaiting = (item: Conversation) => item.kind === "bot" && item.waitingFor !== null;
+
+/**
+ * Mischt Bots und Gruppenchats in eine Liste. Was zuletzt benutzt wurde, steht oben. Bots, mit denen noch
+ * niemand geschrieben hat, behalten am Ende ihre Reihenfolge.
+ *
+ * `waiting` sagt zu jedem wartenden Bot, worum es geht.
+ */
+export function listConversations(
+  agents: Agent[],
+  groups: Group[],
+  waiting: ReadonlyMap<string, string>,
+): Conversation[] {
+  const bots: Conversation[] = agents.map((agent) => ({
+    key: agent.id,
+    kind: "bot",
+    agent,
+    updatedAt: agent.last_chat?.updated_at ?? null,
+    waitingFor: waiting.get(agent.id) ?? null,
+  }));
+  const groupChats: Conversation[] = groups.map((group) => ({
+    key: group.id,
+    kind: "group",
+    group,
+    members: agents.filter((agent) => group.members.includes(agent.id)),
+    updatedAt: group.updated_at,
+  }));
+  return [...groupChats, ...bots].sort((a, b) =>
+    (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+  );
+}
+
+/** Eine Nachricht als eine Zeile ohne die Zeichen, mit denen Bots Text gestalten. */
+export function oneLine(content: string): string {
+  return content
+    .replace(/```\w*|\*\*|`|^\s*(#+|[-*>])\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useT, type MessageKey } from "@/lib/i18n";
+import { pillTab } from "../ui";
 import { DocumentsIcon, FachwissenIcon, PaletteIcon, RulesIcon } from "./icons";
 
 export type SectionKey = "brand" | "rules" | "documents" | "learned";
@@ -37,21 +38,15 @@ export function KnowledgeNav({
       {/* Der Innenabstand lässt Platz für den Rahmen beim Bedienen mit der Tastatur. */}
       <ul className="-m-1 flex gap-1 overflow-x-auto p-1">
         {ITEMS.map((item) => {
-          const active = section === item.key;
           const badge = item.key === "learned" && openFlags > 0 ? openFlags : null;
           return (
             <li key={item.key} className="shrink-0">
               <button
                 type="button"
                 onClick={() => onSelect(item.key)}
-                aria-current={active ? "page" : undefined}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ${
-                  active
-                    ? "bg-active text-fg"
-                    : "text-fg-muted hover:bg-hover hover:text-fg"
-                }`}
+                aria-current={section === item.key ? "page" : undefined}
+                className={`gap-2 whitespace-nowrap ${pillTab}`}
               >
-                <item.Icon className="h-4 w-4 shrink-0" />
                 <span className="text-left">
                   {t(item.labelKey)}
                 </span>
@@ -63,7 +58,7 @@ export function KnowledgeNav({
                         : "knowledge.nav.openFlags.other",
                       { count: badge },
                     )}
-                    className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-accent px-1 text-2xs leading-none font-semibold text-accent-fg tabular-nums"
+                    className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-success px-1 text-2xs leading-none font-semibold text-white dark:text-on-badge tabular-nums"
                   >
                     {badge > 99 ? "99+" : badge}
                   </span>

@@ -79,7 +79,7 @@ export function BrandSheet({
       </BrandSection>
 
       {/* Wie die Marke klingt und für wen: Das brauchen die Bots bei jedem Text. */}
-      <div className="tint-card grid gap-x-10 gap-y-8 rounded-3xl px-5 py-6 sm:px-7 md:grid-cols-2">
+      <div className="surface grid gap-x-10 gap-y-8 rounded-3xl px-5 py-6 sm:px-7 md:grid-cols-2">
         <BrandSection
           {...shared}
           title={t("knowledge.brand.tone")}

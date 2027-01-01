@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { mentionHandle, type Agent, type Group } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, ResizeHandle } from "./AgentPanel";
 import { Avatar } from "./Avatar";
 import { BotCheckList } from "./GroupBots";
 import { CloseIcon, PencilIcon } from "./Icons";
-import { panelCloseButton } from "./ui";
+import { PANEL_SIZE, PaneHeader, SidePane } from "./SidePane";
+import { iconButton } from "./ui";
 
 type Props = {
   group: Group;
@@ -18,14 +18,6 @@ type Props = {
   onUpdateMembers: (agentIds: string[]) => Promise<unknown>;
   className?: string;
 };
-
-const primaryButton =
-  "btn-primary";
-const secondaryButton =
-  "btn-secondary";
-
-const clampWidth = (value: number) =>
-  Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, value)));
 
 /** Leiste rechts im Gruppenchat: zeigt die Bots und ändert, wer mitmacht. */
 export function GroupMembersPanel({
@@ -82,30 +74,26 @@ export function GroupMembersPanel({
     }
   }
 
-  const clamped = clampWidth(width);
-
   return (
-    <aside
-      aria-label={t("chat.members.title")}
-      style={{ width: clamped, minWidth: PANEL_MIN_WIDTH }}
-      className={`flex flex-col border-l border-stroke bg-pane shadow-dialog md:shadow-none ${className}`}
+    <SidePane
+      label={t("chat.members.title")}
+      size={PANEL_SIZE}
+      width={width}
+      onResize={onResize}
+      className={className}
     >
-      <ResizeHandle width={clamped} onResize={onResize} />
-      <div className="flex min-h-0 flex-1 flex-col p-4 pt-3">
-        <div className="flex h-9 shrink-0 items-center justify-between gap-2">
-          <h2 title={t("chat.members.title")} className="min-w-0 truncate px-1 text-sm font-semibold">{t("chat.members.title")}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t("chat.members.close")}
-            title={t("chat.members.close")}
-            className={panelCloseButton}
-          >
-            <CloseIcon />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto py-3">
+      <PaneHeader title={t("chat.members.title")}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("chat.members.close")}
+          title={t("chat.members.close")}
+          className={iconButton}
+        >
+          <CloseIcon className="h-5 w-5" />
+        </button>
+      </PaneHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {editing ? (
             <div className="space-y-3">
               <BotCheckList
@@ -126,7 +114,7 @@ export function GroupMembersPanel({
                   type="button"
                   onClick={() => void save()}
                   disabled={saving || selected.length < 2 || selected.length > 8}
-                  className={primaryButton}
+                  className="btn-primary"
                 >
                   {saving ? t("chat.saving") : t("chat.save")}
                 </button>
@@ -138,7 +126,7 @@ export function GroupMembersPanel({
                     setError(null);
                   }}
                   disabled={saving}
-                  className={secondaryButton}
+                  className="btn-secondary"
                 >
                   {t("chat.cancel")}
                 </button>
@@ -152,10 +140,10 @@ export function GroupMembersPanel({
                 <ul className="space-y-1">
                   {members.map((agent) => (
                     <li key={agent.id} className="flex items-center gap-3 rounded-xl px-2 py-2">
-                      <Avatar agent={agent} size="sm" />
+                      <Avatar agent={agent} size="list" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{agent.name}</span>
-                        <span className="block truncate text-xs text-fg-muted">
+                        <span className="block truncate text-base font-semibold">{agent.name}</span>
+                        <span className="block truncate text-sm text-fg-muted">
                           {mentionHandle(agent.name)}
                         </span>
                       </span>
@@ -177,8 +165,7 @@ export function GroupMembersPanel({
               </button>
             </>
           )}
-        </div>
       </div>
-    </aside>
+    </SidePane>
   );
 }

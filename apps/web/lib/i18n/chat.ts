@@ -1,6 +1,5 @@
 /** Texts of the 1:1 chat, composer, group chats and their dialogs. */
 const de = {
-  "placeholder": "Nachricht schreiben …",
   "placeholderTo": "Nachricht an {name}",
   "thinking": "Denkt nach",
   "regenerate": "Neu erzeugen",
@@ -39,6 +38,13 @@ const de = {
   "approval.alwaysHint":
     "„Immer“ heißt: {name} fragt bei dieser Aktion künftig nicht mehr. Ändern kannst du das unter „Apps“.",
   "approval.noArgs": "Keine weiteren Angaben.",
+  "approval.preview": "Vorschau: {action}",
+  "approval.previewOpen": "Rechts geöffnet",
+  "approval.previewShow": "Rechts ansehen",
+  "approval.previewClose": "Vorschau schließen",
+  "approval.asDesign": "Ansicht",
+  "approval.asSource": "Genauer Inhalt",
+  "approval.imagesBlocked": "Bilder aus dem Internet werden hier nicht geladen.",
   "approval.approved": "Erlaubt",
   "approval.always": "Immer erlaubt",
   "approval.edited": "Geändert erlaubt",
@@ -84,7 +90,6 @@ const de = {
   "chooseModel": "Modell wählen",
   "send": "Senden",
   "stop": "Antwort stoppen",
-  "group.menu": "Menü öffnen",
   "group.toggleBots": "Bots in diesem Gruppenchat ein-/ausblenden",
   "loading": "Lädt …",
   "group.limit": "Bots haben das Limit von 4 Antworten pro Nachricht erreicht.",
@@ -95,7 +100,7 @@ const de = {
   "mention.list": "Bots erwähnen",
   "mention.title": "Bot erwähnen",
   "mention.hint": "@ erwähnt einen Bot",
-  "members.title": "Bots in diesem Gruppenchat",
+  "members.title": "Bots im Gruppenchat",
   "members.close": "Panel schließen",
   "members.rangeHint": "Mindestens 2, höchstens 8 Bots.",
   "members.countError": "Bitte zwischen 2 und 8 Bots wählen.",
@@ -120,7 +125,6 @@ const de = {
 };
 
 const en: Record<keyof typeof de, string> = {
-  "placeholder": "Write a message …",
   "placeholderTo": "Message to {name}",
   "thinking": "Thinking",
   "regenerate": "Regenerate",
@@ -159,6 +163,13 @@ const en: Record<keyof typeof de, string> = {
   "approval.alwaysHint":
     "“Always” means {name} no longer asks before this action. You can change this under “Apps”.",
   "approval.noArgs": "No further details.",
+  "approval.preview": "Preview: {action}",
+  "approval.previewOpen": "Open on the right",
+  "approval.previewShow": "View on the right",
+  "approval.previewClose": "Close preview",
+  "approval.asDesign": "View",
+  "approval.asSource": "Exact content",
+  "approval.imagesBlocked": "Images from the internet are not loaded here.",
   "approval.approved": "Allowed",
   "approval.always": "Always allowed",
   "approval.edited": "Allowed with changes",
@@ -204,7 +215,6 @@ const en: Record<keyof typeof de, string> = {
   "chooseModel": "Choose model",
   "send": "Send",
   "stop": "Stop response",
-  "group.menu": "Open menu",
   "group.toggleBots": "Show/hide bots in this group chat",
   "loading": "Loading …",
   "group.limit": "Bots have reached the limit of 4 replies per message.",
@@ -215,7 +225,7 @@ const en: Record<keyof typeof de, string> = {
   "mention.list": "Mention bots",
   "mention.title": "Mention a bot",
   "mention.hint": "Use @ to mention a bot",
-  "members.title": "Bots in this group chat",
+  "members.title": "Bots in the group chat",
   "members.close": "Close panel",
   "members.rangeHint": "At least 2, at most 8 bots.",
   "members.countError": "Please choose between 2 and 8 bots.",

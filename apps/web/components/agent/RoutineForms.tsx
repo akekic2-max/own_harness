@@ -10,7 +10,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 type Values = { name: string; prompt: string; time: string };
 type FieldsProps = { values: Values; onChange: (values: Values) => void };
 
-const input = "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
+const input = "w-full rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field";
 
 /** Entfernt Leerzeichen am Rand, damit sie nicht als Eingabe zählen. */
 const trimmed = (values: Values): Values => ({
@@ -93,7 +93,7 @@ export function AddRoutineForm(props: {
   }
 
   return (
-    <form onSubmit={add} className="space-y-3 rounded-xl border border-stroke bg-pane p-3.5">
+    <form onSubmit={add} className="space-y-3 rounded-2xl surface p-3.5">
       <p className="text-sm font-medium">{t("agent.routines.new")}</p>
       <TextFields values={values} onChange={setValues} />
       <TimeField values={values} onChange={setValues} />
@@ -150,7 +150,7 @@ function TimeField({ values, onChange }: FieldsProps) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="block text-[0.8125rem] font-medium text-fg-muted">{label}</span>
+      <span className="block text-xs font-medium text-fg-muted">{label}</span>
       {children}
     </label>
   );

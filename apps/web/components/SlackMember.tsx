@@ -74,7 +74,7 @@ export function SlackMember(props: {
           <button
             type="button"
             onClick={() => void remove()}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg"
+            className="btn-quiet"
           >
             {t("common.slack.remove")}
           </button>

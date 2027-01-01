@@ -80,7 +80,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
   const trigger =
     variant === "pill"
       ? "rounded-full bg-hover px-2.5 py-1 text-xs font-medium text-fg-muted hover:bg-active hover:text-fg aria-expanded:bg-active aria-expanded:text-fg"
-      : "rounded-lg border border-stroke-strong bg-card px-3 py-[0.3125rem] text-sm font-medium hover:bg-active aria-expanded:bg-active";
+      : "rounded-full bg-card px-4 py-2 text-sm font-medium hover:bg-active aria-expanded:bg-active";
 
   return (
     <div ref={root} className="relative shrink-0">
@@ -102,7 +102,7 @@ export function EffortSelect({ value, providers, onChange, variant = "pill", pla
       {open && position && (
         <div
           style={position}
-          className="fixed z-50 w-56 overflow-y-auto rounded-xl border border-stroke bg-raised p-1 shadow-pop animate-pop"
+          className="fixed z-50 w-56 overflow-y-auto rounded-xl bg-raised p-1.5 shadow-pop animate-pop"
         >
           <div className="border-b border-stroke px-2.5 pt-1.5 pb-2 text-xs font-medium text-fg-subtle">
             Effort · {model.label}

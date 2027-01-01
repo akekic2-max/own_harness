@@ -1,8 +1,8 @@
-import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
+import { expect, openApp, send, sidebar, startGroup, tabs, test } from "./support/harness";
 
 test("Im Gruppenchat antwortet der Bot, der mit @ angesprochen wird", async ({ page, model }) => {
   await openApp(page);
-  await sidebar(page).getByRole("button", { name: "Neuer Gruppenchat" }).click();
+  await startGroup(page);
   const dialog = page.getByRole("dialog", { name: "Neuer Gruppenchat" });
   await dialog.getByRole("checkbox", { name: /Kampagnen-Agent/ }).check();
   await expect(dialog.getByRole("button", { name: "Erstellen" })).toBeDisabled();

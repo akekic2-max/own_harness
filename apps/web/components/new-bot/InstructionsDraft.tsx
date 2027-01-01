@@ -37,7 +37,7 @@ export function InstructionsDraft({
             maxLength={50_000}
             aria-label={t("agent.new.instructions")}
             spellCheck={false}
-            className="block w-full resize-y rounded-xl border border-stroke bg-field px-4 py-3 font-mono text-sm leading-relaxed focus-field"
+            className="block w-full resize-y rounded-xl border border-transparent bg-field px-4 py-3 font-mono text-sm leading-relaxed focus-field"
           />
         ) : (
           <div className="rounded-3xl bg-card px-5 py-6 sm:px-7">

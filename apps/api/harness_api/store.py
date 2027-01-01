@@ -380,6 +380,16 @@ class Store:
             rows = db.execute("SELECT * FROM chats ORDER BY updated_at DESC, rowid DESC").fetchall()
         return [_chat(row) for row in rows]
 
+    def last_message(self, chat_id: str) -> str | None:
+        """Return the text of a chat's newest message that has one, or None."""
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT content FROM messages WHERE chat_id = ? AND content != '' "
+                "ORDER BY id DESC LIMIT 1",
+                (chat_id,),
+            ).fetchone()
+        return str(row["content"]) if row else None
+
     def delete_chat(self, chat_id: str) -> None:
         """Delete a chat and its messages."""
         with self._connect() as db:

@@ -67,7 +67,7 @@ export function SkillsTab({ agent }: { agent: Agent }) {
                           </span>
                         )}
                       </span>
-                      <span className="block text-[0.8125rem] font-medium text-fg-muted">{skill.description}</span>
+                      <span className="block text-xs font-medium text-fg-muted">{skill.description}</span>
                     </span>
                     <ChevronIcon
                       className={`mt-1 h-4 w-4 shrink-0 text-fg-muted transition-transform ${

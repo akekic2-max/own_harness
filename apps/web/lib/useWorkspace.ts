@@ -101,6 +101,11 @@ export function useWorkspace() {
     if (selectedAgent.current === id) setChats(list);
   }, []);
 
+  // Holt die Bots neu, damit die Liste links ihre letzte Nachricht kennt. Scheitert das, bleibt die alte.
+  const refreshAgents = useCallback(async () => {
+    await api.agents().then(setAgents, () => {});
+  }, [language]);
+
   // Holt den Chat neu, wenn außerhalb etwas passiert ist, etwa eine Entscheidung unter „Freigaben“.
   const reloadChat = useCallback(
     (id: string) => {
@@ -158,9 +163,9 @@ export function useWorkspace() {
         { role: "assistant", content: "", error: null },
       ];
       await runTurn(id, list, { content: text, files: files.map((f) => f.path) });
-      await refreshChats(agentId);
+      await Promise.all([refreshChats(agentId), refreshAgents()]);
     },
-    [agentId, messages, streaming, ensureChat, refreshChats, t],
+    [agentId, messages, streaming, ensureChat, refreshChats, refreshAgents, t],
   );
 
   // Leert die letzte Antwort und lässt sie neu schreiben.
@@ -186,9 +191,9 @@ export function useWorkspace() {
         ? [...decided, { role: "assistant", content: "", error: null }]
         : decided;
       await runTurn(chatId, list, { approvalId, answer });
-      await refreshChats(agentId);
+      await Promise.all([refreshChats(agentId), refreshAgents()]);
     },
-    [agentId, chatId, messages, streaming, refreshChats, t],
+    [agentId, chatId, messages, streaming, refreshChats, refreshAgents, t],
   );
 
   // Lädt eine Datei hoch. „libraryTick“ sagt der Bibliothek, dass sie neu laden soll.
@@ -329,6 +334,7 @@ export function useWorkspace() {
     loadError,
     show,
     reloadChat,
+    refreshAgents,
     decide,
     deleteChat,
     deleteAllChats,

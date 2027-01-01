@@ -34,7 +34,7 @@ export function Field(props: {
         value={props.value}
         placeholder={props.placeholder}
         onChange={(event) => props.onChange(event.target.value)}
-        className="focus-field mt-1.5 w-full rounded-lg border border-stroke bg-field px-3 py-2 text-sm font-normal"
+        className="focus-field mt-1.5 w-full rounded-lg border border-transparent bg-field px-3 py-2 text-sm font-normal"
       />
     </label>
   );

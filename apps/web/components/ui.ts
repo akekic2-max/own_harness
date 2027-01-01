@@ -1,34 +1,21 @@
 import type { CSSProperties } from "react";
 
-/** Shared look of the windows, and the colour of a bot for single cards. */
+/** Aussehen, das mehrere Ansichten teilen. */
 
-/** Sets the colour that `.tinted` in globals.css mixes all its tones from. */
-export const tint = (color: string) => ({ "--tint": color }) as CSSProperties;
+// Helle Fläche mit runden Ecken, auf der der Chat und die Bereiche liegen. Auf dem Handy reicht sie bis an
+// den Rand.
+export const chatSurface = "overflow-hidden rounded-t-3xl bg-pane md:rounded-3xl";
 
-// Helle Fläche mit runden Ecken, auf der der Chat und die Fenster darüber liegen. Auf dem Handy reicht
-// sie bis an den Rand und hat nur oben eine Linie. Der gewählte Tab (`.tab-shape`) führt sie weiter.
-export const chatSurface =
-  "overflow-hidden border-t border-stroke-strong bg-pane md:rounded-2xl md:border";
+// Runder Knopf, in dem nur ein Symbol steht.
+export const iconButton =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover hover:text-fg";
 
-// Gewählter Eintrag in Leiste und Menü. Er soll überall gleich hervorstehen.
-export const pickedEntry = "aria-[current=page]:bg-picked aria-[current=page]:shadow-picked";
-
-// Runder Knopf oben rechts. Beim Drüberfahren bleibt er liegen.
-const roundButton =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full surface text-fg-muted hover:transform-none! hover:text-fg";
-
-// Fester Platz oben rechts. So wechseln Öffnen und Schließen an derselben Stelle.
-const roundButtonPlace = "absolute top-3 right-4";
+// Ein Reiter innerhalb eines Bereichs. Der gewählte ist dunkel gefüllt.
+export const pillTab =
+  "flex h-10 items-center rounded-full px-4.5 text-left text-base font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-primary aria-[current=page]:text-primary-fg";
 
 // Schließt ein Fenster, das über dem Chat liegt.
-export const windowCloseButton = `${roundButtonPlace} z-20 ${roundButton}`;
-
-// Öffnet die Seitenleiste. Ist sie offen, übernimmt ihr eigenes X an derselben Stelle. Auf dem Handy
-// fehlt er, dort führt ein Tipp auf den Namen in der Kopfzeile weiter.
-export const panelOpenButton = `${roundButtonPlace} z-10 max-md:hidden ${roundButton}`;
-
-// Schließt die Seitenleiste. Der Platz kommt hier vom Rand der Leiste, damit ihr Inhalt darunter beginnt.
-export const panelCloseButton = `relative ${roundButton}`;
+export const windowCloseButton = `absolute top-5 right-5 z-20 ${iconButton}`;
 
 // Für Ansichten ohne Tabs: Oben bleibt nur der kleine Abstand zum Rand, im App-Fenster der Streifen mit den
 // Fensterknöpfen, an dem man es verschiebt.
@@ -41,5 +28,6 @@ export const withoutTabs = {
 export const dialogBackdrop =
   "fixed inset-0 z-40 flex items-center justify-center scrim animate-fade p-4 app-window:pt-(--titlebar-height)";
 
-// Kopfzeile auf schmalen Bildschirmen.
-export const mobileHeader = "flex items-center gap-2 px-4 py-3 md:hidden";
+/** Karte zum Auswählen. Ein Rahmen zeigt, welche gewählt ist. */
+export const choiceCard =
+  "rounded-2xl surface ring-2 ring-transparent ring-inset hover:bg-active aria-pressed:ring-fg";
