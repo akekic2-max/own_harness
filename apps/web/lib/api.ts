@@ -565,14 +565,16 @@ export class AgentError extends Error {
 export type PhoneAccess = { url: string | null; code: string | null };
 
 /** Der Server liefert Fehler meist schon als lesbaren Satz. Sonst steht hier ein allgemeiner. */
-async function errorOf(response: Response): Promise<AgentError> {
+async function errorOf(response: Response): Promise<Error> {
   const fallback = () =>
     translate(loadPreferences().language, "common.api.error", { status: response.status });
   try {
     const body: { detail?: string; link?: string } = await response.json();
     return new AgentError(body.detail ?? fallback(), body.link);
   } catch {
-    return new AgentError(fallback());
+    // Startet der Agent gerade neu, antwortet Tailscale an seiner Stelle. Für die App ist er dann einfach weg, und
+    // das meldet auch der Browser sonst als TypeError.
+    return [502, 503, 504].includes(response.status) ? new TypeError(fallback()) : new AgentError(fallback());
   }
 }
 

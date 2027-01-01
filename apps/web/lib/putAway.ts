@@ -1,7 +1,5 @@
-import { HANDHELD } from "./useMediaQuery";
-
-/** Ob das Handy gerade weggelegt ist oder eine andere App zeigt. */
-const isPutAway = () => document.visibilityState === "hidden" && matchMedia(HANDHELD).matches;
+/** Ob das Handy oder Tablet gerade weggelegt ist oder eine andere App zeigt. Gedreht ist es breiter, zählt aber auch. */
+const isPutAway = () => document.visibilityState === "hidden" && matchMedia("(pointer: coarse)").matches;
 
 /** Ruft `stop` auf, sobald das Handy weggelegt ist. Zurück kommt, womit man das wieder abstellt. */
 export function onPutAway(stop: () => void): () => void {

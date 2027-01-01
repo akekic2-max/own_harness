@@ -65,17 +65,28 @@ install_app() {
   bash "$APP/apps/update.sh" build_agent
 }
 
+# Tailscale behält die Adresse auch nach einem Neustart. Zugemacht wird nur, was die Installation selbst geöffnet hat.
+close_phone_address() {
+  if grep -qs '^HARNESS_PHONE_URL=https' "$CONFIG"; then
+    tailscale serve --https=8443 --yes off || echo "Schließe die Adresse bitte selbst: tailscale serve reset"
+  fi
+}
+
 # Die Oberfläche läuft auf dem Server nur für Handys. Klappt etwas davon nicht, etwa weil der Arbeitsspeicher
 # nicht reicht, arbeitet der Agent trotzdem. Hat jemand eine eigene Adresse außerhalb von Tailscale gewählt,
 # gibt es keine fürs Handy.
 install_phone() {
   say "Oberfläche fürs Handy"
   PHONE_URL="" PHONE_PROBLEM="" WEB_READY=""
-  # Auf einem fremden Programm an diesem Port käme das Handy sonst heraus.
-  if ! systemctl is-active -q marketing-harness-web.service && (: </dev/tcp/127.0.0.1/$WEB_PORT) 2>/dev/null; then
+  # Ein fremdes Programm an diesem Port wäre sonst im ganzen Tailscale-Netz zu sehen. Ob es eines gibt, zeigt
+  # sich, wenn die eigene Oberfläche kurz steht.
+  systemctl stop marketing-harness-web.service 2>/dev/null || true
+  if (: </dev/tcp/127.0.0.1/$WEB_PORT) 2>/dev/null; then
     PHONE_PROBLEM="Port $WEB_PORT ist schon von einem anderen Programm belegt."
+    close_phone_address
     return
   fi
+  systemctl start marketing-harness-web.service 2>/dev/null || true
   if ! bash "$APP/apps/update.sh" build_web >/dev/null; then
     PHONE_PROBLEM="Die Oberfläche ließ sich nicht bauen."
     # Nach einem Update läuft dann die bisherige weiter.

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { decidedApproval } from "./approvals";
 import { isUnreachable } from "./connection";
+import { translate } from "./i18n";
+import { loadPreferences } from "./preferences";
 import { api, ConnectionLost, followAnswer, streamMessage, type ApprovalDecision, type PendingApproval } from "./api";
 
 const POLL_MS = 30_000;
@@ -61,13 +63,16 @@ export function useApprovals(refreshKey: string, onSettled: (chatId: string) => 
       );
     } catch (failure) {
       result =
-        failure instanceof ConnectionLost
+        isCutOff(failure)
           ? await waitForEnd(item.chat_id)
           : { state: "failed", error: (failure as Error).message };
     }
     // Kam die Entscheidung nicht an, ist die Karte beim Server noch offen und erscheint wieder.
     const open = await load();
     if (open) setDecided((list) => list.filter((entry) => !open.some((o) => o.id === entry.id)));
+    if (result.state === "done" && open?.some((entry) => entry.id === item.id)) {
+      result = { state: "failed", error: translate(loadPreferences().language, "common.chat.aborted") };
+    }
     if (result.state === "failed") await showStoredStatus(item);
     setRun(result);
     onSettled(item.chat_id);
@@ -95,6 +100,9 @@ export function useApprovals(refreshKey: string, onSettled: (chatId: string) => 
   return { open, decided, runs, loadFailed, load, decide, clearFinished };
 }
 
+// Dann ist offen, ob die Entscheidung ankam und der Bot schon weiterarbeitet.
+const isCutOff = (failure: unknown) => failure instanceof ConnectionLost || isUnreachable(failure);
+
 // Das Handy trennt die Verbindung, wenn der Bildschirm ausgeht. Der Bot arbeitet dann weiter, und hier folgt man
 // ihm wieder, sobald er zu erreichen ist.
 async function waitForEnd(chatId: string): Promise<ApprovalRun> {
@@ -103,9 +111,7 @@ async function waitForEnd(chatId: string): Promise<ApprovalRun> {
       await followAnswer(chatId, SILENT, new AbortController().signal, async () => {});
       return { state: "done" };
     } catch (failure) {
-      if (!(failure instanceof ConnectionLost) && !isUnreachable(failure)) {
-        return { state: "failed", error: (failure as Error).message };
-      }
+      if (!isCutOff(failure)) return { state: "failed", error: (failure as Error).message };
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
     }
   }

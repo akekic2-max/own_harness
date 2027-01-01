@@ -42,9 +42,9 @@ export function AgentWindow(props: Props) {
   const { agent, onClose } = props;
   const { t, language } = useT();
   // An einem freigeschalteten Bot arbeitet man mit, ändern darf ihn nur der Besitzer.
-  const phone = useMediaQuery(HANDHELD);
+  const handheld = useMediaQuery(HANDHELD);
   const tabs = (agent.owned ? TABS : TABS.filter((entry) => entry.key === "goals")).filter(
-    (entry) => !phone || PHONE_TABS.includes(entry.key),
+    (entry) => !handheld || PHONE_TABS.includes(entry.key),
   );
   const [chosen, setChosen] = useState<Tab | null>(null);
   const tab = (tabs.find((entry) => entry.key === chosen) ?? tabs[0])?.key;

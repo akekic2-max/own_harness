@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { renderSVG } from "uqr";
 import { api, type AgentError, type PhoneAccess } from "@/lib/api";
 import { connectTo } from "@/lib/connect";
-import { connection, isOpenedRemotely, phoneLink } from "@/lib/connection";
+import { connection, isOpenedRemotely, phoneLink, saveConnection } from "@/lib/connection";
 import { useT } from "@/lib/i18n";
 
 /** Am Computer der QR-Code fürs Handy. Auf dem Handy selbst steht, wie die App auf den Home-Bildschirm kommt. */
@@ -33,7 +33,12 @@ function Install() {
 // Auf einem Server gilt der neue Code auch für diesen Computer, sonst wäre er gleich mit ausgesperrt.
 async function renewCode(): Promise<PhoneAccess> {
   const access = await api.newPhoneCode();
-  if (connection().code && access.code) await connectTo(connection().url, access.code);
+  const now = connection();
+  if (now.code && access.code) {
+    // Der alte Code ist schon ungültig. Der neue muss bleiben, auch wenn die Verbindung gleich danach abreißt.
+    saveConnection({ ...now, code: access.code });
+    await connectTo(now.url, access.code);
+  }
   return access;
 }
 

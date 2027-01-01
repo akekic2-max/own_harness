@@ -46,17 +46,17 @@ build_agent() {
 # Node.js kommt als Python-Paket aus apps/device, wie auf einem eigenen Gerät. npm-Pakete rufen selbst
 # „node“ auf und müssen genau diese Version finden.
 # Gebaut wird in einem eigenen Ordner: Geht dabei etwas schief, läuft die bisherige Oberfläche unberührt weiter.
+# Die Schritte hängen an „&&“, weil „set -e“ beim Zurückgehen nach einem gescheiterten Update nicht gilt.
 build_web() {
-  sync_python device
-  rm -rf "$APP/.web-new"
-  cp -R "$APP/apps/web" "$APP/.web-new"
-  cd "$APP/.web-new"
-  PATH="$APP/apps/device/.venv/bin:$PATH" NEXT_TELEMETRY_DISABLED=1
-  export PATH NEXT_TELEMETRY_DISABLED
-  npm ci --include=dev --no-audit --no-fund --loglevel=error
-  node node_modules/next/dist/bin/next build
-  rm -rf "$APP/.web"
-  mv "$APP/.web-new" "$APP/.web"
+  export PATH="$APP/apps/device/.venv/bin:$PATH" NEXT_TELEMETRY_DISABLED=1
+  sync_python device &&
+    rm -rf "$APP/.web-new" &&
+    cp -R "$APP/apps/web" "$APP/.web-new" &&
+    cd "$APP/.web-new" &&
+    npm ci --include=dev --no-audit --no-fund --loglevel=error &&
+    node node_modules/next/dist/bin/next build &&
+    rm -rf "$APP/.web" &&
+    mv "$APP/.web-new" "$APP/.web"
 }
 
 # Nach einem gescheiterten Update läuft wieder die Version von vorher.

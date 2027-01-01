@@ -146,6 +146,33 @@ test("Unter „Freigaben“ entscheidet man direkt auf der Karte", async ({ page
   expect(await sentMails()).toEqual([]);
 });
 
+test("Reißt die Verbindung beim Entscheiden ab, kommt die Karte wieder und verschickt wird nichts", async ({
+  page,
+  model,
+  sentMails,
+}) => {
+  await openPhone(page);
+  await openBot(page, /^Kampagnen-Agent/);
+  await addMailApp(page);
+  model.willReply(MAIL, "Die E-Mail ist verschickt.");
+  await send(page, "Schreib dem Kunden");
+  await expect(page.getByRole("button", { name: /Ansehen und erlauben/ })).toBeVisible();
+  await back(page);
+  await rail(page).getByRole("button", { name: "Freigaben, Offene Freigaben: 1" }).tap();
+
+  await page.route("**/approvals/**", (route) => route.abort());
+  const allow = page.getByRole("button", { name: "Erlauben", exact: true });
+  await allow.tap();
+  await expect(page.getByText("Kampagnen-Agent ist fertig.")).toBeHidden();
+  await page.unroute("**/approvals/**");
+  await expect(allow).toBeEnabled();
+  expect(await sentMails()).toEqual([]);
+
+  await allow.tap();
+  await expect(page.getByText("Kampagnen-Agent ist fertig.")).toBeVisible();
+  expect(await sentMails()).toEqual([MAIL.args]);
+});
+
 test("Ein Bot lässt sich stummschalten und zeigt seine Bibliothek", async ({ page }) => {
   await openPhone(page);
   await openBot(page, /^Kampagnen-Agent/);

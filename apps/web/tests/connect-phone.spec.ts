@@ -62,6 +62,13 @@ test("Ein kurzer Ausfall kostet weder den Zugangscode noch die Verbindung", asyn
   await phone.route("**/api/**", (route) => route.abort());
   await phone.goto(link);
   await expect(phone.getByRole("heading", { name: "Dein Agent antwortet gerade nicht" })).toBeVisible();
+  // Startet der Agent nur neu, antwortet Tailscale an seiner Stelle.
+  await phone.unroute("**/api/**");
+  await phone.route("**/api/**", (route) => route.fulfill({ status: 502, body: "" }));
+  const answer = phone.waitForResponse((response) => response.status() === 502);
+  await phone.reload();
+  await answer;
+  await expect(phone.getByRole("heading", { name: "Dein Agent antwortet gerade nicht" })).toBeVisible();
   await phone.unroute("**/api/**");
   await phone.reload();
   await expect(sidebar(phone)).toBeVisible();
@@ -89,9 +96,12 @@ test.describe("Auf einem Server", () => {
     await settings.getByRole("button", { name: "Handy", exact: true }).click();
 
     expect(await status("erster-code")).toBe(200);
+    // Reißt die Verbindung gleich danach ab, darf der neue Code nicht verloren gehen.
+    await page.route("**/api/setup", (route) => route.abort());
     await settings.getByRole("button", { name: "Neuer Zugangscode" }).click();
     await expect.poll(() => status("erster-code")).toBe(401);
-    await expect(settings.getByRole("button", { name: "Neuer Zugangscode" })).toBeEnabled();
+    await expect(settings.getByRole("alert")).toBeVisible();
+    await page.unroute("**/api/setup");
     await settings.getByRole("button", { name: "Zugangscode kopieren" }).click();
     expect(await status(await copied(page))).toBe(200);
     await page.reload();
