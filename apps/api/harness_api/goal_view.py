@@ -189,6 +189,7 @@ class GoalView:
             **self.candidate(person, bot.agent_id, language),
             "task": bot.task,
             "leads": bot.leads,
+            "should_lead": bot.should_lead,
             "state": self._state(goal, bot, moment),
             "next_at": self.goals.schedule.next_at(goal.slug, bot.agent_id),
             "may_agree": self.rights.decides_for(person, bot.agent_id),

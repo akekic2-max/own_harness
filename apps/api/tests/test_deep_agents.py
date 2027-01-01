@@ -364,6 +364,7 @@ def test_engine_protects_instructions_for_agent_and_subagents(
         "/skills/**",
         "/subagents/**",
         "/wissen/**",
+        "/memories/user/goals/**",
     ]
     subagents = list(captured["subagents"])  # type: ignore[arg-type]
     assert subagents

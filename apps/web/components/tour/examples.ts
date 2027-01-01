@@ -33,7 +33,7 @@ function goal(agent: Agent, values: Partial<DashboardGoal>): DashboardGoal {
     may_edit: false,
     may_run: false,
     measure: null,
-    team: [{ ...agent, task: "", leads: true, state: "idle", next_at: null, may_agree: false }],
+    team: [{ ...agent, task: "", leads: true, should_lead: true, state: "idle", next_at: null, may_agree: false }],
     ...values,
   };
 }

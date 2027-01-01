@@ -121,9 +121,8 @@ class BotTurns:
         """Prepare one turn; without `thread_id` it starts a conversation of its own.
 
         `person` is who chats; only then the bot may ask other bots. In a group it may not, there
-        `writer` is who wrote. `attended` means they are
-        reading along, unlike in a daily run. `batch` holds the decided
-        approvals of a paused turn, which then continues.
+        `writer` is who wrote. `attended` means they are reading along, unlike in a daily run.
+        `batch` holds the decided approvals of a paused turn, which then continues.
         """
         choice = self.model_choice(profile.id)
         provider = choice["provider"] or OPENCODE

@@ -83,6 +83,9 @@ class Heartbeat(RoutineTask):
         active = self.goals.open_for_work(routine.agent_id)
         if not active:
             raise NothingToDoError(NO_ACTIVE_GOALS_MESSAGE)
+        # Dieser Lauf erledigt die Termine. Was währenddessen dazukommt, gilt für den nächsten.
+        for goal in active:
+            self.goals.schedule.plan(goal.slug, routine.agent_id, None)
         prompt = heartbeat_prompt()
         if prompt != routine.prompt:
             self.store.update_routine(routine.id, prompt=prompt)

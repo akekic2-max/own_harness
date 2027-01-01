@@ -32,12 +32,16 @@ TASK_MAX_CHARS = 600
 
 @dataclass(frozen=True)
 class GoalBot:
-    """One bot on a goal; `consent` says whether its owner lets it take part."""
+    """One bot on a goal; `consent` says whether its owner lets it take part.
+
+    `leads` is who coordinates right now, `should_lead` who was chosen for it.
+    """
 
     agent_id: str
     task: str = ""
     leads: bool = False
     consent: str = YES
+    should_lead: bool = False
 
 
 class Origin(NamedTuple):
@@ -67,18 +71,28 @@ class GoalTeams:
     # Alle anderen Module sehen nur das Ergebnis.
     def bots(self, slug: str) -> list[GoalBot]:
         """Return all bots of a goal, the coordinating one first; exactly one coordinates."""
+        team = self._chosen(slug)
+        leader = self._leader(team)
+        team.sort(key=lambda item: item is not leader)
+        return [replace(item, leads=item is leader, should_lead=item.leads) for item in team]
+
+    def _leader(self, team: list[GoalBot]) -> GoalBot | None:
+        """Return who coordinates; in `team` the chosen one comes first."""
+        agreed = [item for item in team if item.consent == YES]
+        if len(agreed) > 1:
+            working = [item for item in agreed if not self.is_off(item.agent_id)]
+            agreed = working or agreed
+        return next(iter(agreed or team), None)
+
+    def _chosen(self, slug: str) -> list[GoalBot]:
+        """Return the bots as they were chosen, the one meant to coordinate first."""
         with open_database(self.path) as db:
             rows = db.execute(
                 "SELECT agent_id, task, leads, consent FROM goal_bots WHERE slug = ? "
                 "ORDER BY leads DESC, rowid",
                 (slug,),
             ).fetchall()
-        team = [GoalBot(agent_id, task, bool(leads), ok) for agent_id, task, leads, ok in rows]
-        agreed = [item for item in team if item.consent == YES]
-        able = (item for item in agreed if len(agreed) > 1 and not self.is_off(item.agent_id))
-        leader = next(able, next(iter([*agreed, *team]), None))
-        team.sort(key=lambda item: item is not leader)
-        return [replace(item, leads=item is leader) for item in team]
+        return [GoalBot(agent_id, task, bool(leads), ok) for agent_id, task, leads, ok in rows]
 
     def bot(self, slug: str, agent_id: str) -> GoalBot | None:
         """Return one bot of a goal, or None when it is not part of it."""
@@ -127,7 +141,7 @@ class GoalTeams:
 
     def remove_bot(self, slug: str, agent_id: str) -> None:
         """Take a bot off a goal; another one coordinates when it did."""
-        self.set_bots(slug, [item for item in self.bots(slug) if item.agent_id != agent_id])
+        self.set_bots(slug, [item for item in self._chosen(slug) if item.agent_id != agent_id])
 
     # --- Vorschlagen und starten ---
 
@@ -152,6 +166,13 @@ class GoalTeams:
                 "SELECT started FROM goal_proposals WHERE slug = ?", (slug,)
             ).fetchone()
         return row is None or bool(row[0])
+
+    # Diesen Entwurf darf der Bot im Chat noch überarbeiten, obwohl sein Besitzer noch nicht Ja
+    # gesagt hat. Sonst entstünde bei jeder Änderung ein zweites Ziel.
+    def is_draft_of(self, slug: str, agent_id: str) -> bool:
+        """Return whether this bot alone is on the goal and nobody agreed or started it yet."""
+        team = [(item.agent_id, item.consent) for item in self._chosen(slug)]
+        return team == [(agent_id, ASKED)] and not self.is_started(slug)
 
     def proposed_by(self, slug: str) -> str | None:
         """Return the person who proposed a goal, if somebody had to."""

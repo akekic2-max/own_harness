@@ -116,7 +116,10 @@ export type GoalBotState =
 /** A bot on a goal and what it is doing for it right now. */
 export type GoalBot = BotCard & {
   task: string;
+  /** Who coordinates right now; a stand-in when the chosen bot does not work by itself. */
   leads: boolean;
+  /** Who was chosen to coordinate. */
+  should_lead: boolean;
   state: GoalBotState;
   next_at: string | null;
   /** Whether the person decides if this bot takes part. */

@@ -19,8 +19,9 @@ export function ChooseBots({
 }) {
   const { t } = useT();
   const [bots, setBots] = useState<BotCard[] | null>(null);
+  // Springt gerade ein anderer Bot ein, bleibt trotzdem der gewählte vorausgewählt.
   const [chosen, setChosen] = useState<ChosenBot[]>(() =>
-    goal.team.map((bot) => ({ agent_id: bot.id, task: bot.task, leads: bot.leads })),
+    goal.team.map((bot) => ({ agent_id: bot.id, task: bot.task, leads: bot.should_lead })),
   );
   const [working, setWorking] = useState<"suggest" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);

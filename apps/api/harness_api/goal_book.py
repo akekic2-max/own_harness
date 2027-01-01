@@ -230,7 +230,8 @@ class GoalBook:
         if not _has_text(path):
             return
         slug = name
-        if name not in self._slugs(agent_id):
+        known = name in self._slugs(agent_id) or self.teams.is_draft_of(name, agent_id)
+        if not known:
             slug = self._slug_for(agent_id, name)
             self._rename_belongings(agent_id, name, slug)
             self._join(slug, agent_id, self.origin(agent_id))

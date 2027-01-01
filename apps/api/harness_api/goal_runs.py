@@ -63,8 +63,10 @@ class GoalRuns:
             + self.heartbeat.background(agent_id, [goal])
         )
         self.errors.pop(key, None)
-        # Dieser Lauf erledigt den Termin. Was ab jetzt dazukommt, gilt für den nächsten.
-        self.heartbeat.goals.schedule.plan(goal.slug, agent_id, None)
+        # Dieser Lauf erledigt den Termin. Was ab jetzt dazukommt, gilt für den nächsten. Hält eine
+        # offene Freigabe den Lauf auf, bleibt der Termin stehen.
+        if not self.awaits_approval(agent_id):
+            self.heartbeat.goals.schedule.plan(goal.slug, agent_id, None)
         self.active.add(key)
         self.runner.spawn(self._run(routine, workspace, key, message))
         return True

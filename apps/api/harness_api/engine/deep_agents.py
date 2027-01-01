@@ -58,12 +58,15 @@ MEMORY_PATHS = [
     # So kennt der Bot auch die Notizen von heute.
     "/memories/user/buffer.md",
 ]
+# Am alten Ort der Ziele darf kein Bot mehr eines anlegen: Dort gälte es sofort als gestartet, ohne
+# dass jemand zustimmt.
 PROTECTED_PATHS = [
     "/instructions.md",
     "/agent.json",
     "/skills/**",
     "/subagents/**",
     "/wissen/**",
+    "/memories/user/goals/**",
 ]
 AUTH_ERROR_MARKERS = (
     "api_key",

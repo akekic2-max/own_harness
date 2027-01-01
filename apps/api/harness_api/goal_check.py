@@ -78,8 +78,9 @@ class GoalCheck:
             return
         verdict = await self._verdict(goal)
         # Die Prüfung dauert etwas. Hat inzwischen jemand das Ziel geändert oder gelöscht, gilt das.
-        goal = self.goals.find(slug)
-        if goal is None or goal.status != "completed":
+        now = self.goals.find(slug)
+        checked = (goal.status, goal.desired_outcome)
+        if now is None or (now.status, now.desired_outcome) != checked:
             return
         if verdict is None:
             self._note(agent_id, goal, NOT_CHECKED, goal.current_state, UNCHECKED)

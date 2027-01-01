@@ -348,7 +348,7 @@ def test_a_proven_goal_is_done_and_a_broken_check_does_not_block(team: Team, ver
 
 
 # Die Prüfung dauert. Was eine Person in der Zeit entscheidet, zählt mehr als ihr Ergebnis.
-@pytest.mark.parametrize("meanwhile", ["abandoned", "deleted"])
+@pytest.mark.parametrize("meanwhile", ["abandoned", "deleted", "reworded"])
 def test_a_late_check_does_not_override_a_person(
     team: Team, monkeypatch: pytest.MonkeyPatch, meanwhile: str
 ) -> None:
@@ -359,6 +359,8 @@ def test_a_late_check_does_not_override_a_person(
     def ask(_: str) -> Verdict:
         if meanwhile == "deleted":
             check.goals.delete(SLUG)
+        elif meanwhile == "reworded":
+            check.goals.change(SLUG, GoalUpdate(desired_outcome="Etwas anderes"))
         else:
             check.goals.change(SLUG, GoalUpdate(status="abandoned"))
         return Verdict(erreicht=False, grund="Es fehlt etwas.")
@@ -367,7 +369,8 @@ def test_a_late_check_does_not_override_a_person(
     team.client.portal.call(check.review, "kampagnen", SLUG)
 
     left = [goal["status"] for goal in team.admin("GET", "/goals").json()]
-    assert left == ([] if meanwhile == "deleted" else ["abandoned"])
+    expected = {"abandoned": ["abandoned"], "deleted": [], "reworded": ["completed"]}
+    assert left == expected[meanwhile]
     assert check.store.reports_on_goal(SLUG) == []
     assert check.goals.schedule.next_at(SLUG, "kampagnen") is None
 
@@ -418,8 +421,9 @@ def test_another_bot_stands_in_for_one_that_no_longer_works(
     team: Team, mia: Caller, ben: Caller, how: str
 ) -> None:
     texter, zahlen = team.bot(mia, "Texter"), team.bot(ben, "Zahlen")
+    dritter = team.bot(ben, "Dritter")
     mia("POST", f"/agents/{texter}/goals", json=GOAL)
-    team.choose(texter, zahlen, leads=texter)
+    team.choose(texter, zahlen, dritter, leads=texter)
     team.agree(ben, zahlen)
     goals = team.app.state.goal_worker.goals
     assert goals.leads(texter, SLUG)
@@ -431,6 +435,9 @@ def test_another_bot_stands_in_for_one_that_no_longer_works(
         team.app.state.store.update_routine(routine.id, enabled=False)
 
     assert goals.leads(zahlen, SLUG)
+    # Wer einspringt, wird dadurch nicht dauerhaft zum Koordinator, auch wenn sich das Team ändert.
+    goals.teams.remove_bot(SLUG, dritter)
+    assert [bot.agent_id for bot in goals.teams.bots(SLUG) if bot.should_lead] == [texter]
 
 
 # Der Bot weiß nicht, wer ihn im Chat darum gebeten hat. Also entscheidet sein Besitzer.
@@ -446,8 +453,25 @@ def test_a_goal_from_the_chat_of_a_shared_bot_needs_its_owner(
     mia("POST", f"/chats/{chat}/messages", json={"content": "Leg ein Ziel an."})
 
     assert team.state(zahlen) == "asked"
+    # Eine Änderung am Entwurf ergibt kein zweites Ziel.
+    better = text.replace("300", "400")
+    team.scripts["Zahlen"] = scripted(call("write_file", file_path=path, content=better), "Ja.")
+    mia("POST", f"/chats/{chat}/messages", json={"content": "Lieber 400."})
+    assert team.goal(team.admin)["desired_outcome"] == "400"
+
     team.choose(zahlen, leads=zahlen)
     assert team.state(zahlen) == "asked"
+
+
+def test_a_bot_cannot_start_a_goal_at_the_old_place(team: Team, mia: Caller, ben: Caller) -> None:
+    zahlen = team.bot(ben, "Zahlen")
+    team.admin("PUT", f"/people/bots/{zahlen}", json={"person_ids": [mia.id]})
+    old = "/memories/user/goals/plan.md"
+    team.scripts["Zahlen"] = scripted(call("write_file", file_path=old, content="# Plan"), "Ja.")
+    chat = mia("POST", f"/agents/{zahlen}/chats").json()["id"]
+    mia("POST", f"/chats/{chat}/messages", json={"content": "Leg ein Ziel an."})
+
+    assert team.admin("GET", "/goals").json() == []
 
 
 def test_only_the_owner_changes_a_goal_through_the_chat(
@@ -502,6 +526,11 @@ def test_a_report_does_not_cancel_what_came_up_meanwhile(
 
     assert woken is not None
     assert goals.schedule.next_at(SLUG, texter) == woken
+
+    # Der tägliche Lauf bearbeitet das Ziel ohnehin, also ist der Termin damit erledigt.
+    runs = team.app.state.goal_runs
+    runs.heartbeat.message(runs._heartbeat_of(texter), runs.bots.workspace(texter))
+    assert goals.schedule.next_at(SLUG, texter) is None
 
 
 def test_only_the_coordinating_bot_replaces_the_goal(team: Team, mia: Caller, ben: Caller) -> None:
