@@ -97,7 +97,7 @@ export function KnowledgeWindow({ agents, onClose }: { agents: Agent[]; onClose:
         onChange={docs.chooseFiles}
       />
 
-      <h1 className="text-3xl leading-tight font-semibold">{t("knowledge.window.title")}</h1>
+      <h1 className="text-3xl leading-tight font-bold">{t("knowledge.window.title")}</h1>
       <p className="mt-1 text-sm text-fg-muted">{t("knowledge.window.subtitle")}</p>
 
       <div className="mt-6 space-y-9">

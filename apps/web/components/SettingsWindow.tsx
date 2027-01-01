@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { api, type Agent, type ModelChoice, type Provider } from "@/lib/api";
+import { useState } from "react";
+import { type Agent, type ModelChoice, type Provider } from "@/lib/api";
 import { connection, switchAgent } from "@/lib/connection";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { useMe } from "@/lib/me";
 import { usePreferences, type Preferences } from "@/lib/preferences";
 import { Avatar } from "./Avatar";
-import { CloseIcon, RefreshIcon } from "./Icons";
+import { RefreshIcon } from "./Icons";
 import { EffortSelect } from "./EffortSelect";
 import { ModelSelect } from "./ModelSelect";
+import { OverlayWindow } from "./OverlayWindow";
 import { ProviderKeyForm } from "./onboarding/KeyForm";
 import { PlanSignIn } from "./onboarding/PlanSignIn";
 import { ProfileTab } from "./ProfileTab";
 import { TeamTab } from "./TeamTab";
+import { ThemeChoice } from "./ThemeChoice";
 import { UpdateTab } from "./UpdateTab";
-import { dialogBackdrop } from "./ui";
+import { pillTab } from "./ui";
 
 export type SettingsTab = "models" | "profile" | "display" | "data" | "connection" | "team" | "update";
 
@@ -34,16 +36,13 @@ type Props = {
 };
 
 /**
- * Einstellungen mit einem Reiter je Thema. „Profil“ und „Team“ sieht nur der Admin, „Team“ nur, wenn
+ * Einstellungen, links die Themen und daneben das gewählte. „Profil“ und „Team“ sieht nur der Admin, „Team“ nur, wenn
  * der Agent auf einem Server läuft.
  */
-export function SettingsDialog(props: Props) {
+export function SettingsWindow(props: Props) {
   const { t } = useT();
   const me = useMe();
   const ownAgents = props.agents.filter((agent) => agent.owned);
-  const dialog = useRef<HTMLDivElement>(null);
-  const close = useRef(props.onClose);
-  close.current = props.onClose;
 
   const tabs: { key: SettingsTab; label: string }[] = [
     { key: "models", label: t("common.settings.tab.models") },
@@ -59,47 +58,23 @@ export function SettingsDialog(props: Props) {
     { key: "update", label: t("common.settings.tab.update") },
   ];
 
-  useEffect(() => {
-    dialog.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   return (
-    <div className={dialogBackdrop}>
-      <button aria-label={t("common.settings.close")} className="absolute inset-0" onClick={props.onClose} />
-      <div
-        ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("common.settings.title")}
-        tabIndex={-1}
-        className="relative flex h-[min(640px,100%)] w-full max-w-3xl animate-rise flex-col overflow-hidden rounded-2xl border border-stroke bg-raised shadow-dialog outline-none sm:flex-row"
-      >
-        <aside className="flex gap-0.5 border-b border-stroke bg-card p-2.5 sm:w-52 sm:flex-col sm:border-r sm:border-b-0">
-          <h2 className="hidden px-2.5 pt-1.5 pb-2.5 text-xs font-medium text-fg-subtle sm:block">{t("common.settings.title")}</h2>
+    <OverlayWindow label={t("common.settings.title")} onClose={props.onClose} scrollKey={props.tab}>
+      <h1 className="text-3xl leading-tight font-bold">{t("common.settings.title")}</h1>
+      <div className="mt-6 gap-10 md:flex">
+        <nav className="mb-7 flex flex-wrap gap-1 md:mb-0 md:w-44 md:shrink-0 md:flex-col">
           {tabs.map((tab) => (
             <button
               key={tab.key}
               onClick={() => props.onTab(tab.key)}
               aria-current={props.tab === tab.key ? "page" : undefined}
-              className="flex h-9 items-center rounded-lg px-2.5 text-left text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg"
+              className={pillTab}
             >
               {tab.label}
             </button>
           ))}
-        </aside>
-        <section className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
-          <button
-            onClick={props.onClose}
-            aria-label={t("common.close")}
-            className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
-          >
-            <CloseIcon />
-          </button>
+        </nav>
+        <section className="min-w-0 flex-1">
           {props.tab === "models" && <ModelsTab {...props} agents={ownAgents} />}
           {props.tab === "profile" && <ProfileTab />}
           {props.tab === "display" && <DisplayTab onStartTour={props.onStartTour} />}
@@ -109,7 +84,7 @@ export function SettingsDialog(props: Props) {
           {props.tab === "update" && <UpdateTab />}
         </section>
       </div>
-    </div>
+    </OverlayWindow>
   );
 }
 
@@ -160,7 +135,7 @@ function ConnectionTab() {
   const me = useMe();
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold">{t("onboarding.connection.tab")}</h3>
+      <h3 className="text-xl font-semibold">{t("onboarding.connection.tab")}</h3>
       <p className="text-sm text-fg-muted">
         {me.team
           ? t("onboarding.connection.remote", { address: connection().url })
@@ -184,12 +159,12 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
   return (
     <div className="space-y-8">
       <div>
-        <div className="flex items-center justify-between gap-2 pr-8">
-          <h3 className="text-lg font-semibold">{t("common.settings.providers.title")}</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xl font-semibold">{t("common.settings.providers.title")}</h3>
           <button
             onClick={onRefreshProviders}
             disabled={checking}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+            className="btn-secondary flex items-center gap-2"
           >
             <RefreshIcon className={`h-4 w-4 ${checking ? "animate-spin" : ""}`} />
             {checking ? t("common.settings.providers.checking") : t("common.settings.providers.refresh")}
@@ -200,10 +175,10 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
         </p>
         <ul className="mt-4 space-y-2">
           {providers.map((provider) => (
-            <li key={provider.key} className="rounded-xl border border-stroke bg-card p-4">
+            <li key={provider.key} className="rounded-2xl surface p-4.5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold">{provider.label}</p>
+                  <p className="font-semibold">{provider.label}</p>
                   <p className="text-sm text-fg-muted">{provider.description}</p>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[provider.status].className}`}>
@@ -229,13 +204,13 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
         </ul>
       </div>
       <div>
-        <h3 className="text-lg font-semibold">{t("common.settings.models.title")}</h3>
+        <h3 className="text-xl font-semibold">{t("common.settings.models.title")}</h3>
         <p className="mt-1 text-sm text-fg-muted">{t("common.settings.models.description")}</p>
         <ul className="mt-4 space-y-2">
           {agents.map((agent) => (
-            <li key={agent.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-stroke bg-card py-2.5 pr-2.5 pl-3">
+            <li key={agent.id} className="flex flex-wrap items-center gap-3 rounded-2xl surface py-2.5 pr-3 pl-3.5">
               <Avatar agent={agent} />
-              <span className="min-w-0 flex-1 text-sm font-medium">{agent.name}</span>
+              <span className="min-w-0 flex-1 font-semibold">{agent.name}</span>
               <ModelSelect
                 value={agent.model}
                 providers={providers}
@@ -290,7 +265,7 @@ function DisplayTab({ onStartTour }: { onStartTour: () => void }) {
   const { prefs, update } = usePreferences();
   return (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold">{t("common.settings.tab.display")}</h3>
+      <ThemeChoice theme={prefs.theme} onChange={(theme) => update({ theme })} />
       <Choice
         label={t("common.settings.language")}
         hint={t("common.settings.language.hint")}
@@ -300,16 +275,6 @@ function DisplayTab({ onStartTour }: { onStartTour: () => void }) {
           ["en", t("common.settings.language.en")],
         ]}
         onChange={(language) => update({ language })}
-      />
-      <Choice
-        label={t("common.settings.theme")}
-        value={prefs.theme}
-        options={[
-          ["light", t("common.settings.theme.light")],
-          ["dark", t("common.settings.theme.dark")],
-          ["system", t("common.settings.theme.system")],
-        ]}
-        onChange={(theme) => update({ theme })}
       />
       <Choice
         label={t("common.settings.fontSize")}
@@ -349,7 +314,7 @@ function DisplayTab({ onStartTour }: { onStartTour: () => void }) {
   );
 }
 
-type ChoiceValue = Preferences["theme" | "fontSize" | "width" | "sendKey" | "language"];
+type ChoiceValue = Preferences["fontSize" | "width" | "sendKey" | "language"];
 
 /** Auswahl mit wenigen festen Möglichkeiten nebeneinander. */
 function Choice<V extends ChoiceValue>(props: {
@@ -360,21 +325,24 @@ function Choice<V extends ChoiceValue>(props: {
   onChange: (value: V) => void;
 }) {
   return (
-    <fieldset>
-      <legend className="text-sm font-medium">{props.label}</legend>
-      <div className="mt-2 inline-flex rounded-xl border border-stroke bg-card p-0.5">
+    <fieldset className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <legend className="sr-only">{props.label}</legend>
+      <div aria-hidden className="min-w-0 flex-1 basis-60">
+        <p className="font-semibold">{props.label}</p>
+        {props.hint && <p className="text-sm text-fg-muted">{props.hint}</p>}
+      </div>
+      <div className="flex gap-1 rounded-full bg-card p-1">
         {props.options.map(([value, text]) => (
           <button
             key={value}
             onClick={() => props.onChange(value)}
             aria-pressed={props.value === value}
-            className="rounded-[0.6875rem] px-3.5 py-1.5 text-sm font-medium text-fg-muted hover:text-fg aria-pressed:bg-active aria-pressed:text-fg aria-pressed:shadow-control"
+            className="rounded-full px-4 py-1.5 text-sm font-medium text-fg-muted hover:text-fg aria-pressed:bg-raised aria-pressed:text-fg aria-pressed:shadow-control"
           >
             {text}
           </button>
         ))}
       </div>
-      {props.hint && <p className="mt-1.5 text-sm text-fg-muted">{props.hint}</p>}
     </fieldset>
   );
 }
@@ -385,14 +353,14 @@ function DataTab({ agents, onDeleteAllChats, onResetMemory }: Props) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold">{t("common.settings.tab.data")}</h3>
+        <h3 className="text-xl font-semibold">{t("common.settings.tab.data")}</h3>
         <p className="mt-1 text-sm text-fg-muted">{t("common.settings.data.description")}</p>
       </div>
       {agents.map((agent) => (
-        <div key={agent.id} className="rounded-xl border border-stroke bg-card p-4">
+        <div key={agent.id} className="rounded-2xl surface p-4.5">
           <div className="flex items-center gap-3">
             <Avatar agent={agent} />
-            <span className="text-sm font-medium">{agent.name}</span>
+            <span className="font-semibold">{agent.name}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <ConfirmButton
@@ -430,7 +398,7 @@ function ConfirmButton({ label, onConfirm }: { label: string; onConfirm: () => P
         );
       }}
       onBlur={() => state === "ask" && setState("idle")}
-      className="btn-secondary data-[state=ask]:border-danger/50 data-[state=ask]:text-danger"
+      className="btn-secondary data-[state=ask]:text-danger"
       data-state={state}
     >
       {text}

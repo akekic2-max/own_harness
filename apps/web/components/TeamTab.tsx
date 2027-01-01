@@ -58,7 +58,7 @@ export function TeamTab() {
           {people.map((person) => (
             <li
               key={person.id}
-              className="flex flex-wrap items-center gap-2 rounded-xl border border-stroke bg-card py-2 pr-2 pl-4"
+              className="flex flex-wrap items-center gap-2 rounded-2xl surface py-2 pr-2 pl-4"
             >
               <span className="flex-1 text-sm font-medium">
                 {person.name}
@@ -148,7 +148,7 @@ function BotRow(props: {
   const { bot } = props;
   const others = props.people.filter((person) => person.id !== bot.owner_id);
   return (
-    <li className="rounded-xl border border-stroke bg-card px-4 py-3">
+    <li className="rounded-2xl surface px-4 py-3">
       <p className="text-sm font-medium">
         {bot.name}
         <span className="ml-2 font-normal text-fg-muted">

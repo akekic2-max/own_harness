@@ -66,7 +66,7 @@ export function ChooseBots({
   const leader = (chosen.find((item) => item.leads) ?? chosen[0])?.agent_id;
 
   return (
-    <section className="tint-card rounded-3xl px-5 py-6 sm:px-7">
+    <section className="surface rounded-3xl px-5 py-6 sm:px-7">
       <h2 className="text-lg font-semibold">{t("goals.choose.title")}</h2>
       <p className="mt-1 text-sm text-fg-muted">
         {t("goals.choose.text")} {t("goals.choose.leadsHint")}
@@ -112,7 +112,7 @@ export function ChooseBots({
                     maxLength={600}
                     placeholder={t("goals.choose.task", { name: bot.name })}
                     aria-label={t("goals.choose.task", { name: bot.name })}
-                    className="min-w-0 flex-1 basis-60 rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
+                    className="min-w-0 flex-1 basis-60 rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field"
                   />
                   {chosen.length > 1 && (
                     <label className="flex items-center gap-1.5 text-sm text-fg-muted">

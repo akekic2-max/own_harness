@@ -7,7 +7,7 @@ import { useMe } from "@/lib/me";
 import { Field, GoalForm } from "./GoalForm";
 import { StatusLine } from "./StatusLine";
 
-const field = "w-full rounded-lg border border-stroke bg-field px-3 py-2 text-sm focus-field";
+const field = "w-full rounded-lg border border-transparent bg-field px-3 py-2 text-sm focus-field";
 
 /** Create a goal: one sentence, follow-up questions if needed, then check and save the draft. */
 export function NewGoal({

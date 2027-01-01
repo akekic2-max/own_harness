@@ -231,7 +231,7 @@ nur, wem der Bot gehört.
 
 ## Neuer Bot
 
-„Neuer Bot“ über der Liste der Bots legt einen eigenen Agenten an:
+Der Knopf mit dem Plus oben links und dann „Neuer Bot“ legt einen eigenen Agenten an:
 
 1. Beschreiben, was er tun soll (mindestens 20 Zeichen).
 2. Höchstens zwei kurze Rückfragen beantworten; was du überspringst, ergänzt die KI sinnvoll.
@@ -274,7 +274,7 @@ anderen Bereichen, bei den Apps oder in den Einstellungen.
 
 ## Wissen
 
-In der schmalen Leiste ganz links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
+Links öffnet „Wissen“ das gemeinsame Unternehmenswissen für alle Agents. Es hat vier
 Bereiche:
 
 - **Marke:** Aus den Dokumenten werden Farben (HEX, RGB, CMYK), Schriften, Tonalität und Richtlinien
@@ -301,7 +301,7 @@ Einstellungen unter „Daten“ zurück.
 
 ## Ziele
 
-„Ziele“ in der Leiste ganz links zeigt, woran die Bots der Firma arbeiten. Ziele gehören der ganzen Firma, alle
+„Ziele“ in der Spalte links zeigt, woran die Bots der Firma arbeiten. Ziele gehören der ganzen Firma, alle
 Personen sehen sie. Oben steht, was auf dich wartet, darunter was läuft, was vorgeschlagen und was
 abgeschlossen ist. Der Reiter „Ziele“ im Agent-Fenster zeigt dasselbe für einen Bot.
 
@@ -409,8 +409,8 @@ anlegen, zwei Schlüssel eintragen und dem Bot in Slack einen Code schicken.
 
 ## Tools anbinden
 
-Unten in der Leiste ganz links öffnet „Apps" den Katalog für den gewählten Agent.
-Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick auf eine Kachel.
+Links öffnet „Apps" den Katalog. Oben wählst du den Agent, für den die App gelten soll.
+Gib die MCP-Adresse einer App ein (z. B. `https://mcp.notion.com/mcp`) oder klick bei einer App auf „Verbinden“.
 Danach öffnet sich das Anmeldefenster der App; nach dem Login ist sie für diesen Agent verbunden.
 Die App schickt dich danach zur Oberfläche auf deinem Gerät zurück, und die gibt die Anmeldung an den Agent
 weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Katalog erweiterst du in
@@ -419,9 +419,9 @@ weiter. Deshalb klappt das auch, wenn der Agent auf einem Server läuft. Den Kat
 **Slack** als App ist etwas anderes als ein Bot in Slack: Der Bot sucht und schreibt dann in deinem Namen.
 Slack lässt dafür nur Programme zu, die jemand dort angelegt hat. Das macht der Admin einmal:
 
-1. Auf der Kachel „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
+1. Bei der App „Verbinden“ und dann „App bei Slack anlegen“ klicken. Slack öffnet sich mit allen Angaben;
    dort nur noch den Workspace wählen und bestätigen.
-2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Kachel eintragen und
+2. Unter „Basic Information“ Client ID und Client Secret kopieren, in der Harness eintragen und
    „Verbinden“ klicken.
 
 Danach meldet sich jede Person für ihren Bot nur noch bei Slack an. Der Bot durchsucht und liest Kanäle,
@@ -430,8 +430,8 @@ nach einer Freigabe. Ist ein Bot für andere freigeschaltet, nutzen sie dieselbe
 Rechte stehen in `apps/api/mcp_catalog.json` unter `manifest`. Je nach Einstellung muss ein
 Slack-Admin die App erst zulassen.
 
-**fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick auf der
-Kachel auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
+**fal.ai** (Bilder und Videos) verbindest du mit einem Schlüssel statt einer Anmeldung: Klick bei der
+App auf „Verbinden“, erstelle unter `fal.ai/dashboard/keys` einen Schlüssel mit dem Umfang „API“ und
 trag ihn dort ein. Er wird bei fal.ai geprüft und gilt nur für diesen Agent. fal.ai rechnet jede
 Erstellung einzeln ab, deshalb fragt der Agent davor mit einer Freigabe-Karte. „Immer“ erlaubt danach
 jedes Modell bei fal.ai ohne Nachfrage, auch teure Videomodelle.
@@ -446,7 +446,10 @@ Bilder und Videos, die ein Agent über Tools erzeugt, erscheinen direkt im Chat 
 ### Freigaben
 
 Bevor ein Agent in einer verbundenen App etwas sendet, veröffentlicht, anlegt, ändert, löscht oder
-ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vier Möglichkeiten:
+ausgibt, hält er an. Rechts neben dem Chat öffnet sich eine Vorschau mit allen Angaben, auf schmalen
+Bildschirmen steht sie als Karte im Chat. Den Rand der Vorschau kannst du ziehen, um sie breiter oder schmaler
+zu machen. Eine gestaltete E-Mail siehst du so, wie sie ankommt. Bilder aus dem Internet fehlen dabei, damit
+der Absender beim Ansehen nichts erfährt. Du hast vier Möglichkeiten:
 
 - **Erlauben:** Die Aktion läuft wie vorgeschlagen.
 - **Bearbeiten:** Du änderst die Angaben, etwa Text oder Empfänger, und die Aktion läuft damit. Der
@@ -455,7 +458,7 @@ ausgibt, hält er an und zeigt im Chat eine Karte mit allen Angaben. Du hast vie
 - **Antworten:** Die Aktion läuft nicht. Der Agent liest deine Nachricht und macht damit weiter, zum
   Beispiel mit einem neuen Vorschlag.
 
-„Freigaben“ in der Leiste ganz links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
+„Freigaben“ in der Spalte links zeigt alle offenen Anfragen deiner Bots an einem Ort, auch die aus
 täglichen Routinen, und die Zahl daneben, wie viele es sind. Du kannst dort direkt entscheiden oder
 in den Chat springen. Nach einer Entscheidung arbeitet der Bot weiter, auch wenn du das Fenster
 schließt. Die App selbst muss offen bleiben, bis er fertig ist.

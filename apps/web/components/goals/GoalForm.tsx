@@ -5,7 +5,7 @@ import type { GoalDraft, GoalMeasureInput, GoalStatus } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { GOAL_STATUS_LABELS, GOAL_STATUS_ORDER } from "./GoalStatusBadge";
 
-const field = "w-full rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field";
+const field = "w-full rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field";
 
 type Values = GoalDraft & { status?: GoalStatus; measure?: GoalMeasureInput | null };
 
@@ -159,7 +159,7 @@ function readMeasure({ unit, start, target }: MeasureText): GoalMeasureInput | n
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="block text-[0.8125rem] font-medium text-fg-muted">{label}</span>
+      <span className="block text-xs font-medium text-fg-muted">{label}</span>
       {children}
     </label>
   );

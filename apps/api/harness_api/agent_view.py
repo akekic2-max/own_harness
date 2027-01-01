@@ -21,6 +21,7 @@ from harness_api.workspace import list_skills
 logger = logging.getLogger(__name__)
 
 TRANSLATION_FAILURE_SECONDS = 600.0
+LAST_MESSAGE_PREVIEW = 200
 
 
 def agent_json(
@@ -88,7 +89,28 @@ class AgentView:
         shown = agent_json(
             profile, self.turns.model_choice(profile.id), overrides.name, avatar_url, language
         )
-        return {**shown, "owned": owner == person, "figure": overrides.figure}
+        return {
+            **shown,
+            "owned": owner == person,
+            "figure": overrides.figure,
+            "last_chat": self._last_chat(profile.id, person),
+        }
+
+    # Für die Liste der Chats: womit es zuletzt weiterging. Einen freigeschalteten Bot nutzen
+    # mehrere, deshalb zählen nur die Chats dieser Person.
+    def _last_chat(self, agent_id: str, person: Person) -> dict[str, str] | None:
+        """Return the start of the newest message and its time in this person's latest chat."""
+        for chat in self.store.list_chats(agent_id):
+            if self.people.chat_person(chat.id, agent_id) != person:
+                continue
+            content = self.store.last_message(chat.id)
+            if content:
+                return {
+                    "id": chat.id,
+                    "content": content[:LAST_MESSAGE_PREVIEW],
+                    "updated_at": chat.updated_at,
+                }
+        return None
 
     def _with_english(self, profile: AgentProfile) -> AgentProfile:
         """Translate a custom bot's tagline once on first English request and cache them."""

@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { api, type Agent, type LibraryItem } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { Avatar } from "./Avatar";
 import { EmptyHint } from "./EmptyHint";
-import { CloseIcon, FileIcon, PencilIcon } from "./Icons";
-import { panelCloseButton } from "./ui";
+import { CloseIcon, FileIcon } from "./Icons";
+import { PANEL_SIZE, PaneHeader, SidePane } from "./SidePane";
+import { iconButton } from "./ui";
 
 type TFn = ReturnType<typeof useT>["t"];
 
@@ -15,70 +15,9 @@ type Props = {
   /** Lädt die Bibliothek neu, sobald sich der Wert ändert. */
   libraryTick: number;
   onClose: () => void;
-  onOpenWindow: () => void;
   width: number;
   onResize: (width: number) => void;
 };
-
-export const PANEL_MIN_WIDTH = 280;
-export const PANEL_MAX_WIDTH = 720;
-export const PANEL_DEFAULT_WIDTH = 320;
-
-const clampWidth = (value: number) =>
-  Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, value)));
-
-/** Drag handle on the panel's left edge; also works with arrow keys and resets on double click. */
-export function ResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
-  const { t } = useT();
-  const [dragging, setDragging] = useState(false);
-
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = width;
-    setDragging(true);
-    const onMove = (move: PointerEvent) => onResize(clampWidth(startWidth + startX - move.clientX));
-    const onUp = () => {
-      setDragging(false);
-      document.body.style.removeProperty("cursor");
-      document.body.style.removeProperty("user-select");
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  };
-
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={t("agent.panel.resizeAria")}
-      aria-valuemin={PANEL_MIN_WIDTH}
-      aria-valuemax={PANEL_MAX_WIDTH}
-      aria-valuenow={width}
-      tabIndex={0}
-      title={t("agent.panel.resizeTitle")}
-      onPointerDown={onPointerDown}
-      onDoubleClick={() => onResize(PANEL_DEFAULT_WIDTH)}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          onResize(clampWidth(width + (event.key === "ArrowLeft" ? 24 : -24)));
-        }
-      }}
-      className="group absolute inset-y-0 left-0 z-10 w-2 -translate-x-1/2 cursor-col-resize outline-none"
-    >
-      <div
-        className={`mx-auto h-full w-0.5 rounded-full transition-colors group-hover:bg-accent group-focus-visible:bg-accent ${
-          dragging ? "bg-accent" : "bg-transparent"
-        }`}
-      />
-    </div>
-  );
-}
 
 /** Leiste rechts neben dem Chat mit der Bibliothek des Bots. */
 export function AgentPanel(props: Props) {
@@ -111,72 +50,46 @@ export function AgentPanel(props: Props) {
   }, [agent.id, libraryTick]);
 
   return (
-    <aside
-      style={{ width: clampWidth(props.width), minWidth: PANEL_MIN_WIDTH }}
-      className="relative hidden h-full flex-col border-l border-stroke bg-pane md:flex"
+    <SidePane
+      label={t("agent.panel.library")}
+      size={PANEL_SIZE}
+      width={props.width}
+      onResize={props.onResize}
+      className="relative max-md:hidden"
     >
-      <ResizeHandle width={clampWidth(props.width)} onResize={props.onResize} />
-      {/* Steht über dem scrollenden Teil, damit der Knopf immer erreichbar bleibt. */}
-      <div className="flex justify-end pt-3 pr-4">
+      <PaneHeader title={t("agent.panel.library")} text={agent.name}>
         <button
           type="button"
           onClick={onClose}
           aria-label={t("agent.panel.close")}
           title={t("agent.panel.close")}
-          className={panelCloseButton}
+          className={iconButton}
         >
-          <CloseIcon />
+          <CloseIcon className="h-5 w-5" />
         </button>
+      </PaneHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6">
+        {libraryError && (
+          <p className="mb-2 text-sm text-danger">{libraryError}</p>
+        )}
+        {libraryLoading && library.length === 0 ? (
+          <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
+        ) : library.length === 0 ? (
+          <EmptyHint
+            title={t("agent.panel.empty.title")}
+            text={t("agent.panel.empty.text", { name: agent.name })}
+          />
+        ) : (
+          <ul className="stagger grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
+            {library.map((item) => (
+              <li key={item.path}>
+                <LibraryCard agentId={agent.id} item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-4">
-        <div className="flex flex-col items-center gap-1 pb-5 text-center">
-          <Avatar agent={agent} size="xl" />
-          <h2 className="mt-3 text-lg font-semibold">{agent.name}</h2>
-          <p className="text-sm text-fg-muted">{agent.template.label}</p>
-        </div>
-
-        <div className="mx-auto mb-5 flex w-fit justify-center gap-0.5 rounded-full border border-stroke bg-card p-0.5">
-          <button
-            type="button"
-            aria-pressed="true"
-            className="inline-flex items-center gap-1.5 rounded-full bg-active px-3 py-1 text-sm font-medium shadow-control"
-          >
-            <FileIcon className="h-3.5 w-3.5" />
-            {t("agent.panel.library")}
-          </button>
-          <button
-            type="button"
-            onClick={props.onOpenWindow}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium text-fg-muted hover:text-fg"
-          >
-            <PencilIcon className="h-3.5 w-3.5" />
-            {t("agent.common.edit")}
-          </button>
-        </div>
-
-        <section aria-label={t("agent.panel.library")}>
-          {libraryError && (
-            <p className="mb-2 text-sm text-danger">{libraryError}</p>
-          )}
-          {libraryLoading && library.length === 0 ? (
-            <p className="text-sm text-fg-muted">{t("agent.common.loading")}</p>
-          ) : library.length === 0 ? (
-            <EmptyHint
-              title={t("agent.panel.empty.title")}
-              text={t("agent.panel.empty.text", { name: agent.name })}
-            />
-          ) : (
-            <ul className="stagger grid grid-cols-2 gap-2.5">
-              {library.map((item) => (
-                <li key={item.path}>
-                  <LibraryCard agentId={agent.id} item={item} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </aside>
+    </SidePane>
   );
 }
 
@@ -195,7 +108,7 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
         target="_blank"
         rel="noreferrer"
         title={item.name}
-        className="flex flex-col overflow-hidden rounded-xl surface"
+        className="flex flex-col overflow-hidden rounded-2xl bg-sheet hover:bg-hover"
       >
         <img
           src={href}
@@ -217,7 +130,7 @@ function LibraryCard({ agentId, item }: { agentId: string; item: LibraryItem }) 
       target="_blank"
       rel="noreferrer"
       title={item.name}
-      className="flex flex-col gap-2 rounded-xl surface p-3"
+      className="flex flex-col gap-2 rounded-2xl bg-sheet hover:bg-hover p-3"
     >
       <span className="flex h-16 items-center justify-center rounded-lg bg-active text-fg-muted">
         <FileIcon className="h-7 w-7" />

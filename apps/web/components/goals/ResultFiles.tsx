@@ -61,7 +61,7 @@ export function ResultFiles({ files }: { files: ResultFile[] }) {
         </p>
       )}
       {open && (
-        <div className="mt-3 rounded-xl border border-stroke bg-pane p-4">
+        <div className="mt-3 rounded-2xl surface p-4">
           <div className="mb-3 flex items-center justify-between gap-3 text-xs text-fg-muted">
             <span className="truncate">{open.name}</span>
             <button type="button" onClick={() => setOpen(null)} className="hover:text-fg">

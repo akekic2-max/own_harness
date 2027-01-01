@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Approval, ApprovalDecision } from "@/lib/api";
+import { actionTitle } from "@/lib/approvals";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { ROUTINE_OFFER_TOOL } from "@/lib/routineOffer";
 import { EditForm, RespondForm } from "./ApprovalForms";
@@ -35,7 +36,7 @@ export function ApprovalCard({
 }) {
   const { t } = useT();
   const [form, setForm] = useState<"edit" | "respond" | null>(null);
-  const action = approval.app ? `${approval.app}: ${approval.action}` : approval.action;
+  const action = actionTitle(approval);
   if (approval.tool === ROUTINE_OFFER_TOOL) {
     return (
       <RoutineOfferCard
@@ -62,19 +63,16 @@ export function ApprovalCard({
   return (
     <section
       aria-label={t("chat.approval.title", { name: agentName })}
-      className="rounded-2xl surface border-warning/50! p-5"
+      className="rounded-3xl surface p-5"
     >
       <p className="flex items-center gap-2 text-sm text-fg-muted">
         <span className="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
         {t("chat.approval.title", { name: agentName })}
       </p>
       <h3 className="mt-1.5 text-base font-semibold break-words">{action}</h3>
-      {approval.warning && (
-        <p className="mt-3 text-sm break-words whitespace-pre-wrap">
-          <span className="block font-medium text-warning">{t("chat.approval.openOrders")}</span>
-          {approval.warning}
-        </p>
-      )}
+      <div className="mt-3 empty:hidden">
+        <OpenOrders approval={approval} />
+      </div>
       {form === "edit" && (
         <EditForm
           approval={approval}
@@ -94,61 +92,92 @@ export function ApprovalCard({
         />
       )}
       {form === null && (
-        <>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onDecide({ decision: "approved" })}
-              className="btn-primary"
-            >
-              {t("chat.approval.allow")}
-            </button>
-            {approval.args.length > 0 && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => setForm("edit")}
-                className="btn-secondary"
-              >
-                {t("chat.approval.edit")}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onDecide({ decision: "rejected" })}
-              className="btn-secondary"
-            >
-              {t("chat.approval.reject")}
-            </button>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => setForm("respond")}
-              className="btn-secondary"
-            >
-              {t("chat.approval.respond")}
-            </button>
-            {canAlways && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => onDecide({ decision: "always" })}
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50"
-              >
-                {t("chat.approval.allowAlways")}
-              </button>
-            )}
-          </div>
-          {canAlways && (
-            <p className="mt-2.5 text-xs text-fg-subtle">
-              {t("chat.approval.alwaysHint", { name: agentName })}
-            </p>
-          )}
-        </>
+        <div className="mt-4">
+          <ApprovalButtons
+            approval={approval}
+            disabled={disabled}
+            onDecide={onDecide}
+            onForm={setForm}
+          />
+          <MoreApprovalButtons
+            agentName={agentName}
+            canAlways={canAlways}
+            disabled={disabled}
+            onDecide={onDecide}
+            onForm={setForm}
+          />
+        </div>
       )}
     </section>
+  );
+}
+
+/** Hinweis auf bezahlte Bestellungen, die noch offen sind. */
+export function OpenOrders({ approval }: { approval: Approval }) {
+  const { t } = useT();
+  if (!approval.warning) return null;
+  return (
+    <p className="text-sm break-words whitespace-pre-wrap">
+      <span className="block font-semibold text-warning">{t("chat.approval.openOrders")}</span>
+      {approval.warning}
+    </p>
+  );
+}
+
+type ButtonProps = {
+  approval: Approval;
+  disabled: boolean;
+  onDecide: (decision: ApprovalDecision) => void;
+  onForm: (form: "edit" | "respond") => void;
+};
+
+/** Die Entscheidung. „Erlauben“ steht ganz rechts. */
+export function ApprovalButtons({ approval, disabled, onDecide, onForm }: ButtonProps) {
+  const { t } = useT();
+  const button = { type: "button", disabled } as const;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {approval.args.length > 0 && (
+        <button {...button} onClick={() => onForm("edit")} className="btn-secondary">
+          {t("chat.approval.edit")}
+        </button>
+      )}
+      <button {...button} onClick={() => onDecide({ decision: "rejected" })} className="btn-secondary">
+        {t("chat.approval.reject")}
+      </button>
+      <button {...button} onClick={() => onDecide({ decision: "approved" })} className="btn-primary">
+        {t("chat.approval.allow")}
+      </button>
+    </div>
+  );
+}
+
+/** Was seltener gebraucht wird, leise darunter: dem Bot antworten oder die Aktion für immer erlauben. */
+export function MoreApprovalButtons({
+  agentName,
+  canAlways,
+  disabled,
+  onDecide,
+  onForm,
+}: Omit<ButtonProps, "approval"> & { agentName: string; canAlways: boolean }) {
+  const { t } = useT();
+  const button = { type: "button", disabled } as const;
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center">
+      <button {...button} onClick={() => onForm("respond")} className="btn-quiet -ml-4.5">
+        {t("chat.approval.respond")}
+      </button>
+      {canAlways && (
+        <>
+          <button {...button} onClick={() => onDecide({ decision: "always" })} className="btn-quiet">
+            {t("chat.approval.allowAlways")}
+          </button>
+          <p className="min-w-0 grow basis-60 text-xs text-fg-muted">
+            {t("chat.approval.alwaysHint", { name: agentName })}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 

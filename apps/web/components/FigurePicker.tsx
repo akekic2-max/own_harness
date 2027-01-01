@@ -43,7 +43,7 @@ function Row(props: {
 }) {
   return (
     <div role="group" aria-label={props.label} className="min-w-0">
-      <span className="block text-[0.8125rem] font-medium text-fg-muted">{props.label}</span>
+      <span className="block text-xs font-medium text-fg-muted">{props.label}</span>
       {/* Sechs gleich breite Plätze, damit die Reihe auch auf dem Handy nicht umbricht. */}
       <div className="-mx-1.5 mt-2 grid max-w-84 grid-cols-6 gap-0.5">
         {props.options.map(({ figure, name }) => (
@@ -54,7 +54,7 @@ function Row(props: {
             aria-label={name}
             title={name}
             aria-pressed={figureText(figure) === figureText(props.selected)}
-            className="rounded-xl p-1.5 hover:bg-hover aria-pressed:bg-active aria-pressed:shadow-[inset_0_0_0_2px_var(--ink)]"
+            className="rounded-xl p-1.5 hover:bg-hover aria-pressed:bg-raised aria-pressed:shadow-[inset_0_0_0_2px_var(--fg)]"
           >
             <Creature figure={figure} color={props.color} className="h-auto w-full" />
           </button>

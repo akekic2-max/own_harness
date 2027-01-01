@@ -31,7 +31,7 @@ export function NameSection(props: Props) {
             onChange={(event) => props.onNameChange(event.target.value)}
             maxLength={60}
             aria-label={t("agent.common.name")}
-            className="min-w-0 flex-1 rounded-lg border border-stroke bg-field px-3 py-1.5 text-sm focus-field"
+            className="min-w-0 flex-1 rounded-lg border border-transparent bg-field px-3 py-1.5 text-sm focus-field"
           />
           <button type="submit" disabled={saving} className="btn-primary">
             {saving ? t("agent.common.saving") : t("agent.common.save")}

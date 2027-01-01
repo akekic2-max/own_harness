@@ -81,8 +81,20 @@ export async function send(page: Page, text: string) {
 export const tabs = (page: Page) =>
   page.getByRole("navigation", { name: "Geöffnete Tabs" }).locator("li > button:first-of-type");
 
-/** Die Liste mit Bots, Gruppen und Verlauf. */
+/** Die Liste mit Bots und Gruppenchats. */
 export const sidebar = (page: Page) => page.getByRole("navigation", { name: "Chats", exact: true });
 
-/** Die Symbolleiste ganz links. */
+/** Öffnet das Plus links oben und legt von dort einen Gruppenchat an. */
+export async function startGroup(page: Page) {
+  await page.getByRole("button", { name: "Neuer Bot oder Gruppenchat" }).click();
+  await page.getByRole("button", { name: "Neuer Gruppenchat" }).click();
+}
+
+/** Alle Chats mit dem offenen Bot. Sie stehen hinter dem Knopf „Verlauf“. */
+export async function openHistory(page: Page) {
+  await page.getByRole("button", { name: "Verlauf" }).click();
+  return page.getByRole("group", { name: "Verlauf" });
+}
+
+/** Die Bereiche links über der Liste. */
 export const rail = (page: Page) => page.getByRole("navigation", { name: "Bereiche" });

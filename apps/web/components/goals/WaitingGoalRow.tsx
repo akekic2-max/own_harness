@@ -3,13 +3,12 @@
 import type { DashboardGoal } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
-import { tint } from "../ui";
 import { actingBot, askedBot } from "./groups";
 import { questionLine } from "./question";
 
 /**
- * A goal that waits for the person: a question of their bot, a request for their bot or a proposal
- * they can start. Built like the other rows, but tinted in the colour of the bot.
+ * Ein Ziel, das auf die Person wartet: eine Frage ihres Bots, eine Anfrage für ihren Bot oder ein
+ * Vorschlag, den sie starten kann. Die graue Karte hebt es von den anderen Zeilen ab.
  */
 export function WaitingGoalRow({
   goal,
@@ -23,8 +22,7 @@ export function WaitingGoalRow({
   const agent = (!goal.waiting && askedBot(goal)) || actingBot(goal);
   return (
     <li
-      style={agent && tint(agent.template.color)}
-      className="tinted tint-card -mx-3 flex flex-wrap items-center gap-4 rounded-2xl px-3 py-4 sm:flex-nowrap"
+      className="surface -mx-3 flex flex-wrap items-center gap-4 rounded-3xl px-4 py-5 sm:flex-nowrap"
     >
       {agent && <Avatar agent={agent} size="lg" />}
       <div className="min-w-0 flex-1">

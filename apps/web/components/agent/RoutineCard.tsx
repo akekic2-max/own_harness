@@ -1,3 +1,4 @@
+import { Switch } from "../Switch";
 import type { Routine } from "@/lib/api";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { formatTimestamp } from "@/lib/dates";
@@ -29,7 +30,7 @@ export function RoutineCard(props: Props) {
   const statusKey = routine.last_status && ROUTINE_STATUS_KEY[routine.last_status];
 
   return (
-    <li className="rounded-xl border border-stroke bg-pane p-3.5">
+    <li className="rounded-2xl surface p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -50,30 +51,15 @@ export function RoutineCard(props: Props) {
               ? t("agent.routines.enabled")
               : t("agent.routines.disabled")}
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={routine.enabled}
-            aria-label={t("agent.routines.toggleAria", {
+          <Switch
+            label={t("agent.routines.toggleAria", {
               name: routine.name,
-              action: routine.enabled
-                ? t("agent.routines.disable")
-                : t("agent.routines.enable"),
+              action: routine.enabled ? t("agent.routines.disable") : t("agent.routines.enable"),
             })}
-            onClick={props.onToggle}
+            on={routine.enabled}
             disabled={busy.includes("toggle")}
-            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-              routine.enabled ? "bg-accent" : "bg-stroke-strong"
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 rounded-full shadow-sm transition-transform ${
-                routine.enabled
-                  ? "translate-x-4 bg-accent-fg"
-                  : "bg-pane ring-1 ring-stroke"
-              }`}
-            />
-          </button>
+            onToggle={props.onToggle}
+          />
         </div>
       </div>
 

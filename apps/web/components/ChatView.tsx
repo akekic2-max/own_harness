@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { ApprovalCard } from "./ApprovalCard";
+import { ApprovalTile } from "./ApprovalTile";
 import { Avatar } from "./Avatar";
 import { CheckIcon, CopyIcon, RefreshIcon, SkillIcon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -26,6 +27,15 @@ type Props = {
   streaming: boolean;
   onRegenerate: () => void;
   onDecide: (approvalId: string, decision: ApprovalDecision) => void;
+  preview: Preview;
+};
+
+/** Die Vorschau rechts. Ohne sie, etwa auf dem Handy, steht jede Freigabe ganz im Chat. */
+type Preview = {
+  /** Die Freigaben, die sich rechts ansehen lassen. */
+  ids: string[];
+  openId: string | null;
+  onOpen: (approvalId: string) => void;
 };
 
 /** Der Verlauf eines Chats. Ein leerer Chat zeigt nur den Bot. */
@@ -45,7 +55,7 @@ export function ChatView(props: Props) {
     return <EmptyState agent={agent} />;
   }
   return (
-    <div className="mx-auto w-full max-w-(--chat-width) space-y-9 px-5 py-8">
+    <div className="mx-auto w-full max-w-(--chat-width) space-y-5 px-5 py-6">
       {messages.map((message, index) => (
         <MessageBubble
           key={index}
@@ -70,6 +80,7 @@ export function ChatView(props: Props) {
           }
           deciding={streaming}
           onDecide={props.onDecide}
+          preview={props.preview}
         />
       ))}
       <div ref={end} />
@@ -84,6 +95,12 @@ export function ChatView(props: Props) {
   );
 }
 
+// Eigene Nachrichten stehen dunkel rechts, Antworten grau links.
+export const ownBubble =
+  "max-w-[min(85%,36rem)] rounded-2xl bg-own px-4.5 py-3 break-words whitespace-pre-wrap text-own-fg";
+// Tabellen und Listen brauchen Platz, darum darf eine Antwort breiter werden. Was darin grau ist, wird hell.
+export const botBubble = "w-fit max-w-full rounded-2xl surface px-4.5 py-3";
+
 type BubbleProps = {
   agent: Agent;
   agents: Agent[];
@@ -93,6 +110,7 @@ type BubbleProps = {
   onSaveSkill?: () => void;
   deciding: boolean;
   onDecide: Props["onDecide"];
+  preview: Preview;
 };
 
 /**
@@ -105,7 +123,7 @@ function MessageBubble(props: BubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[min(85%,36rem)] whitespace-pre-wrap rounded-[1.25rem] bg-active px-4 py-2.5 text-[0.9375rem] leading-relaxed">
+        <div className={ownBubble}>
           {message.content}
         </div>
       </div>
@@ -117,27 +135,40 @@ function MessageBubble(props: BubbleProps) {
   // Bricht die Antwort mittendrin ab, schreibt er auch mit dem anderen Bot nicht mehr.
   const running = answering ? consults.filter((consult) => consult.status === "running") : [];
   return (
-    <div className="flex pr-4 md:pr-12">
-      <div className="min-w-0 flex-1 leading-relaxed">
+    <div className="flex">
+      <div className="min-w-0 flex-1">
         {finished.length > 0 && (
           <div className={message.content ? "mb-1.5" : ""}>
             <ConsultRows consults={finished} agents={agents} />
           </div>
         )}
-        {message.content && <Markdown text={message.content} />}
+        {message.content && (
+          <div className={botBubble}>
+            <Markdown text={message.content} />
+          </div>
+        )}
         <MessageMedia agentId={agent.id} items={message.media ?? []} />
         {(message.approvals?.length ?? 0) > 0 && (
           <div className={`space-y-2.5 ${message.content ? "mt-3" : ""}`}>
-            {message.approvals?.map((approval) => (
-              <ApprovalCard
-                key={approval.id}
-                approval={approval}
-                agentName={agent.name}
-                canAlways={agent.owned}
-                disabled={props.deciding}
-                onDecide={(decision) => props.onDecide(approval.id, decision)}
-              />
-            ))}
+            {message.approvals?.map((approval) =>
+              props.preview.ids.includes(approval.id) ? (
+                <ApprovalTile
+                  key={approval.id}
+                  approval={approval}
+                  open={props.preview.openId === approval.id}
+                  onOpen={() => props.preview.onOpen(approval.id)}
+                />
+              ) : (
+                <ApprovalCard
+                  key={approval.id}
+                  approval={approval}
+                  agentName={agent.name}
+                  canAlways={agent.owned}
+                  disabled={props.deciding}
+                  onDecide={(decision) => props.onDecide(approval.id, decision)}
+                />
+              ),
+            )}
           </div>
         )}
         {/* Der laufende Hinweis steht unten statt „Denkt nach“, denn dorthin rollt der Chat. */}
@@ -149,7 +180,7 @@ function MessageBubble(props: BubbleProps) {
           </p>
         )}
         {!status && (message.content || onRegenerate) && (
-          <div className="mt-2.5 -ml-1.5 flex gap-0.5 text-fg-subtle">
+          <div className="mt-1 ml-2 flex gap-0.5 text-fg-subtle">
             {message.content && <CopyButton text={message.content} />}
             {onRegenerate && (
               <ActionButton label={t("chat.regenerate")} onClick={onRegenerate}>
@@ -194,7 +225,7 @@ export function MessageMedia({ agentId, items }: { agentId: string; items: Media
               type="button"
               onClick={() => setOpen(item)}
               aria-label={t("chat.media.zoom", { name: item.name })}
-              className="block w-full overflow-hidden rounded-xl border border-stroke hover:border-stroke-strong"
+              className="block w-full overflow-hidden rounded-2xl hover:opacity-90"
             >
               <img
                 src={api.libraryFileUrl(agentId, item.path)}
@@ -261,14 +292,14 @@ function Lightbox({
         <a
           href={src}
           download={item.name}
-          className="rounded-lg bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+          className="rounded-full bg-white/10 px-4.5 py-2 text-sm font-medium text-white hover:bg-white/20"
         >
           {t("chat.media.download")}
         </a>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg bg-white/10 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+          className="rounded-full bg-white/10 px-4.5 py-2 text-sm font-medium text-white hover:bg-white/20"
         >
           {t("chat.close")}
         </button>
@@ -313,10 +344,10 @@ function ActionButton(props: { label: string; onClick: () => void; children: Rea
 /** Startbild eines neuen Chats: Figur, Name und Kurzbeschreibung des Bots. */
 function EmptyState({ agent }: Pick<Props, "agent">) {
   return (
-    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-7 px-5 text-center">
+    <div className="mx-auto flex h-full w-full max-w-(--chat-width) animate-rise flex-col items-center justify-center gap-5 px-5 pb-10 text-center">
       <Avatar agent={agent} size="2xl" />
       <div>
-        <h1 className="text-3xl font-semibold">{agent.name}</h1>
+        <h1 className="text-3xl font-bold">{agent.name}</h1>
         <p className="mt-2 text-base text-fg-muted">{agent.template.tagline}</p>
       </div>
     </div>

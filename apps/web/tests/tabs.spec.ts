@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openApp, send, sidebar, tabs, test } from "./support/harness";
+import { expect, openApp, openHistory, send, sidebar, startGroup, tabs, test } from "./support/harness";
 
 test("Ein Bot arbeitet weiter, während man in einem anderen Tab schreibt", async ({ page, model }) => {
   await openApp(page);
@@ -41,7 +41,8 @@ test("Tabs sind nach dem Neuladen wieder da, und Schließen löscht den Chat nic
   await page.getByRole("button", { name: "Tab „Kampagnen-Agent: Zweiter Chat“ schließen" }).click();
   await expect(tabs(page)).toHaveText(["Kampagnen-Agent"]);
   await expect(page.getByRole("main").getByText("Echo: Erster Chat")).toBeVisible();
-  await expect(sidebar(page).getByRole("button", { name: "Zweiter Chat", exact: true })).toBeVisible();
+  const history = await openHistory(page);
+  await expect(history.getByRole("button", { name: "Zweiter Chat", exact: true })).toBeVisible();
 });
 
 test.describe("Wer gleich nach dem Senden wechselt, findet den Chat im alten Tab", () => {
@@ -86,7 +87,7 @@ test.describe("Wer gleich nach dem Senden wechselt, findet den Chat im alten Tab
 
   test("aus dem Tab eines Gruppenchats", async ({ page }) => {
     await openApp(page);
-    await sidebar(page).getByRole("button", { name: "Neuer Gruppenchat" }).click();
+    await startGroup(page);
     const dialog = page.getByRole("dialog", { name: "Neuer Gruppenchat" });
     await dialog.getByRole("checkbox", { name: /Kampagnen-Agent/ }).check();
     await dialog.getByRole("checkbox", { name: /Visuals-Agent/ }).check();
@@ -101,7 +102,8 @@ test.describe("Wer gleich nach dem Senden wechselt, findet den Chat im alten Tab
     await expect(page.getByRole("textbox", { name: "Nachricht an Team" })).toBeVisible();
     createChat();
 
-    await expect(sidebar(page).getByRole("button", { name: "Schnell weg", exact: true })).toBeVisible();
+    // Die Liste links nennt die Antwort, auch wenn gerade ein anderer Chat offen ist.
+    await expect(sidebar(page).getByText("Echo: Schnell weg")).toBeVisible();
     await tabs(page).last().click();
     await expect(answer(page)).toBeVisible();
   });

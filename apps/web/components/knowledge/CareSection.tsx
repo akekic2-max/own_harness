@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { formatRelative } from "@/lib/dates";
 import { ExpandableText } from "./shared";
+import { Switch } from "../Switch";
 import { useCurator } from "./useCurator";
 
 /** The nightly check in one card: what it does, how it went last time and when it runs. */
@@ -23,29 +24,18 @@ export function CareSection({ onFinished }: { onFinished: () => void }) {
   }
 
   return (
-    <section className="tint-card rounded-3xl px-5 py-6 sm:px-7">
+    <section className="surface rounded-3xl px-5 py-6 sm:px-7">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold">{t("knowledge.learned.care")}</h2>
           <p className="mt-0.5 max-w-[42rem] text-sm text-fg-muted">{t("knowledge.learned.careHint")}</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={curator?.enabled ?? false}
-          aria-label={t("knowledge.learned.care")}
-          onClick={() => void save({ enabled: !curator?.enabled })}
+        <Switch
+          label={t("knowledge.learned.care")}
+          on={curator?.enabled ?? false}
           disabled={!curator || saving}
-          className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50 ${
-            curator?.enabled ? "bg-accent" : "bg-stroke-strong"
-          }`}
-        >
-          <span
-            className={`inline-block h-4 w-4 rounded-full shadow-sm transition-transform ${
-              curator?.enabled ? "translate-x-4 bg-accent-fg" : "bg-pane ring-1 ring-stroke"
-            }`}
-          />
-        </button>
+          onToggle={() => void save({ enabled: !curator?.enabled })}
+        />
       </div>
 
       {curator && (
@@ -79,7 +69,7 @@ export function CareSection({ onFinished }: { onFinished: () => void }) {
                   setTime(value);
                   if (value) void save({ time: value }).then(() => setTime(null));
                 }}
-                className="rounded-lg border border-stroke bg-field px-2.5 py-1 text-sm text-fg focus-field"
+                className="rounded-lg border border-transparent bg-field px-2.5 py-1 text-sm text-fg focus-field"
               />
             </label>
           </div>

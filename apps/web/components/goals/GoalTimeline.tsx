@@ -86,12 +86,12 @@ function Step({
   children: React.ReactNode;
 }) {
   return (
-    <li className={`relative pl-7 text-[0.9375rem] leading-6 ${last ? "" : "pb-6"}`}>
+    <li className={`relative pl-7 text-sm leading-6 ${last ? "" : "pb-6"}`}>
       {!last && <span aria-hidden className="absolute top-3 -bottom-3 left-[5px] w-px bg-stroke-strong" />}
       <span
         aria-hidden
         className={`absolute top-1.5 left-0 h-[11px] w-[11px] rounded-full border-2 ${
-          latest ? "border-(--tint) bg-(--tint)" : "border-stroke-strong bg-pane"
+          latest ? "border-fg bg-fg" : "border-stroke-strong bg-pane"
         }`}
       />
       {when && <p className="text-xs leading-6 text-fg-subtle">{when}</p>}

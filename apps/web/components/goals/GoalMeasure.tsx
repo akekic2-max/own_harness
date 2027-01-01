@@ -11,9 +11,9 @@ export function GoalMeasure({ goal, measure }: { goal: DashboardGoal; measure: M
     `${value.toLocaleString(locale, { maximumFractionDigits: 4 })} ${measure.unit}`.trim();
   const reporter = goal.team.find((bot) => bot.id === measure.reported_by)?.name;
   return (
-    <section className="tint-card rounded-3xl px-5 py-6 sm:px-7">
+    <section className="surface rounded-3xl px-5 py-6 sm:px-7">
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-3xl leading-tight font-semibold tabular-nums">{show(measure.current)}</span>
+        <span className="text-3xl leading-tight font-bold tabular-nums">{show(measure.current)}</span>
         <span className="text-sm text-fg-muted">
           {measure.reported_at && reporter
             ? t("goals.measure.reported", {

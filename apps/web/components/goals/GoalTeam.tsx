@@ -43,9 +43,9 @@ export function GoalTeam({
           </button>
         )}
       </div>
-      <ul className="mt-3 divide-y divide-stroke border-y border-stroke">
+      <ul className="mt-3 space-y-1">
         {goal.team.map((bot) => (
-          <li key={bot.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3.5">
+          <li key={bot.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
             <Avatar agent={bot} size="lg" />
             <div className="min-w-0 flex-1 basis-56">
               <p className="flex flex-wrap items-center gap-x-2">

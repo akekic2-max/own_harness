@@ -3,7 +3,6 @@
 import type { GoalBot } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
-import { tint } from "../ui";
 
 // Wer zustimmt, soll vorher wissen, was andere danach sehen. Darum steht das hier und nicht nur in
 // einer Anleitung.
@@ -20,8 +19,7 @@ export function ConsentCard({
   const { t } = useT();
   return (
     <section
-      style={tint(bot.template.color)}
-      className="tinted tint-card flex flex-col gap-4 rounded-3xl px-5 py-6 sm:flex-row sm:gap-6 sm:px-7"
+      className="surface flex flex-col gap-4 rounded-3xl px-5 py-6 sm:flex-row sm:gap-6 sm:px-7"
     >
       <Avatar agent={bot} size="xl" />
       <div>

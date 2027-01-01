@@ -121,7 +121,7 @@ export function GoalsView({
       <header className="mb-8 flex items-start justify-between gap-4">
         {title ? (
           <div>
-            <h1 className="text-3xl leading-tight font-semibold">{title}</h1>
+            <h1 className="text-3xl leading-tight font-bold">{title}</h1>
             <GoalsSummary goals={goals} />
           </div>
         ) : (

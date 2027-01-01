@@ -6,7 +6,6 @@ import { useT } from "@/lib/i18n";
 import { Avatar } from "../Avatar";
 import { ExpandableText } from "../knowledge/shared";
 import { Markdown } from "../Markdown";
-import { tint } from "../ui";
 import { formatDay } from "@/lib/dates";
 import { ChooseBots } from "./ChooseBots";
 import { ConsentCard } from "./ConsentCard";
@@ -84,13 +83,9 @@ export function GoalDetail({
   const problem = error ?? goal.run_error;
   const asks = goal.waiting && !goal.working;
   const hasNotes = Boolean(goal.notes || goal.open_notes);
-  const quiet = "rounded-lg px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg";
+  const quiet = "btn-quiet";
   return (
-    // Das geöffnete Ziel trägt die Farbe seines Bots.
-    <article
-      style={{ ...(agent && tint(agent.template.color)), backgroundColor: "transparent" }}
-      className="tinted"
-    >
+    <article>
       <header className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">
         {agent && <Avatar agent={agent} size="xl" />}
         <div className="min-w-0 flex-1">
@@ -101,7 +96,7 @@ export function GoalDetail({
             · {t("goals.detail.since", { date: formatDay(goal.created, locale) })}
             {goal.status !== "active" && <GoalStatusBadge status={goal.status} />}
           </p>
-          <h1 className="mt-1 text-3xl leading-tight font-semibold text-balance">{goal.title}</h1>
+          <h1 className="mt-1 text-3xl leading-tight font-bold text-balance">{goal.title}</h1>
           {/* Das Ziel selbst steht direkt unter dem Titel, denn daran misst man alles Weitere. */}
           <ExpandableText
             text={goal.desired_outcome}
@@ -141,7 +136,7 @@ export function GoalDetail({
           <GoalQuestion key={goal.last_update?.id} goal={goal} onAnswered={onChanged} />
         ) : (
           <section
-            className="tint-card grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7"
+            className="surface grid gap-x-10 gap-y-6 rounded-3xl px-5 py-6 sm:grid-cols-2 sm:px-7"
           >
             <div>
               <h2 className="text-sm text-fg-muted">{t("goals.detail.state")}</h2>
@@ -212,7 +207,7 @@ export function GoalDetail({
 
       {/* Während der Bot arbeitet, schreibt er selbst in das Ziel. Knöpfe kämen ihm dabei in die Quere. */}
       {!goal.working && goal.may_edit && (
-        <div className="flex flex-wrap items-center border-t border-stroke pt-4">
+        <div className="flex flex-wrap items-center">
           <button type="button" onClick={() => setEditing(true)} className={quiet}>
             {t("goals.detail.edit")}
           </button>
