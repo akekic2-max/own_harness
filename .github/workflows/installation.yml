@@ -98,6 +98,8 @@ jobs:
         run: |
           curl -fsSL "$RAW/$HARNESS_REF/apps/install.sh" |
             sudo HARNESS_REF="$HARNESS_REF" HARNESS_HOST=127.0.0.1 HARNESS_ADMIN_NAME=Test bash
+      - name: Die Oberfläche fürs Handy läuft
+        run: curl -fsS --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:3000/ >/dev/null
       - name: Update über den Knopf
         run: |
           code="$(sudo sed -n 's/^HARNESS_ACCESS_CODE=//p' /etc/marketing-harness.env)"

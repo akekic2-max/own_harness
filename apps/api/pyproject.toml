@@ -53,4 +53,5 @@ filterwarnings = ["error"]
 [project.scripts]
 harness-api = "harness_api.main:run"
 harness-backup = "harness_api.backup:backup_command"
+harness-phone = "harness_api.phone:phone_command"
 harness-restore = "harness_api.backup:restore_command"

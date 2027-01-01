@@ -194,7 +194,12 @@ function ModelsTab({ agents, providers, checking, onRefreshProviders, onSetModel
               {provider.hint && <Hint text={provider.hint} />}
               {me.is_admin && provider.key === "chatgpt" && (
                 <div className="mt-3">
-                  <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                  {/* OpenAI schickt danach zurück an „localhost“, und das gibt es auf dem Handy nicht. */}
+                  {isPhonePage() ? (
+                    <p className="text-sm text-fg-muted">{t("onboarding.phone.planOnComputer")}</p>
+                  ) : (
+                    <PlanSignIn provider={provider} onChanged={onRefreshProviders} />
+                  )}
                 </div>
               )}
               {me.is_admin && provider.needs_key && <ProviderKey provider={provider} onSaved={onRefreshProviders} />}

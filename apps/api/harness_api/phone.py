@@ -1,12 +1,13 @@
 """Let a phone reach this agent through Tailscale, the private network between someone's devices.
 
 `tailscale serve` gives the harness an https address that only devices in the same network can open.
-It works the same on a server, a VPS and a PC. On a server install.sh sets it up and passes the
-address; on a person's own device the agent does it when they ask for it.
+It works the same on a server, a VPS and a PC. On a server install.sh sets it up with the command
+below and passes the address; on a person's own device the agent does it when they ask for it.
 """
 
 import asyncio
 import json
+import os
 import re
 import shutil
 import sys
@@ -82,6 +83,8 @@ class PhoneAccess:
     api_port: int
     # Auf einem Server steht die Adresse schon fest.
     fixed_url: str | None = None
+    # Auf einem Server antwortet der Agent nur unter seiner Adresse im Tailscale-Netz.
+    api_host: str = "127.0.0.1"
     run: Run = run_tailscale
 
     async def url(self) -> str | None:
@@ -103,7 +106,7 @@ class PhoneAccess:
         if self.fixed_url:
             return self.fixed_url
         name = await self._name()
-        web, api = f"http://127.0.0.1:{self.web_port}", f"http://127.0.0.1:{self.api_port}"
+        web, api = f"http://127.0.0.1:{self.web_port}", f"http://{self.api_host}:{self.api_port}"
         for path, target in (
             ("/", web),
             ("/api", f"{api}/api"),
@@ -139,3 +142,13 @@ def _problem(said: str) -> PhoneError:
         return PhoneError(NOT_ALLOWED)
     lines = said.strip().splitlines()
     return PhoneError(FAILED.format(detail=lines[-1] if lines else "?"))
+
+
+def phone_command() -> None:
+    """Open the address for phones on a server and print it; install.sh runs this as root."""
+    agent = os.environ["HARNESS_HOST"], int(os.environ["HARNESS_PORT"])
+    access = PhoneAccess(int(os.environ["HARNESS_WEB_PORT"]), agent[1], api_host=agent[0])
+    try:
+        print(asyncio.run(access.turn_on()))
+    except PhoneError as problem:
+        sys.exit(" ".join(filter(None, (str(problem), problem.link))))

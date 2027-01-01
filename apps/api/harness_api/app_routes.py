@@ -21,7 +21,10 @@ from harness_api.tools import CatalogApp, app_name_from_url, custom_key, fetch_i
 class ConnectApp(BaseModel):
     """Where the app sends the person after the login: the interface on their own device."""
 
-    ui_origin: str = Field(pattern=r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+    # Die Oberfläche auf diesem Gerät oder, auf dem Handy, die Adresse aus phone.py.
+    ui_origin: str = Field(
+        pattern=r"^(http://(localhost|127\.0\.0\.1)(:\d{1,5})?|https://[\w-]+\.[\w-]+\.ts\.net:8443)$"
+    )
 
     @property
     def redirect_uri(self) -> str:

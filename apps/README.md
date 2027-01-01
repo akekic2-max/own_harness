@@ -71,6 +71,29 @@ weitergibt, bräuchte ein bezahltes Entwicklerkonto bei Apple, sonst blockiert m
 Wie das funktioniert: `apps/device/` lädt eine Version, baut sie und hält Agent und Oberfläche als
 „Wächter“ am Laufen.
 
+## Handy-App
+
+Die Bots laufen auf einem Gerät, das an bleibt: auf einem Server, einem kleinen VPS oder deinem PC. Das Handy
+greift über [Tailscale](https://tailscale.com) auf sie zu, im offenen Internet steht nichts.
+
+1. Installiere Tailscale auf dem Handy und auf dem Gerät mit den Bots und melde dich überall mit demselben Konto
+   an.
+2. Öffne am Computer „Einstellungen“ → „Handy“ und tippe auf „Handy verbinden“. Ist https in deinem
+   Tailscale-Netz noch aus, steht dort ein Link zum Einschalten. Unter Linux braucht Tailscale vorher einmal
+   `sudo tailscale set --operator=$USER`.
+3. Scanne den QR-Code mit der Kamera und lege die Seite über das Menü zum Teilen auf den Home-Bildschirm. Auf
+   dem iPhone fragt die App dann noch einmal nach dem Zugangscode. Den kopierst du vorher unter
+   „Einstellungen“ → „Handy“.
+4. Schalte in der App unter „Einstellungen“ → „Mitteilungen“ die Mitteilungen ein. Für einzelne Bots gehen sie
+   im Fenster des Bots aus.
+
+Geht ein Handy verloren, sperrt „Neuer Zugangscode“ es aus. Auf einem Server macht das der Admin unter „Team“.
+
+Wie das funktioniert: `tailscale serve` stellt Oberfläche und Agent unter einer https-Adresse mit dem Port 8443
+bereit (`harness_api/phone.py`). Was von dort kommt, braucht immer einen Zugangscode
+(`harness_api/access.py`). Antworten laufen im Agent weiter, auch wenn das Handy ausgeht
+(`harness_api/running_answers.py`).
+
 ## Aus dem Projektordner starten
 
 Zum Entwickeln. Du brauchst Python 3.12 oder neuer, [uv](https://docs.astral.sh/uv/) und Node.js 20
@@ -121,6 +144,9 @@ Das Skript fragt nach deinem Namen, meldet den Server bei Tailscale an und zeigt
 Zugangscode. Beides trägst du in der Oberfläche unter „Auf einem Server“ ein. Auf deinem PC muss
 Tailscale ebenfalls laufen.
 
+- **Handy:** Das Skript richtet auch die Adresse fürs Handy ein, siehe [Handy-App](#handy-app). Ist https in
+  deinem Tailscale-Netz noch aus, zeigt es einen Link zum Einschalten. Danach führst du den Befehl noch einmal
+  aus.
 - **Dauerbetrieb:** Der Agent startet nach einem Absturz oder Neustart von selbst wieder. Er ist nur
   über Tailscale erreichbar, nicht über das offene Internet.
 - **Aktualisieren:** als Admin in den Einstellungen unter „Updates“ oder denselben Befehl noch einmal

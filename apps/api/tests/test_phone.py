@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from harness_api.main import create_app
+from harness_api.phone import phone_command
 from tests.conftest import PausingEngine, make_settings
 
 NAME = "buero.beispiel.ts.net"
@@ -155,3 +156,27 @@ def test_server_knows_its_address(tmp_path: Path) -> None:
         assert client.get("/api/phone").json() == {"url": URL, "code": None}
         assert client.post("/api/phone").json() == {"url": URL, "code": None}
         assert client.post("/api/phone/code").status_code == 409
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="das nachgestellte Programm braucht „#!“")
+def test_server_command_opens_the_address_and_prints_it(
+    tailscale: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for key, value in {"HOST": "100.64.0.1", "PORT": "8000", "WEB_PORT": "3000"}.items():
+        monkeypatch.setenv(f"HARNESS_{key}", value)
+    phone_command()
+    assert capsys.readouterr().out.strip() == URL
+    served = json.loads((tailscale / "served.json").read_text())
+    assert served["/api"] == "http://100.64.0.1:8000/api"
+
+    (tailscale / "mode").write_text("denied")
+    with pytest.raises(SystemExit, match="Tailscale erlaubt das noch nicht"):
+        phone_command()
+
+
+def test_server_without_address_says_what_to_do(tmp_path: Path) -> None:
+    settings = make_settings(tmp_path, access_code="admin-code")
+    with TestClient(create_app(settings, engine=PausingEngine())) as client:
+        answer = client.post("/api/phone", headers={"Authorization": "Bearer admin-code"})
+    assert answer.status_code == 409
+    assert "Installationsbefehl" in answer.json()["detail"]

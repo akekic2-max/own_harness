@@ -33,11 +33,36 @@ install_newest() {
     HARNESS_PHASE=restarting bash "$script"
 }
 
+# Python liegt neben dem Agent, damit auch der eingeschränkte Benutzer es ausführen darf.
+sync_python() {
+  UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/$1"
+}
+
+build_agent() {
+  sync_python api
+}
+
+# Node.js kommt als Python-Paket aus apps/device, wie auf einem eigenen Gerät. npm-Pakete rufen selbst
+# „node“ auf und müssen genau diese Version finden.
+build_web() {
+  sync_python device
+  cd "$APP/apps/web"
+  PATH="$APP/apps/device/.venv/bin:$PATH" NEXT_TELEMETRY_DISABLED=1
+  export PATH NEXT_TELEMETRY_DISABLED
+  npm ci --include=dev --no-audit --no-fund --loglevel=error
+  node node_modules/next/dist/bin/next build
+}
+
 go_back() {
   git -C "$APP" reset -q --hard "$1"
-  UV_PYTHON_INSTALL_DIR="$APP/.python" uv sync -q --frozen --no-dev --directory "$APP/apps/api"
+  build_agent
   wait_for_bots
   systemctl restart marketing-harness.service
+  # Vor der Handy-App gab es auf dem Server keine Oberfläche.
+  if systemctl is-enabled -q marketing-harness-web.service 2>/dev/null; then
+    build_web >/dev/null
+    systemctl restart marketing-harness-web.service
+  fi
 }
 
 run() {

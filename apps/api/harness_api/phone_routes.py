@@ -10,6 +10,11 @@ from harness_api.i18n import language_from, tr
 from harness_api.people import People
 from harness_api.phone import PhoneAccess, PhoneError
 
+SERVER_NOT_READY = (
+    "Auf diesem Server fehlt noch die Adresse fürs Handy. "
+    "Führe dort den Installationsbefehl noch einmal aus."
+)
+
 
 def phone_router(phone: PhoneAccess, people: People) -> APIRouter:
     """Build the routes."""
@@ -26,6 +31,10 @@ def phone_router(phone: PhoneAccess, people: People) -> APIRouter:
 
     @router.post("")
     async def connect(request: Request) -> JSONResponse:
+        # Auf einem Server richtet das Installationsskript die Adresse ein, dem Agent fehlt dort das
+        # Recht dazu.
+        if people.admin_hash is not None and not phone.fixed_url:
+            raise HTTPException(409, SERVER_NOT_READY)
         try:
             url = await phone.turn_on()
         except PhoneError as problem:

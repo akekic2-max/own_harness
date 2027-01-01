@@ -67,6 +67,10 @@ GERMAN_TO_ENGLISH: dict[str, str] = {
     "Die Antwort darf nicht leer sein.": "The answer must not be empty.",
     "Wartet auf deine Freigabe.": "Waiting for your approval.",
     # Phone access
+    "Auf diesem Server fehlt noch die Adresse fürs Handy. "
+    "Führe dort den Installationsbefehl noch einmal aus.": (
+        "This server has no address for phones yet. Run the install command there once more."
+    ),
     "Tailscale ist auf diesem Gerät nicht installiert.": (
         "Tailscale is not installed on this device."
     ),

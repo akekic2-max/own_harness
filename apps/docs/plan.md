@@ -266,6 +266,15 @@ Unter Windows, Mac und Linux öffnet sich die Oberfläche als eigene App.
    - Getestet: der ganze Weg in der App samt Werkzeug gegen ein nachgestelltes OpenAI.
    - Offen: Test mit echtem ChatGPT-Abo und mit echtem OpenAI-Schlüssel. Bis dahin gilt beides nach der
      Test-Regel in `CLAUDE.md` als nicht fertig.
+23. **Handy-App** – dieselbe Oberfläche auf schmalen Bildschirmen, auf dem Home-Bildschirm installierbar.
+   - Die Bots laufen auf einem Gerät, das an bleibt. Das Handy erreicht es über `tailscale serve`, auf einem
+     Server, einem VPS und einem PC gleich (`phone.py`, `install.sh`).
+   - Liste, Chat, Gruppenchat, Freigaben, Vorschau als Blatt von unten, Mitteilungen je Bot. Ziele, Wissen
+     und Gedächtnis bleiben am Computer.
+   - Getestet: der ganze Weg vom QR-Code bis zur Antwort mit nachgestelltem Tailscale und nachgestelltem
+     Mitteilungsdienst.
+   - Offen: Test mit echtem Tailscale, auf einem echten iPhone und mit den echten Diensten von Apple und Google.
+     Bis dahin gilt das nach der Test-Regel in `CLAUDE.md` als nicht fertig.
 
 ## Prüfung pro Schritt
 
